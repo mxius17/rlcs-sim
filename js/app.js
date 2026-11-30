@@ -1929,6 +1929,67 @@
     });
     return out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }
+  /* ---------- head to head: compare two teams and simulate the matchup ---------- */
+  /** Simulated odds: n best-of-7 series plus single games, with the same engine as every event. */
+  function h2hSim(a, b, n) {
+    const T = { settings: { simStyle: 'standard', goalLevel: 'normal' }, overrides: {}, managed: null, playstyle: 'balanced' };
+    let wa = 0, games = 0, ga = 0, gs = 0, goalsA = 0, goalsB = 0;
+    const lines = {};
+    for (let i = 0; i < n; i++) {
+      const r = E.simSeries(T, { id: 'h2h', a, b, bo: 7 }, getTeam);
+      if (r.winner === a) wa++;
+      const k = r.winner === a ? r.sa + '-' + r.sb : r.sb + '-' + r.sa; lines[(r.winner === a ? 'A' : 'B') + k] = (lines[(r.winner === a ? 'A' : 'B') + k] || 0) + 1;
+      games += r.sa + r.sb; ga += r.sa; gs += r.sa + r.sb;
+      goalsA += r.goalsA; goalsB += r.goalsB;
+    }
+    return { seriesA: wa / n, gameA: gs ? ga / gs : 0.5, avgGames: games / n, lines, goalsA: goalsA / Math.max(1, games), goalsB: goalsB / Math.max(1, games) };
+  }
+  function openH2H(aId, bId) {
+    const list = rankedTeams().filter((t) => !t.custom);
+    if (list.length < 2) return;
+    const ui = state.ui;
+    ui.h2hA = aId || ui.h2hA || list[0].id; ui.h2hB = bId || ui.h2hB || list[1].id;
+    if (!list.some((t) => t.id === ui.h2hA)) ui.h2hA = list[0].id;
+    if (!list.some((t) => t.id === ui.h2hB) || ui.h2hB === ui.h2hA) ui.h2hB = list.find((t) => t.id !== ui.h2hA).id;
+    const A = getTeam(ui.h2hA), B = getTeam(ui.h2hB);
+    const R = h2hSim(A.id, B.id, 300);
+    const pct = (x) => Math.round(x * 100);
+    const opt = (sel) => list.map((t) => `<option value="${esc(t.id)}" ${t.id === sel ? 'selected' : ''}>${esc(t.name)} · ${t.ovr}</option>`).join('');
+    const side = (t, cls) => {
+      const ps = t.players.slice(0, 4);
+      const best = ps.slice(0, 3).slice().sort((x, y) => y.rating - x.rating)[0];
+      return `<div class="h2h-team ${cls}" style="--tc:${esc(t.color || '#1F8BFF')}">${badge(t, 'lg')}<b>${esc(t.name)}</b><small>${esc(REGIONS[t.region] || t.region || '')} · OVR ${t.ovr}</small>
+        <ul>${ps.map((p, i) => `<li class="${i >= 3 ? 'sub' : ''}${best && p === best ? ' star' : ''}"><span>${esc(p.flag || '')} ${esc(p.name)}${i >= 3 ? ' <i>sub</i>' : ''}</span><b>${p.rating}</b></li>`).join('')}</ul></div>`;
+    };
+    const order = ['4-0', '4-1', '4-2', '4-3'];
+    const maxL = Math.max(1, ...Object.values(R.lines));
+    const bar = (k, who) => { const v = R.lines[who + k] || 0; return `<div class="h2h-line ${who === 'A' ? 'a' : 'b'}"><span>${who === 'A' ? esc(A.tag || A.name) : esc(B.tag || B.name)} ${k}</span><i style="--w:${(v / maxL) * 100}%"></i><b>${pct(v / 300)}%</b></div>`; };
+    const stA = A.players.slice(0, 3), stB = B.players.slice(0, 3);
+    const edges = [
+      ['Best player', Math.max(...stA.map((p) => p.rating)), Math.max(...stB.map((p) => p.rating))],
+      ['Weakest starter', Math.min(...stA.map((p) => p.rating)), Math.min(...stB.map((p) => p.rating))],
+      ['Team strength', Math.round(E.teamStrength(A)), Math.round(E.teamStrength(B))],
+      ['Goals per game (sim)', R.goalsA.toFixed(2), R.goalsB.toFixed(2)],
+    ];
+    openModal(`<div class="modal-head"><h2>Head to head</h2><button class="close-x" data-action="close-modal" aria-label="Close">×</button></div>
+      <div class="modal-body h2h">
+        <div class="h2h-pick"><select class="input" id="h2hA" aria-label="First team">${opt(ui.h2hA)}</select><button class="btn sm" data-action="h2h-swap" title="Swap teams" aria-label="Swap teams">${window.RLIcon('swap')}</button><select class="input" id="h2hB" aria-label="Second team">${opt(ui.h2hB)}</select></div>
+        <div class="h2h-grid">${side(A, 'l')}
+          <div class="h2h-mid">
+            <small>Best of 7 · 300 simulations</small>
+            <div class="h2h-odds"><b style="color:${esc(A.color || '#1F8BFF')}">${pct(R.seriesA)}%</b><span>vs</span><b style="color:${esc(B.color || '#f2542d')}">${100 - pct(R.seriesA)}%</b></div>
+            <div class="h2h-meter" style="--a:${pct(R.seriesA)}%;--ca:${esc(A.color || '#1F8BFF')};--cb:${esc(B.color || '#f2542d')}"><i></i></div>
+            <p class="help">Single game: ${pct(R.gameA)}% · ${100 - pct(R.gameA)}% · ${R.avgGames.toFixed(1)} games per series on average</p>
+            <div class="h2h-edges">${edges.map(([l, x, y]) => `<div><span class="${+x > +y ? 'win' : ''}">${x}</span><small>${l}</small><span class="${+y > +x ? 'win' : ''}">${y}</span></div>`).join('')}</div>
+            <div class="tile-kicker" style="margin-top:10px">Most likely results</div>
+            <div class="h2h-lines">${order.map((k) => bar(k, 'A')).join('')}${order.map((k) => bar(k, 'B')).join('')}</div>
+          </div>
+        ${side(B, 'r')}</div>
+      </div>
+      <div class="modal-foot"><button class="btn" data-action="h2h-run">${window.RLIcon('replay')} Simulate again</button><button class="btn primary" data-action="h2h-play">${window.RLIcon('play')} Play this matchup</button></div>`, { size: 'wide', cls: 'h2h-modal', focus: false });
+    ['h2hA', 'h2hB'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { ui[id] = el.value; openH2H(); }); });
+  }
+
   function renderTeamPage() {
     const t = allTeams().find((x) => x.id === state.ui.teamId);
     if (!t) { state.view = 'teams'; renderTeamsPage(); return; }
@@ -1972,7 +2033,7 @@
             <div><small>Average age</small><b>${ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '—'}</b><span>${ages.length ? 'in ' + esc(seasonLabel(se)) : 'birth dates unknown'}</span></div>
           </div>
         </div>
-        <section class="tp-sec"><div class="tp-sec-head"><h2>Roster</h2><button class="btn sm" data-action="edit-team" data-id="${esc(t.id)}">Edit team</button></div>
+        <section class="tp-sec"><div class="tp-sec-head"><h2>Roster</h2><span class="toolbar"><button class="btn sm" data-action="h2h" data-id="${esc(t.id)}">${window.RLIcon('swap')} Compare</button><button class="btn sm" data-action="edit-team" data-id="${esc(t.id)}">Edit team</button></span></div>
           <div class="tp-roster">${players.map(({ p, i, photo, page, age }) => `
             <article class="tp-player ${i >= 3 ? 'sub' : ''}">
               <div class="tp-photo"><span class="tp-initials" aria-hidden="true">${initials(p.name)}</span>${photo ? `<img src="${esc(photo)}" alt="${esc(p.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<span class="tp-rating">${p.rating}</span></div>
@@ -1999,7 +2060,7 @@
     const reg = state.ui.rankRegion || 'all';
     const list = rankedTeams().map((t, i) => Object.assign({ rank: i + 1 }, t)).filter((t) => (reg === 'all' || t.region === reg) && (!q || t.name.toLowerCase().includes(q) || t.players.some((p) => p.name.toLowerCase().includes(q))));
     app.innerHTML = `
-      <div class="page-head" data-crumb="Teams  ›  Team rankings"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button><h1>Team rankings</h1><div class="head-actions">${seasonSeg()}<span class="count-pill">${rankedTeams().length} teams</span></div></div>
+      <div class="page-head" data-crumb="Teams  ›  Team rankings"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button><h1>Team rankings</h1><div class="head-actions"><button class="btn sm" data-action="h2h">${window.RLIcon('swap')} Compare teams</button>${seasonSeg()}<span class="count-pill">${rankedTeams().length} teams</span></div></div>
       <div class="bento">
         <section class="tile c-12">
           <div class="tile-head"><div><h2>${seasonLabel(curSeason())} rosters</h2><p>${curSeason() === '2027' ? 'Current rosters as of ' + esc((window.RL_DATA27 || {}).asOf || '') + '. ' : HIST.some((x) => x.key === curSeason()) ? 'Rosters from that season\'s ' + (/^S\d$/.test(curSeason()) ? 'Finals' : curSeason() === 'S9' ? 'regional championships' : curSeason() === 'SX' ? 'regional Majors and Championships' : 'Majors and World Championship') + '. ' : ''}Ratings are estimates from ${curSeason() === '2027' || curSeason() === '2026' ? '2026' : 'that season\'s'} results. Select a team to edit its name, players or ratings.</p></div>
@@ -2100,6 +2161,10 @@
       case 'mega': state.setup = Object.assign(defaultSetup(), { format: 'knockout', size: 128, quickFill: 'top', title: '128-team knockout' }); state.setup.teams = rankedTeams().slice(0, 128).map((t) => t.id); go('setup'); break;
       case 'build-league': state.setup = Object.assign(defaultSetup(), { format: 'league', size: 10, legs: 2, quickFill: 'top', title: null }); go('setup'); toast('Pick a field with Add teams or Auto-fill, then start the season.'); break;
       case 'custom-match': openCustomMatch(); break;
+      case 'h2h': openH2H(el.dataset.id || null, null); break;
+      case 'h2h-swap': { const a = state.ui.h2hA; state.ui.h2hA = state.ui.h2hB; state.ui.h2hB = a; openH2H(); break; }
+      case 'h2h-run': openH2H(); break;
+      case 'h2h-play': { const A = state.ui.h2hA, B = state.ui.h2hB; closeModal(); launch(Object.assign(defaultSetup(), { format: 'knockout', size: 2, teams: [A, B], seriesBo: 7, finalBo: 7, custom: true }), 'Head to head'); break; }
       case 'side-mode': openSide(+v); break;
       case 'side-start': startSide(v); break;
       case 'side-reset': { const S = state.settings.side || {}; if (S[curSeason()]) delete S[curSeason()][v]; save(); openSide(+v); render(); break; }
@@ -2335,6 +2400,7 @@
     add('Page', 'Custom tournament', 'Build your own event', () => go('setup'));
     if (state.T) add('Page', 'Resume tournament', state.T.title || E.FORMATS[state.T.format].name, () => go('tournament'));
     add('Action', 'Settings', 'Speed, sound, display, backup', () => openSettings());
+    add('Action', 'Compare teams', 'Head to head odds for any two teams', () => openH2H());
     add('Action', 'Keyboard shortcuts', 'All the keys', () => openShortcuts());
     add('Action', 'How it works', 'Guide', () => openGuide());
     add('Action', 'Career saves', 'Load, switch or delete careers', () => window.RLCareer.openSaves());

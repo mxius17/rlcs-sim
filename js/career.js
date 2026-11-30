@@ -2216,7 +2216,7 @@
     init(a) {
       api = a; E = a.E;
       if (global.RLPro) global.RLPro.attach({
-        get C() { return C; }, api: () => api, esc: (s) => api.esc(s), news, teamObj, ovr, step, REGIONS, ROOKIE_COUNTRIES, SCHEDULE, money, salaryFor, valueFor, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, addPlayer, placeLabel, nationPlayers, newCareer,
+        get C() { return C; }, api: () => api, esc: (s) => api.esc(s), news, teamObj, ovr, step, REGIONS, ROOKIE_COUNTRIES, SCHEDULE, money, salaryFor, valueFor, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, addPlayer, placeLabel, nationPlayers, newCareer, eventCfg,
         X: () => X(), render: () => api.render(),
       });
       if (global.RLCareerX) global.RLCareerX.attach({

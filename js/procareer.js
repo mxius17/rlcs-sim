@@ -59,7 +59,7 @@
   function lineup(cid) {
     const t = C().teams[cid]; if (!t) return;
     const pr = C().pro;
-    const val = (id) => { const p = C().players[id]; if (!p) return 0; return p.rating + (p.pro ? 0.5 + clamp((avgGrade(3) - 6.5) * 0.8, -1.5, 1.5) + (pr && pr.promise === C().season ? 3 : 0) : 0); };
+    const val = (id) => { const p = C().players[id]; if (!p) return 0; return p.rating + (p.pro ? 0.5 + clamp((avgGrade(3) - 6.5) * 0.8, -1.5, 1.5) + (pr && pr.promise === C().season ? 100 : 0) : 0); };
     t.roster.sort((a, b) => val(b) - val(a));
     if (pr) pr.role = t.roster.indexOf(pr.pid) < 3 ? 'starter' : 'sub';
   }
@@ -134,6 +134,7 @@
       }
       K.joinTeam(p.id, o.cid, o.salary, o.years);
       if (from) K.aiFill(from);
+      if (from && c.teams[from] && c.teams[from].region !== t.region) pr.abroad = true;
       c.vreg = t.region;
       pr.promise = o.role === 'Starter' ? c.season : null;
       pr.offers = []; pr.listed = false; pr.expiring = false; pr.morale = clamp(pr.morale + 10, 0, 100);
@@ -143,6 +144,8 @@
       if (S) { S.post(S.clubAcct(o.cid), `Welcome, ${esc(p.name)} ${p.flag || ''}! ✍️ ${o.role === 'Starter' ? 'Straight into the starting three.' : 'A big future here.'}`, { kind: 'transfer', big: o.fee > 100000 }); S.post(S.playerAcct(p), pick(['New chapter. Let\'s get to work. 🖤', 'Proud to sign here. Can\'t wait to play. 🙏', 'Dream move. Thank you for believing in me.']), { kind: 'fan' }); }
     }
     lineup(p.team);
+    if (!goalsNow() && C().step > 0) makeGoals();
+    checkAch();
     K.bump(); K.save();
   }
 
@@ -176,7 +179,7 @@
     ['gp', 'g', 'a', 'sv', 'score'].forEach((k) => (pr.total[k] += entry[k] || 0));
     pr.total.ev++;
     const big = BIG[st.type] ? 2 : 1;
-    if (entry.gp) pr.fame = clamp(pr.fame + ((entry.grade - 6.3) * 2.2 + 1) * big, 0, 1000);
+    if (entry.gp) pr.fame = clamp(pr.fame + Math.max(0.5, (entry.grade - 6.3) * 3 + 2) * big, 0, 1000);
     if (champ) { pr.trophies.push({ season: C().season, title: entry.title }); pr.fame = clamp(pr.fame + (st.type === 'worlds' ? 60 : big === 2 ? 25 : 8), 0, 1000); }
     pr.morale = clamp(pr.morale + (entry.gp ? (champ ? 10 : entry.grade >= 7.5 ? 4 : entry.grade < 5.5 ? -4 : 1) : -7), 0, 100);
   }
@@ -202,6 +205,9 @@
     record(entry, st, champ);
     grow(entry.gp, grade);
     posts(entry, champ, st);
+    if (BIG[st.type]) settleMedia(st, place, champ);
+    payBonus(entry, champ);
+    checkAch();
     if (entry.gp && grade >= 8.5) K.news('result', `⭐ <b>${esc(p.name)}</b> is the standout at the ${esc(title)}: grade ${grade.toFixed(1)}, ${entry.g} goals.`, { pid: p.id });
     else if (!entry.gp) K.news('career', `<b>${esc(p.name)}</b> spent the ${esc(title)} on the bench.`, { pid: p.id });
   }
@@ -215,6 +221,7 @@
     pr.log.unshift(entry);
     if (champ) { pr.trophies.push({ season: C().season, title }); pr.fame = clamp(pr.fame + (st.type === 'sidew' ? 30 : 10), 0, 1000); K.news('trophy', `🏆 <b>${esc(me().name)}</b> wins the ${esc(title)}!`, { pid: pr.pid }); }
     else pr.fame = clamp(pr.fame + 2, 0, 1000);
+    payBonus(entry, champ); checkAch();
   }
   /** National-team events: called up when you are one of your country's three best players. */
   function onNation(T, st, title, list) {
@@ -228,6 +235,7 @@
     pr.caps = (pr.caps || 0) + 1;
     record(entry, st, champ);
     if (champ) K.news('trophy', `🏆 <b>${esc(p.name)}</b> is a national champion with ${esc(p.country)}!`, { pid: p.id });
+    payBonus(entry, champ); checkAch();
   }
 
   /* ---------------- windows, seasons, contracts ---------------- */
@@ -240,9 +248,9 @@
       pr.log.unshift({ season: C().season, key: prev.key, short: prev.short, title: prev.name, team: teamName(me().team), place: 99, label: 'DNQ', gp: 0, g: 0, a: 0, sv: 0, score: 0, grade: 0, dnq: true });
       grow(0, null, true);
     }
-    if (K.step().type === 'window') genOffers(false);
+    if (K.step().type === 'window') { genOffers(false); sponsorOffers(); }
   }
-  function afterWindow() { const pr = PR(); if (pr && me().team) lineup(me().team); }
+  function afterWindow() { const pr = PR(); if (pr && me().team) { lineup(me().team); if (!goalsNow()) makeGoals(); } }
   /** Called after season development: ageing changes the rating, spread over the attributes. */
   function afterDev() {
     const pr = PR(); if (!pr) return;
@@ -256,7 +264,10 @@
     const p = me(), L = pr.log.filter((x) => x.season === C().season);
     const played = L.filter((x) => x.gp);
     pr.earnings += p.team ? p.salary : 0;
-    pr.seasons.unshift({ season: C().season, team: teamName(p.team), age: p.age, rating: p.rating, gp: L.reduce((s, x) => s + x.gp, 0), g: L.reduce((s, x) => s + x.g, 0), a: L.reduce((s, x) => s + x.a, 0), sv: L.reduce((s, x) => s + x.sv, 0), grade: played.length ? Math.round((played.reduce((s, x) => s + x.grade, 0) / played.length) * 10) / 10 : 0, trophies: pr.trophies.filter((t) => t.season === C().season).length });
+    sponsorSeason();
+    const goals = settleGoals();
+    pr.seasons.unshift({ goals, season: C().season, team: teamName(p.team), age: p.age, rating: p.rating, gp: L.reduce((s, x) => s + x.gp, 0), g: L.reduce((s, x) => s + x.g, 0), a: L.reduce((s, x) => s + x.a, 0), sv: L.reduce((s, x) => s + x.sv, 0), grade: played.length ? Math.round((played.reduce((s, x) => s + x.grade, 0) / played.length) * 10) / 10 : 0, trophies: pr.trophies.filter((t) => t.season === C().season).length });
+    checkAch();
   }
   /** Your contract ran out (season review): your club may offer a new one. */
   function onExpire() {
@@ -280,6 +291,8 @@
     pr.offers = (pr.offers || []).filter((o) => !o.renewal);
     genOffers(true);
     if (p.team) lineup(p.team);
+    if (pr.sponsor && pr.sponsor.until < C().season && !pr.sponsor.ended) { pr.sponsor.ended = true; K.news('career', `<b>${esc(p.name)}</b>'s deal with ${esc(pr.sponsor.name)} has ended (${K.money(pr.sponsor.earned)} earned).`, { pid: pr.pid }); }
+    sponsorOffers();
   }
   const needsClub = () => !!(PR() && !me().team);
   function retire() {
@@ -290,6 +303,178 @@
     K.news('career', `<b>${esc(p.name)}</b> retires at ${p.age} after ${c.season - pr.start + 1} seasons, ${pr.trophies.length} trophies and ${pr.total.g} goals. The career continues as a neutral viewer.`, { pid: p.id });
     const S = social(); if (S) S.post(S.playerAcct(p), 'It\'s time. Thank you to every teammate, coach and fan. This game gave me everything. ❤️', { kind: 'fan', big: true });
     K.bump(); K.save();
+  }
+
+  /* ---------------- season goals ---------------- */
+  const seasonLog = () => C().pro.log.filter((x) => x.season === C().season);
+  const sumL = (L, k) => L.reduce((s, x) => s + (x[k] || 0), 0);
+  const GOALS = {
+    games: { t: (n) => `Play ${n} games`, v: (L) => sumL(L.filter((x) => !x.nation), 'gp') },
+    goals: { t: (n) => `Score ${n} goals`, v: (L) => sumL(L, 'g') },
+    assists: { t: (n) => `Make ${n} assists`, v: (L) => sumL(L, 'a') },
+    saves: { t: (n) => `Make ${n} saves`, v: (L) => sumL(L, 'sv') },
+    grade: { t: (n) => `Average a ${(n / 10).toFixed(1)} grade (3+ events)`, v: (L) => { const P = L.filter((x) => x.gp && !x.nation); return P.length >= 3 ? Math.round((P.reduce((s, x) => s + x.grade, 0) / P.length) * 10) : 0; }, fmt: (v) => (v ? (v / 10).toFixed(1) : '—') },
+    top4: { t: () => 'Reach the top 4 at an event', v: (L) => L.filter((x) => !x.side && !x.dnq && !x.nation && x.place <= 4).length },
+    big: { t: () => 'Play at the Kick-Off, a Major, the EWC or Worlds', v: (L) => L.filter((x) => BIG_KEYS.test(x.key) && x.gp).length },
+    trophy: { t: () => 'Win an event', v: () => C().pro.trophies.filter((x) => x.season === C().season).length },
+  };
+  const BIG_KEYS = /^(ko|m1|m2|ewc|w)$/;
+  function makeGoals() {
+    const pr = C().pro, p = me();
+    if (!p.team) return;
+    const ids = Object.keys(C().teams).filter((id) => C().teams[id].region === C().teams[p.team].region).sort((a, b) => K.ovr(b) - K.ovr(a));
+    const rank = ids.indexOf(p.team) + 1;
+    const sub = pr.role === 'sub';
+    const stat = { striker: ['goals', 0.45], playmaker: ['assists', 0.38], anchor: ['saves', 1.5] }[pr.pos];
+    const games = sub ? 12 : rank <= 8 ? 80 : rank <= 16 ? 55 : rank <= 30 ? 32 : 18;
+    const list = [{ k: 'games', n: games }, { k: stat[0], n: Math.max(5, Math.round((sub ? 15 : games) * stat[1] / 5) * 5) }];
+    list.push(sub ? { k: 'grade', n: 65 } : rank <= 4 ? { k: 'trophy', n: 1 } : rank <= 12 ? { k: 'top4', n: 1 } : { k: 'grade', n: 68 });
+    pr.goals = { season: C().season, list };
+  }
+  const goalsNow = () => { const pr = C().pro; return pr.goals && pr.goals.season === C().season ? pr.goals.list : null; };
+  function goalState(g) { const d = GOALS[g.k], v = d.v(seasonLog()); return { t: d.t(g.n), v, n: g.n, ok: v >= g.n, pct: clamp(v / g.n, 0, 1), fmt: d.fmt || String }; }
+  function settleGoals() {
+    const pr = C().pro, L = goalsNow(); if (!L) return '—';
+    const ok = L.filter((g) => goalState(g).ok).length;
+    pr.fame = clamp(pr.fame + ok * 6, 0, 1000); pr.morale = clamp(pr.morale + (ok === 3 ? 10 : ok ? ok * 3 : -6), 0, 100);
+    K.news('career', `Season goals for <b>${esc(me().name)}</b>: ${ok} of ${L.length} met.${ok === L.length ? ' A perfect season.' : ''}`, { pid: pr.pid });
+    return ok + '/' + L.length;
+  }
+
+  /* ---------------- achievements ---------------- */
+  const ACH = [
+    ['debut', 'Debut', 'Play your first pro game', (pr) => pr.total.gp >= 1],
+    ['goal1', 'Off the mark', 'Score your first goal', (pr) => pr.total.g >= 1],
+    ['g100', 'Century', 'Score 100 goals', (pr) => pr.total.g >= 100],
+    ['g500', 'Goal machine', 'Score 500 goals', (pr) => pr.total.g >= 500],
+    ['a100', 'Provider', 'Make 100 assists', (pr) => pr.total.a >= 100],
+    ['sv250', 'The wall', 'Make 250 saves', (pr) => pr.total.sv >= 250],
+    ['grade9', 'Masterclass', 'Earn a 9.0 grade at an event', (pr) => pr.log.some((x) => x.grade >= 9)],
+    ['title', 'Silverware', 'Win your first trophy', (pr) => pr.trophies.length >= 1],
+    ['major', 'Major champion', 'Win a Major', (pr) => pr.trophies.some((x) => /Major/.test(x.title))],
+    ['worlds', 'World champion', 'Win the World Championship', (pr) => pr.trophies.some((x) => /World Championship/.test(x.title) && !/1v1|2v2/.test(x.title))],
+    ['cap', 'International', 'Play for your country', (pr) => (pr.caps || 0) >= 1],
+    ['nation', 'National hero', 'Win a national-team event', (pr) => pr.trophies.some((x) => /Nations Cup|FIFAe/.test(x.title))],
+    ['ovr80', 'Rising star', 'Reach 80 OVR', () => me().rating >= 80],
+    ['ovr90', 'World class', 'Reach 90 OVR', () => me().rating >= 90],
+    ['abroad', 'Passport', 'Join a club in another region', (pr) => !!pr.abroad],
+    ['goals3', 'Perfect season', 'Meet all three season goals', (pr) => pr.seasons.some((s) => s.goals === '3/3')],
+    ['vet', 'Veteran', 'Play five seasons', (pr) => pr.seasons.length >= 5],
+    ['million', 'Millionaire', 'Earn $1M', (pr) => pr.earnings >= 1e6],
+    ['star', 'Superstar', 'Reach a million followers', (pr) => pr.fame >= 330],
+    ['sponsor', 'Brand ambassador', 'Sign a sponsorship deal', (pr) => !!pr.sponsored],
+  ];
+  function checkAch() {
+    const pr = C().pro; pr.ach = pr.ach || {};
+    const got = ACH.filter(([k, , , f]) => !pr.ach[k] && f(pr));
+    got.forEach(([k, n, d]) => { pr.ach[k] = C().season; K.news('career', `Achievement unlocked: <b>${esc(n)}</b> · ${esc(d)}.`, { pid: pr.pid }); });
+    if (got.length && K.api().state.view === 'career') K.api().toast(got.length === 1 ? `Achievement unlocked: ${got[0][1]}` : `${got.length} achievements unlocked`);
+  }
+
+  /* ---------------- media day ---------------- */
+  const TONES = {
+    confident: { l: 'Confident', q: (ev) => `"We're here to win the ${ev}. Nothing less."` },
+    humble: { l: 'Humble', q: () => '"One series at a time. We respect every team here."' },
+    bold: { l: 'Bold', q: (ev, rival) => `"${rival} should be worried. This ${ev} is ours."` },
+  };
+  const mediaKey = (st) => C().season + '|' + st.key;
+  function mediaOpen() {
+    const pr = PR(); if (!pr || !me().team) return null;
+    const st = K.step(); if (!BIG[st.type]) return null;
+    pr.media = pr.media || {};
+    if (pr.media[mediaKey(st)]) return null;
+    let field = []; try { field = K.eventCfg(st).cfg.teams; } catch (e) { return null; }
+    return field.includes(me().team) ? { st, rival: field.filter((id) => id !== me().team).sort((a, b) => K.ovr(b) - K.ovr(a))[0] } : null;
+  }
+  function mediaHTML() {
+    const m = mediaOpen(); if (!m) return '';
+    const ev = m.st.name, rival = teamName(m.rival);
+    const qs = [`Can ${teamName(me().team)} win the ${ev}?`, `${rival} are the favourites. What does your team have to say?`, `How do you rate your chances at the ${ev}?`];
+    const q = qs[(C().season + m.st.key.length) % qs.length];
+    return `<div class="pro-media"><div class="tile-kicker">Media day · ${esc(ev)}</div><p>A reporter asks: <b>${esc(q)}</b></p><div class="pro-media-a">${Object.entries(TONES).map(([k, o]) => `<button class="btn sm" data-action="pro-media" data-v="${k}"><b>${o.l}</b><small>${esc(o.q(ev, rival))}</small></button>`).join('')}</div><small class="muted">Confident and bold answers win fans when you deliver, and cost you when you don't.</small></div>`;
+  }
+  function answerMedia(tone) {
+    const m = mediaOpen(); if (!m) return;
+    const pr = C().pro, p = me(), ev = m.st.name, rival = teamName(m.rival);
+    pr.media[mediaKey(m.st)] = tone;
+    const quote = TONES[tone].q(ev, rival);
+    K.news('career', `<b>${esc(p.name)}</b> at media day: ${esc(quote)}`, { pid: p.id });
+    const S = social();
+    if (S) {
+      S.post(S.pressAcct(), `${esc(p.name)} before the ${esc(ev)}: ${esc(quote)}`, { kind: 'press', big: tone === 'bold' });
+      if (tone === 'bold') S.post(S.clubAcct(m.rival), pick(['See you in the bracket. 👋', 'Noted. 📝', 'Bold words from a kid. We\'ll talk after the event.']), { kind: 'fan' });
+    }
+    if (tone === 'humble') pr.morale = clamp(pr.morale + 2, 0, 100);
+    K.save();
+  }
+  /** After a big event: the media day answer pays off (or backfires). */
+  function settleMedia(st, place, champ) {
+    const pr = C().pro, tone = (pr.media || {})[mediaKey(st)];
+    if (!tone || tone === 'done') return;
+    let f = 0, mo = 0, line = '';
+    if (tone === 'humble') { f = 1; mo = 2; }
+    if (tone === 'confident') { if (place <= 4) { f = 8; mo = 4; line = 'backed up the confident talk'; } else { f = -3; mo = -4; line = 'could not back up the confident talk'; } }
+    if (tone === 'bold') { if (champ) { f = 30; mo = 8; line = 'called it, and delivered'; } else if (place <= 2) { f = 8; line = 'came close to backing up the bold prediction'; } else { f = -10; mo = -8; line = 'is mocked online after the bold prediction'; const S = social(); if (S) S.post(S.fanAcct(), `"this ${st.name} is ours" 💀💀 ${esc(me().name)} please log off`, { kind: 'fan' }); } }
+    pr.fame = clamp(pr.fame + f, 0, 1000); pr.morale = clamp(pr.morale + mo, 0, 100);
+    if (line) K.news('career', `<b>${esc(me().name)}</b> ${line}.`, { pid: pr.pid });
+    pr.media[mediaKey(st)] = 'done';
+  }
+
+  /* ---------------- personal sponsors ---------------- */
+  const BRANDS = [['Voltline Energy', '#facc15'], ['Apex Peripherals', '#38bdf8'], ['Nimbus Chairs', '#a78bfa'], ['Orbit Mice', '#f472b6'], ['Kestrel Audio', '#34d399'], ['Pulse Apparel', '#fb923c'], ['Drift Mobile', '#60a5fa'], ['Hexa Keyboards', '#f87171']];
+  const BONUS = {
+    goal: (amt) => `+${K.money(amt)} per goal`,
+    trophy: (amt) => `+${K.money(amt)} per trophy`,
+    grade: (amt) => `+${K.money(amt)} per event graded 8.0+`,
+  };
+  function sponsorOffers() {
+    const pr = PR(); if (!pr) return;
+    const s = pr.sponsor;
+    if (pr.fame < 8 || (s && s.until >= C().season) || (pr.spOffers || []).length) return;
+    const base = Math.round((2000 + pr.fame * 110) / 500) * 500;
+    const brands = BRANDS.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+    const types = Object.keys(BONUS).sort(() => Math.random() - 0.5);
+    pr.spOffers = brands.map(([name, col], i) => {
+      const type = types[i], amt = type === 'goal' ? Math.max(100, Math.round(base / 50 / 50) * 50) : type === 'trophy' ? Math.round(base * 0.5 / 500) * 500 : Math.round(base * 0.15 / 100) * 100;
+      return { name, col, base: Math.round(base * (i ? rnd(0.8, 0.95) : 1) / 500) * 500, type, amt, years: ri(1, 2) };
+    });
+    K.news('career', `${pr.spOffers.length} brands want <b>${esc(me().name)}</b> as an ambassador. See the Player tab.`, { pid: pr.pid });
+  }
+  function signSponsor(i) {
+    const pr = C().pro, o = (pr.spOffers || [])[i]; if (!o) return;
+    pr.sponsor = Object.assign({}, o, { from: C().season, until: C().season + o.years - 1, earned: 0 });
+    pr.spOffers = []; pr.sponsored = true;
+    K.news('career', `<b>${esc(me().name)}</b> signs with <b>${esc(o.name)}</b>: ${K.money(o.base)} a season, ${esc(BONUS[o.type](o.amt))}.`, { pid: pr.pid });
+    const S = social(); if (S) S.post({ n: o.name, h: o.name.replace(/\s/g, ''), c: o.col, v: true }, `Welcome to the team, ${esc(me().name)}! ⚡`, { kind: 'press' });
+    checkAch(); K.save();
+  }
+  function payBonus(entry, champ) {
+    const s = C().pro.sponsor; if (!s || s.until < C().season) return;
+    const pay = s.type === 'goal' ? (entry.g || 0) * s.amt : s.type === 'trophy' ? (champ ? s.amt : 0) : (entry.grade >= 8 ? s.amt : 0);
+    if (pay) { s.earned += pay; C().pro.earnings += pay; }
+  }
+  function sponsorSeason() {
+    const pr = C().pro, s = pr.sponsor;
+    if (s && s.until >= C().season) { s.earned += s.base; pr.earnings += s.base; }
+  }
+  function sponsorHTML() {
+    const pr = C().pro, s = pr.sponsor;
+    const active = s && s.until >= C().season;
+    const card = (o, i) => `<div class="pro-sp" style="--sc:${o.col}"><span class="pro-sp-logo">${esc(o.name.split(' ').map((w) => w[0]).join(''))}</span><div><b>${esc(o.name)}</b><small>${K.money(o.base)} a season · ${esc(BONUS[o.type](o.amt))} · ${o.years} season${o.years === 1 ? '' : 's'}</small></div>${i != null ? `<button class="btn primary sm" data-action="pro-sponsor" data-v="${i}">Sign</button>` : `<span class="pill good">Until ${o.until}</span>`}</div>`;
+    const body = active ? card(s) + `<p class="help">Earned from this deal so far: <b>${K.money(s.earned)}</b>.</p>` : (pr.spOffers || []).length ? pr.spOffers.map(card).join('') : `<p class="help">${pr.fame < 8 ? 'Brands get interested once people in your region know your name. Good grades and trophies build your fame.' : 'New offers arrive at the next transfer window.'}</p>`;
+    return `<section class="fc-panel pro-spon"><h3 class="fc-h">Sponsor</h3>${body}</section>`;
+  }
+
+  /* ---------------- panels: goals and achievements ---------------- */
+  function goalsHTML() {
+    if (!goalsNow() && PR() && me().team && C().step > 0) makeGoals(); // older saves: set this season's goals on first view
+    const L = goalsNow();
+    return `<section class="fc-panel pro-goals"><h3 class="fc-h">Season goals</h3>${L ? L.map((g) => { const s = goalState(g); return `<div class="pro-goal ${s.ok ? 'ok' : ''}"><span>${s.ok ? ic('check') + ' ' : ''}${esc(s.t)}</span><b>${s.fmt(s.v)}${g.k === 'grade' ? '' : ' / ' + g.n}</b><i style="--w:${s.pct * 100}%"></i></div>`; }).join('') + '<p class="help">Each goal met adds fame and morale at the season review.</p>' : `<p class="help">${me().team ? 'Your goals are set when the pre-season window closes and the line-up is settled.' : 'Goals are set once you have a club.'}</p>`}</section>`;
+  }
+  function achHTML() {
+    const pr = C().pro, got = pr.ach || {};
+    const n = ACH.filter(([k]) => got[k]).length;
+    return `<section class="fc-panel pro-achs"><h3 class="fc-h">Achievements <small class="muted">${n} / ${ACH.length}</small></h3><div class="pro-ach-grid">${ACH.map(([k, name, d]) => `<div class="pro-ach ${got[k] ? 'on' : ''}" title="${esc(d)}">${ic(got[k] ? 'medal' : 'star')}<b>${esc(name)}</b><small>${got[k] ? 'Unlocked ' + got[k] : esc(d)}</small></div>`).join('')}</div></section>`;
   }
 
   /* ---------------- views ---------------- */
@@ -315,7 +500,7 @@
     if (!p.team) return `<div class="pro-strip need"><b>${esc(p.name)} is a free agent.</b><small>Sign with one of these clubs to start the season.</small></div>${offersHTML()}`;
     const t = K.teamObj(p.team);
     const last = pr.log.find((x) => x.gp);
-    return `<div class="pro-strip">${K.api().badge(t, 'sm')}<span><b>${esc(p.name)} · ${pr.role === 'sub' ? 'Substitute' : 'Starter'} at ${esc(t.name)}</b><small>OVR ${p.rating} · training ${esc(ATTRS.find((a) => a[0] === pr.focus)[1].toLowerCase())} (${esc(INTENSITY[pr.intensity][0].toLowerCase())})${last ? ` · last grade <i class="pro-g ${gradeCls(last.grade)}">${last.grade.toFixed(1)}</i>` : ''}</small></span><button class="btn xs" data-action="career-tab" data-v="player">Player</button></div>${pr.offers.length ? `<p class="help"><b>${pr.offers.length} offer${pr.offers.length === 1 ? '' : 's'}</b> waiting in the Player tab.</p>` : ''}`;
+    return mediaHTML() + `<div class="pro-strip">${K.api().badge(t, 'sm')}<span><b>${esc(p.name)} · ${pr.role === 'sub' ? 'Substitute' : 'Starter'} at ${esc(t.name)}</b><small>OVR ${p.rating} · training ${esc(ATTRS.find((a) => a[0] === pr.focus)[1].toLowerCase())} (${esc(INTENSITY[pr.intensity][0].toLowerCase())})${last ? ` · last grade <i class="pro-g ${gradeCls(last.grade)}">${last.grade.toFixed(1)}</i>` : ''}</small></span><button class="btn xs" data-action="career-tab" data-v="player">Player</button></div>${pr.offers.length ? `<p class="help"><b>${pr.offers.length} offer${pr.offers.length === 1 ? '' : 's'}</b> waiting in the Player tab.</p>` : ''}`;
   }
   function chipHTML() {
     const pr = C().pro, p = me(), t = p.team ? K.teamObj(p.team) : null;
@@ -333,7 +518,7 @@
         <div class="pro-nums"><div class="pro-ovr"><b>${p.rating}</b><small>OVR</small></div><div><b>${esc(potLabel(p))}</b><small>Potential</small></div><div><b>${followers(pr.fame)}</b><small>Followers · ${esc(fameLabel(pr.fame))}</small></div><div><b>${K.money(pr.earnings)}</b><small>Career earnings</small></div><div><b>${pr.morale}</b><small>Morale${pr.tired ? ' · tired' : ''}</small></div></div>
         ${t && !pr.retired ? `<div class="pro-contract">${K.api().badge(t, 'sm')}<span>Contract: <b>${p.contract > 0 ? p.contract + ' season' + (p.contract === 1 ? '' : 's') + ' left' : 'expiring'}</b> · ${K.money(p.salary)}/yr</span><button class="btn xs ${pr.listed ? 'primary' : ''}" data-action="pro-list">${pr.listed ? 'Transfer requested' : 'Request a transfer'}</button></div>` : ''}
       </section>`;
-    if (pr.retired) return `<div class="pro">${head}${historyHTML()}</div>`;
+    if (pr.retired) return `<div class="pro">${head}${achHTML()}${historyHTML()}</div>`;
     const train = `<section class="fc-panel pro-train"><h3 class="fc-h">Training</h3><p class="help">Pick a focus: that attribute grows fastest after every event. Playing time, good grades and youth speed it all up.</p>
       <div class="pro-attrs">${ATTRS.map(([k, l]) => { const v = pr.attrs[k]; return `<button class="pro-attr ${k === pr.focus ? 'on' : ''}" data-action="pro-focus" data-v="${k}" aria-pressed="${k === pr.focus}"><span>${l}${POS[pr.pos].plus.includes(k) ? ' <i>key</i>' : ''}</span><b>${Math.floor(v)}</b><em style="--w:${clamp((v - 40) / 59, 0, 1) * 100}%"></em></button>`; }).join('')}</div>
       <div class="pro-int"><small>Intensity</small><div class="seg">${Object.entries(INTENSITY).map(([k, [l]]) => `<button class="${k === pr.intensity ? 'active' : ''}" data-action="pro-int" data-v="${k}">${l}</button>`).join('')}</div><small class="muted">${esc(INTENSITY[pr.intensity][2])}</small></div></section>`;
@@ -342,16 +527,16 @@
       <div class="tile-kicker" style="margin-top:12px">Recent events</div>
       ${pr.log.slice(0, 8).map((x) => `<div class="pro-log"><span><b>${esc(x.short)}</b><small>${x.season} · ${esc(x.team)}</small></span><span class="pro-place">${esc(x.label)}</span><span class="pro-line">${x.side ? (x.side === 1 ? '1v1' : '2v2') : x.dnq ? 'Did not qualify · training' : x.gp ? `${x.gp} GP · ${x.g}G ${x.a}A ${x.sv}S` : 'Bench'}</span><i class="pro-g ${gradeCls(x.grade)}">${x.grade ? x.grade.toFixed(1) : '—'}</i></div>`).join('') || '<p class="help">No events played yet.</p>'}</section>`;
     const retireBtn = p.age >= 30 ? `<div class="action-row"><button class="btn" data-action="pro-retire">Retire from playing</button></div>` : '';
-    return `<div class="pro">${head}${offersHTML() ? `<section class="fc-panel">${offersHTML()}</section>` : ''}<div class="pro-grid">${train}${season}</div>${historyHTML()}${retireBtn}</div>`;
+    return `<div class="pro">${head}${offersHTML() ? `<section class="fc-panel">${offersHTML()}</section>` : ''}<div class="pro-grid">${train}${season}</div><div class="pro-grid pro-grid3">${goalsHTML()}${sponsorHTML()}</div>${achHTML()}${historyHTML()}${retireBtn}</div>`;
   }
   function historyHTML() {
     const pr = C().pro;
     const tot = pr.total;
-    const rows = pr.seasons.map((s) => `<tr><td class="l"><b>${s.season}</b></td><td class="l">${esc(s.team)}</td><td>${s.age}</td><td>${s.rating}</td><td>${s.gp}</td><td>${s.g}</td><td>${s.a}</td><td>${s.sv}</td><td>${s.grade ? s.grade.toFixed(1) : '—'}</td><td>${s.trophies || ''}</td></tr>`).join('');
+    const rows = pr.seasons.map((s) => `<tr><td class="l"><b>${s.season}</b></td><td class="l">${esc(s.team)}</td><td>${s.age}</td><td>${s.rating}</td><td>${s.gp}</td><td>${s.g}</td><td>${s.a}</td><td>${s.sv}</td><td>${s.grade ? s.grade.toFixed(1) : '—'}</td><td>${esc(s.goals || '—')}</td><td>${s.trophies || ''}</td></tr>`).join('');
     return `<section class="fc-panel pro-hist"><h3 class="fc-h">Career</h3>
       <div class="pro-statrow"><div><b>${tot.ev}</b><small>Events</small></div><div><b>${tot.gp}</b><small>Games</small></div><div><b>${tot.g}</b><small>Goals</small></div><div><b>${tot.a}</b><small>Assists</small></div><div><b>${tot.sv}</b><small>Saves</small></div><div><b>${pr.caps || 0}</b><small>Caps</small></div></div>
       ${pr.trophies.length ? `<div class="tile-kicker" style="margin-top:12px">Trophies · ${pr.trophies.length}</div><div class="pro-troph">${pr.trophies.slice().reverse().map((x) => `<span>${ic('trophy')} ${esc(x.title)}</span>`).join('')}</div>` : ''}
-      ${rows ? `<div class="table-wrap" style="margin-top:12px"><table class="st"><thead><tr><th class="l">Season</th><th class="l">Club</th><th>Age</th><th>OVR</th><th>GP</th><th>G</th><th>A</th><th>S</th><th>Grade</th><th>Titles</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="help" style="margin-top:10px">Finished seasons appear here.</p>'}
+      ${rows ? `<div class="table-wrap" style="margin-top:12px"><table class="st"><thead><tr><th class="l">Season</th><th class="l">Club</th><th>Age</th><th>OVR</th><th>GP</th><th>G</th><th>A</th><th>S</th><th>Grade</th><th>Goals met</th><th>Titles</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="help" style="margin-top:10px">Finished seasons appear here.</p>'}
     </section>`;
   }
 
@@ -402,6 +587,8 @@
         K.api().go('career'); return true;
       }
       case 'pro-accept': accept(+v); K.render(); return true;
+      case 'pro-media': answerMedia(v); K.render(); return true;
+      case 'pro-sponsor': signSponsor(+v); K.render(); return true;
       case 'pro-decline': { const pr = C().pro, o = pr.offers[+v]; pr.offers.splice(+v, 1); if (o && o.renewal) K.news('transfer', `<b>${esc(me().name)}</b> turns down a new contract: he will leave ${esc(teamName(me().team))} when the season ends.`, { pid: pr.pid }); K.save(); K.render(); return true; }
       case 'pro-focus': C().pro.focus = v; K.save(); K.render(); return true;
       case 'pro-int': C().pro.intensity = v; K.save(); K.render(); return true;
