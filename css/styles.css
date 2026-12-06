@@ -4814,3 +4814,7 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .th-stat.warn b { color: #facc15; }
 .th-import { font-style: normal; color: #facc15; font-weight: 700; cursor: help; }
 .sq-move { color: #facc15; }
+.sc-col.mv h3 > span { background: rgba(56,189,248,.2); color: #7dd3fc; }
+.sc-mvgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sc-card.move .sc-tag { background: rgba(56,189,248,.2); color: #7dd3fc; }
+@media (max-width: 720px) { .sc-mvgrid { grid-template-columns: 1fr; } }

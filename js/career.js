@@ -1375,22 +1375,23 @@
     if (Math.random() < 0.4) go(foundedOrg());
   }
   /** What the season-start overview lists: this pre-season's arrivals and departures, plus last season's mid-season arrivals. */
-  const sceneEntries = (S) => (C.sceneLog || []).filter((e) => (e.season === S && e.at !== 'mid') || (e.season === S - 1 && e.at === 'mid'));
+  const sceneEntries = (S) => (C.sceneLog || []).filter((e) => (e.season === S && e.at !== 'mid' && e.at !== 'move') || (e.season === S - 1 && (e.at === 'mid' || e.at === 'move')));
   function playSceneOverview(S, after) {
     const list = sceneEntries(S); if (!list.length) { if (after) after(); return; }
     const old = document.querySelector('.scov'); if (old) old.remove();
-    const ins = list.filter((e) => e.type === 'join'), outs = list.filter((e) => e.type === 'leave');
-    const how = (e) => e.type === 'leave' ? (e.why === 'exit' ? 'Pulled out of Rocket League' : 'Disbanded') + (e.roster && e.roster.length ? ' · ' + e.roster.join(', ') + ' are free agents' : '')
+    const ins = list.filter((e) => e.type === 'join'), outs = list.filter((e) => e.type === 'leave'), moves = list.filter((e) => e.type === 'move');
+    const how = (e) => e.type === 'move' ? `${e.from} → ${e.region} · ${e.why === 'plan' ? 'moved on purpose with two new ' + e.region + ' starters' : 'two of their starters are now ' + e.region + ' players'}` : e.type === 'leave' ? (e.why === 'exit' ? 'Pulled out of Rocket League' : 'Disbanded') + (e.roster && e.roster.length ? ' · ' + e.roster.join(', ') + ' are free agents' : '')
       : (e.kind === 'return' ? 'Back' + (e.back ? ' · last seen in ' + e.back : '') : e.kind === 'enter' ? 'New to Rocket League' : e.org ? 'Newly founded organisation' : 'New team') + (e.via === 'acquire' ? ' · bought the roster of ' + e.from : '') + (e.signings && e.signings.length ? ' · signed ' + e.signings.map((x) => x.name).join(', ') : '') + (e.ovr ? ' · OVR ' + e.ovr + (e.rank ? ' (#' + e.rank + ' in ' + e.region + ')' : '') : '');
-    const tag = (e) => e.type === 'join' && e.rank && e.rank <= 3 ? 'Contender' : e.type === 'leave' ? (e.why === 'exit' ? 'Out' : 'Disbanded') : e.at === 'mid' ? 'Mid-season ' + e.season : e.at === 'start' ? 'Back for ' + e.season : e.kind === 'found' && !e.org ? 'New team' : { return: 'Returning', enter: 'Joins RL', found: 'Founded' }[e.kind];
-    const card = (e, i) => `<div class="sc-card ${e.type} k-${esc(e.kind || e.why)}${e.rank && e.rank <= 3 ? ' k-super' : ''}" style="--c:${esc(e.color || '#64748b')};--i:${i}">${api.badge({ name: e.name, tag: e.tag, color: e.color, logoKey: e.logoKey })}<div class="sc-t"><b>${esc(e.name)}</b><small>${esc(e.region)} · ${esc(how(e))}</small>${e.type === 'join' && e.roster && e.roster.length ? `<span class="sc-ros">${e.roster.map(esc).join(' · ')}</span>` : ''}</div><span class="sc-tag">${esc(tag(e))}</span></div>`;
+    const tag = (e) => e.type === 'move' ? (e.why === 'plan' ? 'Relocated' : '2/3 rule') : e.type === 'join' && e.rank && e.rank <= 3 ? 'Contender' : e.type === 'leave' ? (e.why === 'exit' ? 'Out' : 'Disbanded') : e.at === 'mid' ? 'Mid-season ' + e.season : e.at === 'start' ? 'Back for ' + e.season : e.kind === 'found' && !e.org ? 'New team' : { return: 'Returning', enter: 'Joins RL', found: 'Founded' }[e.kind];
+    const card = (e, i) => `<div class="sc-card ${e.type} k-${esc(e.kind || e.why)}${e.rank && e.rank <= 3 ? ' k-super' : ''}" style="--c:${esc(e.color || '#64748b')};--i:${i}">${api.badge({ name: e.name, tag: e.tag, color: e.color, logoKey: e.logoKey })}<div class="sc-t"><b>${esc(e.name)}</b><small>${e.type === 'move' ? '' : esc(e.region) + ' · '}${esc(how(e))}</small>${e.type === 'join' && e.roster && e.roster.length ? `<span class="sc-ros">${e.roster.map(esc).join(' · ')}</span>` : ''}</div><span class="sc-tag">${esc(tag(e))}</span></div>`;
     const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = document.createElement('div');
     el.className = 'scov' + (reduce ? ' still' : '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'RLCS ' + S + ' clubs joined and left');
-    el.innerHTML = `<div class="sc-in"><header class="hd-head"><small>RLCS ${S} · ${S === C.season && C.step === 0 && list.some((e) => e.at === 'start') ? 'Before the season' : 'Pre-season'}</small><h2>Who's <em>in</em>, who's <em class="sc-o">out</em></h2><p>${ins.length} ${ins.length === 1 ? 'club has' : 'clubs have'} joined Rocket League${outs.length ? ` and ${outs.length} ${outs.length === 1 ? 'has' : 'have'} left` : ''}${S > 2027 ? ' since last season' : ''}.</p></header>
+    el.innerHTML = `<div class="sc-in"><header class="hd-head"><small>RLCS ${S} · ${S === C.season && C.step === 0 && list.some((e) => e.at === 'start') ? 'Before the season' : 'Pre-season'}</small><h2>Who's <em>in</em>, who's <em class="sc-o">out</em></h2><p>${ins.length} ${ins.length === 1 ? 'club has' : 'clubs have'} joined Rocket League${outs.length ? ` and ${outs.length} ${outs.length === 1 ? 'has' : 'have'} left` : ''}${S > 2027 ? ' since last season' : ''}${moves.length ? `, and ${moves.length} changed region` : ''}.</p></header>
       <div class="sc-cols"><section class="sc-col in"><h3><span>+</span> Joined <b>${ins.length}</b></h3>${ins.map(card).join('') || '<p class="sc-none">No new clubs this time.</p>'}</section>
       <section class="sc-col out"><h3><span>−</span> Left <b>${outs.length}</b></h3>${outs.map((e, i) => card(e, i + ins.length)).join('') || '<p class="sc-none">Nobody left Rocket League.</p>'}</section></div>
+      ${moves.length ? `<section class="sc-col mv"><h3><span>⇄</span> Changed region in ${S - 1} <b>${moves.length}</b></h3><div class="sc-mvgrid">${moves.map((e, i) => card(e, i + ins.length + outs.length)).join('')}</div></section>` : ''}
       <div class="hd-ui"><button class="btn primary sc-go" type="button">Continue ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
     document.body.appendChild(el);
     document.documentElement.classList.add('cer-open');
@@ -1418,11 +1419,66 @@
       if (r === t.region) return;
       const from = t.region, who = startersOf(cid).filter((p) => p.region === r).map((p) => esc(p.name));
       t.region = r; t.regionMoves = (t.regionMoves || []).concat({ season: C.season, from, to: r });
+      const planned = !!(t.relocated && t.relocated.season === C.season && t.relocated.to === r);
+      sceneLog({ type: 'move', at: 'move', cid, name: t.name, tag: t.tag, color: t.color, logoKey: t.logoKey, logoGen: t.logoGen, region: r, from, why: planned ? 'plan' : 'rule', roster: startersOf(cid).map((p) => p.name) });
       const txt = `<span class="tag-hot">2/3 rule</span> <b>${esc(t.name)}</b> now play in <b>${esc(api.regions[r])}</b> instead of ${esc(api.regions[from])}: ${who.join(' and ')} are ${esc(r)} players.`;
+      if (cid !== C.user && t.relocated && t.relocated.season === C.season && t.relocated.to === r) return; // the relocation story already covers it
       news(cid === C.user ? 'career' : 'transfer', cid === C.user ? txt + ' Your Opens, standings and points race are now in ' + esc(api.regions[r]) + '.' : txt);
       if (cid === C.user && api.toast) api.toast(`2/3 rule: your team now plays in ${api.regions[r]}.`);
     });
     bump();
+  }
+  /** Some clubs use the 2/3 rule on purpose: a mid-table side in a deep region signs two players from a region it
+      could dominate, or a regional champion signs two players from a bigger region to test itself against the best.
+      Runs as the window closes (after the normal AI transfers), so the move happens through the rule. */
+  const DOWN_TO = { EU: ['MENA', 'SSA'], NA: ['SAM', 'OCE'], MENA: ['EU', 'SSA'], SAM: ['NA'], OCE: ['APAC', 'NA'], APAC: ['OCE', 'MENA'], SSA: ['MENA', 'EU'] }; // realistic routes for a move to dominate
+  const STEP_UP = { OCE: ['NA', 'EU'], SSA: ['EU', 'MENA'], APAC: ['MENA', 'OCE'], SAM: ['NA', 'EU'], MENA: ['EU'], NA: ['EU'], EU: ['NA'] };
+  function relocateClubs() {
+    const pre = C.step === 0;
+    if (Math.random() > (pre ? 0.85 : 0.3)) return;
+    const tries = pre ? ri(1, 2) : 1;
+    const rankIn = (cid, reg) => { const v = ovr(cid); return regionTeams(reg).filter((x) => x !== cid && ovr(x) > v).length + 1; };
+    const busy = (cid) => sceneLocked(cid) || C.teams[cid].sceneSeason === C.season || (C.teams[cid].regionMoves || []).some((m) => m.season >= C.season - 1);
+    for (let k = 0; k < tries; k++) {
+      const plans = [];
+      Object.keys(C.teams).forEach((cid) => {
+        const t = C.teams[cid];
+        if (busy(cid) || (t.tier || 1) < 2 || regionTeams(t.region).length <= 22 || startersOf(cid).length < 3) return;
+        const here = rankIn(cid, t.region);
+        REGIONS.forEach((to) => {
+          if (to === t.region) return;
+          const there = rankIn(cid, to);
+          if (here >= 5 && here <= 24 && there <= 3 && (DOWN_TO[t.region] || []).includes(to)) plans.push({ cid, to, why: 'dominate', score: here - there + Math.random() * 4 }); // a big fish in a smaller pond
+          else if (here <= 2 && (STEP_UP[t.region] || []).includes(to) && there <= 12) plans.push({ cid, to, why: 'step', score: 6 + Math.random() * 6 }); // test themselves against the best
+        });
+      });
+      if (!plans.length) return;
+      // spread moves around: MENA's money attracts most, and a region that just took in a relocated club is less attractive
+      const recent = (to) => Object.values(C.teams).filter((x) => x.relocated && x.relocated.to === to && x.relocated.season >= C.season - 2).length;
+      plans.forEach((pl) => (pl.score += ({ MENA: 3, SSA: -3 }[pl.to] || 0) - recent(pl.to) * 8));
+      const plan = pick(plans.sort((a, b) => b.score - a.score).slice(0, 6)), t = C.teams[plan.cid], from = t.region;
+      const st = startersOf(plan.cid), have = st.filter((p) => p.region === plan.to).length, need = Math.max(0, 2 - have);
+      const out = st.filter((p) => p.region !== plan.to && !p.pro).sort((a, b) => a.rating - b.rating).slice(0, need);
+      if (out.length < need) continue;
+      const floor = Math.min(...out.map((p) => p.rating)) - 2;
+      const pool = Object.values(C.players).filter((p) => p.region === plan.to && !p.pro && p.rating >= floor && p.joined !== C.season && (!p.team || (!sceneLocked(p.team) && p.team !== plan.cid && (C.teams[p.team].tier || 1) <= (t.tier || 1))) && (p.team || C.fa.includes(p.id)))
+        .sort((a, b) => b.rating - a.rating).slice(0, 10);
+      if (pool.length < need) continue;
+      const signs = [];
+      for (let i = 0; i < need; i++) {
+        const p = pool.splice(Math.floor(Math.random() * Math.min(4, pool.length)), 1)[0], fromId = p.team, fee = fromId ? Math.round(salaryFor(p.rating) * rnd(1.8, 2.6) / 1000) * 1000 : 0;
+        const o = out[i]; removeFromTeam(o.id); C.fa.push(o.id);
+        if (fromId) { C.teams[fromId].budget += fee; t.budget -= fee; }
+        joinTeam(p.id, plan.cid, salaryFor(p.rating), ri(2, 3));
+        // the new signings start: move them into the first three
+        t.roster = t.roster.filter((id) => id !== p.id); t.roster.unshift(p.id);
+        if (fromId) { recordDeal(p, fromId, plan.cid, fee); aiFill(fromId); }
+        signs.push(`<b>${esc(p.name)}</b> (${p.rating}${fromId ? ', ' + esc(C.teams[fromId].name) : ', free agent'})`);
+      }
+      bump();
+      t.relocated = { season: C.season, from, to: plan.to, why: plan.why };
+      news('transfer', `<span class="tag-hot">Relocation</span> <b>${esc(t.name)}</b> use the 2/3 rule to leave ${esc(api.regions[from])}: they sign ${signs.join(' and ')}, two ${esc(plan.to)} starters, and will play in <b>${esc(api.regions[plan.to])}</b>. ${plan.why === 'dominate' ? `Rated #${rankIn(plan.cid, plan.to)} there, they aim to win trophies instead of chasing the top of ${esc(from)}.` : `As one of the best teams in ${esc(from)}, they want to test themselves against the best.`}`);
+    }
   }
   /** End of season: players two full seasons into a club abroad gain residency there. */
   function residencySeason() {
@@ -2492,7 +2548,7 @@
       if (!C || C.sacked) { api.render(); return; }
       const st = step();
       if (st.type === 'review' || (n > 0 && f(st))) { save(); api.render(); api.toast(`Fast-forwarded ${n} step${n === 1 ? '' : 's'}: ${st.name}.`); return; }
-      if (st.type === 'window') { if (P() && P().needsClub()) { api.render(); api.toast('Sign with a club first: pick an offer in Next up.'); return; } aiWindow(); applyRegionRule(); advance(); news('career', 'The transfer window is closed.'); }
+      if (st.type === 'window') { if (P() && P().needsClub()) { api.render(); api.toast('Sign with a club first: pick an offer in Next up.'); return; } aiWindow(); relocateClubs(); applyRegionRule(); advance(); news('career', 'The transfer window is closed.'); }
       else runStep(null);
       n++;
       const b = document.querySelector('.ff-row'); if (b) b.innerHTML = `<small>Simulating ${esc(step().name)}…</small>`;
@@ -2611,7 +2667,7 @@
       case 'career-sim': { const b = el; b.disabled = true; b.textContent = 'Simulating…'; setTimeout(() => { runStep(null); api.render(); }, 30); return true; }
       case 'career-ff': fastForward(v); return true;
       case 'career-sim-rest': { const T = api.state.T; simRest(T); api.render(); return true; }
-      case 'career-close-window': if (P() && P().needsClub()) { api.toast('Sign with a club first: pick one of the offers.'); return true; } aiWindow(); applyRegionRule(); advance(); news('career', 'The transfer window is closed.'); save(); api.render(); return true;
+      case 'career-close-window': if (P() && P().needsClub()) { api.toast('Sign with a club first: pick one of the offers.'); return true; } aiWindow(); relocateClubs(); applyRegionRule(); advance(); news('career', 'The transfer window is closed.'); save(); api.render(); return true;
       case 'career-next-season': startNextSeason(); api.render(); window.scrollTo({ top: 0 }); return true;
       case 'career-letgo': { const R = C.review; R.letGo = R.letGo || []; R.letGo = R.letGo.includes(id) ? R.letGo.filter((x) => x !== id) : R.letGo.concat(id); save(); api.render(); return true; }
       case 'career-job': {
