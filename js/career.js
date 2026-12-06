@@ -446,7 +446,7 @@
     const t = C.teams[cid];
     const players = t.roster.map((pid) => C.players[pid]).filter(Boolean).map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: p.rating, pid: p.id }));
     while (players.length < 3) players.push({ name: 'Stand-in ' + (players.length + 1), rating: 55, flag: '' });
-    const obj = { id: cid, name: t.name, tag: t.tag, region: t.region, color: t.color, players, career: true };
+    const obj = { id: cid, name: t.name, tag: t.tag, region: t.region, color: t.color, logoKey: t.logoKey, players, career: true };
     obj.ovr = Math.round(E.teamStrength(obj));
     teamCache[cid] = obj;
     return obj;
@@ -692,6 +692,7 @@
     setObjectives();
     news('career', V() ? `You follow the ${C.season} RLCS season as a neutral viewer, with ${esc(api.regions[C.vreg])} as your home region.` : `You take charge of <b>${esc(userTeam().name)}</b> for the ${C.season} RLCS season.`);
     if (global.RLCareerX) { C.x = {}; global.RLCareerX.onNew(); }
+    sceneChanges('start');
     save();
   }
   function resetPoints() { C.points = {}; Object.keys(C.teams).forEach((id) => (C.points[id] = { s1: 0, s2: 0, season: 0 })); C.results = {}; C.seasonFin = { prize: 0, sponsor: 0, salaries: 0, transfers: 0 }; Object.values(C.players).forEach((p) => (p.stats = { gp: 0, g: 0, a: 0, sv: 0, score: 0 })); }
@@ -1037,7 +1038,7 @@
     C.step++;
     if (C.step >= SCHEDULE.length) C.step = SCHEDULE.length - 1;
     Object.keys(DRAWS).forEach((d) => { if (sIdx(DRAWS[d].at) === C.step) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${DRAWS[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
-    if (step().key === 'mid') sceneChanges(true);
+    if (step().key === 'mid') sceneChanges('mid');
     if (X()) X().onStep();
     if (P()) P().onStep();
     bump(); save();
@@ -1097,76 +1098,169 @@
   const FOUND_COL = ['#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#0ea5e9', '#6366f1', '#a855f7', '#ec4899', '#e5e7eb'];
   const orgNorm = (n) => String(n).toLowerCase().replace(/\b(team|esports?|e-sports|gaming|club)\b/g, '').replace(/[^a-z0-9]/g, '');
   const nameTaken = (n) => { const k = orgNorm(n); return !k || Object.values(C.teams).some((t) => orgNorm(t.name) === k || (t.formerly || []).some((f) => orgNorm(f) === k)); };
-  function returningOrgs() {
-    const n27 = new Set((((global.RL_DATA27 || {}).teams) || []).map((t) => orgNorm(t.name)));
-    return (((global.RL_DATA || {}).teams) || []).filter((t) => !n27.has(orgNorm(t.name)) && !nameTaken(t.name) && t.players && t.players.length)
-      .map((t) => ({ name: t.name.replace(/\s*\([^)]*Team\)$/, ''), tag: t.tag, color: t.color, region: t.region, tier: orgTier(t.name, false, E.teamStrength(t)), old: t.players.map((p) => p.name), kind: 'return' }));
+  const cleanName = (n) => String(n).replace(/\s*\([^)]*Team\)$/, '');
+  const seasonLabelOf = (k) => (/^S(\d+|X)$/.test(k) ? 'Season ' + k.slice(1) : 'RLCS ' + k);
+  const isOrgName = (o) => o.tier >= 3 || /esports?|gaming|club|team/i.test(o.name);
+  /** Every club the app knows from earlier seasons (2026 back to Season 1) that is not in the 2027 data, newest appearance first. */
+  let pastCache = null;
+  function pastClubs() {
+    if (pastCache) return pastCache;
+    const seen = {}, out = [];
+    (((global.RL_DATA27 || {}).teams) || []).forEach((t) => (seen[orgNorm(cleanName(t.name))] = 1)); // those return through C.gone once they have left
+    const add = (t, key) => {
+      const name = cleanName(t.name), k = orgNorm(name);
+      if (!k || seen[k] || !t.players || t.players.length < 3) return;
+      seen[k] = 1;
+      const col = !t.color || /^#1f8bff$/i.test(t.color) ? FOUND_COL[Math.floor(hash(name) * FOUND_COL.length)] : t.color;
+      out.push({ name, logoKey: t.logoKey || t.name, tag: t.tag || name.slice(0, 3).toUpperCase(), color: col, region: REGIONS.includes(t.region) ? t.region : 'EU', tier: orgTier(name, false, E.teamStrength(t)), old: t.players.map((p) => p.name), last: key, lastLabel: seasonLabelOf(key), kind: 'return' });
+    };
+    (((global.RL_DATA || {}).teams) || []).forEach((t) => add(t, '2026'));
+    (((global.RL_HIST || {}).seasons) || []).forEach((s) => (s.teams || []).forEach((t) => add(t, s.key)));
+    return (pastCache = out);
   }
-  const bigOrgs = () => BIG_ORGS.filter((o) => !nameTaken(o[0])).map(([name, tag, color, region, tier]) => ({ name, tag, color, region, tier, kind: 'enter' }));
+  /** Some clubs stay out of Rocket League for good (decided once per career). */
+  const staysOut = (name) => { if (C.sceneSeed == null) C.sceneSeed = Math.random(); return hash(orgNorm(name) + C.sceneSeed) < 0.22; };
+  /** Clubs that could come back: those that left during this career (after a season away), and every club from earlier seasons. */
+  function returningOrgs() {
+    const gone = Object.values(C.gone || {}).filter((g) => !g.never && g.left < C.season && !nameTaken(g.name)).map((g) => Object.assign({}, g, { kind: 'return' }));
+    const past = pastClubs().filter((o) => !nameTaken(o.name) && !(C.gone || {})[orgNorm(o.name)] && !staysOut(o.name));
+    return { gone, r26: past.filter((o) => o.last === '2026'), old: past.filter((o) => o.last !== '2026') };
+  }
+  const bigOrgs = () => BIG_ORGS.filter((o) => !nameTaken(o[0]) && !(C.gone || {})[orgNorm(o[0])]).map(([name, tag, color, region, tier]) => {
+    const past = pastClubs().find((x) => orgNorm(x.name) === orgNorm(name)); // a former Rocket League org comes back, the rest are new to the game
+    return past ? { name, tag, color, region, tier, kind: 'return', lastLabel: past.lastLabel, logoKey: past.logoKey, old: past.old } : { name, tag, color, region, tier, kind: 'enter' };
+  });
   function foundedOrg() {
     const region = pick(REGIONS.filter((r) => r !== 'EU' || Math.random() < 0.6));
     for (let i = 0; i < 40; i++) {
       const name = pick(FOUND_A) + ' ' + pick(FOUND_B);
-      if (nameTaken(name)) continue;
+      if (nameTaken(name) || (C.gone || {})[orgNorm(name)]) continue;
       const tag = name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 3);
       return { name, tag: tag.length < 2 ? name.slice(0, 3).toUpperCase() : tag, color: pick(FOUND_COL), region, tier: Math.random() < 0.3 ? 2 : 1, kind: 'found' };
     }
     return null;
   }
-  const rosterNames = (cid) => C.teams[cid].roster.slice(0, 3).map((id) => C.players[id] && esc(C.players[id].name)).filter(Boolean).join(', ');
+  const rosterOf = (cid) => C.teams[cid].roster.slice(0, 3).map((id) => C.players[id] && C.players[id].name).filter(Boolean);
+  let sceneAt = 'pre';
+  function sceneLog(e) { C.sceneLog = C.sceneLog || []; C.sceneLog.unshift(Object.assign({ season: C.season, at: sceneAt }, e)); C.sceneLog = C.sceneLog.slice(0, 240); }
+  /** Clubs that must not leave or be bought: yours, your player's, and any club with a job offer out to you. */
+  const sceneLocked = (cid) => cid === C.user || (C.pro && C.players[C.pro.pid] && C.players[C.pro.pid].team === cid) || ((C.x && C.x.offers) || []).includes(cid);
   /** Bring one organisation into the circuit: buy an unsigned roster, or build a new one around free agents. */
   function enterOrg(o) {
     const region = o.region;
-    const busy = (cid) => cid === C.user || (C.teams[cid].sceneSeason === C.season) || (C.pro && C.players[C.pro.pid] && C.players[C.pro.pid].team === cid);
+    const busy = (cid) => sceneLocked(cid) || C.teams[cid].sceneSeason === C.season;
     const targets = regionTeams(region).filter((cid) => !busy(cid) && (C.teams[cid].tier || 1) <= 2).sort((a, b) => ovr(b) - ovr(a)).slice(0, 8);
     const lead = o.kind === 'return' ? 'return to Rocket League' : o.kind === 'enter' ? 'enter Rocket League' : null;
+    if (C.gone) delete C.gone[orgNorm(o.name)];
+    const base = { type: 'join', kind: o.kind, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, region, back: o.lastLabel || null };
     if (o.tier >= 3 && targets.length && Math.random() < 0.55) {
       const cid = pick(targets.slice(0, 5)), t = C.teams[cid], was = t.name;
       t.formerly = (t.formerly || []).concat(was);
-      Object.assign(t, { name: o.name, tag: o.tag, color: o.color, tier: Math.max(o.tier, t.tier || 1), sceneSeason: C.season, sceneKind: o.kind });
+      Object.assign(t, { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: Math.max(o.tier, t.tier || 1), sceneSeason: C.season, sceneKind: o.kind });
       t.budget = Math.max(t.budget || 0, startBudget(t.tier, ovr(cid)));
       bump();
-      news('scene', `<b>${esc(o.name)}</b> ${lead || 'arrive'} in ${esc(api.regions[region])} by acquiring the roster of <b>${esc(was)}</b> (${rosterNames(cid)}).`);
+      const ros = rosterOf(cid);
+      sceneLog(Object.assign(base, { cid, via: 'acquire', from: was, roster: ros }));
+      news('scene', `<b>${esc(o.name)}</b> ${lead || 'arrive'} in ${esc(api.regions[region])} by acquiring the roster of <b>${esc(was)}</b> (${ros.map(esc).join(', ')}).`);
       return cid;
     }
-    let cid = 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season, n = 2;
+    let cid = o.cid && !C.teams[o.cid] ? o.cid : 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season, n = 2;
     while (C.teams[cid]) cid = 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season + '-' + n++;
-    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, roster: [], tier: o.tier, budget: startBudget(o.tier, 75), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
+    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, logoKey: o.logoKey, roster: [], tier: o.tier, budget: startBudget(o.tier, 75), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
     C.points[cid] = { s1: 0, s2: 0, season: 0 };
     const back = [];
-    // returning orgs first call their old players, if they are free
-    (o.old || []).forEach((nm) => { const p = C.fa.map((id) => C.players[id]).find((x) => x && x.name === nm); if (p && C.teams[cid].roster.length < 3) { joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2)); back.push(esc(p.name)); } });
+    // returning clubs first call their old players, if they are free
+    (o.old || []).forEach((nm) => { const p = C.fa.map((id) => C.players[id]).find((x) => x && x.name === nm); if (p && C.teams[cid].roster.length < 3) { joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2)); back.push(p.name); } });
     // a big organisation buys one proven player from a smaller club
-    let buy = '';
+    let buy = '', bought = null;
     if (o.tier >= 4) {
       const sellers = regionTeams(region).filter((x) => !busy(x) && (C.teams[x].tier || 1) <= 3 && x !== cid);
       const cand = sellers.flatMap((x) => C.teams[x].roster.slice(0, 3).map((id) => C.players[id])).filter((p) => p && !p.pro && p.rating < 91).sort((a, b) => b.rating - a.rating)[0];
-      if (cand) { const from = cand.team, fee = Math.round(salaryFor(cand.rating) * 2.2 / 1000) * 1000; C.teams[from].budget += fee; joinTeam(cand.id, cid, salaryFor(cand.rating), ri(2, 3)); recordDeal(cand, from, cid, fee); aiFill(from); buy = ` and sign <b>${esc(cand.name)}</b> from ${esc(C.teams[from].name)} (${money(fee)})`; }
+      if (cand) { const from = cand.team, fee = Math.round(salaryFor(cand.rating) * 2.2 / 1000) * 1000; C.teams[from].budget += fee; joinTeam(cand.id, cid, salaryFor(cand.rating), ri(2, 3)); recordDeal(cand, from, cid, fee); aiFill(from); bought = cand.name; buy = ` and sign <b>${esc(cand.name)}</b> from ${esc(C.teams[from].name)} (${money(fee)})`; }
     }
     aiFill(cid);
     bump();
-    const ros = rosterNames(cid);
-    if (o.kind === 'found') news('scene', `A new club is founded in ${esc(api.regions[region])}: <b>${esc(o.name)}</b> start out with ${ros}.`);
-    else news('scene', `<b>${esc(o.name)}</b> ${lead} with a new ${esc(region)} roster${back.length ? `, bringing back ${back.join(' and ')}` : ''}${buy}: ${ros}.`);
+    const ros = rosterOf(cid);
+    sceneLog(Object.assign(base, { cid, via: 'build', roster: ros, reunited: back, bought }));
+    if (o.kind === 'found') news('scene', `A new club is founded in ${esc(api.regions[region])}: <b>${esc(o.name)}</b> start out with ${ros.map(esc).join(', ')}.`);
+    else news('scene', `<b>${esc(o.name)}</b> ${lead}${o.lastLabel ? ` (last seen in ${esc(o.lastLabel)})` : ''} with a new ${esc(region)} roster${back.length ? `, bringing back ${back.map(esc).join(' and ')}` : ''}${buy}: ${ros.map(esc).join(', ')}.`);
     return cid;
   }
-  /** Run the scene changes for this window. mid: the mid-season window, otherwise a new pre-season. */
-  function sceneChanges(mid) {
+  /** A club leaves Rocket League: its players become free agents and the club may come back in a later season (or never). */
+  function leaveScene(cid, why) {
+    const t = C.teams[cid]; if (!t) return;
+    const ros = rosterOf(cid);
+    t.roster.slice().forEach((pid) => { if (!C.players[pid]) return; removeFromTeam(pid); if (!C.fa.includes(pid)) C.fa.push(pid); });
+    Object.values(C.players).forEach((p) => { if (p.team === cid) { p.team = null; if (!C.fa.includes(p.id)) C.fa.push(p.id); } }); // anyone the roster list missed
+    Object.values(C.players).forEach((p) => { if (p.academy === cid) { p.academy = null; if (p.age >= 16 && !C.fa.includes(p.id)) C.fa.push(p.id); } });
+    C.gone = C.gone || {};
+    C.gone[orgNorm(t.name) || cid] = { cid, name: t.name, tag: t.tag, color: t.color, logoKey: t.logoKey, region: t.region, tier: t.tier || 1, left: C.season, lastLabel: 'RLCS ' + (C.season - 1), never: Math.random() < (why === 'exit' ? 0.3 : 0.45), old: ros };
+    delete C.teams[cid]; delete C.points[cid];
+    sceneLog({ type: 'leave', why, cid, name: t.name, tag: t.tag, color: t.color, logoKey: t.logoKey, region: t.region, tier: t.tier || 1, roster: ros });
+    news('scene', why === 'exit' ? `<b>${esc(t.name)}</b> pull out of Rocket League. ${ros.length ? ros.map(esc).join(', ') + ' are free agents.' : ''}` : `<b>${esc(t.name)}</b> (${esc(t.region)}) disband${ros.length ? `: ${ros.map(esc).join(', ')} look for new teams` : ''}.`);
+    bump();
+  }
+  /** Pre-season departures: mostly small teams after a weak season, sometimes a bigger organisation pulls out. Every region keeps at least 20 clubs. */
+  function sceneLeaves() {
     if (C.noScene) return;
+    sceneAt = 'pre';
+    const pts = (id) => (C.points[id] ? C.points[id].season : 0);
+    const ok = (id) => C.teams[id] && !sceneLocked(id) && regionTeams(C.teams[id].region).length > 20;
+    const small = Object.keys(C.teams).filter((id) => ok(id) && (C.teams[id].tier || 1) <= 2).sort((a, b) => pts(a) - pts(b) || ovr(a) - ovr(b)).slice(0, 60);
+    const n = ri(2, 4);
+    for (let i = 0; i < n; i++) { const id = pick(small.filter(ok)); if (id) leaveScene(id, 'disband'); }
+    if (Math.random() < 0.45) {
+      const orgs = Object.keys(C.teams).filter((id) => ok(id) && (C.teams[id].tier || 1) >= 3 && ((C.teams[id].tier || 1) < 5 || Math.random() < 0.3)).sort((a, b) => pts(a) - pts(b)).slice(0, 12);
+      const id = pick(orgs); if (id) leaveScene(id, 'exit');
+    }
+  }
+  /** Arrivals. at: 'start' (a new career), 'mid' (the mid-season window) or 'pre' (a new pre-season). */
+  function sceneChanges(at) {
+    if (C.noScene) return;
+    sceneAt = at;
     const done = [];
     const go = (o) => { if (o && !done.includes(o.name)) { done.push(o.name); enterOrg(o); } };
-    const ret = () => { const r = returningOrgs(), orgs = r.filter((o) => o.tier >= 3 || global.RL_LOGOS && /esports|gaming|club|team/i.test(o.name)); return orgs.length && Math.random() < 0.75 ? pick(orgs) : r.length ? pick(r) : null; }; // real organisations come back more often than one-off mixes
+    const fav = (list) => { const orgs = list.filter(isOrgName); return orgs.length && Math.random() < 0.75 ? pick(orgs) : list.length ? pick(list) : null; }; // real organisations come back more often than one-off mixes
+    const ret = (recent) => { const R = returningOrgs(), r = Math.random(); const order = recent ? [R.r26, R.old, R.gone] : r < 0.35 ? [R.gone, R.r26, R.old] : r < 0.65 ? [R.r26, R.old, R.gone] : [R.old, R.r26, R.gone]; const g = order.find((x) => x.length); return g ? fav(g) : null; };
     const big = () => { const b = bigOrgs(); return b.length ? pick(b) : null; };
-    if (mid) {
-      if (C.season === 2027) { go(ret()); if (Math.random() < 0.5) go(ret()); } // 2026 orgs come back during the first season
-      else if (Math.random() < 0.5) { const r = Math.random(); go(r < 0.45 ? ret() : r < 0.7 ? big() : foundedOrg()); }
+    if (at === 'start') { go(ret(false)); if (Math.random() < 0.6) go(ret(false)); return; }
+    if (at === 'mid') {
+      if (C.season === 2027) { go(ret(true)); if (Math.random() < 0.5) go(ret(false)); } // 2026 clubs come back during the first season
+      else if (Math.random() < 0.5) { const r = Math.random(); go(r < 0.45 ? ret(false) : r < 0.7 ? big() : foundedOrg()); }
       return;
     }
-    if (Math.random() < 0.7) go(ret());
-    if (Math.random() < 0.3) go(ret());
+    if (Math.random() < 0.75) go(ret(false));
+    if (Math.random() < 0.35) go(ret(false));
     if (Math.random() < 0.45) go(big());
     go(foundedOrg());
     if (Math.random() < 0.4) go(foundedOrg());
+  }
+  /** What the season-start overview lists: this pre-season's arrivals and departures, plus last season's mid-season arrivals. */
+  const sceneEntries = (S) => (C.sceneLog || []).filter((e) => (e.season === S && e.at !== 'mid') || (e.season === S - 1 && e.at === 'mid'));
+  function playSceneOverview(S, after) {
+    const list = sceneEntries(S); if (!list.length) { if (after) after(); return; }
+    const old = document.querySelector('.scov'); if (old) old.remove();
+    const ins = list.filter((e) => e.type === 'join'), outs = list.filter((e) => e.type === 'leave');
+    const how = (e) => e.type === 'leave' ? (e.why === 'exit' ? 'Pulled out of Rocket League' : 'Disbanded') + (e.roster && e.roster.length ? ' · ' + e.roster.join(', ') + ' are free agents' : '')
+      : (e.kind === 'return' ? 'Back' + (e.back ? ' · last seen in ' + e.back : '') : e.kind === 'enter' ? 'New to Rocket League' : 'Newly founded') + (e.via === 'acquire' ? ' · bought the roster of ' + e.from : '');
+    const tag = (e) => e.type === 'leave' ? (e.why === 'exit' ? 'Out' : 'Disbanded') : e.at === 'mid' ? 'Mid-season ' + e.season : e.at === 'start' ? 'Back for ' + e.season : { return: 'Returning', enter: 'New org', found: 'Founded' }[e.kind];
+    const card = (e, i) => `<div class="sc-card ${e.type} k-${esc(e.kind || e.why)}" style="--c:${esc(e.color || '#64748b')};--i:${i}">${api.badge({ name: e.name, tag: e.tag, color: e.color, logoKey: e.logoKey })}<div class="sc-t"><b>${esc(e.name)}</b><small>${esc(e.region)} · ${esc(how(e))}</small>${e.type === 'join' && e.roster && e.roster.length ? `<span class="sc-ros">${e.roster.map(esc).join(' · ')}</span>` : ''}</div><span class="sc-tag">${esc(tag(e))}</span></div>`;
+    const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const el = document.createElement('div');
+    el.className = 'scov' + (reduce ? ' still' : '');
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'RLCS ' + S + ' clubs joined and left');
+    el.innerHTML = `<div class="sc-in"><header class="hd-head"><small>RLCS ${S} · ${S === C.season && C.step === 0 && list.some((e) => e.at === 'start') ? 'Before the season' : 'Pre-season'}</small><h2>Who's <em>in</em>, who's <em class="sc-o">out</em></h2><p>${ins.length} ${ins.length === 1 ? 'club has' : 'clubs have'} joined Rocket League${outs.length ? ` and ${outs.length} ${outs.length === 1 ? 'has' : 'have'} left` : ''}${S > 2027 ? ' since last season' : ''}.</p></header>
+      <div class="sc-cols"><section class="sc-col in"><h3><span>+</span> Joined <b>${ins.length}</b></h3>${ins.map(card).join('') || '<p class="sc-none">No new clubs this time.</p>'}</section>
+      <section class="sc-col out"><h3><span>−</span> Left <b>${outs.length}</b></h3>${outs.map((e, i) => card(e, i + ins.length)).join('') || '<p class="sc-none">Nobody left Rocket League.</p>'}</section></div>
+      <div class="hd-ui"><button class="btn primary sc-go" type="button">Continue ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
+    document.body.appendChild(el);
+    document.documentElement.classList.add('cer-open');
+    if (global.RLSfx) global.RLSfx.play('whoosh');
+    const close = () => { document.removeEventListener('keydown', onKey, true); el.classList.add('out'); document.documentElement.classList.remove('cer-open'); setTimeout(() => { el.remove(); if (after) after(); }, reduce ? 0 : 260); };
+    const onKey = (ev) => { if (ev.key === 'Escape' || ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+    el.querySelector('.sc-go').addEventListener('click', close);
+    el.querySelector('.sc-go').focus({ preventScroll: true });
   }
   /** Regions whose stars commonly move to each other (real RLCS migration paths). */
   const MIGRATE = { EU: ['MENA', 'NA'], MENA: ['EU'], NA: ['EU'], SAM: ['NA', 'EU'], OCE: ['NA', 'EU'], APAC: ['OCE', 'MENA'], SSA: ['EU', 'MENA'] };
@@ -1372,8 +1466,9 @@
     seasonHosts(C.season); // announce the new season's hosts
     C.step = 0;
     C.review = null;
+    sceneLeaves();
     resetPoints();
-    sceneChanges(false);
+    sceneChanges('pre');
     bump();
     setObjectives();
     if (X()) X().onNewSeason();
@@ -1680,7 +1775,7 @@
         <div class="fc-side-row"><span class="fc-day">${C.step + 1}</span><span><small>${esc(st.type === 'window' ? 'Transfer window' : st.type === 'review' ? 'Season review' : st.type === 'open' ? 'Regional Open' : st.type === 'major' ? 'Major' : st.type === 'kickoff' ? 'Season opener' : st.type === 'ewc' ? 'Club event · not RLCS' : st.type === 'nation' ? 'Off-season · national teams' : st.type === 'side' ? (st.mode === 1 ? '1v1' : '2v2') + ' Championship' : st.type === 'sidew' ? 'Worlds week' : 'World Championship')}</small><b>${esc(st.short || st.name)}</b></span><span class="fc-ico" aria-hidden="true">${st.type === 'window' ? '⇄' : st.type === 'review' ? '★' : '🏆'}</span></div>
         <div class="fc-side-mid"><small>${P() ? esc(P().name()) + ' · ' + (C.players[C.pro.pid].team ? esc(C.teams[C.players[C.pro.pid].team].name) : 'free agent') + ' · ' + esc(api.regions[reg]) : viewer ? 'Neutral viewer · home region ' + esc(api.regions[reg]) : esc(t.name) + ' · ' + regionRankLabel() + ' in ' + esc(api.regions[reg])}</small>
           <div class="fc-rings">${P() ? (() => { const pp = C.players[C.pro.pid]; return ring(pp.rating - 60, 39, 'Your rating', `<span data-count="${pp.rating}">${pp.rating}</span>`, '◆') + ring(C.pro.morale, 100, 'Morale', `<span data-count="${C.pro.morale}">${C.pro.morale}</span>`, '☺'); })() : viewer ? (() => { const n88 = Object.values(C.players).filter((p) => p.team && p.rating >= 88).length, base = (C.base || talentBase()).n88; return ring(t.ovr - 60, 40, 'Region leader', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆') + ring(n88, Math.round(base * 1.5), 'Stars 88+', `<span data-count="${n88}">${n88}</span>`, '★'); })() : ring(t.ovr - 60, 40, 'Team rating', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆')}${viewer ? '' : ring(C.board, 100, 'Board', `<span data-count="${C.board}" data-suf="%">${C.board}%</span>`, '☺')}${ring(C.step + 1, SCHEDULE.length, 'Season', (C.step + 1) + '/' + SCHEDULE.length, '▶')}</div></div>
-        <div class="fc-next">${P() ? P().nextHTML() : ''}${next}${ffHtml(activeEvent)}${drawNow() ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${esc(DRAWS[drawNow()].name)} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
+        <div class="fc-next">${P() ? P().nextHTML() : ''}${next}${ffHtml(activeEvent)}${C.step === 0 && sceneEntries(C.season).length ? `<button class="fc-intro" data-action="career-scene">${global.RLIcon ? global.RLIcon('play') : ''} Who joined and who left</button>` : ''}${drawNow() ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${esc(DRAWS[drawNow()].name)} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
       </aside>`;
     const tiles = `<nav class="fc-tiles" aria-label="Career hub">${VIEWS.map(([k, l, sub]) => `<button class="fc-tile ${k === view && tab === 'central' ? 'on' : ''}" data-action="career-view" data-v="${k}"><b>${l}</b><small>${esc(sub)}</small><span class="fc-tile-ico" aria-hidden="true">${{ next: '<svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg>', standings: '<svg class="ic ic-list" aria-hidden="true"><use href="#i-list"></use></svg>', schedule: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', objectives: '<svg class="ic ic-goal" aria-hidden="true"><use href="#i-goal"></use></svg>', news: '<svg class="ic ic-news" aria-hidden="true"><use href="#i-news"></use></svg>', social: '<svg class="ic ic-hash" aria-hidden="true"><use href="#i-hash"></use></svg>' }[k]}</span></button>`).join('')}</nav>`;
     // ---- tabs ----
@@ -1775,7 +1870,12 @@
     // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
     const dn = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step <= sIdx(DRAWS[d].ev));
     let drawing = false;
-    if (dn && tab === 'central' && !activeEvent && autoI && !(C.cutSeen || []).includes('draw|' + C.season + '|' + dn)) {
+    if (C.step === 0 && tab === 'central' && !activeEvent && !(C.cutSeen || []).includes('scene|' + C.season) && sceneEntries(C.season).length) {
+      C.cutSeen = (C.cutSeen || []).concat('scene|' + C.season).slice(-40); save();
+      drawing = true;
+      setTimeout(() => playSceneOverview(C.season, () => api.render()), 350);
+    }
+    if (!drawing && dn && tab === 'central' && !activeEvent && autoI && !(C.cutSeen || []).includes('draw|' + C.season + '|' + dn)) {
       C.cutSeen = (C.cutSeen || []).concat('draw|' + C.season + '|' + dn).slice(-40); save();
       drawing = true;
       setTimeout(() => playHostDraw(dn, () => api.render()), 350);
@@ -2305,6 +2405,7 @@
     switch (a) {
       case 'career-pick': newCareer(id, api.state.ui.cdiff || 'normal'); api.go('career'); return true;
       case 'career-viewer': newCareer(null, 'normal', v || 'EU'); api.state.ui.ctab = 'central'; api.state.ui.cview = 'next'; api.go('career'); return true;
+      case 'career-scene': playSceneOverview(C.season); return true;
       case 'career-draw': if (drawNow()) playHostDraw(drawNow()); return true;
       case 'career-intro': { const st = step(); if (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') playMajorIntro(st); else if (st.type === 'nation') playNationIntro(st); return true; }
       case 'career-vpick': api.state.ui.vreg = v; api.render(); return true;
