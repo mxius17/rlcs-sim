@@ -4753,3 +4753,23 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .hd-card { min-height: max-content; } .hd-grid { grid-auto-rows: max-content; }
 .hd-card.won { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); background: radial-gradient(240px 140px at 100% 0%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%), linear-gradient(150deg, color-mix(in srgb, var(--a) 78%, #0b1022), color-mix(in srgb, var(--b) 85%, #05070f) 85%); }
 .hd-card.won .hd-res i { background: rgba(0,0,0,.3); }
+/* one event's draw */
+.hdraw.one .hd-in { width: min(640px, 100%); }
+.hdraw.one .hd-card { grid-column: auto; }
+.hdraw.one .hd-reel { --row: 64px; }
+.hdraw.one .hd-strip span { font-size: clamp(34px, 6vw, 52px); }
+.hdraw.one .hd-top b { font-size: 24px; }
+.hd-season { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.hd-chip { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 10px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,255,255,.18); }
+.hd-chip small { font: 700 9.5px var(--font); letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd-chip b { font: italic 800 16px/1.05 "Barlow Condensed", var(--display); text-transform: uppercase; color: rgba(255,255,255,.4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd-chip.known { border-style: solid; background: rgba(255,255,255,.08); }
+.hd-chip.known b { color: #fff; }
+.hd-chip.fixed small::after { content: " · fixed"; }
+.hd-chip.cur { border: 1px solid #6ea0ff; background: rgba(110,160,255,.14); }
+.hd-chip.cur b { color: #fff; }
+.hd-chip .hd-a { display: none; font-style: inherit; }
+.hd-chip .hd-q { font-style: inherit; }
+.hdraw.done .hd-chip .hd-a { display: inline; }
+.hdraw.done .hd-chip .hd-q { display: none; }
+@media (max-width: 560px) { .hd-season { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hdraw.one .hd-reel { --row: 52px; } }

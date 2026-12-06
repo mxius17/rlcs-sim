@@ -37,10 +37,13 @@
   const MAJOR_SLOTS = { EU: 5, NA: 4, SAM: 2, MENA: 2, OCE: 1, APAC: 1, SSA: 1 };
   const WORLDS_SLOTS = { EU: 6, NA: 5, SAM: 3, MENA: 3, OCE: 1, APAC: 1, SSA: 1 };
   // regional power shifts can move slots between regions (C.x.slotsM / C.x.slotsW)
-  /* Club Championship Kick-Off: the season opener in London (Copper Box Arena), 24 clubs from all seven regions,
+  /* Club Championship Kick-Off: the season opener (London in 2027, then a drawn host city), 24 clubs from all seven regions,
      double elimination with the top eight seeds starting in Upper Round 2. $300,000 and Split 1 points. */
   const KO_SLOTS = { EU: 7, NA: 6, SAM: 3, MENA: 3, OCE: 2, APAC: 2, SSA: 1 };
-  const KO_CITY = 'London';
+  const KO_CITY = 'London'; // the real 2027 edition; later seasons draw from KO_VENUES
+  /* Kick-Off hosts and their arenas: the season opener moves between big indoor venues worldwide. */
+  const KO_VENUES = { 'London': 'Copper Box Arena', 'Paris': 'Accor Arena', 'Berlin': 'Uber Arena', 'Copenhagen': 'Royal Arena', 'Stockholm': 'Avicii Arena', 'Amsterdam': 'Ziggo Dome', 'Madrid': 'WiZink Center', 'Lisbon': 'MEO Arena', 'Cologne': 'LANXESS arena', 'Katowice': 'Spodek', 'Los Angeles': 'Crypto.com Arena', 'New York': 'Madison Square Garden', 'Toronto': 'Scotiabank Arena', 'Dallas': 'American Airlines Center', 'Mexico City': 'Arena CDMX', 'Buenos Aires': 'Movistar Arena', 'Sydney': 'Qudos Bank Arena', 'Tokyo': 'Ariake Arena', 'Seoul': 'KSPO Dome', 'Singapore': 'Singapore Indoor Stadium', 'Dubai': 'Coca-Cola Arena', 'Johannesburg': 'Ticketpro Dome' };
+  const KO_POOL = Object.keys(KO_VENUES);
   const slotM = () => (C && C.x && C.x.slotsM) || MAJOR_SLOTS;
   const slotW = () => (C && C.x && C.x.slotsW) || WORLDS_SLOTS;
   const CITIES = ['Copenhagen', 'Sydney', 'Riyadh', 'Los Angeles', 'London', 'Rio de Janeiro', 'Berlin', 'Tokyo', 'Dallas', 'Madrid', 'Toronto', 'Stockholm', 'Seoul', 'Mexico City',
@@ -831,19 +834,19 @@
   }
   function eventTitle(st, region) {
     if (st.type === 'open') return 'RLCS ' + C.season + ' · ' + api.regions[region] + ' ' + st.name;
-    if (st.type === 'major') return 'RLCS ' + C.season + ' · ' + majorCity(st) + ' Major';
-    if (st.type === 'kickoff') return 'RLCS ' + C.season + ' · ' + KO_CITY + ' Kick-Off';
+    if (st.type === 'major') return 'RLCS ' + C.season + ' · ' + (shownHost(st) ? majorCity(st) + ' Major' : st.name);
+    if (st.type === 'kickoff') return 'RLCS ' + C.season + ' · ' + (shownHost(st) ? koCity() + ' ' : '') + 'Kick-Off';
     if (st.type === 'ewc') return 'Esports World Cup ' + C.season + ' · ' + EWC_CITY;
     if (st.type === 'nation') return NATION_EVENTS[st.key].name + ' ' + C.season + ' · ' + nationHost(st.key, C.season).city;
     if (st.type === 'side') return 'RLCS ' + C.season + ' · ' + api.regions[region] + ' ' + (st.mode === 1 ? '1v1' : '2v2') + ' Open';
-    if (st.type === 'sidew') return 'RLCS ' + C.season + ' ' + st.name + ' · ' + worldsCity();
-    return 'RLCS ' + C.season + ' World Championship · ' + worldsCity();
+    if (st.type === 'sidew') return 'RLCS ' + C.season + ' ' + st.name + (shownHost(st) ? ' · ' + worldsCity() : '');
+    return 'RLCS ' + C.season + ' World Championship' + (shownHost(st) ? ' · ' + worldsCity() : '');
   }
   /** Hosts are drawn at random for each career and season: the two Majors on different continents, and a city
       only returns once most of the pool has hosted. Saved, so a season's hosts never change once announced. */
   function seasonHosts(season) {
     C.hosts = C.hosts || {};
-    if (C.hosts[season]) return C.hosts[season];
+    if (C.hosts[season]) { if (!C.hosts[season].ko) C.hosts[season].ko = KO_CITY; return C.hosts[season]; } // older saves: London
     let used = (C.usedHosts || []).filter((c) => CITIES.includes(c));
     if (CITIES.length - used.length < 12) used = [];
     const pool = CITIES.filter((c) => !used.includes(c));
@@ -853,12 +856,24 @@
     const lastW = C.hosts[season - 1] && C.hosts[season - 1].w;
     const w = soonW.find((c) => c !== m1 && c !== m2) || pick(WORLDS_CITIES.filter((c) => c !== lastW && c !== m1 && c !== m2));
     C.usedHosts = used.concat([m1, m2]);
-    C.hosts[season] = { m1, m2, w };
+    const lastK = C.hosts[season - 1] && C.hosts[season - 1].ko;
+    const ko = season <= 2027 ? KO_CITY : pick(KO_POOL.filter((c) => c !== lastK && c !== m1 && c !== m2 && c !== w));
+    C.hosts[season] = { m1, m2, w, ko };
     return C.hosts[season];
   }
   const majorCity = (st) => seasonHosts(C.season)[st.split === 2 ? 'm2' : 'm1'];
   const worldsCity = () => seasonHosts(C.season).w;
-  const hostCity = (st) => (st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? KO_CITY : st.type === 'ewc' ? EWC_CITY : st.type === 'nation' ? nationHost(st.key, C.season).city : st.type === 'worlds' || st.type === 'sidew' ? worldsCity() : null);
+  const koCity = () => seasonHosts(C.season).ko || KO_CITY;
+  /* Each host stays secret until its own draw: the Kick-Off's at the start of the season, a Major's before the
+     Opens of its split, Worlds' after Major 2 and the 1v1 / 2v2 Opens. (The EWC is always in Riyadh.) */
+  const DRAWS = { ko: { at: 'pre', ev: 'ko', name: 'Club Championship Kick-Off' }, m1: { at: 'o1', ev: 'm1', name: 'Major 1' }, m2: { at: 'o4', ev: 'm2', name: 'Major 2' }, w: { at: 'ewc', ev: 'w', name: 'World Championship' } };
+  const sIdx = (key) => SCHEDULE.findIndex((x) => x.key === key);
+  const drawSlotOf = (st) => (st.type === 'kickoff' ? 'ko' : st.type === 'major' ? (st.split === 2 ? 'm2' : 'm1') : st.type === 'worlds' || st.type === 'sidew' ? 'w' : null);
+  const drawnSlot = (slot) => !slot || !C || C.step >= sIdx(DRAWS[slot].at);
+  const shownHost = (st) => drawnSlot(drawSlotOf(st));
+  /** The draw that belongs to the current step (from its draw until just before the event), if any. */
+  const drawNow = () => { if (!C) return null; const k = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step < sIdx(DRAWS[d].ev)); return k === 'ko' && C.season <= 2027 ? null : k || null; };
+  const hostCity = (st) => (!shownHost(st) ? null : st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? koCity() : st.type === 'ewc' ? EWC_CITY : st.type === 'nation' ? nationHost(st.key, C.season).city : st.type === 'worlds' || st.type === 'sidew' ? worldsCity() : null);
   const themeKeyFor = (st) => { if (st.type === 'open') return C && (V() || userTeam()) ? regionKey(homeReg()) : null; if (st.type === 'side') return 'side-' + st.mode + 'v' + st.mode; if (st.type === 'ewc') return 'ewc'; if (st.type === 'kickoff') return 'kickoff'; if (st.type === 'nation') return st.key; if (st.type === 'worlds' || st.type === 'sidew') return 'career-worlds'; const c = hostCity(st); return c && HOST_PAL[c] ? hostKey(c) : null; };
   const hostTheme = (st) => { const k = themeKeyFor(st); return k ? window.RL_EVENT_THEMES[k] || null : null; };
   const hostVars = (th) => (th ? `--e1:${th.a};--e2:${th.b};--e3:${th.c};--e-on:${th.on}` : '');
@@ -1016,6 +1031,7 @@
   function advance() {
     C.step++;
     if (C.step >= SCHEDULE.length) C.step = SCHEDULE.length - 1;
+    Object.keys(DRAWS).forEach((d) => { if (sIdx(DRAWS[d].at) === C.step && !(d === 'ko' && C.season <= 2027)) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${DRAWS[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
     if (X()) X().onStep();
     if (P()) P().onStep();
     bump(); save();
@@ -1422,7 +1438,7 @@
     const title = W ? eventTitle(st) : hr ? eventTitle(st, hr) : 'RLCS ' + C.season + ' ' + st.name;
     const desc = W ? `The four regional ${mode} Open winners · semi-finals and final, best of seven · ${n === 1 ? '$85,000' : '$170,000'}`
       : `16 ${n === 1 ? 'players' : 'duos'} · single elimination (Bo5, Bo7 from the quarter-finals) · the winner goes to the ${mode} World Championship`;
-    const help = W ? `Played during Worlds week in ${esc(worldsCity())}, before the 3v3 World Championship.`
+    const help = W ? `Played during Worlds week${drawnSlot('w') ? ' in ' + esc(worldsCity()) : ''}, before the 3v3 World Championship.`
       : hr ? `${mode} Opens run in North America, Europe, South America and MENA at the same time. ${n === 2 ? 'Duos are the two best starters of each club. ' : ''}You ${V() ? 'watch' : 'follow'} the ${esc(api.regions[hr])} Open.`
       : `Only North America, Europe, South America and MENA hold a ${mode} Open, so there is none in ${esc(api.regions[homeReg()])}. Simulate to see who qualifies.`;
     const mineTxt = V() || !ev ? '' : mine.length ? `<p class="help">Your entr${mine.length === 1 ? 'y' : 'ies'}: <b>${mine.map((id) => esc(entName(id))).join('</b>, <b>')}</b>. Prize money goes to the club.</p>` : `<p class="help">None of your players made the ${W ? 'World Championship' : 'top 16'}.</p>`;
@@ -1455,7 +1471,7 @@
       if (!C.review) { seasonReview(); save(); }
       const R = C.review, H = C.history[0] || {};
       next = `<p>Season ${C.season} is over. ${R.champion ? `<b>${esc(C.teams[R.champion].name)}</b> are world champions.` : ''}</p>
-        <div class="kv"><span>Kick-Off · London</span><b>${esc(H.ko || '—')}</b></div>
+        <div class="kv"><span>Kick-Off</span><b>${esc(H.ko || '—')}</b></div>
         <div class="kv"><span>${esc(H.m1c || 'Major 1')} Major</span><b>${esc(H.m1 || '—')}</b></div><div class="kv"><span>${esc(H.m2c || 'Major 2')} Major</span><b>${esc(H.m2 || '—')}</b></div>
         <div class="kv"><span>Esports World Cup</span><b>${esc(H.ewc || '—')}</b></div>
         <div class="kv"><span>Worlds · ${esc(H.wc || '')}</span><b>${esc(H.champion || '—')}</b></div>
@@ -1525,7 +1541,7 @@
     const tableHtml = `<div class="table-wrap"><table class="st"><thead><tr><th>#</th><th class="l">Team</th><th>OVR</th><th>Split 1</th><th>Split 2</th><th>Season</th></tr></thead><tbody>
       ${table.slice(0, 16).map((id, i) => { const tt = teamObj(id); return `<tr class="${i < slots ? 'q' : ''} ${id === C.user ? 'hl' : ''}"><td class="pos">${i + 1}</td><td class="l"><div class="tcell">${api.badge(tt, 'sm')}<span>${esc(tt.name)}</span></div></td><td>${tt.ovr}</td><td>${C.points[id].s1}</td><td>${C.points[id].s2}</td><td><b>${C.points[id].season}</b></td></tr>`; }).join('')}
       </tbody></table></div>`;
-    const timelineHtml = `<div class="timeline">${SCHEDULE.map((s, i) => { const res = myEventStatus(s); const hth = hostTheme(s); return `<div class="tl ${i < C.step ? 'done' : i === C.step ? 'now' : ''} ${s.type}${hth ? ' host' : ''}" style="${hostVars(hth)}"><b>${s.short}</b><small>${i < C.step ? (res || (s.type === 'window' ? 'Closed' : '✓')) : i === C.step ? 'Now' : s.type === 'major' ? esc(majorCity(s)) : s.type === 'worlds' || s.type === 'sidew' ? esc(worldsCity()) : ''}</small></div>`; }).join('')}</div>`;
+    const timelineHtml = `<div class="timeline">${SCHEDULE.map((s, i) => { const res = myEventStatus(s); const hth = hostTheme(s); return `<div class="tl ${i < C.step ? 'done' : i === C.step ? 'now' : ''} ${s.type}${hth ? ' host' : ''}" style="${hostVars(hth)}"><b>${s.short}</b><small>${i < C.step ? (res || (s.type === 'window' ? 'Closed' : '✓')) : i === C.step ? 'Now' : (s.type === 'major' || s.type === 'worlds' || s.type === 'sidew' || s.type === 'kickoff') ? (shownHost(s) ? esc(hostCity(s)) : 'Host TBD') : ''}</small></div>`; }).join('')}</div>`;
     const squadHtml = `<div class="leader-list">${roster.map((p, i) => `<div class="leader"><span class="rk">${i < 3 ? 'ST' : 'SUB'}</span><span class="who"><b>${p.flag || ''} ${esc(p.name)}</b><small>Age ${ageLabel(p)} · ${p.contract}y · ${money(p.salary)}/yr${p.stats.gp ? ' · ' + p.stats.g + 'G ' + p.stats.sv + 'Sv' : ''}</small></span><span class="val">${p.rating}</span></div>`).join('')}</div>`;
     const objHtml = C.objectives.map((o) => `<div class="kv"><span>${esc(o.t)}</span><span class="pill">${C.season}</span></div>`).join('');
     const trophyHtml = C.trophies.length ? C.trophies.slice().reverse().slice(0, 8).map((x) => `<div class="kv"><span>🏆 ${esc(x.title)}</span></div>`).join('') : '<p class="muted" style="font-size:13px">No trophies yet.</p>';
@@ -1560,7 +1576,7 @@
         <div class="fc-side-row"><span class="fc-day">${C.step + 1}</span><span><small>${esc(st.type === 'window' ? 'Transfer window' : st.type === 'review' ? 'Season review' : st.type === 'open' ? 'Regional Open' : st.type === 'major' ? 'Major' : st.type === 'kickoff' ? 'Season opener' : st.type === 'ewc' ? 'Club event · not RLCS' : st.type === 'nation' ? 'Off-season · national teams' : st.type === 'side' ? (st.mode === 1 ? '1v1' : '2v2') + ' Championship' : st.type === 'sidew' ? 'Worlds week' : 'World Championship')}</small><b>${esc(st.short || st.name)}</b></span><span class="fc-ico" aria-hidden="true">${st.type === 'window' ? '⇄' : st.type === 'review' ? '★' : '🏆'}</span></div>
         <div class="fc-side-mid"><small>${P() ? esc(P().name()) + ' · ' + (C.players[C.pro.pid].team ? esc(C.teams[C.players[C.pro.pid].team].name) : 'free agent') + ' · ' + esc(api.regions[reg]) : viewer ? 'Neutral viewer · home region ' + esc(api.regions[reg]) : esc(t.name) + ' · ' + regionRankLabel() + ' in ' + esc(api.regions[reg])}</small>
           <div class="fc-rings">${P() ? (() => { const pp = C.players[C.pro.pid]; return ring(pp.rating - 60, 39, 'Your rating', `<span data-count="${pp.rating}">${pp.rating}</span>`, '◆') + ring(C.pro.morale, 100, 'Morale', `<span data-count="${C.pro.morale}">${C.pro.morale}</span>`, '☺'); })() : viewer ? (() => { const n88 = Object.values(C.players).filter((p) => p.team && p.rating >= 88).length, base = (C.base || talentBase()).n88; return ring(t.ovr - 60, 40, 'Region leader', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆') + ring(n88, Math.round(base * 1.5), 'Stars 88+', `<span data-count="${n88}">${n88}</span>`, '★'); })() : ring(t.ovr - 60, 40, 'Team rating', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆')}${viewer ? '' : ring(C.board, 100, 'Board', `<span data-count="${C.board}" data-suf="%">${C.board}%</span>`, '☺')}${ring(C.step + 1, SCHEDULE.length, 'Season', (C.step + 1) + '/' + SCHEDULE.length, '▶')}</div></div>
-        <div class="fc-next">${P() ? P().nextHTML() : ''}${next}${ffHtml(activeEvent)}${C.step === 0 ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${C.season} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
+        <div class="fc-next">${P() ? P().nextHTML() : ''}${next}${ffHtml(activeEvent)}${drawNow() ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${esc(DRAWS[drawNow()].name)} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
       </aside>`;
     const tiles = `<nav class="fc-tiles" aria-label="Career hub">${VIEWS.map(([k, l, sub]) => `<button class="fc-tile ${k === view && tab === 'central' ? 'on' : ''}" data-action="career-view" data-v="${k}"><b>${l}</b><small>${esc(sub)}</small><span class="fc-tile-ico" aria-hidden="true">${{ next: '<svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg>', standings: '<svg class="ic ic-list" aria-hidden="true"><use href="#i-list"></use></svg>', schedule: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', objectives: '<svg class="ic ic-goal" aria-hidden="true"><use href="#i-goal"></use></svg>', news: '<svg class="ic ic-news" aria-hidden="true"><use href="#i-news"></use></svg>', social: '<svg class="ic ic-hash" aria-hidden="true"><use href="#i-hash"></use></svg>' }[k]}</span></button>`).join('')}</nav>`;
     // ---- tabs ----
@@ -1652,11 +1668,15 @@
     const week = st.type === 'worlds' || st.type === 'sidew';
     const cutKey = C.season + '|' + (week ? 'week' : st.key);
     const autoI = api.state.settings.autoIntros !== false;
-    if (C.step === 0 && tab === 'central' && !activeEvent && autoI && !(C.cutSeen || []).includes('draw|' + C.season)) {
-      C.cutSeen = (C.cutSeen || []).concat('draw|' + C.season).slice(-40); save();
-      setTimeout(playHostDraw, 350);
+    // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
+    const dn = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step <= sIdx(DRAWS[d].ev) && !(d === 'ko' && C.season <= 2027));
+    let drawing = false;
+    if (dn && tab === 'central' && !activeEvent && autoI && !(C.cutSeen || []).includes('draw|' + C.season + '|' + dn)) {
+      C.cutSeen = (C.cutSeen || []).concat('draw|' + C.season + '|' + dn).slice(-40); save();
+      drawing = true;
+      setTimeout(() => playHostDraw(dn, () => api.render()), 350);
     }
-    if ((st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && tab === 'central' && !activeEvent && window.RLCutscene && autoI && !(C.cutSeen || []).includes(cutKey)) {
+    if (!drawing && (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && tab === 'central' && !activeEvent && window.RLCutscene && autoI && !(C.cutSeen || []).includes(cutKey)) {
       C.cutSeen = (C.cutSeen || []).concat(cutKey).slice(-40); save();
       setTimeout(() => playMajorIntro(st), 350);
     }
@@ -1684,64 +1704,52 @@
       holder: prev && prev !== '—' ? prev : null, note: V() ? `${cfg.teams.length} nations, three players each.` : dutyIds.length ? 'Your players on international duty are highlighted.' : 'None of your players were called up this time.' });
   }
 
-  /** The host-city draw at the start of a season: one card per event, a reel of cities spinning down to its host. */
-  function playHostDraw() {
-    if (!C) return;
+  /** One event's host draw: a reel of candidate cities spinning down to the host, then the season's hosts so far. */
+  function playHostDraw(slot, after) {
+    if (!C || !DRAWS[slot]) return;
     const old = document.querySelector('.hdraw'); if (old) old.remove();
-    const H = seasonHosts(C.season), TH = window.RL_EVENT_THEMES || {};
-    const palOf = (city, key) => TH[key] || TH[hostKey(city)] || { a: '#2f6fec', b: '#0b1a44', c: '#ffffff', on: '#fff' };
-    const ctry = (city) => (HOST_PAL[city] || [''])[0];
-    const flagOf = (c) => global.RL_DATA.flagFor(c === 'United Kingdom' ? 'England' : c) || '';
-    const nE = (k) => nationHost(k, C.season);
-    const slots = [
-      { ev: 'Club Championship Kick-Off', when: 'Season opener · Split 1', city: KO_CITY, fixed: true, key: 'kickoff' },
-      { ev: 'Major 1', when: 'Split 1', city: H.m1, pool: CITIES },
-      { ev: 'Major 2', when: 'Split 2', city: H.m2, pool: CITIES },
-      { ev: 'Esports World Cup', when: 'Summer · club event', city: EWC_CITY, fixed: true, key: 'ewc' },
-      { ev: 'World Championship', when: 'Worlds Week', city: H.w, pool: WORLDS_CITIES, key: 'career-worlds', big: true },
-      { ev: NATION_EVENTS.enc.name, when: 'Off-season · national teams', city: nE('enc').city, country: nE('enc').country, pool: NATION_HOSTS.enc.cities },
-      { ev: NATION_EVENTS.fifae.name, when: 'Off-season · national teams', city: nE('fifae').city, country: nE('fifae').country, pool: NATION_HOSTS.fifae.cities },
-    ];
+    const H = seasonHosts(C.season), TH = window.RL_EVENT_THEMES || {}, D = DRAWS[slot];
+    const city = slot === 'ko' ? koCity() : H[slot];
+    const country = (HOST_PAL[city] || [''])[0];
+    const flagOf = (c) => (c ? global.RL_DATA.flagFor(c === 'United Kingdom' ? (city === 'Edinburgh' ? 'Scotland' : 'England') : c) || '' : '');
+    const th = TH[hostKey(city)] || (slot === 'ko' ? TH.kickoff : slot === 'w' ? TH['career-worlds'] : null) || { a: '#2f6fec', b: '#0b1a44', c: '#ffffff' };
+    const pool = slot === 'ko' ? KO_POOL : slot === 'w' ? WORLDS_CITIES : CITIES;
+    const others = pool.filter((c) => c !== city && !Object.values(H).includes(c));
+    const names = Array.from({ length: 24 }, () => pick(others.length ? others : pool)).concat(city);
+    const when = { ko: `Season opener · ${KO_VENUES[city] || city}`, m1: 'Split 1 Major · after Opens 1–3', m2: 'Split 2 Major · after Opens 4–6', w: 'Worlds Week · the season finale' }[slot];
+    const intro = { ko: 'The season opener has a new home every year. Twenty-four clubs from all seven regions will travel to…', m1: 'The Split 1 Opens are about to start. The sixteen best teams of the split will meet at the Major in…', m2: 'Split 2 is about to start. The second Major of the season will be played in…', w: 'Both Majors and the 1v1 and 2v2 Opens are done. Worlds Week, the season finale, will be held in…' }[slot];
+    // the season so far: hosts already drawn, this one, and those still to come
+    const order = ['ko', 'm1', 'm2', 'w'];
+    const chip = (d) => { const c = d === 'ko' ? koCity() : H[d], known = d !== slot && drawnSlot(d) && !(d === 'ko' && false);
+      return `<span class="hd-chip${d === slot ? ' cur' : ''}${known ? ' known' : ''}"><small>${esc(DRAWS[d].name.replace('Club Championship ', ''))}</small><b>${d === slot ? '<i class="hd-q">?</i><i class="hd-a">' + esc(c) + '</i>' : known ? esc(c) : 'To be drawn'}</b></span>`; };
     const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const card = (s, i) => {
-      const country = s.country || ctry(s.city), th = s.key === 'career-worlds' ? palOf(s.city) : palOf(s.city, s.key);
-      const names = s.fixed ? [s.city] : Array.from({ length: 14 }, () => pick(s.pool.filter((c) => c !== s.city))).concat(s.city);
-      s.n = names.length;
-      return `<div class="hd-card${s.big ? ' big' : ''}${s.fixed ? ' fixed' : ''}" data-i="${i}" style="--a:${th.a};--b:${th.b};--c:${th.c};--on:${th.on || '#fff'};--n:${names.length - 1}">
-        <div class="hd-top"><b>${esc(s.ev)}</b><small>${esc(s.when)}</small></div>
-        <div class="hd-reel"><div class="hd-strip">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</div></div>
-        <div class="hd-res"><span class="hd-flag">${flagOf(country)}</span><span>${esc(country)}</span>${s.fixed ? '<i>Fixed</i>' : '<i>Drawn</i>'}</div>
-      </div>`;
-    };
     const el = document.createElement('div');
-    el.className = 'hdraw' + (reduce ? ' still' : '');
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'RLCS ' + C.season + ' host city draw');
-    el.innerHTML = `<div class="hd-in"><header class="hd-head"><small>RLCS ${C.season} · Season ${C.season - 2026}</small><h2>Host city <em>draw</em></h2><p>Where the season goes. The Kick-Off and the Esports World Cup have fixed homes; every other host comes out of the draw.</p></header>
-      <div class="hd-grid">${slots.map(card).join('')}</div>
+    el.className = 'hdraw one' + (reduce ? ' still' : '');
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'RLCS ' + C.season + ' ' + D.name + ' host draw');
+    el.innerHTML = `<div class="hd-in"><header class="hd-head"><small>RLCS ${C.season} · Host draw</small><h2>${esc(D.name.replace('Club Championship ', ''))} <em>host</em></h2><p>${esc(intro)}</p></header>
+      <div class="hd-card big" style="--a:${th.a};--b:${th.b};--c:${th.c};--on:${th.on || '#fff'};--n:${names.length - 1};--dur:3600ms">
+        <div class="hd-top"><b>${esc(D.name)}</b><small>${esc(when)}</small></div>
+        <div class="hd-reel"><div class="hd-strip">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</div></div>
+        <div class="hd-res"><span class="hd-flag">${flagOf(country)}</span><span>${esc(country)}</span><i>Drawn</i></div>
+      </div>
+      <div class="hd-season">${order.map(chip).join('')}<span class="hd-chip known fixed"><small>Esports World Cup</small><b>${esc(EWC_CITY)}</b></span></div>
       <div class="hd-ui"><button class="btn hd-skip" type="button">Skip</button><button class="btn primary hd-go" type="button">Continue ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
     document.body.appendChild(el);
     document.documentElement.classList.add('cer-open');
-    const timers = [];
+    const card = el.querySelector('.hd-card'), timers = [];
     const sfx = (n) => global.RLSfx && global.RLSfx.play(n);
-    const land = (c) => { if (c.classList.contains('won')) return; c.classList.add('won'); sfx('impact'); };
-    const all = [...el.querySelectorAll('.hd-card')];
-    const finishAll = () => { timers.forEach(clearTimeout); all.forEach((c) => { c.style.setProperty('--dur', '1ms'); c.classList.add('spin', 'now', 'won'); }); el.classList.add('done'); const g = el.querySelector('.hd-go'); g.focus({ preventScroll: true }); };
-    const close = () => { timers.forEach(clearTimeout); document.removeEventListener('keydown', onKey, true); el.classList.add('out'); document.documentElement.classList.remove('cer-open'); setTimeout(() => el.remove(), reduce ? 0 : 260); };
-    const onKey = (ev) => { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (el.classList.contains('done')) close(); else finishAll(); } };
+    const finish = (instant) => { timers.forEach(clearTimeout); if (instant) card.style.setProperty('--dur', '1ms'); card.classList.add('spin', 'now', 'won'); el.classList.add('done'); el.querySelector('.hd-go').focus({ preventScroll: true }); };
+    const close = () => { timers.forEach(clearTimeout); document.removeEventListener('keydown', onKey, true); el.classList.add('out'); document.documentElement.classList.remove('cer-open'); setTimeout(() => { el.remove(); if (after) after(); }, reduce ? 0 : 260); };
+    const onKey = (ev) => { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (el.classList.contains('done')) close(); else finish(true); } };
     document.addEventListener('keydown', onKey, true);
-    el.querySelector('.hd-skip').addEventListener('click', () => (el.classList.contains('done') ? close() : finishAll()));
+    el.querySelector('.hd-skip').addEventListener('click', () => (el.classList.contains('done') ? close() : finish(true)));
     el.querySelector('.hd-go').addEventListener('click', close);
-    if (reduce) { finishAll(); return; }
+    if (reduce) { finish(true); return; }
     sfx('whoosh');
-    let t = 700;
-    all.forEach((c, i) => {
-      const fixed = c.classList.contains('fixed'), dur = fixed ? 500 : 1700 + (c.classList.contains('big') ? 600 : 0);
-      c.style.setProperty('--dur', dur + 'ms');
-      timers.push(setTimeout(() => { c.classList.add('spin'); requestAnimationFrame(() => c.classList.add('now')); if (!fixed) sfx('hover'); }, t));
-      timers.push(setTimeout(() => land(c), t + dur));
-      t += fixed ? 450 : 750;
-      if (i === all.length - 1) timers.push(setTimeout(() => { el.classList.add('done'); el.querySelector('.hd-go').focus({ preventScroll: true }); }, t + dur));
-    });
+    timers.push(setTimeout(() => { card.classList.add('spin'); requestAnimationFrame(() => card.classList.add('now')); }, 900));
+    // ticks as the reel slows down
+    for (let k = 0; k < 9; k++) timers.push(setTimeout(() => sfx('hover'), 900 + 3600 * (1 - Math.pow(1 - (k + 1) / 10, 0.45))));
+    timers.push(setTimeout(() => { sfx('impact'); finish(false); }, 900 + 3600));
   }
 
   /** The host city's intro for a Major (js/cutscene.js), with the 16 qualified teams. */
@@ -1751,7 +1759,7 @@
     const cur = st;
     if (wc) st = SCHEDULE.find((x) => x.type === 'worlds');
     const ewc = st.type === 'ewc', ko = st.type === 'kickoff';
-    const city = wc ? worldsCity() : ewc ? EWC_CITY : ko ? KO_CITY : majorCity(st), pal = HOST_PAL[city], th = hostTheme(st) || { a: '#1f8bff', b: '#121A2E', c: '#d4a017' };
+    const city = wc ? worldsCity() : ewc ? EWC_CITY : ko ? koCity() : majorCity(st), pal = HOST_PAL[city], th = hostTheme(st) || { a: '#1f8bff', b: '#121A2E', c: '#d4a017' };
     const country = pal ? pal[0] : '';
     const flag = global.RL_DATA.flagFor(country === 'United Kingdom' ? (city === 'Edinburgh' ? 'Scotland' : 'England') : country);
     const ids = eventCfg(st).cfg.teams.slice().sort((x, y) => ovr(y) - ovr(x));
@@ -1770,7 +1778,7 @@
       { key: 'wd2', day: 'Day 2', name: '2v2 World Championship', sub: 'The four regional 2v2 Open winners · $170,000', list: sideList(2), done: !!C.results.wd2 },
       { key: 'w', day: 'Days 3–6', name: 'World Championship', sub: ids.length + ' teams from 7 regions · groups, then the knockout', list: [], done: false },
     ].map((x) => Object.assign(x, { now: x.key === now })) : null;
-    window.RLCutscene.play({ city, country, flag, palette: th, worlds: wc, week, chip: wc ? 'Worlds Week' : null, holder: wc && prev && prev.champion && prev.champion !== '—' ? prev.champion : null, kicker: wc ? `RLCS ${C.season} · The season finale` : ewc ? `Esports World Cup ${C.season} · Club event` : ko ? `RLCS ${C.season} · Season opener · Copper Box Arena` : `RLCS ${C.season} · ${st.name} · Split ${st.split}`, chip: wc ? 'Worlds Week' : ewc ? 'Esports World Cup' : ko ? 'Club Championship Kick-Off' : null, field, note });
+    window.RLCutscene.play({ city, country, flag, palette: th, worlds: wc, week, chip: wc ? 'Worlds Week' : null, holder: wc && prev && prev.champion && prev.champion !== '—' ? prev.champion : null, kicker: wc ? `RLCS ${C.season} · The season finale` : ewc ? `Esports World Cup ${C.season} · Club event` : ko ? `RLCS ${C.season} · Season opener · ${KO_VENUES[koCity()] || koCity()}` : `RLCS ${C.season} · ${st.name} · Split ${st.split}`, chip: wc ? 'Worlds Week' : ewc ? 'Esports World Cup' : ko ? 'Club Championship Kick-Off' : null, field, note });
   }
   /** Viewer: the 16 strongest teams worldwide. */
   function powerHtml() {
@@ -2193,7 +2201,7 @@
     switch (a) {
       case 'career-pick': newCareer(id, api.state.ui.cdiff || 'normal'); api.go('career'); return true;
       case 'career-viewer': newCareer(null, 'normal', v || 'EU'); api.state.ui.ctab = 'central'; api.state.ui.cview = 'next'; api.go('career'); return true;
-      case 'career-draw': playHostDraw(); return true;
+      case 'career-draw': if (drawNow()) playHostDraw(drawNow()); return true;
       case 'career-intro': { const st = step(); if (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') playMajorIntro(st); else if (st.type === 'nation') playNationIntro(st); return true; }
       case 'career-vpick': api.state.ui.vreg = v; api.render(); return true;
       case 'career-vmarket': api.state.ui.ctab = 'transfers'; api.state.ui.thTab = 'activity'; api.state.ui.thSel = null; api.render(); window.scrollTo({ top: 0 }); return true;
