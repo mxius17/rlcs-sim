@@ -1714,7 +1714,7 @@ html.ev .app.event-theme table td, html.ev .app.event-theme table th { white-spa
 .th { display: flex; flex-direction: column; gap: 12px; }
 .th-crumb { font: 600 13px var(--display); text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
 .th-crumb b { color: #fff; }
-.th-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.th-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .th-stat { background: var(--fc-slate); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .th-stat small { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
 .th-stat b { font: 700 22px var(--display); }
@@ -1836,7 +1836,7 @@ html.ev .new-tag { background: var(--e1); }
   .th-tabs button { font-size: 13px; padding: 9px 12px; }
 }
 .th-list.th-list-feed { min-height: 0; }
-@media (max-width: 600px) { .th-stats .th-stat:last-child { grid-column: span 2; } }
+@media (max-width: 600px) { .th-stats .th-stat:last-child:nth-child(odd) { grid-column: span 2; } }
 .cs-tier { display: inline-block; margin: 2px 0 4px; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--line-strong); font: 600 11px var(--font); text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
 .of-org { grid-column: 1 / -1; }
 .of-org small:last-of-type { line-height: 1.4; }
@@ -4810,3 +4810,7 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 @media (max-width: 720px) { .sc-cols { grid-template-columns: 1fr; } .scov { padding: 20px 16px; } }
 .sc-in .hd-head h2 em.sc-o { color: #f87171; }
 .sc-card.k-super .sc-tag { background: rgba(250,204,21,.25); color: #fde047; box-shadow: 0 0 0 1px rgba(250,204,21,.45); }
+.th-stat.warn { box-shadow: inset 0 0 0 1px rgba(250,204,21,.55); background: rgba(250,204,21,.08); }
+.th-stat.warn b { color: #facc15; }
+.th-import { font-style: normal; color: #facc15; font-weight: 700; cursor: help; }
+.sq-move { color: #facc15; }

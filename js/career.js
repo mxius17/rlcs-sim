@@ -1279,7 +1279,7 @@
       for (let i = 0; i < n && C.teams[cid].roster.length < 4; i++) {
         const regs = Math.random() < 0.3 ? [region].concat(MIGRATE[region] || []) : [region];
         const pool = Object.keys(C.teams).filter((x) => x !== cid && regs.includes(C.teams[x].region) && !busy(x) && (C.teams[x].tier || 1) <= 4)
-          .flatMap((x) => C.teams[x].roster.slice(0, 3).map((id) => C.players[id])).filter((p) => p && !p.pro && p.rating >= lo && (!hi || p.rating < hi)).sort((a, b) => b.rating - a.rating);
+          .flatMap((x) => C.teams[x].roster.slice(0, 3).map((id) => C.players[id])).filter((p) => p && !p.pro && p.rating >= lo && (!hi || p.rating < hi) && (p.region === region || C.teams[cid].roster.every((id) => !C.players[id] || C.players[id].region === region))).sort((a, b) => b.rating - a.rating);
         const p = pick(pool.slice(0, hi ? 12 : 5)); if (!p) break;
         const from = p.team, fee = Math.round(salaryFor(p.rating) * rnd(2, 3) / 1000) * 1000;
         C.teams[from].budget += fee; joinTeam(p.id, cid, salaryFor(p.rating), ri(2, 3)); recordDeal(p, from, cid, fee); aiFill(from);
@@ -1401,6 +1401,38 @@
     el.querySelector('.sc-go').addEventListener('click', close);
     el.querySelector('.sc-go').focus({ preventScroll: true });
   }
+  /* ---------------- the 2/3 rule ----------------
+     A team plays in the region where at least two of its three starters are resident (a player's region is their
+     residency, not the club's). Moves take effect when a transfer window closes. Players keep their residency when
+     they move abroad and gain residency in their club's region after two full seasons there. */
+  const majorityRegion = (players) => { const cnt = {}; players.forEach((p) => p && p.region && (cnt[p.region] = (cnt[p.region] || 0) + 1)); return Object.keys(cnt).find((r) => cnt[r] >= 2) || null; };
+  const startersOf = (cid) => C.teams[cid].roster.slice(0, 3).map((id) => C.players[id]).filter(Boolean);
+  /** The region a club plays in under the 2/3 rule (its current region when no two starters share one). */
+  const ruleRegion = (cid) => { const m = majorityRegion(startersOf(cid)); return m && REGIONS.includes(m) ? m : C.teams[cid].region; };
+  /** Would swapping one starter for a new player keep the club in its region? (AI clubs avoid moving by accident.) */
+  const keepsRegion = (cid, inP, outP) => { const t = C.teams[cid]; const st = startersOf(cid).filter((q) => q !== outP).concat(inP).slice(0, 3); const m = majorityRegion(st); return !m || m === t.region; };
+  /** Apply the rule when a window closes: clubs whose starters now belong to another region move there. */
+  function applyRegionRule() {
+    Object.keys(C.teams).forEach((cid) => {
+      const t = C.teams[cid], r = ruleRegion(cid);
+      if (r === t.region) return;
+      const from = t.region, who = startersOf(cid).filter((p) => p.region === r).map((p) => esc(p.name));
+      t.region = r; t.regionMoves = (t.regionMoves || []).concat({ season: C.season, from, to: r });
+      const txt = `<span class="tag-hot">2/3 rule</span> <b>${esc(t.name)}</b> now play in <b>${esc(api.regions[r])}</b> instead of ${esc(api.regions[from])}: ${who.join(' and ')} are ${esc(r)} players.`;
+      news(cid === C.user ? 'career' : 'transfer', cid === C.user ? txt + ' Your Opens, standings and points race are now in ' + esc(api.regions[r]) + '.' : txt);
+      if (cid === C.user && api.toast) api.toast(`2/3 rule: your team now plays in ${api.regions[r]}.`);
+    });
+    bump();
+  }
+  /** End of season: players two full seasons into a club abroad gain residency there. */
+  function residencySeason() {
+    Object.values(C.players).forEach((p) => {
+      const t = p.team && C.teams[p.team];
+      if (!t || !p.region || t.region === p.region) { p.abroad = 0; return; }
+      p.abroad = (p.abroad || 0) + 1;
+      if (p.abroad >= 2) { const was = p.region; p.region = t.region; p.abroad = 0; if (p.rating >= 84 || p.team === C.user) minorMove(`<b>${esc(p.name)}</b> (${esc(t.name)}) now counts as a ${esc(t.region)} player under the 2/3 rule (was ${esc(was)}).`); }
+    });
+  }
   /** Regions whose stars commonly move to each other (real RLCS migration paths). */
   const MIGRATE = { EU: ['MENA', 'NA'], MENA: ['EU'], NA: ['EU'], SAM: ['NA', 'EU'], OCE: ['NA', 'EU'], APAC: ['OCE', 'MENA'], SSA: ['EU', 'MENA'] };
   /** Small reshuffles (free agents, minor fees): kept out of the inbox, listed under Activity → Other moves. */
@@ -1436,6 +1468,7 @@
           if (!st || p.pro || p.team === buyer || p.team === C.user || sold[p.team] || !regs.includes(st.region) || p.joined === C.season) return; // new signings stay for the season
           if (st.region !== bt.region && (p.rating < 90 || Math.random() > 0.3)) return; // only top stars, and rarely, move across regions
           if (p.rating < weakest.rating + 3 || minTierFor(p) > tier) return;
+          if (!keepsRegion(buyer, p, weakest)) return; // a signing that would move the club to another region (2/3 rule)
           if (p.contract >= 2 && Math.random() > 0.25) return; // players under contract are rarely available
           if (p.rating >= 90 && st.roster.every((x) => !C.players[x] || C.players[x].rating <= p.rating) && Math.random() > 0.35) return; // franchise stars mostly stay
           const stT = st.tier || 1;
@@ -1473,7 +1506,7 @@
       const weakest = starters.filter((q) => !q.pro).sort((a, b) => a.rating - b.rating)[0];
       if (!weakest) continue;
       const cands = C.fa.map((id) => C.players[id]).concat(Object.values(C.players).filter((p) => p.team && !p.pro && p.team !== buyer && p.team !== C.user && !sold[p.team] && C.teams[p.team].region === bt.region && ovr(p.team) < ovr(buyer) - 3 && p.joined !== C.season))
-        .filter((p) => p.rating >= weakest.rating + 3 && p.rating <= weakest.rating + 12 && minTierFor(p) <= (bt.tier || 1) + 1);
+        .filter((p) => p.rating >= weakest.rating + 3 && p.rating <= weakest.rating + 12 && minTierFor(p) <= (bt.tier || 1) + 1 && keepsRegion(buyer, p, weakest));
       if (!cands.length) continue;
       const p = pick(cands.sort((a, b) => b.rating - a.rating).slice(0, 5));
       const fee = p.team ? valueFor(p) : 0;
@@ -1565,6 +1598,7 @@
     Object.values(C.players).forEach((p) => {
       if (p.age >= 29 && Math.random() < (p.age - 27) * 0.18 && !(p.team === C.user && p.rating >= 85) && !(p.pro && !p.retiredPro)) retired.push(p);
     });
+    residencySeason();
     if (X()) X().onRetire(retired);
     retired.forEach((p) => { removeFromTeam(p.id); C.fa = C.fa.filter((x) => x !== p.id); delete C.players[p.id]; if (p.rating >= 82) news('info', `${esc(p.name)} retires.`); });
     const expiring = [];
@@ -1880,7 +1914,7 @@
       ${table.slice(0, 16).map((id, i) => { const tt = teamObj(id); return `<tr class="${i < slots ? 'q' : ''} ${id === C.user ? 'hl' : ''}"><td class="pos">${i + 1}</td><td class="l"><div class="tcell">${api.badge(tt, 'sm')}<span>${esc(tt.name)}</span></div></td><td>${tt.ovr}</td><td>${C.points[id].s1}</td><td>${C.points[id].s2}</td><td><b>${C.points[id].season}</b></td></tr>`; }).join('')}
       </tbody></table></div>`;
     const timelineHtml = `<div class="timeline">${SCHEDULE.map((s, i) => { const res = myEventStatus(s); const hth = hostTheme(s); return `<div class="tl ${i < C.step ? 'done' : i === C.step ? 'now' : ''} ${s.type}${hth ? ' host' : ''}" style="${hostVars(hth)}"><b>${s.short}</b><small>${i < C.step ? (res || (s.type === 'window' ? 'Closed' : '✓')) : i === C.step ? 'Now' : (s.type === 'major' || s.type === 'worlds' || s.type === 'sidew' || s.type === 'kickoff') ? (shownHost(s) ? esc(hostCity(s)) : 'Host TBD') : ''}</small></div>`; }).join('')}</div>`;
-    const squadHtml = `<div class="leader-list">${roster.map((p, i) => `<div class="leader"><span class="rk">${i < 3 ? 'ST' : 'SUB'}</span><span class="who"><b>${p.flag || ''} ${esc(p.name)}</b><small>Age ${ageLabel(p)} · ${p.contract}y · ${money(p.salary)}/yr${p.stats.gp ? ' · ' + p.stats.g + 'G ' + p.stats.sv + 'Sv' : ''}</small></span><span class="val">${p.rating}</span></div>`).join('')}</div>`;
+    const squadHtml = `<div class="leader-list">${roster.map((p, i) => `<div class="leader"><span class="rk">${i < 3 ? 'ST' : 'SUB'}</span><span class="who"><b>${p.flag || ''} ${esc(p.name)}</b><small>Age ${ageLabel(p)}${C.user && C.teams[C.user] && p.region && p.region !== C.teams[C.user].region ? ' · ' + esc(p.region) + ' player' : ''} · ${p.contract}y · ${money(p.salary)}/yr${p.stats.gp ? ' · ' + p.stats.g + 'G ' + p.stats.sv + 'Sv' : ''}</small></span><span class="val">${p.rating}</span></div>`).join('')}</div>`;
     const objHtml = C.objectives.map((o) => `<div class="kv"><span>${esc(o.t)}</span><span class="pill">${C.season}</span></div>`).join('');
     const trophyHtml = C.trophies.length ? C.trophies.slice().reverse().slice(0, 8).map((x) => `<div class="kv"><span>🏆 ${esc(x.title)}</span></div>`).join('') : '<p class="muted" style="font-size:13px">No trophies yet.</p>';
     const newsCats = X() ? `<div class="seg nk-cats" role="tablist" aria-label="News categories">${X().newsCats().map(([k, l]) => `<button class="${(ui.newsCat || 'all') === k ? 'active' : ''}" data-action="x-newscat" data-v="${k}">${esc(l)}</button>`).join('')}</div>` : '';
@@ -1946,7 +1980,7 @@
           <p class="help">Prospects join at 15–16, develop faster than other players and can be promoted to your roster during a transfer window. Anyone still in the academy at 19 leaves. A higher level means more places, faster growth, better wonderkid odds and sharper scouting of potential.</p>
           <div class="ac-grid">${acCards}${acEmpty}</div></div></section>`;
       body = `<section class="fc-panel"><div class="fc-panel-body">
-          <div class="sq-head"><h3 class="fc-h">Squad · OVR ${t.ovr}</h3><span class="sq-meta">Average age ${avgAge} · wage bill ${money(salaries)}/season · ${roster.length}/4 players</span><button class="btn primary" data-action="th-tab" data-v="squad">Manage in transfer hub <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>
+          <div class="sq-head"><h3 class="fc-h">Squad · OVR ${t.ovr}</h3><span class="sq-meta">Plays in ${esc(t.region)}${ruleRegion(C.user) !== t.region ? ` <b class="sq-move">→ ${esc(ruleRegion(C.user))} when the window closes</b>` : ''} · Average age ${avgAge} · wage bill ${money(salaries)}/season · ${roster.length}/4 players</span><button class="btn primary" data-action="th-tab" data-v="squad">Manage in transfer hub <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>
           <div class="sq-cards">${cards}${slots}</div></div></section>
         ${academyHtml}
         <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Contracts</h3>
@@ -2318,6 +2352,8 @@
         <div class="th-stat ${open ? 'live' : ''}"><small>Transfer window</small><b>${open ? 'Open' : 'Closed'}</b><span>${open ? 'Closes when you continue to ' + esc(SCHEDULE[C.step + 1] ? SCHEDULE[C.step + 1].name : 'the next event') : 'Reopens at the ' + esc(nextWindowLabel())}</span></div>
         ${V() ? (() => { const ds = (C.deals || []).filter((d) => d.season === C.season), top = ds.slice().sort((a, b) => b.fee - a.fee)[0], wk = C.fa.map((id) => C.players[id]).filter((p) => p && p.wonder).length;
           return `<div class="th-stat"><small>Paid deals ${C.season}</small><b>${ds.length}</b><span>${ds.filter((d) => d.rating >= 88).length} involving 88+ players</span></div><div class="th-stat"><small>Record fee ${C.season}</small><b>${top ? money(top.fee) : '—'}</b><span>${top ? esc(top.name) + ' → ' + esc(top.to) : 'No paid deals yet'}</span></div><div class="th-stat"><small>Free agents</small><b>${C.fa.length}</b><span>${wk} wonderkid${wk === 1 ? '' : 's'} available</span></div>`; })() : `<div class="th-stat"><small>Transfer budget</small><b>${money(me.budget)}</b><span>${esc(tierName(tierOf(C.user)))} org · ${money(spent)} spent</span></div>
+        ${(() => { const cur = userTeam().region, nx = ruleRegion(C.user), st = startersOf(C.user).map((q) => q.region);
+          return `<div class="th-stat${nx !== cur ? ' warn' : ''}" title="2/3 rule: a team plays where at least two of its three starters are resident. Changes apply when the window closes."><small>Region · 2/3 rule</small><b>${esc(nx)}</b><span>${nx !== cur ? `Moves from ${esc(cur)} when the window closes` : `Starters: ${st.map(esc).join(' · ') || '—'}`}</span></div>`; })()}
         <div class="th-stat"><small>Wage bill</small><b>${money(salaries)}</b><span>per season · ${roster.length} player${roster.length === 1 ? '' : 's'}</span></div>
         <div class="th-stat"><small>Roster</small><b>${roster.length}/4</b><span class="th-slots" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<i class="${i < roster.length ? 'f' : ''}${i === 3 ? ' sub' : ''}"></i>`).join('')}</span></div>`}
         <div class="th-stat"><small>${V() ? 'Watchlist' : 'Shortlist'}</small><b>${C.shortlist.length}</b><span>players tracked</span></div>
@@ -2365,7 +2401,7 @@
       else acts = `<button class="btn primary" data-action="mk-offer" data-id="${p.id}" ${open && roster.length < 4 ? '' : 'disabled'}>${club ? 'Make a bid' : 'Offer a contract'}</button><button class="btn" data-action="th-star" data-id="${p.id}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg> Shortlisted' : '<svg class="ic ic-star" aria-hidden="true"><use href="#i-star"></use></svg> Shortlist'}</button>`;
       const why = V() ? '' : !mine && !open ? `Deals reopen at the ${esc(nextWindowLabel())}.` : !mine && roster.length >= 4 ? 'Your roster is full: sell or release a player first.' : mine && !open ? 'Contracts, sales and releases open in the next transfer window.' : '';
       detail = `<button class="th-back" data-action="th-top"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"></use></svg> Back to the list</button><div class="th-dhead" style="--tc:${(tobj && tobj.color) || 'var(--azure)'}">
-          <div class="th-dname"><small>${club ? esc(club.name) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}</span></div>
+          <div class="th-dname"><small>${club ? esc(club.name) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${p.region ? ' · ' + esc(p.region) + ' player' : ''}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}${!V() && !mine && p.region && p.region !== userTeam().region ? ` · <i class="th-import" title="2/3 rule: if two of your three starters are ${esc(p.region)} players, your team moves to ${esc(api.regions[p.region] || p.region)} when the window closes.">import for you</i>` : ''}</span></div>
           <div class="th-dovr"><small>OVR</small><b>${p.rating}</b></div>
           <div class="th-dphoto">${ph ? `<img src="${esc(ph)}" alt="${esc(p.name)}" onerror="this.remove()">` : ''}<span>${esc(initialsOf(p.name))}</span></div>
         </div>
@@ -2456,7 +2492,7 @@
       if (!C || C.sacked) { api.render(); return; }
       const st = step();
       if (st.type === 'review' || (n > 0 && f(st))) { save(); api.render(); api.toast(`Fast-forwarded ${n} step${n === 1 ? '' : 's'}: ${st.name}.`); return; }
-      if (st.type === 'window') { if (P() && P().needsClub()) { api.render(); api.toast('Sign with a club first: pick an offer in Next up.'); return; } aiWindow(); advance(); news('career', 'The transfer window is closed.'); }
+      if (st.type === 'window') { if (P() && P().needsClub()) { api.render(); api.toast('Sign with a club first: pick an offer in Next up.'); return; } aiWindow(); applyRegionRule(); advance(); news('career', 'The transfer window is closed.'); }
       else runStep(null);
       n++;
       const b = document.querySelector('.ff-row'); if (b) b.innerHTML = `<small>Simulating ${esc(step().name)}…</small>`;
@@ -2575,7 +2611,7 @@
       case 'career-sim': { const b = el; b.disabled = true; b.textContent = 'Simulating…'; setTimeout(() => { runStep(null); api.render(); }, 30); return true; }
       case 'career-ff': fastForward(v); return true;
       case 'career-sim-rest': { const T = api.state.T; simRest(T); api.render(); return true; }
-      case 'career-close-window': if (P() && P().needsClub()) { api.toast('Sign with a club first: pick one of the offers.'); return true; } aiWindow(); advance(); news('career', 'The transfer window is closed.'); save(); api.render(); return true;
+      case 'career-close-window': if (P() && P().needsClub()) { api.toast('Sign with a club first: pick one of the offers.'); return true; } aiWindow(); applyRegionRule(); advance(); news('career', 'The transfer window is closed.'); save(); api.render(); return true;
       case 'career-next-season': startNextSeason(); api.render(); window.scrollTo({ top: 0 }); return true;
       case 'career-letgo': { const R = C.review; R.letGo = R.letGo || []; R.letGo = R.letGo.includes(id) ? R.letGo.filter((x) => x !== id) : R.letGo.concat(id); save(); api.render(); return true; }
       case 'career-job': {
