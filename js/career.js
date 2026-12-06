@@ -2255,7 +2255,7 @@
     /** Delete the current career (home screen "Start new career"). */
     end: () => { C = null; save(); resetUi(); },
     teamObj: (id) => (C ? teamObj(id) : null),
-    summary: () => (C ? { team: V() ? { name: 'Neutral viewer' } : teamObj(C.user), season: C.season, step: SCHEDULE[C.step].name } : null),
+    summary: () => (C ? { team: V() ? { name: 'Neutral viewer' } : teamObj(C.user), season: C.season, step: SCHEDULE[C.step].name, stepNo: C.step, steps: SCHEDULE.length } : null),
     canAdvance: canAdvanceCheck,
     money,
   };

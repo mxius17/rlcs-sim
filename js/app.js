@@ -1564,7 +1564,7 @@
     const c = app.querySelector(dir ? `.hc-arrow.${dir < 0 ? 'l' : 'r'}` : `#hubTab-${k}`); if (c) c.focus({ preventScroll: true });
     if (window.RLSfx) window.RLSfx.play('hover');
   }
-  function hubGo(path) { state.ui.homePath = path; state.ui.compQuery = ''; if (path[0]) setHubTab(path[0]); renderHome(); const f = app.querySelector('.hub-grid .mt, .hub-tab.on'); if (f) f.focus({ preventScroll: true }); }
+  function hubGo(path) { state.ui.homePath = path; state.ui.compQuery = ''; if (path[0]) setHubTab(path[0]); renderHome(); const f = app.querySelector('.hx-grid .hx-tile'); if (f && path.length) f.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 
   /** Everything the menu shows, built fresh on each render. */
   function hubModel() {
@@ -1671,7 +1671,7 @@
       { t: 'World Champions', s: `${esc(DATA.events[0].winner)} won Worlds 2026 in Fort Worth.`, a: 'comp', v: 'worlds', art: `<div class="pc-badges">${worlds.slice(0, 6).map((t) => badge(t, 'md')).join('')}</div>` },
       { t: has ? 'Your career' : 'Career mode', s: cs ? `${esc(cs.team.name)} · ${esc(cs.step)}` : 'Run an RLCS organisation through Opens, Majors and Worlds.', a: has ? 'nav' : 'home-career-new', v: has ? 'career' : '', art: cs && cs.team ? `<div class="pc-badges one">${badge(cs.team, 'xl')}</div>` : `<b class="pc-mono">GM</b>` },
     ].filter(Boolean);
-    return { TABS, promos, comps, ct };
+    return { TABS, promos, comps, ct, x: { T, live, played, has, cs, nSaves, ko, koTeams, days, worlds, regionCounts, nat, natTeams, se } };
   }
 
   /** One menu tile (FIFA-style: italic title, a big mono watermark, optional event art). */
@@ -1694,122 +1694,123 @@
     let i = 0;
     return order.map((g) => `<section class="mg"><h2 class="mg-h">${esc(g)} <span>${by[g].length}</span></h2><div class="hub-grid">${by[g].map((x) => menuTile(x, i++)).join('')}</div></section>`).join('');
   }
-  /** The top-level preview: what the pointed-at section is, and a list of what's inside it (each row clickable). */
-  function featHTML(F, k) {
-    let items = []; try { items = F.tiles(); } catch (e) { items = []; }
-    const n = items.length, shown = items.slice(0, 6);
-    const row = (x) => { const attrs = x.href ? `href="${x.href}" target="_blank" rel="noopener"` : `type="button" data-action="${x.a}" data-v="${esc(x.v || '')}"${x.dis ? ' disabled' : ''}`; const tag = x.href ? 'a' : 'button';
-      return `<${tag} class="hf-item" ${attrs} style="--c:${x.c || '#2f8cff'}"><i>${x.ic ? window.RLIcon(x.ic) : esc(x.m || '')}</i><b>${esc(x.t)}</b><small>${x.s || ''}</small><span aria-hidden="true">${x.more ? '›' : '→'}</span></${tag}>`; };
-    return `<div class="hf-copy"><span class="hf-eye">${esc(HUB_BLURB[k] || '')}</span><h1 class="hf-title">${esc(F.label).replace(/^(\S+)(\s.+)$/, '$1<em>$2</em>')}</h1><p class="hf-text">${HUB_OVERVIEW[k] || F.text}</p>
-      <div class="hf-acts"><button class="btn primary" data-action="hub-tab" data-v="${k}">Open ${esc(F.label)} · ${n} ${HUB_KIND[k] || 'item'}${n === 1 ? '' : 's'} ›</button></div></div>
-      <div class="hf-list"><span class="hf-list-h">Inside ${esc(F.label)}</span>${shown.map(row).join('')}${n > shown.length ? `<button class="hf-item hf-more" type="button" data-action="hub-tab" data-v="${k}"><i>+${n - shown.length}</i><b>See all ${n} ${HUB_KIND[k] || 'item'}s</b><small></small><span aria-hidden="true">›</span></button>` : ''}</div>`;
+  /** A 256teams-style card tile: rounded gradient card, an icon square on the left, title and count beside it. */
+  function hxTile(x) {
+    const th = x.th, c1 = th ? th.a : x.c || '#2f6fec', c2 = th ? th.b : '#0b1a44';
+    const attrs = x.href ? `href="${x.href}" target="_blank" rel="noopener"` : `type="button" data-action="${x.a}" data-v="${esc(x.v || '')}"${x.dis ? ' disabled' : ''}`;
+    const tag = x.href ? 'a' : 'button';
+    const art = th && th.art ? `;--art:url(${th.art})` : '';
+    const mono = String(x.m || ''), ico = x.logo || (x.ic ? window.RLIcon(x.ic) : `<b${mono.length > 4 ? ' class="sm"' : mono.length > 3 ? ' class="md"' : ''}>${esc(mono)}</b>`);
+    return `<${tag} class="hx-tile${art ? ' has-art' : ''}${x.big ? ' wide' : ''}" ${attrs} style="--c1:${c1};--c2:${c2}${art}">
+      <span class="hx-ico">${ico}</span><span class="hx-tt"><b>${esc(x.t).replace(/&amp;(amp;)?/g, '&amp;')}</b>${x.s ? `<small>${x.s}</small>` : ''}</span></${tag}>`;
   }
+  const hxSec = (title, body, tools) => `<section class="hx-sec"><div class="hx-sh"><h2>${title}</h2>${tools || ''}</div>${body}</section>`;
 
   function renderHome() {
-    const { TABS, promos, comps, ct } = hubModel();
+    const { TABS, comps, ct, x: M } = hubModel();
     const q = (state.ui.compQuery || '').toLowerCase();
     const tabs = hubTabsOn();
     let path = hubPath().slice();
     if (path[0] && !tabs.includes(path[0])) path = [];
-    const tab = path[0] || hubTab();
-    const F = TABS[tab];
-    hubSlide = hubSlide % promos.length;
-
-    // the stage: top level (feature + centre-piece + promo), a sub-menu, a deeper level, or search results
-    let stage, level = 'top', crumbs = [];
-    if (q) {
-      level = 'search';
-      const hits = comps.filter((c) => (c.name + ' ' + c.sub).toLowerCase().includes(q));
-      stage = `<header class="hub-head"><div><span class="hh-crumbs">Home › Search</span><h1 class="hh-title">Results for “${esc(state.ui.compQuery)}”</h1><p class="hh-sub">${hits.length} competition${hits.length === 1 ? '' : 's'}</p></div><button class="hh-back" data-action="hub-clear"><kbd>Esc</kbd>Clear</button></header>
-        <div class="hub-grid">${hits.map((c, i) => menuTile(ct(c), i)).join('') || '<p class="hub-empty">No competitions match.</p>'}</div>`;
-    } else if (path.length) {
+    clearInterval(hubTimer);
+    const ic = (n) => window.RLIcon(n);
+    const pill = (label, act, v, on, id) => `<button class="hx-pill${on ? ' on' : ''}"${id ? ` id="${id}"` : ''} data-action="${act}" data-v="${v}">${label}${v === 'career' && window.RLCareer.unread() ? `<i class="hx-badge" title="Unread career news">${Math.min(99, window.RLCareer.unread())}</i>` : ''}</button>`;
+    const top = `<header class="hx-top">
+        <button class="hx-brand" data-action="hub-crumb" data-v="0" aria-label="RL Esports Simulator: main menu"><span class="hx-logo"><b>RL</b><small>ESPORTS</small></span></button>
+        <div class="hx-icons">
+          <button class="hx-ib" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump">${ic('search')}</button>
+          <button class="hx-ib" data-action="open-guide" title="How it works" aria-label="How it works">?</button>
+          <button class="hx-ib hub-sfx" data-action="sfx-toggle" title="Sound effects" aria-label="Sound effects">${ic(window.RLSfx && !window.RLSfx.on ? 'mute' : 'sound')}</button>
+          <button class="hx-ib" data-action="nav" data-v="teams" title="Team rankings" aria-label="Team rankings">${ic('trophy')}</button>
+          <button class="hx-ib" data-action="open-settings" title="Settings" aria-label="Settings">${ic('gear')}</button>
+        </div>
+      </header>
+      <nav class="hx-pills" aria-label="Main">${pill('Simulators', 'hub-crumb', '0', !path.length)}${pill('Career', 'hub-tab', 'career', path[0] === 'career', 'hubTab-career')}${pill('Teams', 'nav', 'teams', false)}</nav>`;
+    const foot = `<footer class="hx-foot"><div><b>RL Esports Simulator</b><p>An unofficial Rocket League esports simulator built for entertainment.</p></div>
+      <p class="hx-credits">Data: <a href="https://liquipedia.net/rocketleague/Main_Page" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0) · Flags: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC-BY 4.0)<br>${esc(dataStamp())}</p></footer>`;
+    let body;
+    if (path.length) {
+      // a sub-menu (Career, an archive season…) in the same page style
+      const F = TABS[path[0]];
       const deep = path[1] && F.sub ? F.sub(path[1]) : null;
-      level = deep ? 'deep' : 'sub';
       const title = deep ? deep.title : F.label, head = deep ? deep.head : F.head || '', tiles = deep ? deep.tiles : F.tiles();
-      crumbs = deep ? ['Home', F.label, deep.title] : ['Home', F.label];
-      stage = `<header class="hub-head"><div><span class="hh-crumbs">${crumbs.map((c, i) => i < crumbs.length - 1 ? `<button data-action="hub-crumb" data-v="${i}">${esc(c)}</button>` : `<b>${esc(c)}</b>`).join('<i>›</i>')}</span><h1 class="hh-title">${esc(title)}</h1>${head ? `<p class="hh-sub">${head}</p>` : ''}</div>
-        <div class="hh-right">${!deep && F.tool ? `<div class="hh-tool">${F.tool}</div>` : ''}<button class="hh-back" data-action="hub-back"><kbd>Esc</kbd>Back</button></div></header>
-        ${hubSections(tiles, !deep && F.sections)}`;
+      const crumbs = deep ? ['Home', F.label, deep.title] : ['Home', F.label];
+      body = `<div class="hx-subhead"><div><span class="hx-crumbs">${crumbs.map((c, i) => i < crumbs.length - 1 ? `<button data-action="hub-crumb" data-v="${i}">${esc(c)}</button>` : `<b>${esc(c)}</b>`).join('<i>›</i>')}</span><h1>${esc(title)}</h1>${head ? `<p>${head}</p>` : ''}</div>
+        <div class="hx-subr">${!deep && F.tool ? F.tool : ''}<button class="hx-btn" data-action="hub-back">${ic('left')} Back</button></div></div>
+        <div class="hx-grid">${tiles.length ? tiles.map(hxTile).join('') : '<p class="hx-empty">Nothing here yet.</p>'}</div>`;
     } else {
-      // the deck: the section's main item as one big tile, the next six in a 3×2 grid ("See all" takes the last slot when there are more)
-      let items = []; try { items = F.tiles(); } catch (e) { items = []; }
-      const n = items.length, kind = HUB_KIND[tab] || 'item';
-      const small = n > 7 ? items.slice(1, 6) : items.slice(1, 7);
-      const big = items[0] ? menuTile(Object.assign({}, items[0], { big: true, art: (items[0].art || '') + `<span class="hd-fig" aria-hidden="true">${F.fig}</span>` }), 0) : '';
-      const more = n > 7 ? menuTile({ t: `See all ${n} ${kind}s`, s: `Everything in ${F.label}`, m: '+' + (n - 6), c: F.c, a: 'hub-tab', v: tab, more: true }, 6) : '';
-      const pad = Math.max(0, 6 - small.length - (more ? 1 : 0));
-      stage = `<div class="hub-deck" id="hubDeck" data-k="${tab}">
-          <div class="hd-big">${big}</div>
-          <div class="hd-grid">${small.map((x, i) => menuTile(x, i + 1)).join('')}${more}${Array.from({ length: pad }, (_, i) => i === 0 && n > 1 ? `<button class="mt hd-open" type="button" data-action="hub-tab" data-v="${tab}" style="--c:${F.c}"><span class="mt-txt"><b>Open ${esc(F.label)}</b><small>${n} ${kind}${n === 1 ? '' : 's'} · ${esc(HUB_BLURB[tab] || '')}</small></span><span class="mt-go" aria-hidden="true">›</span></button>` : '<span class="hd-empty" aria-hidden="true"></span>').join('')}</div>
-        </div>`;
+      const { T, live, played, has, cs, nSaves, ko, koTeams, days, worlds, regionCounts, nat, se } = M;
+      // resume bar
+      const resume = live ? { t: 'Resume tournament', s: `${esc(T.title || E.FORMATS[T.format].name)} · ${played} series played. Saved on this device.`, a: 'resume', v: '' }
+        : has ? { t: 'Continue your career', s: `${esc(cs.team.name)} · RLCS ${cs.season} · ${esc(cs.step)}`, a: 'nav', v: 'career' }
+        : { t: 'Resume tournaments', s: 'Tournaments and careers you start are saved on this device.', a: 'career-saves', v: '', dis: !nSaves };
+      const resumeBar = `<div class="hx-resume"><div><b>${resume.t}</b><small>${resume.s}</small></div><button class="hx-btn" data-action="${resume.a}" data-v="${resume.v}"${resume.dis ? ' disabled' : ''}>${live || has ? 'Open' : 'View'} ${ic('right')}</button></div>`;
+      // your club and career
+      const card = (o) => `<button class="hx-card ${o.k}" type="button" data-action="${o.a}" data-v="${o.v || ''}">${o.tag ? `<span class="hx-tag">${o.tag}</span>` : ''}${o.art ? `<span class="hx-card-art">${o.art}</span>` : ''}<span class="hx-card-txt"><b>${o.t}</b><small>${o.s}</small></span><span class="hx-card-go">${ic('right')}</span></button>`;
+      const cards = [
+        has ? { k: 'k1', t: 'Continue career', s: `${esc(cs.team.name)} · RLCS ${cs.season} · ${esc(cs.step)}`, a: 'nav', v: 'career', art: cs.team.id ? badge(cs.team, 'xl') : `<i class="hx-big-ic">${ic('eye')}</i>` }
+          : { k: 'k1', t: 'Follow a season', s: 'Watch every Open, Major and Worlds as a neutral viewer, with news and social reactions.', a: 'home-career-new', art: `<i class="hx-big-ic">${ic('eye')}</i>` },
+        { k: 'k2', t: 'Player Career', s: 'Create your own pro, earn a starting spot and build a whole career.', a: 'home-pro-new', tag: 'New' },
+        { k: 'k3', t: 'Club Manager Career', s: 'Run an RLCS organisation: transfers, contracts, tactics, Majors and Worlds.', a: 'home-career-new', tag: has ? 'New save' : '' },
+      ];
+      const bar = (o) => `<div class="hx-prog"><span class="hx-prog-ic">${o.ic}</span><div class="hx-prog-b"><div class="hx-prog-h"><b>${o.t}</b><span>${o.r}</span></div><small>${o.s}</small><i><em style="width:${Math.max(2, Math.min(100, o.p))}%"></em></i></div></div>`;
+      const kStart = new Date('2026-09-15T00:00:00Z'), kDay = new Date('2026-12-09T00:00:00Z');
+      const kp = Math.round(100 * (Date.now() - kStart) / (kDay - kStart));
+      const progs = [
+        ko ? bar({ ic: ic('calendar'), t: 'RLCS 2027 Kick-Off', r: days > 0 ? `${days} days to go` : 'Underway', s: 'Copper Box Arena, London · 9–13 Dec', p: days > 0 ? kp : 100 })
+          : bar({ ic: ic('trophy'), t: 'World Champions', r: esc(DATA.events[0].winner), s: 'RLCS 2026 · Fort Worth', p: 100 }),
+        has && cs.steps ? bar({ ic: ic('play'), t: `Career · RLCS ${cs.season}`, r: `${Math.round(100 * cs.stepNo / (cs.steps - 1))}% done`, s: esc(cs.step), p: 100 * cs.stepNo / (cs.steps - 1) })
+          : live ? bar({ ic: ic('play'), t: esc(T.title || 'Tournament'), r: `${played} series`, s: 'Tournament in progress', p: 50 })
+          : bar({ ic: ic('users'), t: 'Rosters', r: `${rankedTeams().length} teams`, s: `${esc(seasonLabel(se))} · every region`, p: 100 }),
+      ];
+      // featured
+      const board = (list) => `<div class="hx-board"><div class="hx-board-h"><span>Kick-Off field</span><span>OVR</span></div><div class="hx-board-g">${list.slice(0, 12).map((t) => `<div class="hx-bc" title="${esc(t.name)}">${badge(t, 'sm')}<b>${esc(t.tag)}</b><i>${t.ovr}</i></div>`).join('')}</div></div>`;
+      const fsmall = (id, t, s, extra) => { const c = comps.find((z) => z.id === id); if (!c) return ''; const th = themeOf(c.theme);
+        return `<button class="hx-fs${th && th.art ? ' has-art' : ''}" type="button" data-action="comp" data-v="${id}" style="--c1:${th ? th.a : c.color};--c2:${th ? th.b : '#0b1a44'}${th && th.art ? `;--art:url(${th.art})` : ''}"><b>${t}</b><small>${s}</small>${extra || ''}<span class="hx-card-go">${ic('right')}</span></button>`; };
+      const wc = comps.find((z) => z.id === 'worlds');
+      const featured = ko
+        ? `<div class="hx-feat"><button class="hx-fbig" type="button" data-action="comp" data-v="k27"><div class="hx-fbig-t"><h3>London<br><em>Kick-Off</em></h3><small>24 clubs · $300,000</small><span class="hx-chip">${days > 0 ? days + ' days away' : 'Now'}</span></div>${board(koTeams)}</button>
+            <div class="hx-fside">${fsmall('worlds', 'Worlds 2026', `20 teams · won by ${esc(DATA.events[0].winner)}`)}${HAS27 && comps.find((z) => z.id === 'ko-EU') ? fsmall('ko-EU', 'Europe Kick-Off Open', 'Live · last Kick-Off spot') : fsmall('paris', 'Paris Major', `won by ${esc(DATA.events[1].winner)}`)}</div></div>`
+        : `<div class="hx-feat"><button class="hx-fbig" type="button" data-action="comp" data-v="worlds"><div class="hx-fbig-t"><h3>World<br><em>Championship</em></h3><small>Fort Worth · 20 teams</small><span class="hx-chip">Real 2026 field</span></div>${board(worlds)}</button>
+            <div class="hx-fside">${fsmall('paris', 'Paris Major', `won by ${esc(DATA.events[1].winner)}`)}${fsmall('boston', 'Boston Major', `won by ${esc(DATA.events[2].winner)}`)}</div></div>`;
+      void wc;
+      // competitions
+      const groups = [HAS27 ? ['2027', 'RLCS 2027'] : null, ['2026', 'RLCS 2026'], nat.length ? ['nat', 'Nations'] : null].filter(Boolean);
+      let g = state.ui.hxComp; if (!groups.some((z) => z[0] === g)) g = groups[0][0];
+      const all = !!state.ui.hxAll;
+      let list = q ? comps.filter((c) => (c.name + ' ' + c.sub).toLowerCase().includes(q)) : g === 'nat' ? nat : comps.filter((c) => c.season === g && !c.nations);
+      const total = list.length; if (!q && !all) list = list.slice(0, 12);
+      const toggle = (on, label) => `<button class="hx-tog${on ? ' on' : ''}" data-action="hx-all" aria-pressed="${on}"><i></i>${label}</button>`;
+      const seg = `<div class="hx-seg" role="tablist">${groups.map(([k, l]) => `<button class="${k === g && !q ? 'on' : ''}" data-action="hx-comp" data-v="${k}" role="tab" aria-selected="${k === g}">${l}</button>`).join('')}</div>`;
+      const compBody = `<div class="hx-grid">${list.map((c) => hxTile(ct(c))).join('') || '<p class="hx-empty">No competitions match.</p>'}</div>${!q && !all && total > 12 ? `<button class="hx-more" data-action="hx-all">Show all ${total} ${ic('chev-right')}</button>` : ''}`;
+      const compTools = `${toggle(all, 'Show all')}${seg}<div class="hx-search"><input class="input" id="compQuery" placeholder="Search competitions…" value="${esc(state.ui.compQuery || '')}" aria-label="Search competitions" /></div>`;
+      // leagues (regions), championships, archive
+      const regionTiles = Object.entries(REGIONS).map(([k, v]) => { const th = themeOf('region-' + k.toLowerCase()); return hxTile({ t: v, s: `${regionCounts[k] || 0} teams · league + playoffs`, m: k, c: th ? th.a : REGION_COLORS[k], th: th ? Object.assign({}, th, { art: '' }) : null, a: 'region-league', v: k }); });
+      const sideTiles = TABS.side.tiles().map((t) => hxTile(Object.assign({}, t, { big: false, th: t.th ? Object.assign({}, t.th, { art: '' }) : null })));
+      const archTiles = HIST.map((h, i) => hxTile({ t: h.label, s: (() => { const n = comps.filter((c) => c.season === h.key).length; return `${n} event${n === 1 ? '' : 's'}`; })(), m: h.key, c: ['#7c3aed', '#6366f1', '#a855f7', '#4f46e5'][i % 4], a: 'hub-path', v: 'archive|' + h.key }));
+      // more simulators
+      const sim = (t, s, a, v, extra) => `<button class="hx-sim" type="button" data-action="${a}" data-v="${v || ''}">${extra || ''}<b>${t}</b><small>${s}</small></button>`;
+      const sims = [
+        sim('128-team knockout', "Every region's best in one enormous bracket.", 'mega', '', '<span class="hx-sim-n">128</span>'),
+        sim('Custom tournament', 'Build the field and control the format.', 'nav', 'setup'),
+        sim('Custom match', 'One series between any two teams.', 'custom-match'),
+        sim('Build a league', 'Pick a field and play a full round-robin season.', 'build-league'),
+        sim('Head to head', 'Compare two teams with simulated odds.', 'h2h'),
+        live ? sim('Resume tournament', `${played} series played`, 'resume') : null,
+      ].filter(Boolean).join('');
+      body = `${resumeBar}
+        ${hxSec('Your club and career', `<div class="hx-cards">${cards.map(card).join('')}</div><div class="hx-progs">${progs.join('')}</div>`)}
+        ${hxSec('Featured', featured)}
+        ${hxSec('Competitions', compBody, compTools)}
+        ${hxSec('Leagues', `<div class="hx-grid">${regionTiles.join('')}</div>`, seasonSeg())}
+        ${hxSec('1v1 &amp; 2v2', `<div class="hx-grid two">${sideTiles.join('')}</div>`)}
+        ${HIST.length ? hxSec('Archive', `<div class="hx-grid">${archTiles.join('')}</div>`) : ''}
+        ${hxSec('More simulators', `<div class="hx-sims">${sims}<div class="hx-soon"><b>Online mode</b><small>Coming soon</small></div></div>`)}
+        <div class="hx-about"><b>About the simulator</b><div><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>`;
     }
-    app.innerHTML = `<div class="home hubbed">
-      <section class="hub lvl-${level}" style="--hc:${F.c}" aria-label="Home menu">
-        <div class="hub-bg" aria-hidden="true"><i class="hb-bars"></i><i class="hb-dots l"></i><i class="hb-dots r"></i><i class="hb-streak"></i><i class="hb-floor"></i></div>
-        <div class="hub-top">
-          <button class="hub-brand" data-action="hub-crumb" data-v="0" aria-label="RL Esports Simulator: main menu"><span class="brand-mark">RL</span><b>ESPORTS <em>SIMULATOR</em></b></button>
-          <div class="hub-top-r">
-            <button class="hub-ico" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump"><svg class="ic ic-search" aria-hidden="true"><use href="#i-search"></use></svg></button>
-            <button class="hub-ico" data-action="open-guide" title="How it works" aria-label="How it works">?</button>
-            <button class="hub-ico hub-sfx" data-action="sfx-toggle" title="Sound effects" aria-label="Sound effects">${window.RLSfx && !window.RLSfx.on ? '<svg class="ic ic-mute" aria-hidden="true"><use href="#i-mute"></use></svg>' : '<svg class="ic ic-sound" aria-hidden="true"><use href="#i-sound"></use></svg>'}</button>
-            <button class="hub-ico" data-action="open-settings" title="Settings" aria-label="Settings"><svg class="ic ic-gear" aria-hidden="true"><use href="#i-gear"></use></svg></button>
-          </div>
-        </div>
-        ${stage}
-        <nav class="hub-car" aria-label="Menu sections">
-          ${(() => { const i = Math.max(0, tabs.indexOf(tab)), L = tabs.length, pv = tabs[(i - 1 + L) % L], nx = tabs[(i + 1) % L];
-            const cnt = (k) => { let n = 0; try { n = TABS[k].tiles().length; } catch (e) { n = 0; } return `${n} ${HUB_KIND[k] || 'item'}${n === 1 ? '' : 's'}`; };
-            return `<button class="hc-arrow l" data-action="hub-step" data-v="-1" aria-label="Previous section: ${esc(TABS[pv].label)}"><svg class="ic ic-chev-left" aria-hidden="true"><use href="#i-chev-left"></use></svg></button>
-            <button class="hc-side l" data-action="hub-sel" data-v="${pv}" tabindex="-1" aria-hidden="true" style="--tc:${TABS[pv].c}"><b>${TABS[pv].label}</b></button>
-            <button class="hc-cur" data-action="hub-tab" data-v="${tab}" style="--tc:${F.c}" aria-label="Open ${esc(F.label)}"><small>${esc(HUB_BLURB[tab] || '')}</small><b>${F.label}</b><span>${cnt(tab)} ›</span></button>
-            <button class="hc-side r" data-action="hub-sel" data-v="${nx}" tabindex="-1" aria-hidden="true" style="--tc:${TABS[nx].c}"><b>${TABS[nx].label}</b></button>
-            <button class="hc-arrow r" data-action="hub-step" data-v="1" aria-label="Next section: ${esc(TABS[nx].label)}"><svg class="ic ic-chev-right" aria-hidden="true"><use href="#i-chev-right"></use></svg></button>`; })()}
-        </nav>
-        <div class="hub-tabs hc-list" role="tablist" aria-label="All sections">${tabs.map((k) => `<button class="hub-tab${k === tab ? ' on' : ''}" id="hubTab-${k}" role="tab" aria-selected="${k === tab}" data-action="${path.length ? 'hub-tab' : 'hub-sel'}" data-v="${k}" style="--tc:${TABS[k].c}">${TABS[k].label}${k === 'career' && window.RLCareer.unread() ? `<i class="hc-badge" title="Unread career news">${Math.min(99, window.RLCareer.unread())}</i>` : ''}</button>`).join('')}</div>
-        <div class="hub-foot">
-          <span class="hub-hint">${path.length || q ? '<b>Click a tile</b> to open it' : '<b>◀ ▶</b> switch section · <b>click a tile</b> to open it'}</span><span class="hub-hint"><kbd>Q</kbd><kbd>E</kbd>Section</span><span class="hub-hint"><kbd>←</kbd><kbd>→</kbd>Move</span><span class="hub-hint"><kbd>⏎</kbd>Open</span>${path.length || q ? '<span class="hub-hint"><kbd>Esc</kbd>Back</span>' : ''}<span class="hub-hint"><kbd>/</kbd>Search</span>
-          <div class="search hub-search"><input class="input" id="compQuery" placeholder="Search competitions…" value="${esc(state.ui.compQuery || '')}" aria-label="Search competitions" /></div>
-        </div>
-        <p class="hub-credits">Unofficial fan simulator · Data: <a href="https://liquipedia.net/rocketleague/Main_Page" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0) · Flags: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC-BY 4.0) · ${esc(dataStamp())}</p>
-      </section>
-    </div>`;
+    app.innerHTML = `<div class="home hx">${top}<div class="hx-wrap${path.length ? ' sub' : ''}">${body}</div>${foot}</div>`;
     const cq = $('#compQuery');
     if (cq) cq.addEventListener('input', () => { state.ui.compQuery = cq.value; const pos = cq.selectionStart; renderHome(); const n = $('#compQuery'); n.focus(); n.setSelectionRange(pos, pos); });
-    { const tl = app.querySelector('.hub-tabs'), on = tl && tl.querySelector('.hub-tab.on'); if (on && tl.scrollWidth > tl.clientWidth) tl.scrollLeft = Math.max(0, on.offsetLeft - tl.clientWidth / 2 + on.offsetWidth / 2); } // phones: keep the open tab in view
-    // top level: pointing at (or arrowing to) a tab previews it in the feature panel; clicking opens it
-    const feat = app.querySelector('#hubFeat');
-    const preview = (k) => { if (!feat || feat.dataset.k === k) return; feat.dataset.k = k; feat.style.setProperty('--hc', TABS[k].c); app.querySelector('.hub').style.setProperty('--hc', TABS[k].c); feat.innerHTML = featHTML(TABS[k], k); feat.classList.remove('swap'); void feat.offsetWidth; feat.classList.add('swap'); const fig = app.querySelector('.hub-fig'); if (fig) fig.innerHTML = TABS[k].fig + '<span class="hub-spot"></span>'; };
-    if (feat) feat.dataset.k = tab;
-    app.querySelectorAll('.hub-tab').forEach((b) => { const k = b.dataset.v; b.addEventListener('mouseenter', () => !path.length && preview(k)); b.addEventListener('focus', () => !path.length && preview(k)); });
-    // arrow keys move between tabs or tiles
-    app.querySelector('.hub').addEventListener('keydown', (ev) => {
-      const t = ev.target; if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
-      const list = t.classList.contains('hub-tab') ? [...app.querySelectorAll('.hub-tab')] : t.classList.contains('mt') ? [...app.querySelectorAll('.hub-grid .mt, .hub-deck .mt')] : null;
-      if (!list) return;
-      const i = list.indexOf(t); let j = -1;
-      if (ev.key === 'ArrowRight') j = Math.min(list.length - 1, i + 1); else if (ev.key === 'ArrowLeft') j = Math.max(0, i - 1);
-      else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && t.classList.contains('mt')) {
-        const r = t.getBoundingClientRect(), cx = r.left + r.width / 2, down = ev.key === 'ArrowDown';
-        let best = -1, bd = Infinity;
-        list.forEach((el, k) => { const b = el.getBoundingClientRect(); const dy = down ? b.top - r.bottom : r.top - b.bottom; if (dy < -4) return; const d = dy * 3 + Math.abs(b.left + b.width / 2 - cx); if (d < bd) { bd = d; best = k; } });
-        j = best;
-        if (j < 0 && down) { const tb = app.querySelector('.hub-tab.on'); if (tb) { ev.preventDefault(); tb.focus(); } return; }
-      } else if (ev.key === 'ArrowUp' && t.classList.contains('hub-tab') && path.length) { const f = app.querySelector('.hub-grid .mt'); if (f) { ev.preventDefault(); f.focus(); } return; }
-      if (j < 0 || j === i) return;
-      ev.preventDefault(); list[j].focus(); if (window.RLSfx) window.RLSfx.play('hover');
-    });
-    // rotate the promo card every few seconds (paused while the pointer or focus is on it)
-    clearInterval(hubTimer);
-    const promo = app.querySelector('.hub-promo');
-    if (promo) {
-      let hold = false;
-      ['mouseenter', 'focusin'].forEach((e) => promo.addEventListener(e, () => (hold = true)));
-      ['mouseleave', 'focusout'].forEach((e) => promo.addEventListener(e, () => (hold = false)));
-      if (promos.length > 1 && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) hubTimer = setInterval(() => {
-        if (!document.body.contains(promo)) { clearInterval(hubTimer); return; }
-        if (!hold && !document.hidden) showPromo((hubSlide + 1) % promos.length);
-      }, 6500);
-    }
   }
   // keyboard: "/" jumps to the search, Esc / Backspace go back a level (like a console's back button)
   document.addEventListener('keydown', (ev) => {
@@ -1817,23 +1818,12 @@
     if (document.querySelector('.modal-backdrop, .cut, .hero:not(.gone)')) return;
     const t = ev.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     if (ev.key === '/' && !typing) { const q = document.getElementById('compQuery'); if (q) { ev.preventDefault(); q.focus(); } return; }
-    // Q / E (like a controller's bumpers) switch section; so do ← → when nothing in the menu has focus, or the carousel does
-    const onCar = t && t.closest && t.closest('.hub-car');
-    if (!typing && !state.ui.compQuery && ((ev.key === 'q' || ev.key === 'Q' || ev.key === 'e' || ev.key === 'E') || ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && (onCar || t === document.body)))) {
-      ev.preventDefault(); const ts = hubTabsOn(), i = Math.max(0, ts.indexOf(hubPath()[0] || hubTab())), d = /^[qQ]$|ArrowLeft/.test(ev.key) ? -1 : 1; hubSel(ts[(i + d + ts.length) % ts.length], d); return;
-    }
     if (ev.key === 'Escape' || (ev.key === 'Backspace' && !typing)) {
       if (state.ui.compQuery) { ev.preventDefault(); state.ui.compQuery = ''; renderHome(); return; }
       if (hubPath().length && !(typing && ev.key === 'Backspace')) { ev.preventDefault(); const p = hubPath().slice(0, -1); hubGo(p); if (!p.length) { const b = document.getElementById('hubTab-' + hubTab()); if (b) b.focus(); } }
     }
   });
   function dataStamp() { return 'Rosters: ' + (HAS27 ? 'RLCS 2027 (as of ' + window.RL_DATA27.asOf + ') · ' : '') + 'RLCS 2026: ' + DATA.updated + (HIST.length ? ' · archive: RLCS ' + HIST.map((x) => x.key).reverse().join(', ') : ''); }
-  function showPromo(i) {
-    hubSlide = i;
-    const promo = app.querySelector('.hub-promo'); if (!promo) return;
-    promo.querySelectorAll('.hp-slide').forEach((s, k) => { s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k === i ? 'false' : 'true'); const b = s.querySelector('.hp-go'); if (k === i) b.removeAttribute('tabindex'); else b.setAttribute('tabindex', '-1'); });
-    promo.querySelectorAll('.hp-dots button').forEach((b, k) => b.classList.toggle('on', k === i));
-  }
 
   function openComp(id) {
     const c = competitions().find((x) => x.id === id);
@@ -2146,9 +2136,11 @@
       case 'hub-sel': hubSel(v); break;
       case 'hub-step': { const ts = hubTabsOn(), i = Math.max(0, ts.indexOf(hubPath()[0] || hubTab())); hubSel(ts[(i + (+v) + ts.length) % ts.length], +v); break; }
       case 'hub-open': hubGo([hubPath()[0] || hubTab(), v]); break;
+      case 'hub-path': hubGo(v.split('|')); break;
+      case 'hx-comp': state.ui.hxComp = v; state.ui.compQuery = ''; renderHome(); break;
+      case 'hx-all': state.ui.hxAll = !state.ui.hxAll; renderHome(); break;
       case 'hub-back': hubGo(hubPath().slice(0, -1)); break;
       case 'hub-crumb': hubGo(hubPath().slice(0, +v)); break;
-      case 'hub-promo': showPromo(+v); break;
       case 'hub-teams': state.ui.rankRegion = v; go('teams'); break;
       case 'hub-clear': state.ui.compQuery = ''; renderHome(); break;
       case 'comp-customise': { const c = competitions().find((x) => x.id === v); presetSetup(c); closeModal(); go('setup'); break; }
