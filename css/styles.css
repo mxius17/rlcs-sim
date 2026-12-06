@@ -4809,3 +4809,4 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .scov.still .sc-card { animation: none; }
 @media (max-width: 720px) { .sc-cols { grid-template-columns: 1fr; } .scov { padding: 20px 16px; } }
 .sc-in .hd-head h2 em.sc-o { color: #f87171; }
+.sc-card.k-super .sc-tag { background: rgba(250,204,21,.25); color: #fde047; box-shadow: 0 0 0 1px rgba(250,204,21,.45); }
