@@ -37,10 +37,10 @@
   const MAJOR_SLOTS = { EU: 5, NA: 4, SAM: 2, MENA: 2, OCE: 1, APAC: 1, SSA: 1 };
   const WORLDS_SLOTS = { EU: 6, NA: 5, SAM: 3, MENA: 3, OCE: 1, APAC: 1, SSA: 1 };
   // regional power shifts can move slots between regions (C.x.slotsM / C.x.slotsW)
-  /* Club Championship Kick-Off: the season opener (London in 2027, then a drawn host city), 24 clubs from all seven regions,
+  /* Club Championship Kick-Off: the season opener (a drawn host city every season), 24 clubs from all seven regions,
      double elimination with the top eight seeds starting in Upper Round 2. $300,000 and Split 1 points. */
   const KO_SLOTS = { EU: 7, NA: 6, SAM: 3, MENA: 3, OCE: 2, APAC: 2, SSA: 1 };
-  const KO_CITY = 'London'; // the real 2027 edition; later seasons draw from KO_VENUES
+  const KO_CITY = 'London'; // fallback only: every season's Kick-Off host is drawn from KO_VENUES
   /* Kick-Off hosts and their arenas: the season opener moves between big indoor venues worldwide. */
   const KO_VENUES = { 'London': 'Copper Box Arena', 'Paris': 'Accor Arena', 'Berlin': 'Uber Arena', 'Copenhagen': 'Royal Arena', 'Stockholm': 'Avicii Arena', 'Amsterdam': 'Ziggo Dome', 'Madrid': 'WiZink Center', 'Lisbon': 'MEO Arena', 'Cologne': 'LANXESS arena', 'Katowice': 'Spodek', 'Los Angeles': 'Crypto.com Arena', 'New York': 'Madison Square Garden', 'Toronto': 'Scotiabank Arena', 'Dallas': 'American Airlines Center', 'Mexico City': 'Arena CDMX', 'Buenos Aires': 'Movistar Arena', 'Sydney': 'Qudos Bank Arena', 'Tokyo': 'Ariake Arena', 'Seoul': 'KSPO Dome', 'Singapore': 'Singapore Indoor Stadium', 'Dubai': 'Coca-Cola Arena', 'Johannesburg': 'Ticketpro Dome' };
   const KO_POOL = Object.keys(KO_VENUES);
@@ -846,7 +846,12 @@
       only returns once most of the pool has hosted. Saved, so a season's hosts never change once announced. */
   function seasonHosts(season) {
     C.hosts = C.hosts || {};
-    if (C.hosts[season]) { if (!C.hosts[season].ko) C.hosts[season].ko = KO_CITY; return C.hosts[season]; } // older saves: London
+    if (C.hosts[season]) { // older saves had no Kick-Off host (or a fixed London): draw one unless that Kick-Off is already played
+      const h = C.hosts[season], played = season < C.season || (season === C.season && C.step > sIdx('ko'));
+      if (!h.koDrawn && !played) { const lk = C.hosts[season - 1] && C.hosts[season - 1].ko; h.ko = pick(KO_POOL.filter((c) => c !== lk && c !== h.ko && c !== h.m1 && c !== h.m2 && c !== h.w)); h.koDrawn = true; C.cutSeen = (C.cutSeen || []).filter((x) => x !== 'draw|' + season + '|ko'); }
+      if (!h.ko) h.ko = KO_CITY;
+      return h;
+    }
     let used = (C.usedHosts || []).filter((c) => CITIES.includes(c));
     if (CITIES.length - used.length < 12) used = [];
     const pool = CITIES.filter((c) => !used.includes(c));
@@ -857,8 +862,8 @@
     const w = soonW.find((c) => c !== m1 && c !== m2) || pick(WORLDS_CITIES.filter((c) => c !== lastW && c !== m1 && c !== m2));
     C.usedHosts = used.concat([m1, m2]);
     const lastK = C.hosts[season - 1] && C.hosts[season - 1].ko;
-    const ko = season <= 2027 ? KO_CITY : pick(KO_POOL.filter((c) => c !== lastK && c !== m1 && c !== m2 && c !== w));
-    C.hosts[season] = { m1, m2, w, ko };
+    const ko = pick(KO_POOL.filter((c) => c !== lastK && c !== m1 && c !== m2 && c !== w));
+    C.hosts[season] = { m1, m2, w, ko, koDrawn: true };
     return C.hosts[season];
   }
   const majorCity = (st) => seasonHosts(C.season)[st.split === 2 ? 'm2' : 'm1'];
@@ -872,7 +877,7 @@
   const drawnSlot = (slot) => !slot || !C || C.step >= sIdx(DRAWS[slot].at);
   const shownHost = (st) => drawnSlot(drawSlotOf(st));
   /** The draw that belongs to the current step (from its draw until just before the event), if any. */
-  const drawNow = () => { if (!C) return null; const k = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step < sIdx(DRAWS[d].ev)); return k === 'ko' && C.season <= 2027 ? null : k || null; };
+  const drawNow = () => { if (!C) return null; const k = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step < sIdx(DRAWS[d].ev)); return k || null; };
   const hostCity = (st) => (!shownHost(st) ? null : st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? koCity() : st.type === 'ewc' ? EWC_CITY : st.type === 'nation' ? nationHost(st.key, C.season).city : st.type === 'worlds' || st.type === 'sidew' ? worldsCity() : null);
   const themeKeyFor = (st) => { if (st.type === 'open') return C && (V() || userTeam()) ? regionKey(homeReg()) : null; if (st.type === 'side') return 'side-' + st.mode + 'v' + st.mode; if (st.type === 'ewc') return 'ewc'; if (st.type === 'kickoff') return 'kickoff'; if (st.type === 'nation') return st.key; if (st.type === 'worlds' || st.type === 'sidew') return 'career-worlds'; const c = hostCity(st); return c && HOST_PAL[c] ? hostKey(c) : null; };
   const hostTheme = (st) => { const k = themeKeyFor(st); return k ? window.RL_EVENT_THEMES[k] || null : null; };
@@ -1031,7 +1036,7 @@
   function advance() {
     C.step++;
     if (C.step >= SCHEDULE.length) C.step = SCHEDULE.length - 1;
-    Object.keys(DRAWS).forEach((d) => { if (sIdx(DRAWS[d].at) === C.step && !(d === 'ko' && C.season <= 2027)) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${DRAWS[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
+    Object.keys(DRAWS).forEach((d) => { if (sIdx(DRAWS[d].at) === C.step) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${DRAWS[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
     if (X()) X().onStep();
     if (P()) P().onStep();
     bump(); save();
@@ -1669,7 +1674,7 @@
     const cutKey = C.season + '|' + (week ? 'week' : st.key);
     const autoI = api.state.settings.autoIntros !== false;
     // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
-    const dn = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step <= sIdx(DRAWS[d].ev) && !(d === 'ko' && C.season <= 2027));
+    const dn = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step <= sIdx(DRAWS[d].ev));
     let drawing = false;
     if (dn && tab === 'central' && !activeEvent && autoI && !(C.cutSeen || []).includes('draw|' + C.season + '|' + dn)) {
       C.cutSeen = (C.cutSeen || []).concat('draw|' + C.season + '|' + dn).slice(-40); save();
