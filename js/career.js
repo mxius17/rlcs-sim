@@ -1271,7 +1271,7 @@
     const logoGen = o.logoGen != null ? o.logoGen : wantsGenLogo(o);
     registerLogo({ name: o.name, color: o.color, tag: o.tag, kind: o.kind, logoGen });
     const tier = Math.max(o.tier, amb === 'super' ? 3 : amb === 'strong' ? 2 : 1);
-    const base = { type: 'join', kind: o.kind, org: o.org, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, region, back: o.lastLabel || null, amb };
+    const base = { type: 'join', kind: o.kind, org: o.org, prevRegion: o.prevRegion, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, region, back: o.lastLabel || null, amb };
     // the regional rating bar for signings: top 4% of starters for a super team, top 15% for a strong one
     const bar = (q) => { const r = ranked.flatMap((x) => C.teams[x].roster.slice(0, 3).map((id) => C.players[id] && C.players[id].rating)).filter(Boolean).sort((a, b) => b - a); return r[Math.floor(r.length * q)] || 80; };
     const signings = [];
@@ -1301,7 +1301,7 @@
       bump();
       const ros = rosterOf(cid), rating = ovrTxt(cid);
       sceneLog(Object.assign(base, { cid, via: 'acquire', from: was, roster: ros, ovr: rating, rank: rankOf(cid), signings }));
-      news('scene', `<b>${esc(o.name)}</b> ${lead || 'arrive'} in ${esc(api.regions[region])} by acquiring the roster of <b>${esc(was)}</b> (${ros.map(esc).join(', ')})${signings.length ? ` and add ${signedHTML()}` : ''}.${verdictOf(cid)}`);
+      news('scene', `<b>${esc(o.name)}</b> ${lead || 'arrive'} in ${esc(api.regions[region])}${o.prevRegion ? ` (they used to play in ${esc(api.regions[o.prevRegion])})` : ''} by acquiring the roster of <b>${esc(was)}</b> (${ros.map(esc).join(', ')})${signings.length ? ` and add ${signedHTML()}` : ''}.${verdictOf(cid)}`);
       return cid;
     }
     let cid = o.cid && !C.teams[o.cid] ? o.cid : 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season, n = 2;
@@ -1310,7 +1310,7 @@
     C.points[cid] = { s1: 0, s2: 0, season: 0 };
     const back = [];
     // returning clubs first call their old players, if they are free
-    (o.old || []).forEach((nm) => { const p = C.fa.map((id) => C.players[id]).find((x) => x && x.name === nm); if (p && C.teams[cid].roster.length < 3) { joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2)); back.push(p.name); } });
+    (o.old || []).forEach((nm) => { const p = C.fa.map((id) => C.players[id]).find((x) => x && x.name === nm); if (p && C.teams[cid].roster.length < 3 && (p.region === region || C.teams[cid].roster.every((id) => !C.players[id] || C.players[id].region === region))) { joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2)); back.push(p.name); } /* at most one import (2/3 rule) */ });
     if (amb === 'super') { makeRoom(cid, Math.max(0, C.teams[cid].roster.length - 1)); sign(cid, ri(2, 3), bar(0.04)); }
     else if (amb === 'strong') { makeRoom(cid, Math.max(0, C.teams[cid].roster.length - 1)); sign(cid, ri(2, 3), bar(0.15), bar(0.04)); }
     else if (o.tier >= 4) sign(cid, ri(1, 2), bar(0.3), bar(0.08)); // a big organisation still buys proven players
@@ -1322,7 +1322,7 @@
     const verdict = verdictOf(cid);
     const buys = signings.length ? `, signing ${signedHTML()}` : '';
     if (o.kind === 'found') news('scene', (o.org ? `A new organisation is founded in ${esc(api.regions[region])}: <b>${esc(o.name)}</b>` : `A new team forms in ${esc(api.regions[region])}: <b>${esc(o.name)}</b>`) + `${buys}. Roster: ${rosTxt}${verdict}`);
-    else news('scene', `<b>${esc(o.name)}</b> ${lead}${o.lastLabel ? ` (last seen in ${esc(o.lastLabel)})` : ''} with a new ${esc(region)} roster${back.length ? `, bringing back ${back.map(esc).join(' and ')}` : ''}${buys}. Roster: ${rosTxt}${verdict}`);
+    else news('scene', `<b>${esc(o.name)}</b> ${lead}${o.lastLabel ? ` (last seen in ${esc(o.lastLabel)}${o.prevRegion ? ' in ' + esc(api.regions[o.prevRegion]) : ''})` : ''}${o.prevRegion ? `, this time in <b>${esc(api.regions[region])}</b>,` : ''} with a new ${esc(region)} roster${back.length ? `, bringing back ${back.map(esc).join(' and ')}` : ''}${buys}. Roster: ${rosTxt}${verdict}`);
     return cid;
   }
   /** A club leaves Rocket League: its players become free agents and the club may come back in a later season (or never). */
@@ -1358,7 +1358,9 @@
     if (C.noScene) return;
     sceneAt = at;
     const done = [];
-    const go = (o) => { if (o && !done.includes(o.name)) { done.push(o.name); enterOrg(o); } };
+    // now and then a returning organisation comes back in a different region (like FaZe Clan: NA until 2024, back in South America in 2027)
+    const newHome = (o) => { if (!o || o.kind !== 'return' || Math.random() > ((o.tier || 1) >= 3 ? 0.25 : 0.1)) return o; const w = { EU: 3, NA: 3, SAM: 2.5, MENA: 3, OCE: 1, APAC: 1, SSA: 1 }; const opts = REGIONS.filter((r) => r !== o.region); let x = Math.random() * opts.reduce((a, r) => a + (w[r] || 1), 0); const to = opts.find((r) => (x -= w[r] || 1) < 0) || opts[0]; return Object.assign({}, o, { region: to, prevRegion: o.region }); };
+    const go = (o) => { o = newHome(o); if (o && !done.includes(o.name)) { done.push(o.name); enterOrg(o); } };
     const fav = (list) => { const orgs = list.filter(isOrgName); return orgs.length && Math.random() < 0.75 ? pick(orgs) : list.length ? pick(list) : null; }; // real organisations come back more often than one-off mixes
     const ret = (recent) => { const R = returningOrgs(), r = Math.random(); const order = recent ? [R.r26, R.old, R.gone] : r < 0.35 ? [R.gone, R.r26, R.old] : r < 0.65 ? [R.r26, R.old, R.gone] : [R.old, R.r26, R.gone]; const g = order.find((x) => x.length); return g ? fav(g) : null; };
     const big = () => { const b = bigOrgs(); return b.length ? pick(b) : null; };
@@ -1381,7 +1383,7 @@
     const old = document.querySelector('.scov'); if (old) old.remove();
     const ins = list.filter((e) => e.type === 'join'), outs = list.filter((e) => e.type === 'leave'), moves = list.filter((e) => e.type === 'move');
     const how = (e) => e.type === 'move' ? `${e.from} → ${e.region} · ${e.why === 'plan' ? 'moved on purpose with two new ' + e.region + ' starters' : 'two of their starters are now ' + e.region + ' players'}` : e.type === 'leave' ? (e.why === 'exit' ? 'Pulled out of Rocket League' : 'Disbanded') + (e.roster && e.roster.length ? ' · ' + e.roster.join(', ') + ' are free agents' : '')
-      : (e.kind === 'return' ? 'Back' + (e.back ? ' · last seen in ' + e.back : '') : e.kind === 'enter' ? 'New to Rocket League' : e.org ? 'Newly founded organisation' : 'New team') + (e.via === 'acquire' ? ' · bought the roster of ' + e.from : '') + (e.signings && e.signings.length ? ' · signed ' + e.signings.map((x) => x.name).join(', ') : '') + (e.ovr ? ' · OVR ' + e.ovr + (e.rank ? ' (#' + e.rank + ' in ' + e.region + ')' : '') : '');
+      : (e.kind === 'return' ? 'Back' + (e.back ? ' · last seen in ' + e.back + (e.prevRegion ? ' (' + e.prevRegion + ')' : '') : '') + (e.prevRegion ? ' · new region' : '') : e.kind === 'enter' ? 'New to Rocket League' : e.org ? 'Newly founded organisation' : 'New team') + (e.via === 'acquire' ? ' · bought the roster of ' + e.from : '') + (e.signings && e.signings.length ? ' · signed ' + e.signings.map((x) => x.name).join(', ') : '') + (e.ovr ? ' · OVR ' + e.ovr + (e.rank ? ' (#' + e.rank + ' in ' + e.region + ')' : '') : '');
     const tag = (e) => e.type === 'move' ? (e.why === 'plan' ? 'Relocated' : '2/3 rule') : e.type === 'join' && e.rank && e.rank <= 3 ? 'Contender' : e.type === 'leave' ? (e.why === 'exit' ? 'Out' : 'Disbanded') : e.at === 'mid' ? 'Mid-season ' + e.season : e.at === 'start' ? 'Back for ' + e.season : e.kind === 'found' && !e.org ? 'New team' : { return: 'Returning', enter: 'Joins RL', found: 'Founded' }[e.kind];
     const card = (e, i) => `<div class="sc-card ${e.type} k-${esc(e.kind || e.why)}${e.rank && e.rank <= 3 ? ' k-super' : ''}" style="--c:${esc(e.color || '#64748b')};--i:${i}">${api.badge({ name: e.name, tag: e.tag, color: e.color, logoKey: e.logoKey })}<div class="sc-t"><b>${esc(e.name)}</b><small>${e.type === 'move' ? '' : esc(e.region) + ' · '}${esc(how(e))}</small>${e.type === 'join' && e.roster && e.roster.length ? `<span class="sc-ros">${e.roster.map(esc).join(' · ')}</span>` : ''}</div><span class="sc-tag">${esc(tag(e))}</span></div>`;
     const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
