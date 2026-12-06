@@ -325,7 +325,7 @@
   }
 
   /* ---------------- persistence ---------------- */
-  function load() { loadSlots(); try { const raw = localStorage.getItem(KEY); C = raw ? JSON.parse(raw) : null; } catch (e) { C = null; } fixAges(); fixEconomy(); fixHosts(); fixSchedule(); fixScheduleEwc(); fixScheduleNations(); fixScheduleKickoff(); if (C && !C.academyV1) { fixAcademy(); save(); } bump(); if (C && global.RLCareerX) { const fresh = !C.x; C.x = C.x || {}; global.RLCareerX.migrate(); if (fresh) save(); } if (C) { try { slots.list[slots.active] = Object.assign(slotMeta(), { at: (slots.list[slots.active] || {}).at || Date.now() }); saveSlots(); } catch (e) { /* meta is best effort */ } } }
+  function load() { loadSlots(); try { const raw = localStorage.getItem(KEY); C = raw ? JSON.parse(raw) : null; } catch (e) { C = null; } fixAges(); fixEconomy(); fixHosts(); fixSchedule(); fixScheduleEwc(); fixScheduleNations(); fixScheduleKickoff(); if (C && !C.academyV1) { fixAcademy(); save(); } registerGenLogos(); bump(); if (C && global.RLCareerX) { const fresh = !C.x; C.x = C.x || {}; global.RLCareerX.migrate(); if (fresh) save(); } if (C) { try { slots.list[slots.active] = Object.assign(slotMeta(), { at: (slots.list[slots.active] || {}).at || Date.now() }); saveSlots(); } catch (e) { /* meta is best effort */ } } }
   /** Saves from before the 1v1/2v2 Championships: Worlds and the review moved four steps later. */
   function fixSchedule() {
     if (!C || C.schedV2) return;
@@ -1096,6 +1096,64 @@
   const FOUND_A = ['Nova', 'Apex', 'Polar', 'Ember', 'Vanta', 'Zenith', 'Arcadia', 'Solstice', 'Hyperion', 'Crimson', 'Obsidian', 'Aurora', 'Kinetic', 'Halcyon', 'Velocity', 'Monarch', 'Paragon', 'Lumen', 'Tempest', 'Nightfall', 'Ascend', 'Wildfire', 'Riptide', 'Northwind', 'Sable', 'Ironclad', 'Valor', 'Eclipse', 'Overdrive', 'Afterburn'];
   const FOUND_B = ['Esports', 'Esports', 'Gaming', 'Esports Club', 'Collective', 'Club', 'GG', 'Squad'];
   const FOUND_COL = ['#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#0ea5e9', '#6366f1', '#a855f7', '#ec4899', '#e5e7eb'];
+  /* ---------------- generated club logos ----------------
+     Clubs that join during a career and have no real logo get one drawn from their name and colour: newly
+     founded organisations always, newly formed teams only sometimes. Generated logos never replace a real one. */
+  const GEN_SHAPES = {
+    shield: '<path d="M32 3 L57 11 V31 C57 46 46 56 32 61 C18 56 7 46 7 31 V11 Z"/>',
+    circle: '<circle cx="32" cy="32" r="28"/>',
+    hex: '<path d="M32 3 L57 17.5 V46.5 L32 61 L7 46.5 V17.5 Z"/>',
+    diamond: '<path d="M32 2 L62 32 L32 62 L2 32 Z"/>',
+    square: '<rect x="5" y="5" width="54" height="54" rx="14"/>',
+    crest: '<path d="M8 6 H56 V34 L32 60 L8 34 Z"/>',
+  };
+  const GEN_GLYPHS = {
+    bolt: '<path d="M36 12 L21 35 H31 L27 53 L44 27 H34 Z"/>',
+    star: '<path d="M32 12 L37.5 25.5 L52 26.5 L41 36 L44.5 50 L32 42.5 L19.5 50 L23 36 L12 26.5 L26.5 25.5 Z"/>',
+    crown: '<path d="M15 42 L13 21 L24 30 L32 17 L40 30 L51 21 L49 42 Z"/><rect x="15" y="44.5" width="34" height="5" rx="1.5"/>',
+    flame: '<path d="M32 11 C37 22 47 26 45 40 C44 48 38 53 32 53 C25 53 19 48 20 39 C21 32 26 30 27 23 C30 27 31 31 34 33 C35 26 34 18 32 11 Z"/>',
+    chevrons: '<path d="M17 18 L32 29 L47 18 V27 L32 38 L17 27 Z"/><path d="M17 31 L32 42 L47 31 V40 L32 51 L17 40 Z"/>',
+    peak: '<path d="M11 47 L26 21 L32 31 L38 23 L53 47 Z"/>',
+    wing: '<path d="M12 41 C20 24 35 17 53 15 C47 21 45 25 47 28 C41 28 37 30 35 33 C39 33 41 34 43 36 C35 39 26 43 12 41 Z"/>',
+    orbit: '<circle cx="32" cy="32" r="7.5"/><ellipse cx="32" cy="32" rx="20" ry="8.5" fill="none" stroke="currentColor" stroke-width="3.5" transform="rotate(-25 32 32)"/>',
+    ball: '<circle cx="32" cy="32" r="15" fill="none" stroke="currentColor" stroke-width="4.5"/><path d="M19 25 L45 39 M25 46 L39 18" stroke="currentColor" stroke-width="3.5" fill="none"/>',
+    fang: '<path d="M14 17 H50 L44 30 L38 26 L32 49 L26 26 L20 30 Z"/>',
+  };
+  const GEN_SET = new Set();
+  function genLogo(name, color, tag, monoOnly) {
+    const h = (k) => hash(name + '|' + k);
+    const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#3b82f6';
+    const shapeKeys = Object.keys(GEN_SHAPES), glyphKeys = Object.keys(GEN_GLYPHS);
+    const shape = GEN_SHAPES[shapeKeys[Math.floor(h('s') * shapeKeys.length)]];
+    const style = Math.floor(h('v') * 3); // 0 colour fill, 1 dark with colour rim, 2 white fill
+    const lum = ((r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b)(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)), light = lum > 0.62;
+    const fill = style === 0 ? c : style === 1 || light ? '#0c1224' : '#f8fafc', ink = style === 0 ? (light ? '#0c1224' : '#ffffff') : c; // light colours sit on a dark badge
+    const rim = style === 1 ? `<g fill="none" stroke="${c}" stroke-width="3">${shape}</g>` : `<g fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2">${shape}</g>`;
+    const letters = String(tag || name.split(/\s+/).map((w) => w[0]).join('')).replace(/[^A-Za-z0-9ÄÖÜ]/g, '').toUpperCase().slice(0, 4) || 'RL';
+    const mono = monoOnly || h('m') < 0.45;
+    const fs = letters.length >= 4 ? 15 : letters.length === 3 ? 19 : letters.length === 2 ? 25 : 32;
+    const inner = mono
+      ? `<text x="32" y="${32 + fs * 0.36}" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-style="italic" font-size="${fs}" fill="${ink}" letter-spacing="-0.5">${letters.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`
+      : `<g fill="${ink}" color="${ink}" transform="translate(32 32) scale(.82) translate(-32 -32)">${GEN_GLYPHS[glyphKeys[Math.floor(h('g') * glyphKeys.length)]]}</g>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g fill="${fill}">${shape}</g>${rim}${inner}</svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+  const hasRealLogo = (o) => { const L = global.RL_LOGOS || {}; return !!((o.logoKey && L[o.logoKey] && !GEN_SET.has(o.logoKey)) || (L[o.name] && !GEN_SET.has(o.name))); };
+  /** Should a club entering now get a generated logo? Real organisations without a logo and founded organisations always, new teams 40% of the time. */
+  const wantsGenLogo = (o) => !hasRealLogo(o) && (o.kind !== 'found' || o.org || hash(o.name + 'logo') < 0.4);
+  function registerLogo(o) {
+    if (!o || !o.logoGen || !o.name) return;
+    const L = global.RL_LOGOS = global.RL_LOGOS || {};
+    if (L[o.name] && !GEN_SET.has(o.name)) return; // a real logo always wins
+    if (!GEN_SET.has(o.name)) { L[o.name] = genLogo(o.name, o.color, o.tag, o.kind === 'enter' || o.kind === 'return'); GEN_SET.add(o.name); }
+  }
+  /** Put every generated logo of this career into the shared logo table (and give clubs from older saves theirs). */
+  function registerGenLogos() {
+    if (!C) return;
+    Object.values(C.teams).forEach((t) => { if (t.sceneKind && t.logoGen == null) { const o = { name: t.name, logoKey: t.logoKey, kind: t.sceneKind, org: /esports|gaming|club|collective|squad|gg$/i.test(t.name) }; t.logoGen = wantsGenLogo(o); } registerLogo({ name: t.name, logoGen: t.logoGen, color: t.color, tag: t.tag, kind: t.sceneKind }); });
+    Object.values(C.gone || {}).forEach(registerLogo);
+    (C.sceneLog || []).forEach(registerLogo);
+  }
   const orgNorm = (n) => String(n).toLowerCase().replace(/\b(team|esports?|e-sports|gaming|club)\b/g, '').replace(/[^a-z0-9]/g, '');
   const nameTaken = (n) => { const k = orgNorm(n); return !k || Object.values(C.teams).some((t) => orgNorm(t.name) === k || (t.formerly || []).some((f) => orgNorm(f) === k)); };
   const cleanName = (n) => String(n).replace(/\s*\([^)]*Team\)$/, '');
@@ -1130,13 +1188,18 @@
     const past = pastClubs().find((x) => orgNorm(x.name) === orgNorm(name)); // a former Rocket League org comes back, the rest are new to the game
     return past ? { name, tag, color, region, tier, kind: 'return', lastLabel: past.lastLabel, logoKey: past.logoKey, old: past.old } : { name, tag, color, region, tier, kind: 'enter' };
   });
+  const TEAM_ADJ = ['Midnight', 'Lucky', 'Turbo', 'Salty', 'Sleepy', 'Flying', 'Golden', 'Silent', 'Rapid', 'Cosmic', 'Frozen', 'Wild', 'Mighty', 'Rusty', 'Neon', 'Lazy', 'Stellar', 'Raging', 'Hidden', 'Spicy'];
+  const TEAM_NOUN = ['Owls', 'Turtles', 'Bandits', 'Rockets', 'Pandas', 'Geckos', 'Comets', 'Ravens', 'Foxes', 'Hornets', 'Llamas', 'Wizards', 'Penguins', 'Sharks', 'Ducks', 'Cobras', 'Yetis', 'Otters', 'Badgers', 'Moose'];
+  const TEAM_PUN = ['Flip Reset', 'Demo Squad', 'Ceiling Shot', 'Boost Thieves', 'Kickoff Kings', 'Backboard Bandits', 'Musty Flicks', 'Air Dribblers', 'Zero Seconds', 'Ball Chasers', 'Half Flip', 'Wavedash Gang', 'Pinch Point', 'Double Tap', 'Small Pads'];
+  /** A newly founded club: an organisation ("Nova Esports") or a team of friends ("Turbo Turtles"). */
   function foundedOrg() {
     const region = pick(REGIONS.filter((r) => r !== 'EU' || Math.random() < 0.6));
+    const org = Math.random() < 0.5;
     for (let i = 0; i < 40; i++) {
-      const name = pick(FOUND_A) + ' ' + pick(FOUND_B);
+      const name = org ? pick(FOUND_A) + ' ' + pick(FOUND_B) : Math.random() < 0.35 ? pick(TEAM_PUN) : pick(TEAM_ADJ) + ' ' + pick(TEAM_NOUN);
       if (nameTaken(name) || (C.gone || {})[orgNorm(name)]) continue;
       const tag = name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 3);
-      return { name, tag: tag.length < 2 ? name.slice(0, 3).toUpperCase() : tag, color: pick(FOUND_COL), region, tier: Math.random() < 0.3 ? 2 : 1, kind: 'found' };
+      return { name, tag: tag.length < 2 ? name.slice(0, 3).toUpperCase() : tag, color: pick(FOUND_COL), region, tier: org && Math.random() < 0.5 ? 2 : 1, kind: 'found', org };
     }
     return null;
   }
@@ -1152,11 +1215,13 @@
     const targets = regionTeams(region).filter((cid) => !busy(cid) && (C.teams[cid].tier || 1) <= 2).sort((a, b) => ovr(b) - ovr(a)).slice(0, 8);
     const lead = o.kind === 'return' ? 'return to Rocket League' : o.kind === 'enter' ? 'enter Rocket League' : null;
     if (C.gone) delete C.gone[orgNorm(o.name)];
-    const base = { type: 'join', kind: o.kind, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, region, back: o.lastLabel || null };
+    const logoGen = o.logoGen != null ? o.logoGen : wantsGenLogo(o);
+    registerLogo({ name: o.name, color: o.color, tag: o.tag, kind: o.kind, logoGen });
+    const base = { type: 'join', kind: o.kind, org: o.org, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, region, back: o.lastLabel || null };
     if (o.tier >= 3 && targets.length && Math.random() < 0.55) {
       const cid = pick(targets.slice(0, 5)), t = C.teams[cid], was = t.name;
       t.formerly = (t.formerly || []).concat(was);
-      Object.assign(t, { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: Math.max(o.tier, t.tier || 1), sceneSeason: C.season, sceneKind: o.kind });
+      Object.assign(t, { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, tier: Math.max(o.tier, t.tier || 1), sceneSeason: C.season, sceneKind: o.kind });
       t.budget = Math.max(t.budget || 0, startBudget(t.tier, ovr(cid)));
       bump();
       const ros = rosterOf(cid);
@@ -1166,7 +1231,7 @@
     }
     let cid = o.cid && !C.teams[o.cid] ? o.cid : 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season, n = 2;
     while (C.teams[cid]) cid = 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season + '-' + n++;
-    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, logoKey: o.logoKey, roster: [], tier: o.tier, budget: startBudget(o.tier, 75), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
+    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, logoKey: o.logoKey, logoGen, roster: [], tier: o.tier, budget: startBudget(o.tier, 75), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
     C.points[cid] = { s1: 0, s2: 0, season: 0 };
     const back = [];
     // returning clubs first call their old players, if they are free
@@ -1182,7 +1247,7 @@
     bump();
     const ros = rosterOf(cid);
     sceneLog(Object.assign(base, { cid, via: 'build', roster: ros, reunited: back, bought }));
-    if (o.kind === 'found') news('scene', `A new club is founded in ${esc(api.regions[region])}: <b>${esc(o.name)}</b> start out with ${ros.map(esc).join(', ')}.`);
+    if (o.kind === 'found') news('scene', o.org ? `A new organisation is founded in ${esc(api.regions[region])}: <b>${esc(o.name)}</b> start out with ${ros.map(esc).join(', ')}.` : `A new team forms in ${esc(api.regions[region])}: <b>${esc(o.name)}</b> (${ros.map(esc).join(', ')}).`);
     else news('scene', `<b>${esc(o.name)}</b> ${lead}${o.lastLabel ? ` (last seen in ${esc(o.lastLabel)})` : ''} with a new ${esc(region)} roster${back.length ? `, bringing back ${back.map(esc).join(' and ')}` : ''}${buy}: ${ros.map(esc).join(', ')}.`);
     return cid;
   }
@@ -1194,9 +1259,9 @@
     Object.values(C.players).forEach((p) => { if (p.team === cid) { p.team = null; if (!C.fa.includes(p.id)) C.fa.push(p.id); } }); // anyone the roster list missed
     Object.values(C.players).forEach((p) => { if (p.academy === cid) { p.academy = null; if (p.age >= 16 && !C.fa.includes(p.id)) C.fa.push(p.id); } });
     C.gone = C.gone || {};
-    C.gone[orgNorm(t.name) || cid] = { cid, name: t.name, tag: t.tag, color: t.color, logoKey: t.logoKey, region: t.region, tier: t.tier || 1, left: C.season, lastLabel: 'RLCS ' + (C.season - 1), never: Math.random() < (why === 'exit' ? 0.3 : 0.45), old: ros };
+    C.gone[orgNorm(t.name) || cid] = { cid, name: t.name, tag: t.tag, color: t.color, logoKey: t.logoKey, logoGen: t.logoGen, kind: t.sceneKind, region: t.region, tier: t.tier || 1, left: C.season, lastLabel: 'RLCS ' + (C.season - 1), never: Math.random() < (why === 'exit' ? 0.3 : 0.45), old: ros };
     delete C.teams[cid]; delete C.points[cid];
-    sceneLog({ type: 'leave', why, cid, name: t.name, tag: t.tag, color: t.color, logoKey: t.logoKey, region: t.region, tier: t.tier || 1, roster: ros });
+    sceneLog({ type: 'leave', why, cid, name: t.name, tag: t.tag, color: t.color, logoKey: t.logoKey, logoGen: t.logoGen, region: t.region, tier: t.tier || 1, roster: ros });
     news('scene', why === 'exit' ? `<b>${esc(t.name)}</b> pull out of Rocket League. ${ros.length ? ros.map(esc).join(', ') + ' are free agents.' : ''}` : `<b>${esc(t.name)}</b> (${esc(t.region)}) disband${ros.length ? `: ${ros.map(esc).join(', ')} look for new teams` : ''}.`);
     bump();
   }
@@ -1242,8 +1307,8 @@
     const old = document.querySelector('.scov'); if (old) old.remove();
     const ins = list.filter((e) => e.type === 'join'), outs = list.filter((e) => e.type === 'leave');
     const how = (e) => e.type === 'leave' ? (e.why === 'exit' ? 'Pulled out of Rocket League' : 'Disbanded') + (e.roster && e.roster.length ? ' · ' + e.roster.join(', ') + ' are free agents' : '')
-      : (e.kind === 'return' ? 'Back' + (e.back ? ' · last seen in ' + e.back : '') : e.kind === 'enter' ? 'New to Rocket League' : 'Newly founded') + (e.via === 'acquire' ? ' · bought the roster of ' + e.from : '');
-    const tag = (e) => e.type === 'leave' ? (e.why === 'exit' ? 'Out' : 'Disbanded') : e.at === 'mid' ? 'Mid-season ' + e.season : e.at === 'start' ? 'Back for ' + e.season : { return: 'Returning', enter: 'New org', found: 'Founded' }[e.kind];
+      : (e.kind === 'return' ? 'Back' + (e.back ? ' · last seen in ' + e.back : '') : e.kind === 'enter' ? 'New to Rocket League' : e.org ? 'Newly founded organisation' : 'New team') + (e.via === 'acquire' ? ' · bought the roster of ' + e.from : '');
+    const tag = (e) => e.type === 'leave' ? (e.why === 'exit' ? 'Out' : 'Disbanded') : e.at === 'mid' ? 'Mid-season ' + e.season : e.at === 'start' ? 'Back for ' + e.season : e.kind === 'found' && !e.org ? 'New team' : { return: 'Returning', enter: 'Joins RL', found: 'Founded' }[e.kind];
     const card = (e, i) => `<div class="sc-card ${e.type} k-${esc(e.kind || e.why)}" style="--c:${esc(e.color || '#64748b')};--i:${i}">${api.badge({ name: e.name, tag: e.tag, color: e.color, logoKey: e.logoKey })}<div class="sc-t"><b>${esc(e.name)}</b><small>${esc(e.region)} · ${esc(how(e))}</small>${e.type === 'join' && e.roster && e.roster.length ? `<span class="sc-ros">${e.roster.map(esc).join(' · ')}</span>` : ''}</div><span class="sc-tag">${esc(tag(e))}</span></div>`;
     const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = document.createElement('div');
