@@ -184,17 +184,19 @@
   /** o: { city, country, flag, palette:{a,b,c}, kicker, field:[{badge,name,mine}], note } */
   function play(o, done) {
     stop();
-    const info = SCENE[o.city] || ['skyline', o.city, o.country];
+    const sc = global.RLStudio && global.RLStudio.scene(o.city); // Theme studio: your own landmark, words, sky and title
+    const base = SCENE[o.city] || ['skyline', o.city, o.country];
+    const info = sc ? [sc.lm || base[0], sc.lmName || (SCENE[o.city] ? base[1] : o.city), sc.nick || (SCENE[o.city] ? base[2] : o.country || '')] : base;
     const rnd = seeded(o.city + '|' + o.country);
     const lmX = 1120, lm = (LM[info[0]] || LM.skyline)(lmX, rnd);
     const { a, b, c } = o.palette;
-    const hello = HELLO[o.country] || 'Welcome to';
+    const hello = (sc && sc.hello) || HELLO[o.country] || 'Welcome to';
     let li = 0;
     const words = o.city.split(' ');
     const letters = words.map((w) => `<span class="cut-w">${Array.from(w).map((ch) => { const k = li++; return `<i class="${k % 2 ? 'o' : 'e'}" style="--i:${k}">${esc(ch)}</i>`; }).join('')}</span>`).join(' ');
     const longest = Math.max(...words.map((w) => w.length));
     const backD = skyline(rnd), winH = windows(rnd);
-    const sty = o.worlds ? null : styleFor(o.city);
+    const sty = o.worlds ? null : Object.assign(styleFor(o.city), sc && sc.mood ? { mood: sc.mood } : {}, sc && sc.open ? { open: sc.open } : {}, sc && sc.title ? { title: sc.title } : {});
     const layers = sty ? fx(sty.mood, seeded(o.city + '|fx')) : { back: '', front: '' };
     const el = document.createElement('div');
     el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title}`) + (o.week ? ' has-week' : '');
@@ -276,5 +278,5 @@
     if (op) { sfx('whoosh'); global.RLOpener.run(el.querySelector('.op'), op, S, startMain); } else startMain();
   }
 
-  global.RLCutscene = { play, stop, has: (city) => !!SCENE[city], styleFor, cities: () => Object.keys(SCENE) };
+  global.RLCutscene = { play, stop, has: (city) => !!SCENE[city] || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
 })(window);

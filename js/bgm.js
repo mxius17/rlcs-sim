@@ -49,8 +49,8 @@
   const pickOf = (r, a) => a[Math.floor(r() * a.length) % a.length];
 
   /** A host city's track: its anthem style's instruments and rhythm, laid back and composed from its own seed. */
-  function cityTrack(city, country) {
-    const M = global.RLMusic, P = M.compose(city, country, false), sty = P.sty, A = P.arr;
+  function cityTrack(city, country, style) {
+    const M = global.RLMusic, P = M.compose(city, country, false, style), sty = P.sty, A = P.arr;
     const leads = sty.leads.filter((l) => l !== 'vuvuzela');
     return {
       bpm: Math.max(70, Math.min(124, Math.round(P.bpm * 0.92))), S: P.S, scales: sty.scales, keys: sty.key, prog: sty.prog,
@@ -63,6 +63,11 @@
   let ctxNow = { id: 'home' };
   function resolve(c) {
     const key = (c && c.key) || '', name = (c && c.name) || '';
+    // the Theme studio's choice for this theme comes first
+    const sb = global.RLStudio && global.RLStudio.bgmFor(key);
+    if (sb && sb.track && T[sb.track]) return { id: sb.track };
+    if (sb && sb.style) return { id: 'style:' + sb.style + ':' + sb.seed, city: sb.seed, country: '', style: sb.style };
+    if (sb && sb.intro) return { id: 'city:' + sb.intro, city: sb.intro, country: sb.country || '' };
     if (/^side-1v1/.test(key)) return { id: 'duel' };
     if (/^side-2v2/.test(key)) return { id: 'doubles' };
     if (key === 'ewc' || key === 'enc' || key === 'fifae') return { id: key };
@@ -81,7 +86,7 @@
     if (/major|^paris$|^boston$/i.test(key)) return { id: 'major' };
     return { id: 'home' };
   }
-  const trackOf = (r) => (r.city ? cityTrack(r.city, r.country) : T[r.id] || T.home);
+  const trackOf = (r) => (r.city ? cityTrack(r.city, r.country, r.style) : T[r.id] || T.home);
 
   /* ---------- playing a track ---------- */
   const pos = {}; // each track's bar, so it picks up where it left off

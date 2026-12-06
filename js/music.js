@@ -607,8 +607,9 @@
   };
 
   /** Compose a city's anthem. Every choice comes from the city's own seed, so the same city always gets the same anthem. */
-  function compose(city, country, worlds) {
-    const sname = worlds ? 'worlds' : CITY[city] || COUNTRY[country] || 'rock';
+  function compose(city, country, worlds, styleOverride) {
+    const stu = global.RLStudio && global.RLStudio.scene(city); // a style picked in the Theme studio wins
+    const sname = styleOverride && STYLE[styleOverride] ? styleOverride : stu && stu.anthem && STYLE[stu.anthem] ? stu.anthem : worlds ? 'worlds' : CITY[city] || COUNTRY[country] || 'rock';
     const sty = STYLE[sname], fname = sty.fam;
     const rnd = seeded((worlds ? 'worlds|' : '') + city + '|' + country + '|anthem');
     const scaleName = pickOf(rnd, sty.scales), sc = SC[scaleName];
@@ -801,5 +802,5 @@
     setTimeout(() => { try { bus.disconnect(); } catch (e) { /* gone */ } }, f * 1000 + 300);
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(0.3); });
-  global.RLMusic = { start, stop, compose, kit, SC, DRUMS, BASS, LEVEL, STYLE, CITY, hit: (k) => cur && cur.hit && cur.hit(k), get playing() { return !!cur; }, get info() { return cur && cur.info; } };
+  global.RLMusic = { start, stop, compose, styleOf: (city, country) => CITY[city] || COUNTRY[country] || 'rock', kit, SC, DRUMS, BASS, LEVEL, STYLE, CITY, hit: (k) => cur && cur.hit && cur.hit(k), get playing() { return !!cur; }, get info() { return cur && cur.info; } };
 })(window);

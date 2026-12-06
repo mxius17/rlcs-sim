@@ -150,6 +150,23 @@
   /** Text colour for buttons filled with an event colour: dark on light colours (snow, yellows), white otherwise. */
   const onColor = (hex) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] > 0.45 ? '#0b1022' : '#fff'; };
   const hostKey = (city) => 'host-' + city.toLowerCase().replace(/[^a-z]+/g, '-');
+  /* Host cities made in the Theme studio (js/studio.js) join the rotation: their palette, region and whether
+     they host Majors, Worlds or both. Re-synced whenever the studio changes, so a deleted city leaves again. */
+  const STUDIO_ADDED = { cities: [], worlds: [], pal: [] };
+  function syncStudioHosts() {
+    const S = window.RLStudio; if (!S) return;
+    STUDIO_ADDED.cities.forEach((c) => { const i = CITIES.indexOf(c); if (i >= 0) CITIES.splice(i, 1); });
+    STUDIO_ADDED.worlds.forEach((c) => { const i = WORLDS_CITIES.indexOf(c); if (i >= 0) WORLDS_CITIES.splice(i, 1); });
+    STUDIO_ADDED.pal.forEach((c) => { delete HOST_PAL[c]; delete CITY_REGION[c]; });
+    STUDIO_ADDED.cities = []; STUDIO_ADDED.worlds = []; STUDIO_ADDED.pal = [];
+    S.hosts().forEach((h) => {
+      if (!HOST_PAL[h.city]) { HOST_PAL[h.city] = [h.country, h.a, h.b, h.c]; CITY_REGION[h.city] = h.region; STUDIO_ADDED.pal.push(h.city); }
+      if ((h.use === 'major' || h.use === 'both') && !CITIES.includes(h.city)) { CITIES.push(h.city); STUDIO_ADDED.cities.push(h.city); }
+      if ((h.use === 'worlds' || h.use === 'both') && !WORLDS_CITIES.includes(h.city)) { WORLDS_CITIES.push(h.city); STUDIO_ADDED.worlds.push(h.city); }
+    });
+  }
+  /** Studio cities marked "host as soon as possible" that this career has not had yet. */
+  const studioSoon = (kind) => (window.RLStudio ? window.RLStudio.hosts() : []).filter((h) => h.soon && (kind === 'w' ? h.use === 'worlds' || h.use === 'both' : h.use === 'major' || h.use === 'both') && !Object.values(C.hosts || {}).some((x) => x && (x.m1 === h.city || x.m2 === h.city || x.w === h.city))).map((h) => h.city);
   (function registerHostThemes() {
     const T = (window.RL_EVENT_THEMES = window.RL_EVENT_THEMES || {});
     Object.keys(HOST_PAL).forEach((city) => { const [country, a, b, c] = HOST_PAL[city]; T[hostKey(city)] = { name: city + ', ' + country, a, b, c, on: onColor(a) }; });
@@ -160,6 +177,8 @@
     T['career-worlds'] = { name: 'RLCS World Championship', a: '#1F5BFF', b: '#050505', c: '#D4A017', on: '#fff' }; // Worlds branding: blue, gold, black
     Object.keys(REGION_PAL).forEach((r) => { const [name, a, b, c] = REGION_PAL[r]; T[regionKey(r)] = { name, a, b, c, on: onColor(a) }; });
   })();
+  syncStudioHosts();
+  document.addEventListener('rlstudio:change', syncStudioHosts);
   const SCHEDULE = [
     { key: 'pre', type: 'window', name: 'Pre-season transfer window', short: 'Window' },
     { key: 'ko', type: 'kickoff', name: 'Kick-Off', split: 1, short: 'Kick-Off' },
@@ -828,10 +847,11 @@
     let used = (C.usedHosts || []).filter((c) => CITIES.includes(c));
     if (CITIES.length - used.length < 12) used = [];
     const pool = CITIES.filter((c) => !used.includes(c));
-    const m1 = pick(pool);
-    const m2 = pick(pool.filter((c) => c !== m1 && CITY_REGION[c] !== CITY_REGION[m1])) || pick(pool.filter((c) => c !== m1));
+    const soonM = studioSoon('m').filter((c) => CITIES.includes(c)), soonW = studioSoon('w');
+    const m1 = soonM[0] || pick(pool);
+    const m2 = (soonM[1] && CITY_REGION[soonM[1]] !== CITY_REGION[m1] ? soonM[1] : null) || pick(pool.filter((c) => c !== m1 && CITY_REGION[c] !== CITY_REGION[m1])) || pick(pool.filter((c) => c !== m1));
     const lastW = C.hosts[season - 1] && C.hosts[season - 1].w;
-    const w = pick(WORLDS_CITIES.filter((c) => c !== lastW && c !== m1 && c !== m2));
+    const w = soonW.find((c) => c !== m1 && c !== m2) || pick(WORLDS_CITIES.filter((c) => c !== lastW && c !== m1 && c !== m2));
     C.usedHosts = used.concat([m1, m2]);
     C.hosts[season] = { m1, m2, w };
     return C.hosts[season];
