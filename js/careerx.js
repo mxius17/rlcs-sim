@@ -257,7 +257,7 @@
   }
 
   /* ======================= news helpers ======================= */
-  const KIND_LABEL = { interview: 'Interview', rankings: 'Rankings', analysis: 'Analysis', stat: 'Stat of the week', opinion: 'Opinion', throwback: 'Throwback', contract: 'Contract watch', board: 'Boardroom', sacked: 'Manager news', trophy: 'Trophy', result: 'Result', transfer: 'Transfer', academy: 'Academy', career: 'Club', info: 'Club', upset: 'Upset', rumour: 'Rumour', feature: 'Feature', milestone: 'Milestone', award: 'Awards', hof: 'Hall of Fame', power: 'Power shift', preview: 'Preview', record: 'Record' };
+  const KIND_LABEL = { interview: 'Interview', rankings: 'Rankings', analysis: 'Analysis', stat: 'Stat of the week', opinion: 'Opinion', throwback: 'Throwback', contract: 'Contract watch', board: 'Boardroom', sacked: 'Manager news', trophy: 'Trophy', result: 'Result', transfer: 'Transfer', scene: 'New club', academy: 'Academy', career: 'Club', info: 'Club', upset: 'Upset', rumour: 'Rumour', feature: 'Feature', milestone: 'Milestone', award: 'Awards', hof: 'Hall of Fame', power: 'Power shift', preview: 'Preview', record: 'Record' };
 
   /** pick() that avoids lines used recently in this career (so stories don't repeat word for word) */
   function fresh(pool) {
@@ -269,7 +269,7 @@
   }
   /* news categories for the filter chips on the News view */
   const NEWS_CATS = [['all', 'All'], ['results', 'Results'], ['transfers', 'Transfers'], ['features', 'Features'], ['club', 'Your club']];
-  const CAT_OF = { trophy: 'results', result: 'results', upset: 'results', rankings: 'results', preview: 'results', transfer: 'transfers', rumour: 'transfers', contract: 'transfers',
+  const CAT_OF = { trophy: 'results', result: 'results', upset: 'results', rankings: 'results', preview: 'results', transfer: 'transfers', scene: 'transfers', rumour: 'transfers', contract: 'transfers',
     feature: 'features', interview: 'features', analysis: 'features', stat: 'features', opinion: 'features', throwback: 'features', milestone: 'features', record: 'features', hof: 'features', award: 'features', power: 'features', sacked: 'features',
     career: 'club', info: 'club', academy: 'club', board: 'club' };
   const newsIn = (kind, cat) => !cat || cat === 'all' || (CAT_OF[kind] || 'club') === cat;

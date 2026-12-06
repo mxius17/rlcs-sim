@@ -1037,6 +1037,7 @@
     C.step++;
     if (C.step >= SCHEDULE.length) C.step = SCHEDULE.length - 1;
     Object.keys(DRAWS).forEach((d) => { if (sIdx(DRAWS[d].at) === C.step) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${DRAWS[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
+    if (step().key === 'mid') sceneChanges(true);
     if (X()) X().onStep();
     if (P()) P().onStep();
     bump(); save();
@@ -1069,6 +1070,103 @@
       const p = pool[0] || C.players[makeRookie(t.region)];
       joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2));
     }
+  }
+  /* ---------------- scene changes ----------------
+     Clubs come and go like in the real circuit: organisations from the 2026 season that sat out 2027 return
+     (re-signing old players who are free, or buying a roster), big esports organisations from other games
+     enter Rocket League, and new clubs are founded. They show up at the mid-season window and every pre-season. */
+  const BIG_ORGS = [ // [name, tag, colour, region, tier]
+    ['G2 Esports', 'G2', '#f43f5e', 'NA', 5], ['Team BDS', 'BDS', '#1d4ed8', 'EU', 5], ['Team Liquid', 'TL', '#0ea5e9', 'EU', 5], ['OpTic Gaming', 'OG', '#22c55e', 'NA', 5],
+    ['Moist Esports', 'MST', '#60a5fa', 'EU', 4], ['Cloud9', 'C9', '#38bdf8', 'NA', 5], ['Evil Geniuses', 'EG', '#1e40af', 'NA', 4], ['Complexity Gaming', 'COL', '#2563eb', 'NA', 4],
+    ['Team Secret', 'TS', '#e5e7eb', 'SAM', 4], ['SK Gaming', 'SK', '#94a3b8', 'EU', 4], ['PSG Esports', 'PSG', '#1e3a8a', 'EU', 5], ['FC Barcelona', 'FCB', '#a50044', 'EU', 4],
+    ['Rogue', 'RGE', '#3b82f6', 'NA', 4], ['XSET', 'XSET', '#e5e7eb', 'NA', 3], ['Guild Esports', 'GLD', '#eab308', 'EU', 3], ['Solary', 'SLY', '#facc15', 'EU', 3],
+    ['Oxygen Esports', 'OXG', '#0ea5e9', 'EU', 3], ['Endpoint', 'EP', '#ef4444', 'EU', 3], ['KRÜ Esports', 'KRÜ', '#ec4899', 'SAM', 4], ['Elevate', 'ELV', '#f97316', 'APAC', 3],
+    ['Gaimin Gladiators', 'GG', '#e11d48', 'APAC', 4], ['Chiefs Esports Club', 'CHF', '#16a34a', 'OCE', 3], ['Renegades', 'RNG', '#dc2626', 'OCE', 3], ['Version1', 'V1', '#a3e635', 'NA', 3],
+    ['Team Envy', 'NV', '#3b82f6', 'NA', 4], ['Luminosity Gaming', 'LG', '#14b8a6', 'NA', 3], ['Mousesports', 'MOUZ', '#ef4444', 'EU', 4], ['Oxygen Esports', 'OXG', '#0ea5e9', 'EU', 3],
+    // organisations that have never had a Rocket League team
+    ['Fnatic', 'FNC', '#ff5900', 'EU', 5], ['Natus Vincere', 'NAVI', '#fde047', 'EU', 5], ['Astralis', 'AST', '#ef4444', 'EU', 4], ['Heroic', 'HER', '#f59e0b', 'EU', 4],
+    ['Team Spirit', 'TSPT', '#e5e7eb', 'EU', 4], ['KOI', 'KOI', '#7c3aed', 'EU', 4], ['Eintracht Frankfurt Esports', 'SGE', '#dc2626', 'EU', 3], ['Sentinels', 'SEN', '#dc2626', 'NA', 5],
+    ['100 Thieves', '100T', '#dc2626', 'NA', 5], ['Leviatán', 'LEV', '#38bdf8', 'SAM', 4], ['LOUD', 'LOUD', '#84cc16', 'SAM', 5], ['paiN Gaming', 'PNG', '#e11d48', 'SAM', 4],
+    ['Fluxo', 'FLX', '#facc15', 'SAM', 3], ['T1', 'T1', '#e2012d', 'APAC', 5], ['DRX', 'DRX', '#3b82f6', 'APAC', 4], ['Paper Rex', 'PRX', '#ec4899', 'APAC', 4],
+    ['Talon Esports', 'TLN', '#f97316', 'APAC', 3], ['EDward Gaming', 'EDG', '#e5e7eb', 'APAC', 4], ['BLEED Esports', 'BLD', '#ef4444', 'APAC', 3], ['ULF Esports', 'ULF', '#f59e0b', 'MENA', 3],
+    ['Nigma Galaxy', 'NGX', '#a855f7', 'MENA', 4], ['Al Qadsiah', 'QAD', '#facc15', 'MENA', 4], ['ORDER', 'ORD', '#f43f5e', 'OCE', 3], ['Dire Wolves', 'DW', '#64748b', 'OCE', 3],
+    ['Goliath Gaming', 'GOL', '#22c55e', 'SSA', 3], ['Sinister5', 'SN5', '#ef4444', 'SSA', 3],
+  ];
+  const FOUND_A = ['Nova', 'Apex', 'Polar', 'Ember', 'Vanta', 'Zenith', 'Arcadia', 'Solstice', 'Hyperion', 'Crimson', 'Obsidian', 'Aurora', 'Kinetic', 'Halcyon', 'Velocity', 'Monarch', 'Paragon', 'Lumen', 'Tempest', 'Nightfall', 'Ascend', 'Wildfire', 'Riptide', 'Northwind', 'Sable', 'Ironclad', 'Valor', 'Eclipse', 'Overdrive', 'Afterburn'];
+  const FOUND_B = ['Esports', 'Esports', 'Gaming', 'Esports Club', 'Collective', 'Club', 'GG', 'Squad'];
+  const FOUND_COL = ['#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#0ea5e9', '#6366f1', '#a855f7', '#ec4899', '#e5e7eb'];
+  const orgNorm = (n) => String(n).toLowerCase().replace(/\b(team|esports?|e-sports|gaming|club)\b/g, '').replace(/[^a-z0-9]/g, '');
+  const nameTaken = (n) => { const k = orgNorm(n); return !k || Object.values(C.teams).some((t) => orgNorm(t.name) === k || (t.formerly || []).some((f) => orgNorm(f) === k)); };
+  function returningOrgs() {
+    const n27 = new Set((((global.RL_DATA27 || {}).teams) || []).map((t) => orgNorm(t.name)));
+    return (((global.RL_DATA || {}).teams) || []).filter((t) => !n27.has(orgNorm(t.name)) && !nameTaken(t.name) && t.players && t.players.length)
+      .map((t) => ({ name: t.name.replace(/\s*\([^)]*Team\)$/, ''), tag: t.tag, color: t.color, region: t.region, tier: orgTier(t.name, false, E.teamStrength(t)), old: t.players.map((p) => p.name), kind: 'return' }));
+  }
+  const bigOrgs = () => BIG_ORGS.filter((o) => !nameTaken(o[0])).map(([name, tag, color, region, tier]) => ({ name, tag, color, region, tier, kind: 'enter' }));
+  function foundedOrg() {
+    const region = pick(REGIONS.filter((r) => r !== 'EU' || Math.random() < 0.6));
+    for (let i = 0; i < 40; i++) {
+      const name = pick(FOUND_A) + ' ' + pick(FOUND_B);
+      if (nameTaken(name)) continue;
+      const tag = name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 3);
+      return { name, tag: tag.length < 2 ? name.slice(0, 3).toUpperCase() : tag, color: pick(FOUND_COL), region, tier: Math.random() < 0.3 ? 2 : 1, kind: 'found' };
+    }
+    return null;
+  }
+  const rosterNames = (cid) => C.teams[cid].roster.slice(0, 3).map((id) => C.players[id] && esc(C.players[id].name)).filter(Boolean).join(', ');
+  /** Bring one organisation into the circuit: buy an unsigned roster, or build a new one around free agents. */
+  function enterOrg(o) {
+    const region = o.region;
+    const busy = (cid) => cid === C.user || (C.teams[cid].sceneSeason === C.season) || (C.pro && C.players[C.pro.pid] && C.players[C.pro.pid].team === cid);
+    const targets = regionTeams(region).filter((cid) => !busy(cid) && (C.teams[cid].tier || 1) <= 2).sort((a, b) => ovr(b) - ovr(a)).slice(0, 8);
+    const lead = o.kind === 'return' ? 'return to Rocket League' : o.kind === 'enter' ? 'enter Rocket League' : null;
+    if (o.tier >= 3 && targets.length && Math.random() < 0.55) {
+      const cid = pick(targets.slice(0, 5)), t = C.teams[cid], was = t.name;
+      t.formerly = (t.formerly || []).concat(was);
+      Object.assign(t, { name: o.name, tag: o.tag, color: o.color, tier: Math.max(o.tier, t.tier || 1), sceneSeason: C.season, sceneKind: o.kind });
+      t.budget = Math.max(t.budget || 0, startBudget(t.tier, ovr(cid)));
+      bump();
+      news('scene', `<b>${esc(o.name)}</b> ${lead || 'arrive'} in ${esc(api.regions[region])} by acquiring the roster of <b>${esc(was)}</b> (${rosterNames(cid)}).`);
+      return cid;
+    }
+    let cid = 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season, n = 2;
+    while (C.teams[cid]) cid = 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season + '-' + n++;
+    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, roster: [], tier: o.tier, budget: startBudget(o.tier, 75), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
+    C.points[cid] = { s1: 0, s2: 0, season: 0 };
+    const back = [];
+    // returning orgs first call their old players, if they are free
+    (o.old || []).forEach((nm) => { const p = C.fa.map((id) => C.players[id]).find((x) => x && x.name === nm); if (p && C.teams[cid].roster.length < 3) { joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2)); back.push(esc(p.name)); } });
+    // a big organisation buys one proven player from a smaller club
+    let buy = '';
+    if (o.tier >= 4) {
+      const sellers = regionTeams(region).filter((x) => !busy(x) && (C.teams[x].tier || 1) <= 3 && x !== cid);
+      const cand = sellers.flatMap((x) => C.teams[x].roster.slice(0, 3).map((id) => C.players[id])).filter((p) => p && !p.pro && p.rating < 91).sort((a, b) => b.rating - a.rating)[0];
+      if (cand) { const from = cand.team, fee = Math.round(salaryFor(cand.rating) * 2.2 / 1000) * 1000; C.teams[from].budget += fee; joinTeam(cand.id, cid, salaryFor(cand.rating), ri(2, 3)); recordDeal(cand, from, cid, fee); aiFill(from); buy = ` and sign <b>${esc(cand.name)}</b> from ${esc(C.teams[from].name)} (${money(fee)})`; }
+    }
+    aiFill(cid);
+    bump();
+    const ros = rosterNames(cid);
+    if (o.kind === 'found') news('scene', `A new club is founded in ${esc(api.regions[region])}: <b>${esc(o.name)}</b> start out with ${ros}.`);
+    else news('scene', `<b>${esc(o.name)}</b> ${lead} with a new ${esc(region)} roster${back.length ? `, bringing back ${back.join(' and ')}` : ''}${buy}: ${ros}.`);
+    return cid;
+  }
+  /** Run the scene changes for this window. mid: the mid-season window, otherwise a new pre-season. */
+  function sceneChanges(mid) {
+    if (C.noScene) return;
+    const done = [];
+    const go = (o) => { if (o && !done.includes(o.name)) { done.push(o.name); enterOrg(o); } };
+    const ret = () => { const r = returningOrgs(), orgs = r.filter((o) => o.tier >= 3 || global.RL_LOGOS && /esports|gaming|club|team/i.test(o.name)); return orgs.length && Math.random() < 0.75 ? pick(orgs) : r.length ? pick(r) : null; }; // real organisations come back more often than one-off mixes
+    const big = () => { const b = bigOrgs(); return b.length ? pick(b) : null; };
+    if (mid) {
+      if (C.season === 2027) { go(ret()); if (Math.random() < 0.5) go(ret()); } // 2026 orgs come back during the first season
+      else if (Math.random() < 0.5) { const r = Math.random(); go(r < 0.45 ? ret() : r < 0.7 ? big() : foundedOrg()); }
+      return;
+    }
+    if (Math.random() < 0.7) go(ret());
+    if (Math.random() < 0.3) go(ret());
+    if (Math.random() < 0.45) go(big());
+    go(foundedOrg());
+    if (Math.random() < 0.4) go(foundedOrg());
   }
   /** Regions whose stars commonly move to each other (real RLCS migration paths). */
   const MIGRATE = { EU: ['MENA', 'NA'], MENA: ['EU'], NA: ['EU'], SAM: ['NA', 'EU'], OCE: ['NA', 'EU'], APAC: ['OCE', 'MENA'], SSA: ['EU', 'MENA'] };
@@ -1275,6 +1373,7 @@
     C.step = 0;
     C.review = null;
     resetPoints();
+    sceneChanges(false);
     bump();
     setObjectives();
     if (X()) X().onNewSeason();

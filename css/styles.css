@@ -4773,3 +4773,4 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .hdraw.done .hd-chip .hd-a { display: inline; }
 .hdraw.done .hd-chip .hd-q { display: none; }
 @media (max-width: 560px) { .hd-season { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hdraw.one .hd-reel { --row: 52px; } }
+.nk-scene { background: rgba(234,179,8,.22); color: #fde047; }
