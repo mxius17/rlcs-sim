@@ -1560,7 +1560,7 @@
         <div class="fc-side-row"><span class="fc-day">${C.step + 1}</span><span><small>${esc(st.type === 'window' ? 'Transfer window' : st.type === 'review' ? 'Season review' : st.type === 'open' ? 'Regional Open' : st.type === 'major' ? 'Major' : st.type === 'kickoff' ? 'Season opener' : st.type === 'ewc' ? 'Club event · not RLCS' : st.type === 'nation' ? 'Off-season · national teams' : st.type === 'side' ? (st.mode === 1 ? '1v1' : '2v2') + ' Championship' : st.type === 'sidew' ? 'Worlds week' : 'World Championship')}</small><b>${esc(st.short || st.name)}</b></span><span class="fc-ico" aria-hidden="true">${st.type === 'window' ? '⇄' : st.type === 'review' ? '★' : '🏆'}</span></div>
         <div class="fc-side-mid"><small>${P() ? esc(P().name()) + ' · ' + (C.players[C.pro.pid].team ? esc(C.teams[C.players[C.pro.pid].team].name) : 'free agent') + ' · ' + esc(api.regions[reg]) : viewer ? 'Neutral viewer · home region ' + esc(api.regions[reg]) : esc(t.name) + ' · ' + regionRankLabel() + ' in ' + esc(api.regions[reg])}</small>
           <div class="fc-rings">${P() ? (() => { const pp = C.players[C.pro.pid]; return ring(pp.rating - 60, 39, 'Your rating', `<span data-count="${pp.rating}">${pp.rating}</span>`, '◆') + ring(C.pro.morale, 100, 'Morale', `<span data-count="${C.pro.morale}">${C.pro.morale}</span>`, '☺'); })() : viewer ? (() => { const n88 = Object.values(C.players).filter((p) => p.team && p.rating >= 88).length, base = (C.base || talentBase()).n88; return ring(t.ovr - 60, 40, 'Region leader', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆') + ring(n88, Math.round(base * 1.5), 'Stars 88+', `<span data-count="${n88}">${n88}</span>`, '★'); })() : ring(t.ovr - 60, 40, 'Team rating', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆')}${viewer ? '' : ring(C.board, 100, 'Board', `<span data-count="${C.board}" data-suf="%">${C.board}%</span>`, '☺')}${ring(C.step + 1, SCHEDULE.length, 'Season', (C.step + 1) + '/' + SCHEDULE.length, '▶')}</div></div>
-        <div class="fc-next">${P() ? P().nextHTML() : ''}${next}${ffHtml(activeEvent)}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
+        <div class="fc-next">${P() ? P().nextHTML() : ''}${next}${ffHtml(activeEvent)}${C.step === 0 ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${C.season} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
       </aside>`;
     const tiles = `<nav class="fc-tiles" aria-label="Career hub">${VIEWS.map(([k, l, sub]) => `<button class="fc-tile ${k === view && tab === 'central' ? 'on' : ''}" data-action="career-view" data-v="${k}"><b>${l}</b><small>${esc(sub)}</small><span class="fc-tile-ico" aria-hidden="true">${{ next: '<svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg>', standings: '<svg class="ic ic-list" aria-hidden="true"><use href="#i-list"></use></svg>', schedule: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', objectives: '<svg class="ic ic-goal" aria-hidden="true"><use href="#i-goal"></use></svg>', news: '<svg class="ic ic-news" aria-hidden="true"><use href="#i-news"></use></svg>', social: '<svg class="ic ic-hash" aria-hidden="true"><use href="#i-hash"></use></svg>' }[k]}</span></button>`).join('')}</nav>`;
     // ---- tabs ----
@@ -1652,6 +1652,10 @@
     const week = st.type === 'worlds' || st.type === 'sidew';
     const cutKey = C.season + '|' + (week ? 'week' : st.key);
     const autoI = api.state.settings.autoIntros !== false;
+    if (C.step === 0 && tab === 'central' && !activeEvent && autoI && !(C.cutSeen || []).includes('draw|' + C.season)) {
+      C.cutSeen = (C.cutSeen || []).concat('draw|' + C.season).slice(-40); save();
+      setTimeout(playHostDraw, 350);
+    }
     if ((st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && tab === 'central' && !activeEvent && window.RLCutscene && autoI && !(C.cutSeen || []).includes(cutKey)) {
       C.cutSeen = (C.cutSeen || []).concat(cutKey).slice(-40); save();
       setTimeout(() => playMajorIntro(st), 350);
@@ -1678,6 +1682,66 @@
     const H = nationHost(st.key, C.season);
     window.RLNationsIntro.play({ kind: st.key, palette: th, city: H.city, country: H.nation, hostFlag: global.RL_DATA.flagFor(H.nation), kicker: `${ev.name} ${C.season} · ${H.city} · off-season`, title: ev.name, nations: cfg.teams.slice().sort((a, b) => ovr(b) - ovr(a)).map(nat), groups,
       holder: prev && prev !== '—' ? prev : null, note: V() ? `${cfg.teams.length} nations, three players each.` : dutyIds.length ? 'Your players on international duty are highlighted.' : 'None of your players were called up this time.' });
+  }
+
+  /** The host-city draw at the start of a season: one card per event, a reel of cities spinning down to its host. */
+  function playHostDraw() {
+    if (!C) return;
+    const old = document.querySelector('.hdraw'); if (old) old.remove();
+    const H = seasonHosts(C.season), TH = window.RL_EVENT_THEMES || {};
+    const palOf = (city, key) => TH[key] || TH[hostKey(city)] || { a: '#2f6fec', b: '#0b1a44', c: '#ffffff', on: '#fff' };
+    const ctry = (city) => (HOST_PAL[city] || [''])[0];
+    const flagOf = (c) => global.RL_DATA.flagFor(c === 'United Kingdom' ? 'England' : c) || '';
+    const nE = (k) => nationHost(k, C.season);
+    const slots = [
+      { ev: 'Club Championship Kick-Off', when: 'Season opener · Split 1', city: KO_CITY, fixed: true, key: 'kickoff' },
+      { ev: 'Major 1', when: 'Split 1', city: H.m1, pool: CITIES },
+      { ev: 'Major 2', when: 'Split 2', city: H.m2, pool: CITIES },
+      { ev: 'Esports World Cup', when: 'Summer · club event', city: EWC_CITY, fixed: true, key: 'ewc' },
+      { ev: 'World Championship', when: 'Worlds Week', city: H.w, pool: WORLDS_CITIES, key: 'career-worlds', big: true },
+      { ev: NATION_EVENTS.enc.name, when: 'Off-season · national teams', city: nE('enc').city, country: nE('enc').country, pool: NATION_HOSTS.enc.cities },
+      { ev: NATION_EVENTS.fifae.name, when: 'Off-season · national teams', city: nE('fifae').city, country: nE('fifae').country, pool: NATION_HOSTS.fifae.cities },
+    ];
+    const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const card = (s, i) => {
+      const country = s.country || ctry(s.city), th = s.key === 'career-worlds' ? palOf(s.city) : palOf(s.city, s.key);
+      const names = s.fixed ? [s.city] : Array.from({ length: 14 }, () => pick(s.pool.filter((c) => c !== s.city))).concat(s.city);
+      s.n = names.length;
+      return `<div class="hd-card${s.big ? ' big' : ''}${s.fixed ? ' fixed' : ''}" data-i="${i}" style="--a:${th.a};--b:${th.b};--c:${th.c};--on:${th.on || '#fff'};--n:${names.length - 1}">
+        <div class="hd-top"><b>${esc(s.ev)}</b><small>${esc(s.when)}</small></div>
+        <div class="hd-reel"><div class="hd-strip">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</div></div>
+        <div class="hd-res"><span class="hd-flag">${flagOf(country)}</span><span>${esc(country)}</span>${s.fixed ? '<i>Fixed</i>' : '<i>Drawn</i>'}</div>
+      </div>`;
+    };
+    const el = document.createElement('div');
+    el.className = 'hdraw' + (reduce ? ' still' : '');
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'RLCS ' + C.season + ' host city draw');
+    el.innerHTML = `<div class="hd-in"><header class="hd-head"><small>RLCS ${C.season} · Season ${C.season - 2026}</small><h2>Host city <em>draw</em></h2><p>Where the season goes. The Kick-Off and the Esports World Cup have fixed homes; every other host comes out of the draw.</p></header>
+      <div class="hd-grid">${slots.map(card).join('')}</div>
+      <div class="hd-ui"><button class="btn hd-skip" type="button">Skip</button><button class="btn primary hd-go" type="button">Continue ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
+    document.body.appendChild(el);
+    document.documentElement.classList.add('cer-open');
+    const timers = [];
+    const sfx = (n) => global.RLSfx && global.RLSfx.play(n);
+    const land = (c) => { if (c.classList.contains('won')) return; c.classList.add('won'); sfx('impact'); };
+    const all = [...el.querySelectorAll('.hd-card')];
+    const finishAll = () => { timers.forEach(clearTimeout); all.forEach((c) => { c.style.setProperty('--dur', '1ms'); c.classList.add('spin', 'now', 'won'); }); el.classList.add('done'); const g = el.querySelector('.hd-go'); g.focus({ preventScroll: true }); };
+    const close = () => { timers.forEach(clearTimeout); document.removeEventListener('keydown', onKey, true); el.classList.add('out'); document.documentElement.classList.remove('cer-open'); setTimeout(() => el.remove(), reduce ? 0 : 260); };
+    const onKey = (ev) => { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (el.classList.contains('done')) close(); else finishAll(); } };
+    document.addEventListener('keydown', onKey, true);
+    el.querySelector('.hd-skip').addEventListener('click', () => (el.classList.contains('done') ? close() : finishAll()));
+    el.querySelector('.hd-go').addEventListener('click', close);
+    if (reduce) { finishAll(); return; }
+    sfx('whoosh');
+    let t = 700;
+    all.forEach((c, i) => {
+      const fixed = c.classList.contains('fixed'), dur = fixed ? 500 : 1700 + (c.classList.contains('big') ? 600 : 0);
+      c.style.setProperty('--dur', dur + 'ms');
+      timers.push(setTimeout(() => { c.classList.add('spin'); requestAnimationFrame(() => c.classList.add('now')); if (!fixed) sfx('hover'); }, t));
+      timers.push(setTimeout(() => land(c), t + dur));
+      t += fixed ? 450 : 750;
+      if (i === all.length - 1) timers.push(setTimeout(() => { el.classList.add('done'); el.querySelector('.hd-go').focus({ preventScroll: true }); }, t + dur));
+    });
   }
 
   /** The host city's intro for a Major (js/cutscene.js), with the 16 qualified teams. */
@@ -2129,6 +2193,7 @@
     switch (a) {
       case 'career-pick': newCareer(id, api.state.ui.cdiff || 'normal'); api.go('career'); return true;
       case 'career-viewer': newCareer(null, 'normal', v || 'EU'); api.state.ui.ctab = 'central'; api.state.ui.cview = 'next'; api.go('career'); return true;
+      case 'career-draw': playHostDraw(); return true;
       case 'career-intro': { const st = step(); if (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') playMajorIntro(st); else if (st.type === 'nation') playNationIntro(st); return true; }
       case 'career-vpick': api.state.ui.vreg = v; api.render(); return true;
       case 'career-vmarket': api.state.ui.ctab = 'transfers'; api.state.ui.thTab = 'activity'; api.state.ui.thSel = null; api.render(); window.scrollTo({ top: 0 }); return true;
