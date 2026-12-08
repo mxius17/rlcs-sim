@@ -1092,6 +1092,18 @@
     ['Talon Esports', 'TLN', '#f97316', 'APAC', 3], ['EDward Gaming', 'EDG', '#e5e7eb', 'APAC', 4], ['BLEED Esports', 'BLD', '#ef4444', 'APAC', 3], ['ULF Esports', 'ULF', '#f59e0b', 'MENA', 3],
     ['Nigma Galaxy', 'NGX', '#a855f7', 'MENA', 4], ['Al Qadsiah', 'QAD', '#facc15', 'MENA', 4], ['ORDER', 'ORD', '#f43f5e', 'OCE', 3], ['Dire Wolves', 'DW', '#64748b', 'OCE', 3],
     ['Goliath Gaming', 'GOL', '#22c55e', 'SSA', 3], ['Sinister5', 'SN5', '#ef4444', 'SSA', 3],
+    // more organisations from other games, all with their real logos
+    ['ENCE', 'ENCE', '#2563eb', 'EU', 4], ['Apeks', 'APK', '#ef4444', 'EU', 3], ['Gambit', 'GMB', '#e11d48', 'EU', 3], ['Monte', 'MONTE', '#facc15', 'EU', 3],
+    ['MAD Lions', 'MAD', '#e4a72e', 'EU', 4], ['Excel Esports', 'XL', '#1e40af', 'EU', 3], ['Team GO', 'GO', '#2563eb', 'EU', 3], ['Eternal Fire', 'EF', '#dc2626', 'EU', 3],
+    ['Galatasaray Esports', 'GS', '#f59e0b', 'EU', 3], ['SuperMassive Blaze', 'SUP', '#7c3aed', 'EU', 3], ['FOKUS', 'FOKUS', '#22c55e', 'EU', 3], ['FlyQuest', 'FLY', '#16a34a', 'NA', 4],
+    ['Immortals', 'IMT', '#38bdf8', 'NA', 4], ['Lyon Gaming', 'LG', '#0ea5e9', 'NA', 3], ['Estral Esports', 'EST', '#38bdf8', 'NA', 3], ['Six Karma', '6K', '#f43f5e', 'NA', 3],
+    ['9z Team', '9Z', '#38bdf8', 'SAM', 3], ['Isurus', 'ISG', '#0ea5e9', 'SAM', 3], ['RED Canids', 'RED', '#dc2626', 'SAM', 4], ['Vivo Keyd Stars', 'VKS', '#7c3aed', 'SAM', 4],
+    ['Flamengo Esports', 'FLA', '#dc2626', 'SAM', 4], ['Los Grandes', 'LG', '#facc15', 'SAM', 3], ['Black Dragons', 'BD', '#ef4444', 'SAM', 3], ['Sharks Esports', 'SHK', '#0ea5e9', 'SAM', 3],
+    ['ODDIK', 'ODK', '#22c55e', 'SAM', 3], ['2GAME Esports', '2G', '#f97316', 'SAM', 3], ['Imperial Esports', 'IMP', '#f59e0b', 'SAM', 3], ['Bilibili Gaming', 'BLG', '#38bdf8', 'APAC', 4],
+    ['JD Gaming', 'JDG', '#dc2626', 'APAC', 4], ['Top Esports', 'TES', '#ef4444', 'APAC', 4], ['Weibo Gaming', 'WBG', '#f97316', 'APAC', 3], ['Rare Atom', 'RA', '#06b6d4', 'APAC', 3],
+    ['Nongshim RedForce', 'NS', '#ef4444', 'APAC', 3], ['KT Rolster', 'KT', '#dc2626', 'APAC', 4], ['Hanwha Life Esports', 'HLE', '#f97316', 'APAC', 4], ['ZETA DIVISION', 'ZETA', '#e5e7eb', 'APAC', 4],
+    ['Rex Regum Qeon', 'RRQ', '#f59e0b', 'APAC', 3], ['ONIC Esports', 'ONIC', '#facc15', 'APAC', 4], ['Orangutan', 'OG', '#f97316', 'APAC', 3], ['Global Esports', 'GE', '#ec4899', 'APAC', 3],
+    ['Mindfreak', 'MF', '#22c55e', 'OCE', 3], ['Grayhound Gaming', 'GH', '#64748b', 'OCE', 3], ['Kanga Esports', 'KNG', '#f97316', 'OCE', 3], ['ATK', 'ATK', '#ef4444', 'SSA', 3],
   ];
   const FOUND_A = ['Nova', 'Apex', 'Polar', 'Ember', 'Vanta', 'Zenith', 'Arcadia', 'Solstice', 'Hyperion', 'Crimson', 'Obsidian', 'Aurora', 'Kinetic', 'Halcyon', 'Velocity', 'Monarch', 'Paragon', 'Lumen', 'Tempest', 'Nightfall', 'Ascend', 'Wildfire', 'Riptide', 'Northwind', 'Sable', 'Ironclad', 'Valor', 'Eclipse', 'Overdrive', 'Afterburn'];
   const FOUND_B = ['Esports', 'Esports', 'Gaming', 'Esports Club', 'Collective', 'Club', 'GG', 'Squad'];
