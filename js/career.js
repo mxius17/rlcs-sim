@@ -1179,6 +1179,7 @@
   }
   function genLogo(name, color, tag, monoOnly, seed, opt) {
     const O = opt && typeof opt === 'object' ? opt : null; // a logo designed by hand: every choice fixed, nothing random
+    if (O && typeof O.img === 'string' && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(O.img)) return O.img; // an uploaded image
     const h = (k) => hash(name + (seed ? '#' + seed : '') + '|' + k), pk = (arr, k) => arr[Math.floor(h(k) * arr.length)];
     const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#3b82f6';
     const lumOf = (x) => 0.2126 * parseInt(x.slice(1, 3), 16) / 255 + 0.7152 * parseInt(x.slice(3, 5), 16) / 255 + 0.0722 * parseInt(x.slice(5, 7), 16) / 255;
@@ -1829,7 +1830,10 @@
     const d = logoDesign(), mini = (inner) => `<svg viewBox="0 0 64 64" aria-hidden="true">${inner}</svg>`;
     const btn = (k, v, on, inner, label) => `<button role="radio" aria-checked="${on}" class="co-opt ${on ? 'on' : ''}" data-action="career-logo" data-k="${k}" data-v="${esc(String(v))}" title="${esc(label)}" aria-label="${esc(label)}">${inner}</button>`;
     const textish = d.emblem === 'tag' || d.emblem === 'letter';
+    const up = `<div class="co-lrow co-up"><small>Your own image</small><div class="co-upr"><label class="btn sm co-upbtn">${global.RLIcon ? global.RLIcon('upload') : ''} ${d.img ? 'Replace image' : 'Upload image'}<input type="file" id="ownImg" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>${d.img ? `<button class="btn sm" data-action="career-logo" data-k="noimg">Remove image</button>` : ''}<span class="muted">PNG, JPG, WEBP, GIF or SVG. Square images work best.</span></div></div>`;
+    if (d.img) return `<div class="co-step co-logo"><h3><i>★</i> Logo</h3>${up}<p class="muted co-imgnote">Your image is the club logo. Remove it to design one instead.</p></div>`;
     return `<div class="co-step co-logo"><h3><i>★</i> Logo <button class="btn sm co-rand" data-action="career-logo" data-k="random">${global.RLIcon ? global.RLIcon('replay') : ''} Surprise me</button></h3>
+      ${up}
       <div class="co-lrow"><small>Shape</small><div class="co-opts" role="radiogroup" aria-label="Logo shape">${Object.keys(GEN_SHAPES).map((k) => btn('shape', k, d.shape === k, mini(`<path d="${GEN_SHAPES[k]}" fill="currentColor"/>`), k)).join('')}</div></div>
       <div class="co-lrow"><small>Style</small><div class="co-opts" role="radiogroup" aria-label="Logo style">${LOGO_STYLES.map((n, i) => btn('style', i, d.style === i, `<img src="${genLogo(o.name || 'Your Club', o.color, o.tag || 'YOU', false, 0, Object.assign({}, d, { style: i }))}" alt="" />`, n)).join('')}</div></div>
       <div class="co-lrow"><small>Emblem</small><div class="co-opts" role="radiogroup" aria-label="Logo emblem">${btn('emblem', 'tag', d.emblem === 'tag', `<b>${esc((o.tag || 'TAG').slice(0, 4))}</b>`, 'Tag')}${btn('emblem', 'letter', d.emblem === 'letter', `<b>${esc((o.tag || 'T')[0])}</b>`, 'Initial')}${Object.keys(GEN_GLYPHS).map((k) => btn('emblem', k, d.emblem === k, `<svg viewBox="0 0 64 64" fill="currentColor" color="currentColor" style="--bg:#1b2438" aria-hidden="true">${GEN_GLYPHS[k]}</svg>`, k)).join('')}</div></div>
@@ -1893,6 +1897,28 @@
       <div class="co-size"><small>Organisation size</small><div class="seg" role="radiogroup" aria-label="Organisation size">${[1, 2, 3, 4, 5].map((n) => `<button role="radio" aria-checked="${n === o.tier}" class="${n === o.tier ? 'active' : ''}" data-action="career-owntier" data-v="${n}">${esc(tierName(n))}</button>`).join('')}</div></div>
       <h2>${esc(o.name || 'Your club')}</h2>`;
   }
+  /** Shrink an uploaded logo to a 128px square (kept transparent) so it fits in the save. */
+  function readLogoImage(file, done) {
+    if (!/^image\//.test(file.type)) { api.toast('That file is not an image.'); return; }
+    if (file.size > 8 * 1024 * 1024) { api.toast('That image is too large (8 MB max).'); return; }
+    const fr = new FileReader();
+    fr.onerror = () => api.toast('Could not read that image.');
+    fr.onload = () => {
+      const im = new Image();
+      im.onerror = () => api.toast('Could not read that image.');
+      im.onload = () => {
+        const S = 128, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+        const w = im.naturalWidth || im.width || S, h = im.naturalHeight || im.height || S, k = Math.min(S / w, S / h);
+        const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+        g.drawImage(im, (S - w * k) / 2, (S - h * k) / 2, w * k, h * k);
+        let url = cv.toDataURL('image/webp', 0.9);
+        if (!/^data:image\/webp/.test(url)) url = cv.toDataURL('image/png');
+        done(url);
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
   function bindOrgQ(app) {
     const keep = (sel, fn) => { const el = app.querySelector(sel); if (el) el.addEventListener('input', () => { fn(el.value); const pos = el.selectionStart; renderOrgStart(app); const n = app.querySelector(sel); if (n) { n.focus(); if (pos != null && n.setSelectionRange) try { n.setSelectionRange(pos, pos); } catch (e) { /* colour input */ } } }); };
     const w = () => (api.state.ui.cown = api.state.ui.cown || {});
@@ -1900,6 +1926,7 @@
     keep('#ownTag', (v) => (w().tag = v));
     const col = app.querySelector('#ownCol'); if (col) col.addEventListener('change', () => { w().color = col.value; renderOrgStart(app); });
     const c2 = app.querySelector('#ownC2'); if (c2) c2.addEventListener('change', () => { logoDesign().c2 = c2.value; renderOrgStart(app); });
+    const img = app.querySelector('#ownImg'); if (img) img.addEventListener('change', () => { const f = img.files && img.files[0]; if (f) readLogoImage(f, (url) => { logoDesign().img = url; renderOrgStart(app); }); });
     app.querySelectorAll('[data-logo-t]').forEach((cb) => cb.addEventListener('change', () => { logoDesign()[cb.dataset.logoT] = cb.checked; renderOrgStart(app); }));
     const inp = app.querySelector('#orgQ');
     if (inp) inp.addEventListener('input', () => { api.state.ui.corgQ = inp.value; api.state.ui.corgPick = null; const pos = inp.selectionStart; renderOrgStart(app); const n = app.querySelector('#orgQ'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -2812,7 +2839,8 @@
       case 'career-orgreg': api.state.ui.corgReg = v; api.render(); return true;
       case 'career-orglvl': api.state.ui.corgLvl = v; api.render(); return true;
       case 'career-logo': { const d = logoDesign(), k = el.dataset.k;
-        if (k === 'random') { const keys = Object.keys(GEN_GLYPHS); Object.assign(d, { shape: pick(Object.keys(GEN_SHAPES)), style: ri(0, 6), emblem: Math.random() < 0.45 ? pick(['tag', 'letter']) : pick(keys), c2: pick(LOGO_C2), font: ri(0, 4), italic: Math.random() < 0.6, inner: Math.random() < 0.3, bar: Math.random() < 0.3 }); }
+        if (k === 'noimg') delete d.img;
+        else if (k === 'random') { const keys = Object.keys(GEN_GLYPHS); Object.assign(d, { shape: pick(Object.keys(GEN_SHAPES)), style: ri(0, 6), emblem: Math.random() < 0.45 ? pick(['tag', 'letter']) : pick(keys), c2: pick(LOGO_C2), font: ri(0, 4), italic: Math.random() < 0.6, inner: Math.random() < 0.3, bar: Math.random() < 0.3 }); }
         else if (k === 'style' || k === 'font') d[k] = +v; else if (k === 'shape' || k === 'emblem' || k === 'c2') d[k] = v;
         api.render(); return true; }
       case 'career-owncol': (api.state.ui.cown = api.state.ui.cown || {}).color = v; api.render(); return true;
