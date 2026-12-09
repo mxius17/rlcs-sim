@@ -690,6 +690,7 @@
     resetPoints();
     bump();
     if (org) startAsOrg(org);
+    C.startSeason = C.season;
     setObjectives();
     news('career', V() ? `You follow the ${C.season} RLCS season as a neutral viewer, with ${esc(api.regions[C.vreg])} as your home region.` : `You take charge of <b>${esc(userTeam().name)}</b> for the ${C.season} RLCS season.`);
     if (global.RLCareerX) { C.x = {}; global.RLCareerX.onNew(); }
@@ -941,6 +942,7 @@
   }
   /** Apply a finished event: points, prize money, player stats, news. */
   function applyEvent(T, st, region, title) {
+    recordH2H(T, title);
     const list = placements(T);
     const kind = st.type;
     const pts = POINTS[kind === 'worlds' || kind === 'ewc' ? 'major' : kind];
@@ -968,7 +970,7 @@
     const entry = { title, champion: champ, runnerUp: T.runnerUp, top: list.slice(0, 8), me: me ? { place: me.place, label: placeLabel(me.place, list) } : null };
     if (kind === 'open') { C.results[st.key] = C.results[st.key] || {}; C.results[st.key][region] = entry; }
     else C.results[st.key] = entry;
-    if (champ === C.user) { C.trophies.push({ season: C.season, title }); news('trophy', `🏆 <b>${esc(userTeam().name)}</b> win the ${esc(title)}!`, { ev: st.key, region, champ, place: 1 }); }
+    if (champ === C.user) { if (rivalId() && T.runnerUp === rivalId()) clubEvent('⚔️', `Beat rivals <b>${esc(C.teams[rivalId()].name)}</b> in the ${esc(title)} final`); C.trophies.push({ season: C.season, title }); news('trophy', `🏆 <b>${esc(userTeam().name)}</b> win the ${esc(title)}!`, { ev: st.key, region, champ, place: 1 }); }
     else if (kind !== 'open' || region === homeReg()) news('result', `<b>${esc(C.teams[champ].name)}</b> win the ${esc(title)}${me ? ` · you finished <b>${placeLabel(me.place, list)}</b>` : ''}.`, { ev: st.key, region, champ, mine: me ? placeLabel(me.place, list) : null });
     if (X()) X().onEvent(T, st, region, title, list);
     if (P()) { const pt = C.players[C.pro.pid].team, row = pt && list.find((x) => x.id === pt); P().onEvent(T, st, region, title, list, row ? (PRIZE[kind] || [])[row.place - 1] || 0 : 0); }
@@ -2017,6 +2019,7 @@
     t.tag = c.tag;
     if (t.logoCustom) applyCustomLogo(t);
     bump();
+    if (c.name !== old) clubEvent('✏️', `Renamed from ${esc(old)} to <b>${esc(c.name)}</b>`); else clubEvent('✏️', `New tag: <b>${esc(c.tag)}</b>`);
     news('career', c.name !== old ? `<b>${esc(old)}</b> are now <b>${esc(c.name)}</b> (${esc(c.tag)}). The club has a new name.` : `<b>${esc(c.name)}</b> now play under the tag <b>${esc(c.tag)}</b>.`);
     save(); api.closeModal(); api.toast(c.name !== old ? 'Club renamed to ' + c.name + '.' : 'Tag changed to ' + c.tag + '.'); api.render();
   }
@@ -2039,12 +2042,13 @@
     api.openModal(`${api.modalHead('Club colours', 'Your colours show on the kit, the club pages, match graphics and the team badge.')}
       <div class="modal-body co-colours">
         <div class="co-kitprev">
-          <div class="co-kit"><span class="cs-shirt co-shirt" style="--tc:${E2.c1};--tc2:${E2.c2}">${esc((t.tag || '').slice(0, 4))}</span><small>Kit</small></div>
+          <div class="co-kit">${shirt(t, E2.kit, E2.c1, E2.c2, (t.tag || '').slice(0, 4))}<small>Kit</small></div>
           <div class="co-kit">${badgeNow}<small>Badge now</small></div><span class="co-arrow" aria-hidden="true">→</span><div class="co-kit">${badgeNew}<small>New</small></div>
           <div class="co-stripe" style="--tc:${E2.c1};--tc2:${E2.c2}" aria-hidden="true"></div>
         </div>
         <div class="co-lrow"><small>Primary colour</small>${sw('c1', E2.c1)}</div>
         <div class="co-lrow"><small>Secondary colour</small>${sw('c2', E2.c2)}</div>
+        <div class="co-lrow"><small>Kit pattern</small><div class="co-opts co-kits" role="radiogroup" aria-label="Kit pattern">${KITS.map(([k, n]) => `<button role="radio" aria-checked="${k === E2.kit}" class="co-opt co-kitopt ${k === E2.kit ? 'on' : ''}" data-action="career-colpick" data-k="kit" data-v="${k}" title="${n}" aria-label="${n}">${shirt(t, k, E2.c1, E2.c2, '', 'mini')}<small>${n}</small></button>`).join('')}</div></div>
         <div class="co-lrow"><small>Logo</small>${canRecolour ? `<div class="co-toggles"><label><input type="checkbox" id="colLogo" ${E2.logo ? 'checked' : ''}/> Recolour the logo with the primary colour</label></div>` : `<p class="help" style="margin:0">${k === 'image' ? 'Your uploaded image keeps its own colours.' : 'Your logo is the official one and keeps its colours. Design your own under Edit logo to match.'}</p>`}</div>
       </div>
       <div class="modal-foot">${t.colorOrig ? '<button class="btn" data-action="career-colreset">Original colours</button>' : ''}<button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-colsave">Save colours</button></div>`, { cls: 'co-colmodal', focus: false, onClose: () => { api.state.ui.colEd = null; } });
@@ -2067,8 +2071,113 @@
     }
     if (reset) delete t.colorOrig;
     bump();
-    news('career', reset ? `<b>${esc(t.name)}</b> go back to their original colours.` : `<b>${esc(t.name)}</b> unveil new club colours.`);
+    if (!reset && E2.kit) t.kit = E2.kit;
+    news('career', reset ? `<b>${esc(t.name)}</b> go back to their original colours.` : `<b>${esc(t.name)}</b> unveil new club colours${t.kit && t.kit !== 'trim' ? ' and a new ' + esc((KITS.find((k) => k[0] === t.kit) || [0, ''])[1].toLowerCase()) + ' kit' : ''}.`);
+    clubEvent('👕', reset ? 'Back to the original colours' : `New colours${t.kit && t.kit !== 'trim' ? ' and a ' + esc((KITS.find((k) => k[0] === t.kit) || [0, ''])[1].toLowerCase()) + ' kit' : ''}`);
     save(); api.closeModal(); api.toast(reset ? 'Original colours restored.' : 'New colours saved.'); api.render();
+  }
+  /* ---------------- club extras: rivalry, head-to-head, kit, club details, timeline ---------------- */
+  /** Every series your club plays is kept in a head-to-head record; beating (or losing to) your rival makes the news. */
+  function recordH2H(T, title) {
+    if (!C || V() || !C.user || !T || !T.matches) return;
+    C.h2h = C.h2h || {};
+    Object.values(T.matches).forEach((m) => {
+      const r = m.result; if (!r || r.bye || (m.a !== C.user && m.b !== C.user)) return;
+      const opp = m.a === C.user ? m.b : m.a; if (!opp || !C.teams[opp]) return;
+      const mine = m.a === C.user ? r.sa : r.sb, theirs = m.a === C.user ? r.sb : r.sa, won = r.winner === C.user;
+      const h = C.h2h[opp] = C.h2h[opp] || { w: 0, l: 0, gw: 0, gl: 0 };
+      if (won) h.w++; else h.l++; h.gw += mine || 0; h.gl += theirs || 0; h.last = { season: C.season, won, score: `${mine}-${theirs}`, ev: title };
+      if (opp === rivalId()) {
+        const o = C.teams[opp], me = userTeam();
+        news('career', won ? `<span class="tag-hot">Derby</span> <b>${esc(me.name)}</b> beat their rivals <b>${esc(o.name)}</b> ${mine}-${theirs} in the ${esc(title)}. Head-to-head: ${h.w}-${h.l}.` : `<span class="tag-hot">Derby</span> Rivals <b>${esc(o.name)}</b> beat <b>${esc(me.name)}</b> ${theirs}-${mine} in the ${esc(title)}. Head-to-head: ${h.w}-${h.l}.`);
+        if (won && h.w === 1) clubEvent('⚔️', `First derby win against <b>${esc(o.name)}</b>`);
+      }
+    });
+  }
+  /** Your rival: the one you picked, or else the club you have met most (with at least two series), or the best other club in your region. */
+  function rivalId() {
+    if (!C || V() || !C.user) return null;
+    if (C.rival && C.teams[C.rival] && C.rival !== C.user) return C.rival;
+    if (C.rival && !C.teams[C.rival]) delete C.rival;
+    const h = C.h2h || {};
+    const met = Object.keys(h).filter((id) => C.teams[id] && h[id].w + h[id].l >= 2).sort((a, b) => (h[b].w + h[b].l) - (h[a].w + h[a].l));
+    if (met.length) return met[0];
+    const reg = regionTeams(userTeam().region).filter((id) => id !== C.user).sort((a, b) => ovr(b) - ovr(a));
+    return reg[0] || null;
+  }
+  function clubEvent(icon, html) { if (!C || V()) return; C.clubLog = C.clubLog || []; C.clubLog.unshift({ season: C.season, when: C.season + ' · ' + step().short, icon, html }); C.clubLog = C.clubLog.slice(0, 80); }
+  const KITS = [['trim', 'Trim'], ['plain', 'Plain'], ['stripes', 'Stripes'], ['pinstripes', 'Pinstripes'], ['hoops', 'Hoops'], ['sash', 'Sash'], ['halves', 'Halves'], ['chevron', 'Chevron'], ['quarters', 'Quarters'], ['fade', 'Fade']];
+  /** A kit pattern drawn with the club's two colours (CSS background). */
+  function kitBg(kit, c1, c2) {
+    switch (kit) {
+      case 'plain': return c1;
+      case 'stripes': return `repeating-linear-gradient(90deg, ${c1} 0 9px, ${c2} 9px 16px)`;
+      case 'pinstripes': return `repeating-linear-gradient(90deg, ${c1} 0 7px, ${c2} 7px 8.5px)`;
+      case 'hoops': return `repeating-linear-gradient(180deg, ${c1} 0 9px, ${c2} 9px 16px)`;
+      case 'sash': return `linear-gradient(125deg, ${c1} 0 38%, ${c2} 38% 58%, ${c1} 58%)`;
+      case 'halves': return `linear-gradient(90deg, ${c1} 50%, ${c2} 50%)`;
+      case 'chevron': return `linear-gradient(150deg, transparent 0 46%, ${c2} 46% 60%, transparent 60%) left / 50% 100% no-repeat, linear-gradient(210deg, transparent 0 46%, ${c2} 46% 60%, transparent 60%) right / 50% 100% no-repeat, ${c1}`;
+      case 'quarters': return `conic-gradient(${c1} 0 25%, ${c2} 0 50%, ${c1} 0 75%, ${c2} 0)`;
+      case 'fade': return `linear-gradient(180deg, ${c1} 15%, ${c2} 100%)`;
+      default: return `linear-gradient(160deg, ${c1} 0 62%, ${c2} 62% 74%, ${c1} 74%)`;
+    }
+  }
+  const shirt = (t, kit, c1, c2, label, cls) => `<span class="cs-shirt co-shirt ${cls || ''}" style="background:${kitBg(kit || 'trim', c1 || '#3b82f6', c2 || '#f8fafc')}"><i>${esc(label || '')}</i></span>`;
+  /** Club details: nickname, motto and home arena. */
+  function openRivalPicker() {
+    const t = userTeam(), h = C.h2h || {}, cur = rivalId();
+    const met = Object.keys(h).filter((id) => C.teams[id]).sort((a, b) => (h[b].w + h[b].l) - (h[a].w + h[a].l)).slice(0, 8);
+    const reg = regionTeams(t.region).filter((id) => id !== C.user && !met.includes(id)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 12);
+    const row = (id) => { const o = teamObj(id), r = h[id]; return `<button class="co-rvopt ${id === cur ? 'on' : ''}" data-action="career-rival" data-id="${esc(id)}">${api.badge(o, 'sm')}<span><b>${esc(o.name)}</b><small>${esc(C.teams[id].region)} · ${ovr(id)} OVR${r ? ` · you ${r.w}-${r.l}` : ''}</small></span></button>`; };
+    api.openModal(`${api.modalHead('Choose your rival', 'Derbies against your rival make the news, and the record is tracked in the Office.')}
+      <div class="modal-body co-rvpick">${met.length ? `<small>Clubs you have played most</small><div class="co-rvlist">${met.map(row).join('')}</div>` : ''}<small>Top clubs in ${esc(api.regions[t.region])}</small><div class="co-rvlist">${reg.map(row).join('')}</div></div>
+      <div class="modal-foot">${C.rival ? '<button class="btn" data-action="career-rival" data-id="">Pick automatically</button>' : ''}<button class="btn" data-action="close-modal">Cancel</button></div>`, { cls: 'co-rvmodal', focus: false });
+  }
+  function officeExtras() {
+    const rid = rivalId(), h = C.h2h || {};
+    let rival = '<p class="muted">No rival yet.</p>';
+    if (rid) {
+      const o = teamObj(rid), r = h[rid] || { w: 0, l: 0, gw: 0, gl: 0 }, n = r.w + r.l;
+      const lead = r.w > r.l ? 'You lead the rivalry' : r.l > r.w ? 'They lead the rivalry' : n ? 'All square' : 'You have not met yet';
+      rival = `<div class="of-rival"><div class="of-rv-side">${api.badge(teamObj(C.user), 'lg')}<b>${r.w}</b></div><div class="of-rv-mid"><span class="tag-hot">Derby</span><small>${lead}</small><small>Games ${r.gw}-${r.gl}${r.last ? ` · last: ${r.last.won ? 'won' : 'lost'} ${esc(r.last.score)} (${esc(r.last.ev)})` : ''}</small></div><div class="of-rv-side"><b>${r.l}</b>${api.badge(o, 'lg')}</div></div><p class="of-rv-name"><b>${esc(o.name)}</b> · ${esc(C.teams[rid].region)} · ${ovr(rid)} OVR${C.rival ? '' : ' · picked automatically'}</p>`;
+    }
+    const top = Object.keys(h).filter((id) => C.teams[id]).sort((a, b) => (h[b].w + h[b].l) - (h[a].w + h[a].l)).slice(0, 6);
+    const table = top.length ? `<div class="table-wrap"><table class="st of-h2h"><thead><tr><th class="l">Opponent</th><th>W-L</th><th>Games</th></tr></thead><tbody>${top.map((id) => `<tr><td class="l">${api.badge(teamObj(id), 'sm')} ${esc(C.teams[id].name)}</td><td>${h[id].w}-${h[id].l}</td><td>${h[id].gw}-${h[id].gl}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Head-to-head records appear once you play series.</p>';
+    const tl = clubTimeline();
+    return `<div class="fc-grid2 of-extra"><section class="fc-panel"><div class="fc-panel-body"><div class="of-head"><h3 class="fc-h">Rivalry</h3><button class="btn sm" data-action="career-rivalpick">Choose rival</button></div>${rival}<div class="tile-kicker" style="margin-top:14px">Head-to-head</div>${table}</div></section>
+      <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Club history</h3><ol class="of-tl">${tl.slice(0, 14).map((e) => `<li class="${e.trophy ? 'tr' : ''}"><span class="of-tl-y">${e.season}</span><span class="of-tl-i" aria-hidden="true">${e.icon}</span><span>${e.html}</span></li>`).join('')}</ol></div></section></div>`;
+  }
+  function openDetails() {
+    const t = userTeam(), D = api.state.ui.detEd;
+    api.openModal(`${api.modalHead('Club details', 'A nickname, a motto and a home arena for ' + esc(t.name) + '.')}
+      <div class="modal-body co-details">
+        <label>Nickname<input class="input" id="dtNick" maxlength="28" placeholder="e.g. The Falcons" value="${esc(D.nick)}" autocomplete="off" /></label>
+        <label>Motto<input class="input" id="dtMotto" maxlength="60" placeholder="e.g. Fly higher" value="${esc(D.motto)}" autocomplete="off" /></label>
+        <label>Home arena<input class="input" id="dtArena" maxlength="40" placeholder="e.g. Falcon Dome" value="${esc(D.arena)}" autocomplete="off" /></label>
+      </div>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-detsave">Save details</button></div>`, { cls: 'co-detmodal', onClose: () => { api.state.ui.detEd = null; } });
+    const root = document.querySelector('.co-detmodal'); if (!root) return;
+    [['#dtNick', 'nick'], ['#dtMotto', 'motto'], ['#dtArena', 'arena']].forEach(([sel, k]) => { const el = root.querySelector(sel); el.addEventListener('input', () => { D[k] = el.value; }); el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveDetails(); } }); });
+  }
+  function saveDetails() {
+    const D = api.state.ui.detEd; if (!D) return;
+    const t = userTeam(), clean = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const nick = clean(D.nick, 28), motto = clean(D.motto, 60), arena = clean(D.arena, 40);
+    const was = t.details || {};
+    t.details = { nick, motto, arena };
+    if (nick && nick !== was.nick) clubEvent('🏷️', `Fans now call the club <b>${esc(nick)}</b>`);
+    if (arena && arena !== was.arena) { clubEvent('🏟️', `New home arena: <b>${esc(arena)}</b>`); news('career', `<b>${esc(t.name)}</b> move into a new home arena: <b>${esc(arena)}</b>.`); }
+    if (motto && motto !== was.motto) clubEvent('📜', `New club motto: “${esc(motto)}”`);
+    save(); api.closeModal(); api.toast('Club details saved.'); api.render();
+  }
+  /** Club history: founding, renames, new logos and colours, region moves, trophies and derbies. */
+  function clubTimeline() {
+    const t = userTeam(), out = (C.clubLog || []).map((e) => Object.assign({}, e));
+    (C.trophies || []).forEach((tr) => out.push({ season: tr.season, icon: '🏆', html: `Won the <b>${esc(tr.title)}</b>`, trophy: true }));
+    (t.regionMoves || []).forEach((m) => { if (!out.some((e) => e.move && e.season === m.season && e.to === m.to)) out.push({ season: m.season, icon: '🌍', html: `Moved from ${esc(api.regions[m.from] || m.from)} to <b>${esc(api.regions[m.to] || m.to)}</b>`, move: true, to: m.to }); });
+    const start = C.startSeason || 2027;
+    out.push({ season: t.founded || start, icon: t.founded ? '🌱' : '✍️', html: t.founded ? `<b>${esc((t.formerly || [])[0] || t.name)}</b> founded` : `You take charge of <b>${esc((t.formerly || [])[0] || t.name)}</b>`, first: true });
+    return out.sort((a, b) => b.season - a.season || (a.first ? 1 : b.first ? -1 : 0));
   }
   function applyCustomLogo(t) { if (t && t.logoCustom) { const L = global.RL_LOGOS = global.RL_LOGOS || {}; L[t.logoKey] = genLogo(t.name, t.logoColor || t.color, t.tag, false, 0, t.logoCustom); } }
   function saveClubLogo() {
@@ -2078,6 +2187,7 @@
     t.logoCustom = Object.assign({}, E2.d); t.color = E2.color; delete t.logoColor; t.logoKey = 'custom:' + t.id;
     applyCustomLogo(t); bump();
     news('career', `<b>${esc(t.name)}</b> unveil a new club logo.`);
+    clubEvent('🎨', 'New club logo');
     save(); api.closeModal(); api.toast('New logo saved.'); api.render();
   }
   function restoreClubLogo() {
@@ -2403,7 +2513,7 @@
     else if (tab === 'office') {
       const evRows = SCHEDULE.filter((x) => x.type === 'open' || x.type === 'kickoff' || x.type === 'major' || x.type === 'ewc' || x.type === 'worlds' || x.type === 'nation').map((x) => { const i = SCHEDULE.indexOf(x); const res = myEventStatus(x); const where = x.type === 'open' ? api.regions[reg] : hostCity(x); const th = hostTheme(x); return `<tr class="${i === C.step ? 'hl' : ''}"><td class="l"><span class="of-dot" style="background:${th ? th.a : 'var(--line-strong)'}"></span>${esc(x.name)}</td><td class="l muted">${esc(where || '')}</td><td>${res ? esc(res) : i === C.step ? '<b>Next</b>' : i < C.step ? '—' : '<span class="muted">Upcoming</span>'}</td></tr>`; }).join('');
       const mood = C.board >= 75 ? 'The board is delighted with the direction of the club.' : C.board >= 60 ? 'The board is happy. Keep hitting the season objectives.' : C.board >= 40 ? 'The board is getting nervous. Results need to improve.' : 'The board is close to losing patience. Your job is at risk.';
-      body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}<div><h3 class="fc-h">${esc(me.name)} <small class="muted">${esc(me.tag || '')}</small></h3><p class="help">${(me.formerly || []).length ? 'Formerly ' + me.formerly.slice(-3).reverse().map(esc).join(', ') + '. ' : ''}${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: rename it, design a logo, change its colour or upload your own image.'}</p><p class="help of-reg">Plays in <b>${esc(api.regions[me.region])}</b>${ruleRegion(C.user) !== me.region ? ` · the 2/3 rule moves you to <b>${esc(api.regions[ruleRegion(C.user)])}</b> when the window closes` : ''}${C.userMove ? ' · ' + regionPlanLine() : ''}</p></div><div class="of-logo-btns"><button class="btn" data-action="career-region">${global.RLIcon ? global.RLIcon('swap') : ''} Change region</button><button class="btn" data-action="career-rename">${global.RLIcon ? global.RLIcon('edit') : ''} Rename club</button><button class="btn" data-action="career-colours"><span class="co-dot" style="--tc:${me.color || '#3b82f6'};--tc2:${me.color2 || me.color || '#3b82f6'}" aria-hidden="true"></span> Club colours</button><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('star') : ''} Edit logo</button></div></div></div></section><div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
+      body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}${shirt(me, me.kit, me.color, me.color2 || '#f8fafc', (me.tag || '').slice(0, 4), 'of-kit')}<div><h3 class="fc-h">${esc(me.name)} <small class="muted">${esc(me.tag || '')}</small></h3>${me.details && (me.details.nick || me.details.motto || me.details.arena) ? `<p class="of-det">${me.details.nick ? `<b>“${esc(me.details.nick)}”</b>` : ''}${me.details.motto ? `<i>${esc(me.details.motto)}</i>` : ''}${me.details.arena ? `<span>🏟️ ${esc(me.details.arena)}</span>` : ''}</p>` : ''}<p class="help">${(me.formerly || []).length ? 'Formerly ' + me.formerly.slice(-3).reverse().map(esc).join(', ') + '. ' : ''}${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: rename it, design a logo, change its colour or upload your own image.'}</p><p class="help of-reg">Plays in <b>${esc(api.regions[me.region])}</b>${ruleRegion(C.user) !== me.region ? ` · the 2/3 rule moves you to <b>${esc(api.regions[ruleRegion(C.user)])}</b> when the window closes` : ''}${C.userMove ? ' · ' + regionPlanLine() : ''}</p></div><div class="of-logo-btns"><button class="btn" data-action="career-details">${global.RLIcon ? global.RLIcon('hash') : ''} Club details</button><button class="btn" data-action="career-region">${global.RLIcon ? global.RLIcon('swap') : ''} Change region</button><button class="btn" data-action="career-rename">${global.RLIcon ? global.RLIcon('edit') : ''} Rename club</button><button class="btn" data-action="career-colours"><span class="co-dot" style="--tc:${me.color || '#3b82f6'};--tc2:${me.color2 || me.color || '#3b82f6'}" aria-hidden="true"></span> Club colours</button><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('star') : ''} Edit logo</button></div></div></div></section>${officeExtras()}<div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
           <div class="fc-stats"><div><small>Budget</small><b data-count="${me.budget}" data-fmt="money">${money(me.budget)}</b></div><div><small>Salaries / season</small><b data-count="${salaries}" data-fmt="money">${money(salaries)}</b></div>
           <div><small>Prize money this season</small><b>${money(fin.prize || 0)}</b></div><div><small>Spent on transfers</small><b>${money(fin.transfers || 0)}</b></div>
           <div><small>Circuit points</small><b data-count="${C.points[C.user].season}">${C.points[C.user].season}</b><small>Split 1: ${C.points[C.user].s1} · Split 2: ${C.points[C.user].s2}</small></div><div><small>Region rank</small><b>${regionRankLabel()}</b><small>${esc(api.regions[reg])}</small></div>
@@ -3012,7 +3122,11 @@
       case 'career-editlogo': { const t = userTeam(); api.state.ui.logoEdit = { d: Object.assign({}, LOGO_DEFAULT, t.logoCustom || t.logoOpt || {}), color: t.color || '#3b82f6' }; openLogoEditor(); return true; }
       case 'career-logoedcol': if (api.state.ui.logoEdit) { api.state.ui.logoEdit.color = v; openLogoEditor(); } return true;
       case 'career-logosave': saveClubLogo(); return true;
-      case 'career-colours': { const t = userTeam(); api.state.ui.colEd = { c1: t.color || '#3b82f6', c2: t.color2 || '#f8fafc', logo: !t.logoColor }; openColours(); return true; }
+      case 'career-details': { const d = userTeam().details || {}; api.state.ui.detEd = { nick: d.nick || '', motto: d.motto || '', arena: d.arena || '' }; openDetails(); return true; }
+      case 'career-detsave': saveDetails(); return true;
+      case 'career-rival': if (id && C.teams[id] && id !== C.user) { C.rival = id; news('career', `<b>${esc(userTeam().name)}</b> name <b>${esc(C.teams[id].name)}</b> as their rivals.`); clubEvent('⚔️', `Named <b>${esc(C.teams[id].name)}</b> as rivals`); } else delete C.rival; save(); api.closeModal(); api.render(); return true;
+      case 'career-rivalpick': openRivalPicker(); return true;
+      case 'career-colours': { const t = userTeam(); api.state.ui.colEd = { c1: t.color || '#3b82f6', c2: t.color2 || '#f8fafc', logo: !t.logoColor, kit: t.kit || 'trim' }; openColours(); return true; }
       case 'career-colpick': if (api.state.ui.colEd) { api.state.ui.colEd[el.dataset.k] = v; openColours(); } return true;
       case 'career-colsave': saveColours(false); return true;
       case 'career-colreset': saveColours(true); return true;
