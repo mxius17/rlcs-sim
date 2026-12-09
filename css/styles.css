@@ -4891,3 +4891,18 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .co-upbtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 .co-imgnote { margin: 0; font-size: 13px; }
 .co-own img { object-fit: contain; }
+/* career: edit club logo */
+.of-logo { margin-bottom: 16px; }
+.of-logo-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.of-logo-row > div { flex: 1 1 220px; min-width: 0; }
+.of-logo-row .help { margin: 4px 0 0; }
+.co-edit { display: flex; flex-direction: column; gap: 16px; }
+.co-edprev { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.co-edimg { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.co-edimg span { font: 600 11px var(--display); text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.co-edimg img { width: 84px; height: 84px; object-fit: contain; }
+.co-arrow { font-size: 22px; opacity: .6; }
+.co-edmodal .co-logo { border-bottom: 0; padding-bottom: 0; }
+.co-edmodal .co-opt { background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; border-color: color-mix(in srgb, currentColor 12%, transparent); }
+.co-edmodal .co-opt.on { background: color-mix(in srgb, var(--vermilion) 22%, transparent); border-color: var(--vermilion); color: inherit; }
+.co-edmodal .co-lrow > small, .co-edmodal .co-toggles { color: inherit; opacity: .8; }
