@@ -4906,3 +4906,12 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .co-edmodal .co-opt { background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; border-color: color-mix(in srgb, currentColor 12%, transparent); }
 .co-edmodal .co-opt.on { background: color-mix(in srgb, var(--vermilion) 22%, transparent); border-color: var(--vermilion); color: inherit; }
 .co-edmodal .co-lrow > small, .co-edmodal .co-toggles { color: inherit; opacity: .8; }
+.of-logo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.of-logo .fc-h small { font-size: 13px; margin-left: 6px; }
+.co-rename { display: flex; flex-direction: column; gap: 14px; }
+.co-rnmodal .co-form label { color: inherit; opacity: .85; }
+.co-rnprev { display: flex; align-items: center; gap: 12px; }
+.co-rnprev > div { display: flex; flex-direction: column; min-width: 0; }
+.co-rnprev b { font: 700 20px var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+.co-rnprev small { opacity: .7; }
+.co-rnerr { margin: 0; min-height: 1.4em; }

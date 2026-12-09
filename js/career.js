@@ -1225,7 +1225,7 @@
   function registerGenLogos() {
     if (!C) return;
     Object.values(C.teams).forEach((t) => applyCustomLogo(t));
-    Object.values(C.teams).forEach((t) => { if (t.sceneKind && t.logoGen == null) { const o = { name: t.name, logoKey: t.logoKey, kind: t.sceneKind, org: /esports|gaming|club|collective|squad|gg$/i.test(t.name) }; t.logoGen = wantsGenLogo(o); } registerLogo({ name: t.name, logoGen: t.logoGen, color: t.color, tag: t.tag, kind: t.sceneKind, logoSeed: t.logoSeed, logoOpt: t.logoOpt }); });
+    Object.values(C.teams).forEach((t) => { if (t.sceneKind && t.logoGen == null) { const o = { name: t.name, logoKey: t.logoKey, kind: t.sceneKind, org: /esports|gaming|club|collective|squad|gg$/i.test(t.name) }; t.logoGen = wantsGenLogo(o); } registerLogo({ name: t.logoName || t.name, logoGen: t.logoGen, color: t.color, tag: t.tag, kind: t.sceneKind, logoSeed: t.logoSeed, logoOpt: t.logoOpt }); });
     Object.values(C.gone || {}).forEach(registerLogo);
     (C.sceneLog || []).forEach(registerLogo);
   }
@@ -1942,6 +1942,48 @@
       <div class="modal-foot">${t.logoCustom ? '<button class="btn" data-action="career-logorestore">Restore original logo</button>' : ''}<button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-logosave">Save logo</button></div>`, { size: 'lg', cls: 'co-edmodal', focus: false, onClose: () => { api.state.ui.logoEdit = null; } });
     const root = document.querySelector('.co-edmodal'); if (root) bindLogoInputs(root, () => api.state.ui.logoEdit.d, openLogoEditor);
   }
+  /** Rename your club: a new name and tag; the logo stays, results and history keep the old name. */
+  function renameCheck() {
+    const R = api.state.ui.renameEd || {}, t = userTeam();
+    const name = String(R.name || '').replace(/\s+/g, ' ').trim().slice(0, 28);
+    const tag = String(R.tag || '').replace(/[^\p{L}\p{N}.+!]/gu, '').toUpperCase().slice(0, 4);
+    const k = orgNorm(name);
+    const clash = !!k && Object.values(C.teams).some((x) => x.id !== t.id && (orgNorm(x.name) === k || (x.formerly || []).some((f) => orgNorm(f) === k)));
+    const real = name !== t.name && !(t.formerly || []).includes(name) && ((global.RL_LOGOS || {})[name] && !GEN_SET.has(name) || BIG_ORGS.some((b) => orgNorm(b[0]) === k));
+    const same = name === t.name && tag === (t.tag || '');
+    const err = name.length < 2 || !k ? 'Enter a name (at least 2 characters).' : !tag ? 'Enter a tag (1 to 4 letters or numbers).' : clash ? 'Another club already uses that name.' : real ? 'That name belongs to an existing organisation.' : '';
+    return { name, tag, err, same };
+  }
+  function openRename() {
+    const t = userTeam(), R = api.state.ui.renameEd, chk = renameCheck();
+    api.openModal(`${api.modalHead('Rename club', 'Your results and trophies stay with the club. Past seasons keep the name they were won under.')}
+      <div class="modal-body co-rename">
+        <div class="co-form"><label>Club name<input class="input" id="rnName" maxlength="28" value="${esc(R.name)}" autocomplete="off" /></label><label>Tag<input class="input" id="rnTag" maxlength="4" value="${esc(R.tag)}" autocomplete="off" /></label></div>
+        <div class="co-rnprev">${api.badge(Object.assign({}, teamObj(C.user), { name: t.name }), 'lg')}<div><b>${esc(chk.name || '…')}</b><small>${esc(chk.tag || '')} · ${esc(api.regions[t.region])}</small></div></div>
+        <p class="co-rnerr ${chk.err ? 'co-bad' : 'muted'}" aria-live="polite">${chk.err || (chk.same ? 'No changes yet.' : `${esc(t.name)} become <b>${esc(chk.name)}</b>.`)}</p>
+      </div>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-renamesave" ${chk.err || chk.same ? 'disabled' : ''}>Rename club</button></div>`, { cls: 'co-rnmodal', focus: false, onClose: () => { api.state.ui.renameEd = null; } });
+    const root = document.querySelector('.co-rnmodal'); if (!root) return;
+    const upd = () => { const c = renameCheck(); const e = root.querySelector('.co-rnerr'); e.className = 'co-rnerr ' + (c.err ? 'co-bad' : 'muted'); e.innerHTML = c.err || (c.same ? 'No changes yet.' : `${esc(t.name)} become <b>${esc(c.name)}</b>.`); root.querySelector('.co-rnprev b').textContent = c.name || '…'; root.querySelector('.co-rnprev small').textContent = (c.tag || '') + ' · ' + api.regions[t.region]; root.querySelector('[data-action="career-renamesave"]').disabled = !!(c.err || c.same); };
+    [['#rnName', 'name'], ['#rnTag', 'tag']].forEach(([sel, k]) => { const el = root.querySelector(sel); el.addEventListener('input', () => { R[k] = el.value; upd(); }); el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveRename(); } }); });
+    const n = root.querySelector('#rnName'); n.focus(); n.setSelectionRange(n.value.length, n.value.length);
+  }
+  function saveRename() {
+    const c = renameCheck(); if (c.err || c.same) return;
+    const t = userTeam(), old = t.name, L = global.RL_LOGOS || {};
+    if (c.name !== old) {
+      // the logo keeps belonging to the club: pin it to the name it was made under
+      if (!t.logoCustom && !t.logoKey && L[old]) t.logoKey = old;
+      if (!t.logoName) t.logoName = old;
+      t.formerly = (t.formerly || []).filter((f) => f !== c.name).concat(old);
+      t.name = c.name;
+    }
+    t.tag = c.tag;
+    if (t.logoCustom) applyCustomLogo(t);
+    bump();
+    news('career', c.name !== old ? `<b>${esc(old)}</b> are now <b>${esc(c.name)}</b> (${esc(c.tag)}). The club has a new name.` : `<b>${esc(c.name)}</b> now play under the tag <b>${esc(c.tag)}</b>.`);
+    save(); api.closeModal(); api.toast(c.name !== old ? 'Club renamed to ' + c.name + '.' : 'Tag changed to ' + c.tag + '.'); api.render();
+  }
   function applyCustomLogo(t) { if (t && t.logoCustom) { const L = global.RL_LOGOS = global.RL_LOGOS || {}; L[t.logoKey] = genLogo(t.name, t.color, t.tag, false, 0, t.logoCustom); } }
   function saveClubLogo() {
     const E2 = api.state.ui.logoEdit; if (!E2 || !C) return;
@@ -2275,7 +2317,7 @@
     else if (tab === 'office') {
       const evRows = SCHEDULE.filter((x) => x.type === 'open' || x.type === 'kickoff' || x.type === 'major' || x.type === 'ewc' || x.type === 'worlds' || x.type === 'nation').map((x) => { const i = SCHEDULE.indexOf(x); const res = myEventStatus(x); const where = x.type === 'open' ? api.regions[reg] : hostCity(x); const th = hostTheme(x); return `<tr class="${i === C.step ? 'hl' : ''}"><td class="l"><span class="of-dot" style="background:${th ? th.a : 'var(--line-strong)'}"></span>${esc(x.name)}</td><td class="l muted">${esc(where || '')}</td><td>${res ? esc(res) : i === C.step ? '<b>Next</b>' : i < C.step ? '—' : '<span class="muted">Upcoming</span>'}</td></tr>`; }).join('');
       const mood = C.board >= 75 ? 'The board is delighted with the direction of the club.' : C.board >= 60 ? 'The board is happy. Keep hitting the season objectives.' : C.board >= 40 ? 'The board is getting nervous. Results need to improve.' : 'The board is close to losing patience. Your job is at risk.';
-      body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}<div><h3 class="fc-h">Club identity</h3><p class="help">${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: design a logo, change its colour or upload your own image.'}</p></div><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('edit') : ''} Edit logo</button></div></div></section><div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
+      body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}<div><h3 class="fc-h">${esc(me.name)} <small class="muted">${esc(me.tag || '')}</small></h3><p class="help">${(me.formerly || []).length ? 'Formerly ' + me.formerly.slice(-3).reverse().map(esc).join(', ') + '. ' : ''}${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: rename it, design a logo, change its colour or upload your own image.'}</p></div><div class="of-logo-btns"><button class="btn" data-action="career-rename">${global.RLIcon ? global.RLIcon('edit') : ''} Rename club</button><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('star') : ''} Edit logo</button></div></div></div></section><div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
           <div class="fc-stats"><div><small>Budget</small><b data-count="${me.budget}" data-fmt="money">${money(me.budget)}</b></div><div><small>Salaries / season</small><b data-count="${salaries}" data-fmt="money">${money(salaries)}</b></div>
           <div><small>Prize money this season</small><b>${money(fin.prize || 0)}</b></div><div><small>Spent on transfers</small><b>${money(fin.transfers || 0)}</b></div>
           <div><small>Circuit points</small><b data-count="${C.points[C.user].season}">${C.points[C.user].season}</b><small>Split 1: ${C.points[C.user].s1} · Split 2: ${C.points[C.user].s2}</small></div><div><small>Region rank</small><b>${regionRankLabel()}</b><small>${esc(api.regions[reg])}</small></div>
@@ -2884,6 +2926,8 @@
       case 'career-editlogo': { const t = userTeam(); api.state.ui.logoEdit = { d: Object.assign({}, LOGO_DEFAULT, t.logoCustom || t.logoOpt || {}), color: t.color || '#3b82f6' }; openLogoEditor(); return true; }
       case 'career-logoedcol': if (api.state.ui.logoEdit) { api.state.ui.logoEdit.color = v; openLogoEditor(); } return true;
       case 'career-logosave': saveClubLogo(); return true;
+      case 'career-rename': api.state.ui.renameEd = { name: userTeam().name, tag: userTeam().tag || '' }; openRename(); return true;
+      case 'career-renamesave': saveRename(); return true;
       case 'career-logorestore': restoreClubLogo(); return true;
       case 'career-owncol': (api.state.ui.cown = api.state.ui.cown || {}).color = v; api.render(); return true;
       case 'career-owntier': (api.state.ui.cown = api.state.ui.cown || {}).tier = +v; api.render(); return true;
