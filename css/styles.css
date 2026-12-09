@@ -4854,3 +4854,19 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 }
 .co-exp .cs-exp { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .co-exp .cs-exp b { font-size: 14px; }
+/* create your own club */
+.cs-orgcard .cs-viewer-r { display: flex; flex-wrap: wrap; gap: 8px; }
+.co-own img { width: 120px; height: 120px; display: block; }
+.co-form { display: grid; grid-template-columns: 1fr 90px; gap: 8px; width: 100%; text-align: left; }
+.co-form label, .co-size small { display: flex; flex-direction: column; gap: 4px; font: 600 11.5px var(--display); text-transform: uppercase; letter-spacing: .05em; color: rgba(255,255,255,0.7); }
+.co-form .input { width: 100%; min-width: 0; text-transform: none; font: 500 15px var(--font); letter-spacing: 0; }
+.co-cols { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.co-cols button, .co-pick-col { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.15); background: var(--sw); cursor: pointer; padding: 0; }
+.co-cols button.on { border-color: #fff; box-shadow: 0 0 0 2px var(--vermilion); }
+.co-pick-col { position: relative; overflow: hidden; background: conic-gradient(#f43f5e, #eab308, #22c55e, #0ea5e9, #a855f7, #f43f5e); }
+.co-pick-col input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.co-size { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.co-size .seg { flex-wrap: wrap; }
+.co-bad { color: #fda4af; }
+.co-ownnote { margin: 0; }
+.co-kind.found { background: rgba(34,197,94,0.22); color: #bbf7d0; }
