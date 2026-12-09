@@ -4934,3 +4934,14 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .co-rgtag.plan { background: var(--vermilion); color: #fff; }
 .co-rg .cs-region { flex: 0 0 auto; }
 .co-rg .cs-region { width: 52px; height: 32px; font-size: 14px; }
+/* career: club colours */
+.sq-photo { box-shadow: inset 0 -4px 0 var(--tc2, transparent); }
+.fc-feature { box-shadow: inset 0 4px 0 var(--tc2, transparent); }
+.co-dot { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(135deg, var(--tc) 50%, var(--tc2) 50%); border: 1px solid rgba(255,255,255,.4); display: inline-block; }
+.co-colours { display: flex; flex-direction: column; gap: 16px; }
+.co-kitprev { display: flex; align-items: flex-end; justify-content: center; gap: 18px; flex-wrap: wrap; position: relative; padding-bottom: 14px; }
+.co-kit { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.co-kit small { font: 600 11px var(--display); text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.co-shirt { width: 64px; height: 60px; background: linear-gradient(160deg, var(--tc) 0 62%, var(--tc2) 62% 74%, var(--tc) 74%); font-size: 15px; }
+.co-stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: linear-gradient(90deg, var(--tc) 0 70%, var(--tc2) 70%); border-radius: 3px; }
+.co-colmodal .co-lrow > small { color: inherit; opacity: .8; }

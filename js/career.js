@@ -1225,7 +1225,7 @@
   function registerGenLogos() {
     if (!C) return;
     Object.values(C.teams).forEach((t) => applyCustomLogo(t));
-    Object.values(C.teams).forEach((t) => { if (t.sceneKind && t.logoGen == null) { const o = { name: t.name, logoKey: t.logoKey, kind: t.sceneKind, org: /esports|gaming|club|collective|squad|gg$/i.test(t.name) }; t.logoGen = wantsGenLogo(o); } registerLogo({ name: t.logoName || t.name, logoGen: t.logoGen, color: t.color, tag: t.tag, kind: t.sceneKind, logoSeed: t.logoSeed, logoOpt: t.logoOpt }); });
+    Object.values(C.teams).forEach((t) => { if (t.sceneKind && t.logoGen == null) { const o = { name: t.name, logoKey: t.logoKey, kind: t.sceneKind, org: /esports|gaming|club|collective|squad|gg$/i.test(t.name) }; t.logoGen = wantsGenLogo(o); } registerLogo({ name: t.logoName || t.name, logoGen: t.logoGen, color: t.logoColor || t.color, tag: t.tag, kind: t.sceneKind, logoSeed: t.logoSeed, logoOpt: t.logoOpt }); });
     Object.values(C.gone || {}).forEach(registerLogo);
     (C.sceneLog || []).forEach(registerLogo);
   }
@@ -2020,12 +2020,62 @@
     news('career', c.name !== old ? `<b>${esc(old)}</b> are now <b>${esc(c.name)}</b> (${esc(c.tag)}). The club has a new name.` : `<b>${esc(c.name)}</b> now play under the tag <b>${esc(c.tag)}</b>.`);
     save(); api.closeModal(); api.toast(c.name !== old ? 'Club renamed to ' + c.name + '.' : 'Tag changed to ' + c.tag + '.'); api.render();
   }
-  function applyCustomLogo(t) { if (t && t.logoCustom) { const L = global.RL_LOGOS = global.RL_LOGOS || {}; L[t.logoKey] = genLogo(t.name, t.color, t.tag, false, 0, t.logoCustom); } }
+  /** Which kind of logo the club has: one we draw (custom or generated, so it can take the new colours) or an official one. */
+  const logoKind = (t) => t.logoCustom ? (t.logoCustom.img ? 'image' : 'custom') : t.logoGen ? 'gen' : 'real';
+  const logoNameOf = (t) => (t.logoKey && !String(t.logoKey).startsWith('custom:') ? t.logoKey : t.logoName || t.name);
+  function previewLogo(t, color) {
+    const k = logoKind(t);
+    if (k === 'custom') return genLogo(t.name, color, t.tag, false, 0, t.logoCustom);
+    if (k === 'gen') return genLogo(logoNameOf(t), color, t.tag, t.sceneKind === 'enter' || t.sceneKind === 'return', t.logoSeed, t.logoOpt);
+    return null;
+  }
+  function openColours() {
+    const E2 = api.state.ui.colEd; if (!E2 || !C || V()) return;
+    const t = userTeam(), k = logoKind(t), canRecolour = k === 'custom' || k === 'gen';
+    const sw = (key, cur) => `<div class="co-cols co-c2" role="radiogroup">${OWN_COLS.map((c) => `<button role="radio" aria-checked="${c === cur}" class="${c === cur ? 'on' : ''}" style="--sw:${c}" data-action="career-colpick" data-k="${key}" data-v="${c}" aria-label="Colour ${c}"></button>`).join('')}<label class="co-pick-col" title="Any colour"><input type="color" data-colk="${key}" value="${cur}" aria-label="Any colour" /></label></div>`;
+    const newLogo = canRecolour && E2.logo ? previewLogo(t, E2.c1) : null;
+    const badgeNow = api.badge(teamObj(C.user), 'lg');
+    const badgeNew = newLogo ? `<span class="badge logo lg" style="--c:${E2.c1}" aria-hidden="true"><img src="${newLogo}" alt="" /></span>` : api.badge(Object.assign({}, teamObj(C.user), { color: E2.c1 }), 'lg');
+    api.openModal(`${api.modalHead('Club colours', 'Your colours show on the kit, the club pages, match graphics and the team badge.')}
+      <div class="modal-body co-colours">
+        <div class="co-kitprev">
+          <div class="co-kit"><span class="cs-shirt co-shirt" style="--tc:${E2.c1};--tc2:${E2.c2}">${esc((t.tag || '').slice(0, 4))}</span><small>Kit</small></div>
+          <div class="co-kit">${badgeNow}<small>Badge now</small></div><span class="co-arrow" aria-hidden="true">→</span><div class="co-kit">${badgeNew}<small>New</small></div>
+          <div class="co-stripe" style="--tc:${E2.c1};--tc2:${E2.c2}" aria-hidden="true"></div>
+        </div>
+        <div class="co-lrow"><small>Primary colour</small>${sw('c1', E2.c1)}</div>
+        <div class="co-lrow"><small>Secondary colour</small>${sw('c2', E2.c2)}</div>
+        <div class="co-lrow"><small>Logo</small>${canRecolour ? `<div class="co-toggles"><label><input type="checkbox" id="colLogo" ${E2.logo ? 'checked' : ''}/> Recolour the logo with the primary colour</label></div>` : `<p class="help" style="margin:0">${k === 'image' ? 'Your uploaded image keeps its own colours.' : 'Your logo is the official one and keeps its colours. Design your own under Edit logo to match.'}</p>`}</div>
+      </div>
+      <div class="modal-foot">${t.colorOrig ? '<button class="btn" data-action="career-colreset">Original colours</button>' : ''}<button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-colsave">Save colours</button></div>`, { cls: 'co-colmodal', focus: false, onClose: () => { api.state.ui.colEd = null; } });
+    const root = document.querySelector('.co-colmodal'); if (!root) return;
+    root.querySelectorAll('input[data-colk]').forEach((inp) => inp.addEventListener('change', () => { E2[inp.dataset.colk] = inp.value; openColours(); }));
+    const cl = root.querySelector('#colLogo'); if (cl) cl.addEventListener('change', () => { E2.logo = cl.checked; openColours(); });
+  }
+  function saveColours(reset) {
+    const E2 = api.state.ui.colEd; if (!C) return;
+    const t = userTeam(), k = logoKind(t);
+    if (!t.colorOrig) t.colorOrig = { c1: t.color, c2: t.color2 || null, logoColor: t.logoColor || null };
+    const c1 = reset ? t.colorOrig.c1 : E2.c1, c2 = reset ? t.colorOrig.c2 : E2.c2, recolour = reset ? !t.colorOrig.logoColor : E2.logo;
+    const logoWas = t.logoColor || t.color;
+    t.color = c1; if (c2) t.color2 = c2; else delete t.color2;
+    if (k === 'custom' || k === 'gen') {
+      if (reset) { if (t.colorOrig.logoColor) t.logoColor = t.colorOrig.logoColor; else delete t.logoColor; }
+      else if (recolour) delete t.logoColor; else t.logoColor = logoWas;
+      const L = global.RL_LOGOS = global.RL_LOGOS || {};
+      if (k === 'custom') applyCustomLogo(t); else L[logoNameOf(t)] = genLogo(logoNameOf(t), t.logoColor || t.color, t.tag, t.sceneKind === 'enter' || t.sceneKind === 'return', t.logoSeed, t.logoOpt);
+    }
+    if (reset) delete t.colorOrig;
+    bump();
+    news('career', reset ? `<b>${esc(t.name)}</b> go back to their original colours.` : `<b>${esc(t.name)}</b> unveil new club colours.`);
+    save(); api.closeModal(); api.toast(reset ? 'Original colours restored.' : 'New colours saved.'); api.render();
+  }
+  function applyCustomLogo(t) { if (t && t.logoCustom) { const L = global.RL_LOGOS = global.RL_LOGOS || {}; L[t.logoKey] = genLogo(t.name, t.logoColor || t.color, t.tag, false, 0, t.logoCustom); } }
   function saveClubLogo() {
     const E2 = api.state.ui.logoEdit; if (!E2 || !C) return;
     const t = userTeam();
     if (!t.logoCustom) { t.logoOrig = { key: t.logoKey || null, color: t.color }; }
-    t.logoCustom = Object.assign({}, E2.d); t.color = E2.color; t.logoKey = 'custom:' + t.id;
+    t.logoCustom = Object.assign({}, E2.d); t.color = E2.color; delete t.logoColor; t.logoKey = 'custom:' + t.id;
     applyCustomLogo(t); bump();
     news('career', `<b>${esc(t.name)}</b> unveil a new club logo.`);
     save(); api.closeModal(); api.toast('New logo saved.'); api.render();
@@ -2287,7 +2337,7 @@
     const story = slides[ni];
     const art = story ? slideArt(story, t) : { tc: t.color, cls: '', html: api.badge(t, 'xl') };
     const nS = slides.length;
-    const feature = `<div class="fc-feature ${art.cls}" style="--tc:${art.tc || t.color || 'var(--azure)'};${art.vars || ''}">
+    const feature = `<div class="fc-feature ${art.cls}" style="--tc:${art.tc || t.color || 'var(--azure)'};${(C.teams[C.user] || {}).color2 ? '--tc2:' + C.teams[C.user].color2 + ';' : ''}${art.vars || ''}">
         <div class="fc-feature-art" ${story ? `key="${ni}"` : ''}>${art.html}<span class="fc-feature-season">RLCS ${C.season}</span></div>
         ${story ? `<div class="fc-headline"><span class="fc-tag">${esc(story.tag)}</span><p>${story.html}</p></div>` : ''}
         <div class="fc-feature-foot"><button class="fc-link" data-action="career-view" data-v="news">Go to News</button>
@@ -2317,7 +2367,7 @@
     const fin = C.seasonFin || { prize: 0, sponsor: 0, salaries: 0, transfers: 0 };
     if (tab === 'squad') {
       const cards = roster.map((p, i) => { const ph = photoOf(p); return `<button class="sq-card" data-action="th-pick" data-v="squad" data-id="${p.id}" title="Open ${esc(p.name)} in the transfer hub">
-          <span class="sq-photo" style="--tc:${t.color || 'var(--azure)'}">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sq-ini">${esc(initialsOf(p.name))}</span><span class="sq-ovr">${p.rating}</span><span class="sq-role">${i < 3 ? 'Starter' : 'Sub'}</span></span>
+          <span class="sq-photo" style="--tc:${t.color || 'var(--azure)'}${(C.teams[C.user] || {}).color2 ? ';--tc2:' + C.teams[C.user].color2 : ''}">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sq-ini">${esc(initialsOf(p.name))}</span><span class="sq-ovr">${p.rating}</span><span class="sq-role">${i < 3 ? 'Starter' : 'Sub'}</span></span>
           <span class="sq-info"><b>${esc(p.name)}</b><small>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}</small>
           <span class="sq-line"><span><i>GP</i>${p.stats.gp}</span><span><i>G</i>${p.stats.g}</span><span><i>A</i>${p.stats.a}</span><span><i>Sv</i>${p.stats.sv}</span></span>
           <span class="sq-contract">${p.contract}y · ${money(p.salary)}/yr · pot. ~${p.pot}</span></span></button>`; }).join('');
@@ -2353,7 +2403,7 @@
     else if (tab === 'office') {
       const evRows = SCHEDULE.filter((x) => x.type === 'open' || x.type === 'kickoff' || x.type === 'major' || x.type === 'ewc' || x.type === 'worlds' || x.type === 'nation').map((x) => { const i = SCHEDULE.indexOf(x); const res = myEventStatus(x); const where = x.type === 'open' ? api.regions[reg] : hostCity(x); const th = hostTheme(x); return `<tr class="${i === C.step ? 'hl' : ''}"><td class="l"><span class="of-dot" style="background:${th ? th.a : 'var(--line-strong)'}"></span>${esc(x.name)}</td><td class="l muted">${esc(where || '')}</td><td>${res ? esc(res) : i === C.step ? '<b>Next</b>' : i < C.step ? '—' : '<span class="muted">Upcoming</span>'}</td></tr>`; }).join('');
       const mood = C.board >= 75 ? 'The board is delighted with the direction of the club.' : C.board >= 60 ? 'The board is happy. Keep hitting the season objectives.' : C.board >= 40 ? 'The board is getting nervous. Results need to improve.' : 'The board is close to losing patience. Your job is at risk.';
-      body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}<div><h3 class="fc-h">${esc(me.name)} <small class="muted">${esc(me.tag || '')}</small></h3><p class="help">${(me.formerly || []).length ? 'Formerly ' + me.formerly.slice(-3).reverse().map(esc).join(', ') + '. ' : ''}${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: rename it, design a logo, change its colour or upload your own image.'}</p><p class="help of-reg">Plays in <b>${esc(api.regions[me.region])}</b>${ruleRegion(C.user) !== me.region ? ` · the 2/3 rule moves you to <b>${esc(api.regions[ruleRegion(C.user)])}</b> when the window closes` : ''}${C.userMove ? ' · ' + regionPlanLine() : ''}</p></div><div class="of-logo-btns"><button class="btn" data-action="career-region">${global.RLIcon ? global.RLIcon('swap') : ''} Change region</button><button class="btn" data-action="career-rename">${global.RLIcon ? global.RLIcon('edit') : ''} Rename club</button><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('star') : ''} Edit logo</button></div></div></div></section><div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
+      body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}<div><h3 class="fc-h">${esc(me.name)} <small class="muted">${esc(me.tag || '')}</small></h3><p class="help">${(me.formerly || []).length ? 'Formerly ' + me.formerly.slice(-3).reverse().map(esc).join(', ') + '. ' : ''}${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: rename it, design a logo, change its colour or upload your own image.'}</p><p class="help of-reg">Plays in <b>${esc(api.regions[me.region])}</b>${ruleRegion(C.user) !== me.region ? ` · the 2/3 rule moves you to <b>${esc(api.regions[ruleRegion(C.user)])}</b> when the window closes` : ''}${C.userMove ? ' · ' + regionPlanLine() : ''}</p></div><div class="of-logo-btns"><button class="btn" data-action="career-region">${global.RLIcon ? global.RLIcon('swap') : ''} Change region</button><button class="btn" data-action="career-rename">${global.RLIcon ? global.RLIcon('edit') : ''} Rename club</button><button class="btn" data-action="career-colours"><span class="co-dot" style="--tc:${me.color || '#3b82f6'};--tc2:${me.color2 || me.color || '#3b82f6'}" aria-hidden="true"></span> Club colours</button><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('star') : ''} Edit logo</button></div></div></div></section><div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
           <div class="fc-stats"><div><small>Budget</small><b data-count="${me.budget}" data-fmt="money">${money(me.budget)}</b></div><div><small>Salaries / season</small><b data-count="${salaries}" data-fmt="money">${money(salaries)}</b></div>
           <div><small>Prize money this season</small><b>${money(fin.prize || 0)}</b></div><div><small>Spent on transfers</small><b>${money(fin.transfers || 0)}</b></div>
           <div><small>Circuit points</small><b data-count="${C.points[C.user].season}">${C.points[C.user].season}</b><small>Split 1: ${C.points[C.user].s1} · Split 2: ${C.points[C.user].s2}</small></div><div><small>Region rank</small><b>${regionRankLabel()}</b><small>${esc(api.regions[reg])}</small></div>
@@ -2962,6 +3012,10 @@
       case 'career-editlogo': { const t = userTeam(); api.state.ui.logoEdit = { d: Object.assign({}, LOGO_DEFAULT, t.logoCustom || t.logoOpt || {}), color: t.color || '#3b82f6' }; openLogoEditor(); return true; }
       case 'career-logoedcol': if (api.state.ui.logoEdit) { api.state.ui.logoEdit.color = v; openLogoEditor(); } return true;
       case 'career-logosave': saveClubLogo(); return true;
+      case 'career-colours': { const t = userTeam(); api.state.ui.colEd = { c1: t.color || '#3b82f6', c2: t.color2 || '#f8fafc', logo: !t.logoColor }; openColours(); return true; }
+      case 'career-colpick': if (api.state.ui.colEd) { api.state.ui.colEd[el.dataset.k] = v; openColours(); } return true;
+      case 'career-colsave': saveColours(false); return true;
+      case 'career-colreset': saveColours(true); return true;
       case 'career-region': openRegionEditor(); return true;
       case 'career-regionplan': if (v && v !== userTeam().region) C.userMove = { to: v, season: C.season }; else delete C.userMove; save(); bump(); openRegionEditor(); api.render(); return true;
       case 'career-regionmarket': api.closeModal(); api.state.ui.ctab = 'transfers'; api.state.ui.thTab = 'scout'; if (C.userMove) api.state.ui.thReg = C.userMove.to; api.render(); window.scrollTo({ top: 0 }); return true;
