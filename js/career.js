@@ -1466,7 +1466,38 @@
   const majorityRegion = (players) => { const cnt = {}; players.forEach((p) => p && p.region && (cnt[p.region] = (cnt[p.region] || 0) + 1)); return Object.keys(cnt).find((r) => cnt[r] >= 2) || null; };
   const startersOf = (cid) => C.teams[cid].roster.slice(0, 3).map((id) => C.players[id]).filter(Boolean);
   /** The region a club plays in under the 2/3 rule (its current region when no two starters share one). */
-  const ruleRegion = (cid) => { const m = majorityRegion(startersOf(cid)); return m && REGIONS.includes(m) ? m : C.teams[cid].region; };
+  const ruleRegion = (cid) => {
+    const st = startersOf(cid), m = majorityRegion(st);
+    if (m && REGIONS.includes(m)) return m;
+    const plan = cid === C.user && C.userMove; // no majority: a club may pick the region of one of its starters
+    return plan && st.some((p) => p.region === plan.to) ? plan.to : C.teams[cid].region;
+  };
+  /** Where your club could play under the 2/3 rule, region by region. */
+  function regionOptions() {
+    const t = userTeam(), st = startersOf(C.user), m = majorityRegion(st), cur = t.region;
+    return REGIONS.map((r) => {
+      const n = st.filter((p) => p.region === r).length;
+      const status = r === cur ? (m && m !== cur ? 'leaving' : 'current') : m === r ? 'forced' : !m && n >= 1 ? 'ok' : 'need';
+      return { r, n, status, need: Math.max(0, 2 - n) };
+    });
+  }
+  function regionPlanLine() {
+    const plan = C.userMove; if (!plan) return '';
+    const o = regionOptions().find((x) => x.r === plan.to);
+    return o.status === 'ok' || o.status === 'forced' ? `Planned move to ${esc(api.regions[plan.to])}: it happens when the ${isWindow() ? 'window closes' : 'next transfer window closes'}.` : `Planned move to ${esc(api.regions[plan.to])}: you need ${o.need} more ${esc(plan.to)} starter${o.need === 1 ? '' : 's'} (2 of your 3 starters must be ${esc(plan.to)} players).`;
+  }
+  function openRegionEditor() {
+    if (!C || V()) return;
+    const t = userTeam(), opts = regionOptions(), plan = C.userMove, st = startersOf(C.user);
+    const lab = { current: 'Current region', leaving: 'Current · you are leaving', forced: 'Your starters already move you here', ok: 'Allowed: no region has two of your starters', need: '' };
+    api.openModal(`${api.modalHead('Change region', 'Under the 2/3 rule a club plays where at least two of its three starters are resident. To move, sign players from the new region. The move happens when a transfer window closes.')}
+      <div class="modal-body co-region">
+        <div class="co-rgnow"><small>Your starters</small><div>${st.map((p) => `<span class="co-rgp"><b>${esc(p.name)}</b> ${esc(p.region || '?')}</span>`).join('') || '<span class="muted">No starters</span>'}</div></div>
+        <div class="co-rglist">${opts.map((o) => `<div class="co-rg ${o.status} ${plan && plan.to === o.r ? 'plan' : ''}"><span class="cs-region" style="--rc:${REG_COL[o.r] || 'var(--azure)'}">${o.r}</span><div class="co-rgt"><b>${esc(api.regions[o.r])}</b><small>${o.status === 'need' ? `Needs ${o.need} more ${esc(o.r)} starter${o.need === 1 ? '' : 's'} · you have ${o.n}` : lab[o.status]}</small></div>${o.r === t.region ? (plan ? '<button class="btn sm" data-action="career-regionplan" data-v="">Stay here</button>' : '<span class="co-rgtag">Now</span>') : plan && plan.to === o.r ? '<span class="co-rgtag plan">Planned</span>' : `<button class="btn sm" data-action="career-regionplan" data-v="${o.r}">${o.status === 'need' ? 'Plan move' : 'Move here'}</button>`}</div>`).join('')}</div>
+        <p class="help">${plan ? regionPlanLine() : 'Players count as residents of a new region after two seasons playing there.'}</p>
+      </div>
+      <div class="modal-foot">${plan && regionOptions().find((x) => x.r === plan.to).status === 'need' ? `<button class="btn" data-action="career-regionmarket">Find ${esc(plan.to)} players</button>` : ''}<button class="btn primary" data-action="close-modal">Done</button></div>`, { cls: 'co-rgmodal', focus: false });
+  }
   /** Would swapping one starter for a new player keep the club in its region? (AI clubs avoid moving by accident.) */
   const keepsRegion = (cid, inP, outP) => { const t = C.teams[cid]; const st = startersOf(cid).filter((q) => q !== outP).concat(inP).slice(0, 3); const m = majorityRegion(st); return !m || m === t.region; };
   /** Apply the rule when a window closes: clubs whose starters now belong to another region move there. */
@@ -1478,11 +1509,16 @@
       t.region = r; t.regionMoves = (t.regionMoves || []).concat({ season: C.season, from, to: r });
       const planned = !!(t.relocated && t.relocated.season === C.season && t.relocated.to === r);
       sceneLog({ type: 'move', at: 'move', cid, name: t.name, tag: t.tag, color: t.color, logoKey: t.logoKey, logoGen: t.logoGen, region: r, from, why: planned ? 'plan' : 'rule', roster: startersOf(cid).map((p) => p.name) });
+      if (cid === C.user && C.userMove && C.userMove.to === r) { delete C.userMove; news('career', `<span class="tag-hot">2/3 rule</span> <b>${esc(t.name)}</b> relocate from ${esc(api.regions[from])} to <b>${esc(api.regions[r])}</b>. Your Opens, standings and points race are now in ${esc(api.regions[r])}.`); if (api.toast) api.toast(`Your club now plays in ${api.regions[r]}.`); return; }
       const txt = `<span class="tag-hot">2/3 rule</span> <b>${esc(t.name)}</b> now play in <b>${esc(api.regions[r])}</b> instead of ${esc(api.regions[from])}: ${who.join(' and ')} are ${esc(r)} players.`;
       if (cid !== C.user && t.relocated && t.relocated.season === C.season && t.relocated.to === r) return; // the relocation story already covers it
       news(cid === C.user ? 'career' : 'transfer', cid === C.user ? txt + ' Your Opens, standings and points race are now in ' + esc(api.regions[r]) + '.' : txt);
       if (cid === C.user && api.toast) api.toast(`2/3 rule: your team now plays in ${api.regions[r]}.`);
     });
+    if (C.user && C.teams[C.user] && C.userMove) {
+      if (C.userMove.to === C.teams[C.user].region) delete C.userMove;
+      else news('career', `Your planned move to <b>${esc(api.regions[C.userMove.to])}</b> did not happen: two of your three starters must be ${esc(C.userMove.to)} players when a window closes.`);
+    }
     bump();
   }
   /** Some clubs use the 2/3 rule on purpose: a mid-table side in a deep region signs two players from a region it
@@ -2317,7 +2353,7 @@
     else if (tab === 'office') {
       const evRows = SCHEDULE.filter((x) => x.type === 'open' || x.type === 'kickoff' || x.type === 'major' || x.type === 'ewc' || x.type === 'worlds' || x.type === 'nation').map((x) => { const i = SCHEDULE.indexOf(x); const res = myEventStatus(x); const where = x.type === 'open' ? api.regions[reg] : hostCity(x); const th = hostTheme(x); return `<tr class="${i === C.step ? 'hl' : ''}"><td class="l"><span class="of-dot" style="background:${th ? th.a : 'var(--line-strong)'}"></span>${esc(x.name)}</td><td class="l muted">${esc(where || '')}</td><td>${res ? esc(res) : i === C.step ? '<b>Next</b>' : i < C.step ? '—' : '<span class="muted">Upcoming</span>'}</td></tr>`; }).join('');
       const mood = C.board >= 75 ? 'The board is delighted with the direction of the club.' : C.board >= 60 ? 'The board is happy. Keep hitting the season objectives.' : C.board >= 40 ? 'The board is getting nervous. Results need to improve.' : 'The board is close to losing patience. Your job is at risk.';
-      body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}<div><h3 class="fc-h">${esc(me.name)} <small class="muted">${esc(me.tag || '')}</small></h3><p class="help">${(me.formerly || []).length ? 'Formerly ' + me.formerly.slice(-3).reverse().map(esc).join(', ') + '. ' : ''}${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: rename it, design a logo, change its colour or upload your own image.'}</p></div><div class="of-logo-btns"><button class="btn" data-action="career-rename">${global.RLIcon ? global.RLIcon('edit') : ''} Rename club</button><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('star') : ''} Edit logo</button></div></div></div></section><div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
+      body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}<div><h3 class="fc-h">${esc(me.name)} <small class="muted">${esc(me.tag || '')}</small></h3><p class="help">${(me.formerly || []).length ? 'Formerly ' + me.formerly.slice(-3).reverse().map(esc).join(', ') + '. ' : ''}${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: rename it, design a logo, change its colour or upload your own image.'}</p><p class="help of-reg">Plays in <b>${esc(api.regions[me.region])}</b>${ruleRegion(C.user) !== me.region ? ` · the 2/3 rule moves you to <b>${esc(api.regions[ruleRegion(C.user)])}</b> when the window closes` : ''}${C.userMove ? ' · ' + regionPlanLine() : ''}</p></div><div class="of-logo-btns"><button class="btn" data-action="career-region">${global.RLIcon ? global.RLIcon('swap') : ''} Change region</button><button class="btn" data-action="career-rename">${global.RLIcon ? global.RLIcon('edit') : ''} Rename club</button><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('star') : ''} Edit logo</button></div></div></div></section><div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
           <div class="fc-stats"><div><small>Budget</small><b data-count="${me.budget}" data-fmt="money">${money(me.budget)}</b></div><div><small>Salaries / season</small><b data-count="${salaries}" data-fmt="money">${money(salaries)}</b></div>
           <div><small>Prize money this season</small><b>${money(fin.prize || 0)}</b></div><div><small>Spent on transfers</small><b>${money(fin.transfers || 0)}</b></div>
           <div><small>Circuit points</small><b data-count="${C.points[C.user].season}">${C.points[C.user].season}</b><small>Split 1: ${C.points[C.user].s1} · Split 2: ${C.points[C.user].s2}</small></div><div><small>Region rank</small><b>${regionRankLabel()}</b><small>${esc(api.regions[reg])}</small></div>
@@ -2676,7 +2712,7 @@
         ${V() ? (() => { const ds = (C.deals || []).filter((d) => d.season === C.season), top = ds.slice().sort((a, b) => b.fee - a.fee)[0], wk = C.fa.map((id) => C.players[id]).filter((p) => p && p.wonder).length;
           return `<div class="th-stat"><small>Paid deals ${C.season}</small><b>${ds.length}</b><span>${ds.filter((d) => d.rating >= 88).length} involving 88+ players</span></div><div class="th-stat"><small>Record fee ${C.season}</small><b>${top ? money(top.fee) : '—'}</b><span>${top ? esc(top.name) + ' → ' + esc(top.to) : 'No paid deals yet'}</span></div><div class="th-stat"><small>Free agents</small><b>${C.fa.length}</b><span>${wk} wonderkid${wk === 1 ? '' : 's'} available</span></div>`; })() : `<div class="th-stat"><small>Transfer budget</small><b>${money(me.budget)}</b><span>${esc(tierName(tierOf(C.user)))} org · ${money(spent)} spent</span></div>
         ${(() => { const cur = userTeam().region, nx = ruleRegion(C.user), st = startersOf(C.user).map((q) => q.region);
-          return `<div class="th-stat${nx !== cur ? ' warn' : ''}" title="2/3 rule: a team plays where at least two of its three starters are resident. Changes apply when the window closes."><small>Region · 2/3 rule</small><b>${esc(nx)}</b><span>${nx !== cur ? `Moves from ${esc(cur)} when the window closes` : `Starters: ${st.map(esc).join(' · ') || '—'}`}</span></div>`; })()}
+          return `<div class="th-stat${nx !== cur ? ' warn' : ''}" title="2/3 rule: a team plays where at least two of its three starters are resident. Changes apply when the window closes."><small>Region · 2/3 rule</small><b>${esc(nx)}</b><span>${nx !== cur ? `Moves from ${esc(cur)} when the window closes` : C.userMove ? `Plan: ${esc(C.userMove.to)} · ${st.filter((x) => x === C.userMove.to).length}/2 starters` : `Starters: ${st.map(esc).join(' · ') || '—'}`}</span></div>`; })()}
         <div class="th-stat"><small>Wage bill</small><b>${money(salaries)}</b><span>per season · ${roster.length} player${roster.length === 1 ? '' : 's'}</span></div>
         <div class="th-stat"><small>Roster</small><b>${roster.length}/4</b><span class="th-slots" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<i class="${i < roster.length ? 'f' : ''}${i === 3 ? ' sub' : ''}"></i>`).join('')}</span></div>`}
         <div class="th-stat"><small>${V() ? 'Watchlist' : 'Shortlist'}</small><b>${C.shortlist.length}</b><span>players tracked</span></div>
@@ -2926,6 +2962,9 @@
       case 'career-editlogo': { const t = userTeam(); api.state.ui.logoEdit = { d: Object.assign({}, LOGO_DEFAULT, t.logoCustom || t.logoOpt || {}), color: t.color || '#3b82f6' }; openLogoEditor(); return true; }
       case 'career-logoedcol': if (api.state.ui.logoEdit) { api.state.ui.logoEdit.color = v; openLogoEditor(); } return true;
       case 'career-logosave': saveClubLogo(); return true;
+      case 'career-region': openRegionEditor(); return true;
+      case 'career-regionplan': if (v && v !== userTeam().region) C.userMove = { to: v, season: C.season }; else delete C.userMove; save(); bump(); openRegionEditor(); api.render(); return true;
+      case 'career-regionmarket': api.closeModal(); api.state.ui.ctab = 'transfers'; api.state.ui.thTab = 'scout'; if (C.userMove) api.state.ui.thReg = C.userMove.to; api.render(); window.scrollTo({ top: 0 }); return true;
       case 'career-rename': api.state.ui.renameEd = { name: userTeam().name, tag: userTeam().tag || '' }; openRename(); return true;
       case 'career-renamesave': saveRename(); return true;
       case 'career-logorestore': restoreClubLogo(); return true;

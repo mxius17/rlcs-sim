@@ -4915,3 +4915,22 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .co-rnprev b { font: 700 20px var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
 .co-rnprev small { opacity: .7; }
 .co-rnerr { margin: 0; min-height: 1.4em; }
+/* career: change region */
+.of-reg { margin-top: 4px !important; }
+.co-region { display: flex; flex-direction: column; gap: 14px; }
+.co-rgnow { display: flex; flex-direction: column; gap: 6px; }
+.co-rgnow > small { font: 600 11.5px var(--display); text-transform: uppercase; letter-spacing: .05em; opacity: .75; }
+.co-rgnow > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.co-rgp { padding: 4px 10px; border-radius: 14px; background: color-mix(in srgb, currentColor 8%, transparent); font-size: 13px; }
+.co-rglist { display: flex; flex-direction: column; gap: 6px; }
+.co-rg { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); background: color-mix(in srgb, currentColor 4%, transparent); }
+.co-rg.current, .co-rg.leaving { border-color: color-mix(in srgb, currentColor 30%, transparent); }
+.co-rg.forced, .co-rg.plan { border-color: var(--vermilion); }
+.co-rg.ok small { color: #4ade80; }
+.co-rg.forced small { color: var(--vermilion); }
+.co-rgt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.co-rgt small { opacity: .75; font-size: 12px; }
+.co-rgtag { font: 700 11px var(--display); text-transform: uppercase; letter-spacing: .06em; padding: 3px 9px; border-radius: 12px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.co-rgtag.plan { background: var(--vermilion); color: #fff; }
+.co-rg .cs-region { flex: 0 0 auto; }
+.co-rg .cs-region { width: 52px; height: 32px; font-size: 14px; }
