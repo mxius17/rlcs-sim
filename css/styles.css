@@ -4870,3 +4870,18 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .co-bad { color: #fda4af; }
 .co-ownnote { margin: 0; }
 .co-kind.found { background: rgba(34,197,94,0.22); color: #bbf7d0; }
+/* logo designer */
+.co-logo { padding-bottom: 16px; border-bottom: 1px solid var(--cs-line); }
+.co-logo h3 .co-rand { margin-left: auto; text-transform: uppercase; }
+.co-lrow { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.co-lrow > small { font: 600 11.5px var(--display); text-transform: uppercase; letter-spacing: .05em; color: rgba(255,255,255,0.7); }
+.co-opts { display: flex; flex-wrap: wrap; gap: 5px; }
+.co-opt { width: 38px; height: 38px; display: grid; place-items: center; padding: 4px; background: var(--cs-slate2); border: 1px solid transparent; color: rgba(255,255,255,0.85); cursor: pointer; }
+.co-opt svg, .co-opt img { width: 100%; height: 100%; display: block; }
+.co-opt b { font: 900 11px var(--display); letter-spacing: -0.02em; }
+.co-opt:hover { border-color: rgba(255,255,255,0.3); }
+.co-opt.on { border-color: var(--vermilion); background: #3a4767; color: #fff; }
+.co-c2 { justify-content: flex-start; }
+.co-toggles { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: rgba(255,255,255,0.85); }
+.co-toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.co-toggles input { accent-color: var(--vermilion); width: 16px; height: 16px; }

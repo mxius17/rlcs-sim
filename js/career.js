@@ -1177,14 +1177,15 @@
     const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round((l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255).toString(16).padStart(2, '0'); };
     return '#' + f(0) + f(8) + f(4);
   }
-  function genLogo(name, color, tag, monoOnly, seed) {
+  function genLogo(name, color, tag, monoOnly, seed, opt) {
+    const O = opt && typeof opt === 'object' ? opt : null; // a logo designed by hand: every choice fixed, nothing random
     const h = (k) => hash(name + (seed ? '#' + seed : '') + '|' + k), pk = (arr, k) => arr[Math.floor(h(k) * arr.length)];
     const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#3b82f6';
     const lumOf = (x) => 0.2126 * parseInt(x.slice(1, 3), 16) / 255 + 0.7152 * parseInt(x.slice(3, 5), 16) / 255 + 0.0722 * parseInt(x.slice(5, 7), 16) / 255;
     const light = lumOf(c) > 0.62;
-    const c2 = pk([hueShift(c, 0, 0.22), hueShift(c, 180, 0.5), hueShift(c, 35, 0.55), hueShift(c, -40, 0.45), '#f8fafc', '#facc15', '#0c1224'], 'c2');
-    const shape = GEN_SHAPES[pk(Object.keys(GEN_SHAPES), 's')];
-    const style = Math.floor(h('v') * 7); // 0 solid, 1 dark + rim, 2 white, 3 diagonal split, 4 gradient, 5 ring, 6 stripe band
+    const c2 = O && /^#[0-9a-f]{6}$/i.test(O.c2 || '') ? O.c2 : pk([hueShift(c, 0, 0.22), hueShift(c, 180, 0.5), hueShift(c, 35, 0.55), hueShift(c, -40, 0.45), '#f8fafc', '#facc15', '#0c1224'], 'c2');
+    const shape = GEN_SHAPES[O && GEN_SHAPES[O.shape] ? O.shape : pk(Object.keys(GEN_SHAPES), 's')];
+    const style = O && O.style >= 0 && O.style <= 6 ? +O.style : Math.floor(h('v') * 7); // 0 solid, 1 dark + rim, 2 white, 3 diagonal split, 4 gradient, 5 ring, 6 stripe band
     const darkBg = '#0c1224', bg = style === 1 || style === 5 ? darkBg : style === 2 ? (light ? darkBg : '#f8fafc') : c;
     let ink = style === 1 || style === 2 || style === 5 ? (style === 2 && !light ? c : light && style !== 2 ? c : c) : light ? darkBg : '#ffffff';
     if ((style === 1 || style === 5) && lumOf(c) < 0.12) ink = c2;
@@ -1195,18 +1196,18 @@
     if (style === 6) body += `<g clip-path="url(#k)"><path d="M-8 44 L44 -8 L58 6 L6 58 Z" fill="${c2}" opacity=".85"/></g>`;
     if (style === 5) body += `<g fill="none" stroke="${c}" stroke-width="5">${P}</g><g fill="none" stroke="${c2}" stroke-width="1.5" transform="translate(32 32) scale(.8) translate(-32 -32)">${P}</g>`;
     else body += `<g fill="none" stroke="${style === 1 ? c : 'rgba(0,0,0,.28)'}" stroke-width="${style === 1 ? 3 : 2}">${P}</g>`;
-    if (h('in') < 0.3 && style !== 5) body += `<g fill="none" stroke="${style === 2 ? c : 'rgba(255,255,255,.55)'}" stroke-width="1.2" transform="translate(32 32) scale(.84) translate(-32 -32)">${P}</g>`;
+    if ((O ? !!O.inner : h('in') < 0.3) && style !== 5) body += `<g fill="none" stroke="${style === 2 ? c : 'rgba(255,255,255,.55)'}" stroke-width="1.2" transform="translate(32 32) scale(.84) translate(-32 -32)">${P}</g>`;
     const letters = String(tag || name.split(/\s+/).map((w) => w[0]).join('')).replace(/[^A-Za-z0-9ÄÖÜ]/g, '').toUpperCase().slice(0, 4) || 'RL';
-    const mono = monoOnly || h('m') < 0.42;
-    const font = monoOnly ? GEN_FONTS[0] : pk(GEN_FONTS, 'f'), italic = h('it') < 0.6 ? 'italic' : 'normal';
+    const mono = O ? O.emblem === 'tag' || O.emblem === 'letter' || !GEN_GLYPHS[O.emblem] : monoOnly || h('m') < 0.42;
+    const font = O ? GEN_FONTS[O.font] || GEN_FONTS[0] : monoOnly ? GEN_FONTS[0] : pk(GEN_FONTS, 'f'), italic = (O ? O.italic : h('it') < 0.6) ? 'italic' : 'normal';
     if (mono) {
-      const single = !monoOnly && h('one') < 0.35, txt = single ? letters[0] : letters;
+      const single = O ? O.emblem === 'letter' : !monoOnly && h('one') < 0.35, txt = single ? letters[0] : letters;
       const fs = single ? 34 : txt.length >= 4 ? 15 : txt.length === 3 ? 19 : txt.length === 2 ? 25 : 32;
-      const bar = !single && h('bar') < 0.35 ? `<rect x="18" y="${32 + fs * 0.5}" width="28" height="3" rx="1.5" fill="${ink}"/>` : '';
+      const bar = !single && (O ? !!O.bar : h('bar') < 0.35) ? `<rect x="18" y="${32 + fs * 0.5}" width="28" height="3" rx="1.5" fill="${ink}"/>` : '';
       body += `<text x="32" y="${32 + fs * 0.36}" text-anchor="middle" font-family="${font}" font-weight="900" font-style="${italic}" font-size="${fs}" fill="${ink}" letter-spacing="-0.5">${txt.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>${bar}`;
     } else {
-      const sc = 0.72 + h('gs') * 0.16;
-      body += `<g fill="${ink}" color="${ink}" style="--bg:${style === 4 || style === 0 || style === 3 || style === 6 ? c : bg}" transform="translate(32 32) scale(${sc.toFixed(2)}) translate(-32 -32)">${GEN_GLYPHS[pk(Object.keys(GEN_GLYPHS), 'g')]}</g>`;
+      const sc = O ? 0.8 : 0.72 + h('gs') * 0.16;
+      body += `<g fill="${ink}" color="${ink}" style="--bg:${style === 4 || style === 0 || style === 3 || style === 6 ? c : bg}" transform="translate(32 32) scale(${sc.toFixed(2)}) translate(-32 -32)">${GEN_GLYPHS[O ? O.emblem : pk(Object.keys(GEN_GLYPHS), 'g')]}</g>`;
     }
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`);
   }
@@ -1217,12 +1218,12 @@
     if (!o || !o.logoGen || !o.name) return;
     const L = global.RL_LOGOS = global.RL_LOGOS || {};
     if (L[o.name] && !GEN_SET.has(o.name)) return; // a real logo always wins
-    if (!GEN_SET.has(o.name)) { L[o.name] = genLogo(o.name, o.color, o.tag, o.kind === 'enter' || o.kind === 'return', o.logoSeed); GEN_SET.add(o.name); }
+    if (!GEN_SET.has(o.name)) { L[o.name] = genLogo(o.name, o.color, o.tag, o.kind === 'enter' || o.kind === 'return', o.logoSeed, o.logoOpt); GEN_SET.add(o.name); }
   }
   /** Put every generated logo of this career into the shared logo table (and give clubs from older saves theirs). */
   function registerGenLogos() {
     if (!C) return;
-    Object.values(C.teams).forEach((t) => { if (t.sceneKind && t.logoGen == null) { const o = { name: t.name, logoKey: t.logoKey, kind: t.sceneKind, org: /esports|gaming|club|collective|squad|gg$/i.test(t.name) }; t.logoGen = wantsGenLogo(o); } registerLogo({ name: t.name, logoGen: t.logoGen, color: t.color, tag: t.tag, kind: t.sceneKind, logoSeed: t.logoSeed }); });
+    Object.values(C.teams).forEach((t) => { if (t.sceneKind && t.logoGen == null) { const o = { name: t.name, logoKey: t.logoKey, kind: t.sceneKind, org: /esports|gaming|club|collective|squad|gg$/i.test(t.name) }; t.logoGen = wantsGenLogo(o); } registerLogo({ name: t.name, logoGen: t.logoGen, color: t.color, tag: t.tag, kind: t.sceneKind, logoSeed: t.logoSeed, logoOpt: t.logoOpt }); });
     Object.values(C.gone || {}).forEach(registerLogo);
     (C.sceneLog || []).forEach(registerLogo);
   }
@@ -1319,9 +1320,9 @@
     const lead = o.kind === 'return' ? 'return to Rocket League' : o.kind === 'enter' ? 'enter Rocket League' : null;
     if (C.gone) delete C.gone[orgNorm(o.name)];
     const logoGen = o.logoGen != null ? o.logoGen : wantsGenLogo(o);
-    registerLogo({ name: o.name, color: o.color, tag: o.tag, kind: o.kind, logoGen, logoSeed: o.logoSeed });
+    registerLogo({ name: o.name, color: o.color, tag: o.tag, kind: o.kind, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt });
     const tier = Math.max(o.tier, amb === 'super' ? 3 : amb === 'strong' ? 2 : 1);
-    const base = { type: 'join', kind: o.kind, org: o.org, prevRegion: o.prevRegion, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, region, back: o.lastLabel || null, amb };
+    const base = { type: 'join', kind: o.kind, org: o.org, prevRegion: o.prevRegion, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt, region, back: o.lastLabel || null, amb };
     // the regional rating bar for signings: top 4% of starters for a super team, top 15% for a strong one
     const bar = (q) => { const r = ranked.flatMap((x) => C.teams[x].roster.slice(0, 3).map((id) => C.players[id] && C.players[id].rating)).filter(Boolean).sort((a, b) => b - a); return r[Math.floor(r.length * q)] || 80; };
     const signings = [];
@@ -1356,7 +1357,7 @@
     }
     let cid = o.cid && !C.teams[o.cid] ? o.cid : 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season, n = 2;
     while (C.teams[cid]) cid = 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season + '-' + n++;
-    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, roster: [], tier, budget: startBudget(tier, amb === 'super' ? 90 : amb === 'strong' ? 82 : 72), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
+    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt, roster: [], tier, budget: startBudget(tier, amb === 'super' ? 90 : amb === 'strong' ? 82 : 72), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
     C.points[cid] = { s1: 0, s2: 0, season: 0 };
     const back = [];
     // returning clubs first call their old players, if they are free
@@ -1817,7 +1818,26 @@
     const taken = !!k && (api.libraryTeams().some((t) => orgNorm(cleanName(t.name)) === k) || BIG_ORGS.some((b) => orgNorm(b[0]) === k) || pastClubs().some((x) => orgNorm(x.name) === k));
     return { own: true, name, tag, color, tier: Math.min(5, Math.max(1, +w.tier || 2)), seed: w.seed || 1, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : 'EU', kind: 'found', org: true, taken, ok: name.length >= 2 && !!k && !taken };
   }
-  const ownLogo = (o) => genLogo(o.name || 'Your Club', o.color, o.tag || 'YOU', false, o.seed);
+  const LOGO_STYLES = ['Solid', 'Outline', 'Light', 'Split', 'Gradient', 'Ring', 'Stripe'];
+  const LOGO_FONTS = ['Heavy', 'Impact', 'Serif', 'Rounded', 'Wide'];
+  const LOGO_C2 = ['#f8fafc', '#0c1224', '#facc15', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#3b82f6', '#0ea5e9', '#22c55e', '#94a3b8'];
+  const LOGO_DEFAULT = { shape: 'shield', style: 0, emblem: 'tag', c2: '#f8fafc', font: 0, italic: true, inner: false, bar: false };
+  const logoDesign = () => { const w = (api.state.ui.cown = api.state.ui.cown || {}); return (w.logo = Object.assign({}, LOGO_DEFAULT, w.logo || {})); };
+  const ownLogo = (o) => genLogo(o.name || 'Your Club', o.color, o.tag || 'YOU', false, 0, logoDesign());
+  /** The logo designer for your own club: shape, style, emblem, second colour and lettering. */
+  function logoDesigner(o) {
+    const d = logoDesign(), mini = (inner) => `<svg viewBox="0 0 64 64" aria-hidden="true">${inner}</svg>`;
+    const btn = (k, v, on, inner, label) => `<button role="radio" aria-checked="${on}" class="co-opt ${on ? 'on' : ''}" data-action="career-logo" data-k="${k}" data-v="${esc(String(v))}" title="${esc(label)}" aria-label="${esc(label)}">${inner}</button>`;
+    const textish = d.emblem === 'tag' || d.emblem === 'letter';
+    return `<div class="co-step co-logo"><h3><i>★</i> Logo <button class="btn sm co-rand" data-action="career-logo" data-k="random">${global.RLIcon ? global.RLIcon('replay') : ''} Surprise me</button></h3>
+      <div class="co-lrow"><small>Shape</small><div class="co-opts" role="radiogroup" aria-label="Logo shape">${Object.keys(GEN_SHAPES).map((k) => btn('shape', k, d.shape === k, mini(`<path d="${GEN_SHAPES[k]}" fill="currentColor"/>`), k)).join('')}</div></div>
+      <div class="co-lrow"><small>Style</small><div class="co-opts" role="radiogroup" aria-label="Logo style">${LOGO_STYLES.map((n, i) => btn('style', i, d.style === i, `<img src="${genLogo(o.name || 'Your Club', o.color, o.tag || 'YOU', false, 0, Object.assign({}, d, { style: i }))}" alt="" />`, n)).join('')}</div></div>
+      <div class="co-lrow"><small>Emblem</small><div class="co-opts" role="radiogroup" aria-label="Logo emblem">${btn('emblem', 'tag', d.emblem === 'tag', `<b>${esc((o.tag || 'TAG').slice(0, 4))}</b>`, 'Tag')}${btn('emblem', 'letter', d.emblem === 'letter', `<b>${esc((o.tag || 'T')[0])}</b>`, 'Initial')}${Object.keys(GEN_GLYPHS).map((k) => btn('emblem', k, d.emblem === k, `<svg viewBox="0 0 64 64" fill="currentColor" color="currentColor" style="--bg:#1b2438" aria-hidden="true">${GEN_GLYPHS[k]}</svg>`, k)).join('')}</div></div>
+      <div class="co-lrow"><small>Second colour</small><div class="co-cols co-c2" role="radiogroup" aria-label="Second colour">${LOGO_C2.map((c) => `<button role="radio" aria-checked="${c === d.c2}" class="${c === d.c2 ? 'on' : ''}" style="--sw:${c}" data-action="career-logo" data-k="c2" data-v="${c}" aria-label="Second colour ${c}"></button>`).join('')}<label class="co-pick-col" title="Any colour"><input type="color" id="ownC2" value="${d.c2}" aria-label="Any second colour" /></label></div></div>
+      <div class="co-lrow">${textish ? `<small>Lettering</small><div class="seg co-font" role="radiogroup" aria-label="Font">${LOGO_FONTS.map((n, i) => `<button role="radio" aria-checked="${d.font === i}" class="${d.font === i ? 'active' : ''}" data-action="career-logo" data-k="font" data-v="${i}">${n}</button>`).join('')}</div>` : '<small>Details</small>'}
+        <div class="co-toggles">${textish ? `<label><input type="checkbox" data-logo-t="italic" ${d.italic ? 'checked' : ''}/> Italic</label>${d.emblem === 'tag' ? `<label><input type="checkbox" data-logo-t="bar" ${d.bar ? 'checked' : ''}/> Underline</label>` : ''}` : ''}<label><input type="checkbox" data-logo-t="inner" ${d.inner ? 'checked' : ''}/> Inner rim</label></div></div>
+    </div>`;
+  }
   function pickedOrg() { const ui = api.state.ui; if (ui.corgTab === 'own') return ownOrg(); const l = orgList(); return l.find((o) => o.name === ui.corgPick) || l[0] || null; }
   function renderOrgStart(app) {
     const ui = api.state.ui, C2 = orgChoices(), tab = ui.corgTab === 'past' || ui.corgTab === 'own' ? ui.corgTab : 'fresh';
@@ -1852,6 +1872,7 @@
           <div class="co-exp">${exp.map(([l, n]) => `<div class="cs-exp"><b>${l}</b><span class="lv ${LEVELS[Math.min(6, n)][1]}"><i>${Math.min(6, n)}</i>${LEVELS[Math.min(6, n)][0]}</span></div>`).join('')}</div>
         </div>
         <div class="co-setup">
+          ${o.own ? logoDesigner(o) : ''}
           <div class="co-step"><h3><i>1</i> Region</h3><div class="seg co-reg" role="radiogroup" aria-label="Starting region">${REGIONS.map((k) => `<button role="radio" aria-checked="${k === reg}" class="${k === reg ? 'active' : ''}" data-action="career-orgreg" data-v="${k}" title="${esc(api.regions[k])}">${k}${k === o.region && !o.own ? ' <small>home</small>' : ''}</button>`).join('')}</div><small class="muted">${esc(api.regions[reg])}${moved && !o.own ? ` · they used to play in ${esc(o.region)}` : ''}</small></div>
           <div class="co-step"><h3><i>2</i> Squad level</h3><div class="co-lvls" role="radiogroup" aria-label="Squad level">${Object.entries(ORG_LEVELS).map(([k, l], i) => `<button role="radio" aria-checked="${k === lk}" class="co-lvl ${k === lk ? 'on' : ''}" data-action="career-orglvl" data-v="${k}"><span class="co-bars">${[0, 1, 2, 3, 4].map((n) => `<i class="${n <= i ? 'f' : ''}"></i>`).join('')}</span><b>${l.name}</b><small>${l.blurb}</small></button>`).join('')}</div></div>
           <div class="co-step"><h3><i>3</i> Difficulty</h3><div class="seg" role="radiogroup" aria-label="Difficulty">${Object.entries(DIFF).map(([k, d]) => `<button role="radio" aria-checked="${k === dk}" class="${k === dk ? 'active' : ''}" data-action="career-diff" data-v="${k}">${d.name}</button>`).join('')}</div><small class="muted">${esc(DIFF[dk].blurb)}</small></div>
@@ -1864,7 +1885,6 @@
   function ownForm(o) {
     const w = api.state.ui.cown;
     return `<div class="co-crest co-own"><img src="${ownLogo(o)}" alt="Club logo" /></div>
-      <button class="btn sm" data-action="career-ownlogo">${global.RLIcon ? global.RLIcon('replay') : ''} New logo</button>
       <div class="co-form">
         <label>Club name<input class="input" id="ownName" maxlength="28" placeholder="e.g. Nova Esports" value="${esc(w.name || '')}" autocomplete="off" /></label>
         <label>Tag<input class="input" id="ownTag" maxlength="4" placeholder="${esc(o.tag || 'NOVA')}" value="${esc(w.tag || '')}" autocomplete="off" /></label>
@@ -1879,6 +1899,8 @@
     keep('#ownName', (v) => (w().name = v));
     keep('#ownTag', (v) => (w().tag = v));
     const col = app.querySelector('#ownCol'); if (col) col.addEventListener('change', () => { w().color = col.value; renderOrgStart(app); });
+    const c2 = app.querySelector('#ownC2'); if (c2) c2.addEventListener('change', () => { logoDesign().c2 = c2.value; renderOrgStart(app); });
+    app.querySelectorAll('[data-logo-t]').forEach((cb) => cb.addEventListener('change', () => { logoDesign()[cb.dataset.logoT] = cb.checked; renderOrgStart(app); }));
     const inp = app.querySelector('#orgQ');
     if (inp) inp.addEventListener('input', () => { api.state.ui.corgQ = inp.value; api.state.ui.corgPick = null; const pos = inp.selectionStart; renderOrgStart(app); const n = app.querySelector('#orgQ'); n.focus(); n.setSelectionRange(pos, pos); });
   }
@@ -2789,11 +2811,14 @@
       case 'career-orgpick': api.state.ui.corgPick = v; api.state.ui.corgReg = null; api.render(); return true;
       case 'career-orgreg': api.state.ui.corgReg = v; api.render(); return true;
       case 'career-orglvl': api.state.ui.corgLvl = v; api.render(); return true;
-      case 'career-ownlogo': { const w = (api.state.ui.cown = api.state.ui.cown || {}); w.seed = (w.seed || 1) + 1; api.render(); return true; }
+      case 'career-logo': { const d = logoDesign(), k = el.dataset.k;
+        if (k === 'random') { const keys = Object.keys(GEN_GLYPHS); Object.assign(d, { shape: pick(Object.keys(GEN_SHAPES)), style: ri(0, 6), emblem: Math.random() < 0.45 ? pick(['tag', 'letter']) : pick(keys), c2: pick(LOGO_C2), font: ri(0, 4), italic: Math.random() < 0.6, inner: Math.random() < 0.3, bar: Math.random() < 0.3 }); }
+        else if (k === 'style' || k === 'font') d[k] = +v; else if (k === 'shape' || k === 'emblem' || k === 'c2') d[k] = v;
+        api.render(); return true; }
       case 'career-owncol': (api.state.ui.cown = api.state.ui.cown || {}).color = v; api.render(); return true;
       case 'career-owntier': (api.state.ui.cown = api.state.ui.cown || {}).tier = +v; api.render(); return true;
       case 'career-orggo': { const o = pickedOrg(); if (!o) return true;
-        if (o.own) { if (!o.ok) { api.toast(o.taken ? 'That name is already taken.' : 'Give your club a name first.'); return true; } const ui = api.state.ui; newCareer(null, ui.cdiff || 'normal', null, { name: o.name, tag: o.tag, color: o.color, tier: o.tier, kind: 'found', org: true, logoGen: true, logoSeed: o.seed, own: true, region: o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; } const ui = api.state.ui; newCareer(null, ui.cdiff || 'normal', null, { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: o.tier, kind: o.kind, lastLabel: o.lastLabel, old: o.old, home: o.region, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; }
+        if (o.own) { if (!o.ok) { api.toast(o.taken ? 'That name is already taken.' : 'Give your club a name first.'); return true; } const ui = api.state.ui; newCareer(null, ui.cdiff || 'normal', null, { name: o.name, tag: o.tag, color: o.color, tier: o.tier, kind: 'found', org: true, logoGen: true, logoOpt: Object.assign({}, logoDesign()), own: true, region: o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; } const ui = api.state.ui; newCareer(null, ui.cdiff || 'normal', null, { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: o.tier, kind: o.kind, lastLabel: o.lastLabel, old: o.old, home: o.region, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; }
       case 'career-quit':
         api.openModal(`${api.modalHead('End this career?', 'Your save for this career will be deleted. This cannot be undone.')}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" data-action="career-quit-confirm">End career</button></div>`, { size: 'sm' });
         return true;
