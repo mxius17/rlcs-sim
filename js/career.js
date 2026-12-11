@@ -3947,6 +3947,12 @@
   }
   function canAdvanceCheck() { return !C || V() || userTeam().roster.length >= 3; }
 
+  /** generators shared with the tournament builder (js/builder.js) */
+  global.RLGen = {
+    logo: (name, color, tag, seed) => genLogo(name, color, tag, false, seed || 0),
+    name: (country, region, avoid) => previewName(country, region, avoid || new Set()),
+    countries: ROOKIE_COUNTRIES,
+  };
   global.RLCareer = {
     theme() { try { return C && api && api.state.view === 'career' ? hostTheme(step()) : null; } catch (e) { return null; } },
     /** The theme key of the upcoming event (for its background music, js/bgm.js). */

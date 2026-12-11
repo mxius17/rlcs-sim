@@ -426,6 +426,7 @@
     const real = by(/^(major-|worlds-|paris$|boston$|k27$)/).sort((a, b) => seasonOrd(b) - seasonOrd(a) || THEMES[a].name.localeCompare(THEMES[b].name));
     return [
       ['Your themes', keys.filter((k) => /^my-/.test(k)).sort((a, b) => THEMES[a].name.localeCompare(THEMES[b].name))],
+      ['Your built tournaments', by(/^bt-/)],
       ['Official RLCS events', real.filter((k) => !/^worlds-/.test(k))],
       ['World Championships', ['career-worlds'].concat(real.filter((k) => /^worlds-/.test(k))).filter((k) => THEMES[k])],
       ['Host cities', by(/^host-/).sort((a, b) => THEMES[a].name.localeCompare(THEMES[b].name))],
@@ -824,7 +825,7 @@
     app.innerHTML = `
       <div class="page-head" data-crumb="${esc((T.career ? 'Career  ›  ' : '') + (T.title || E.FORMATS[T.format].name))}">
         ${T.career ? '<button class="btn sm" data-action="nav" data-v="career"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Career</button>' : `<button class="btn sm" data-action="go-setup"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> ${(T.cfg && T.cfg.custom) || T.side ? 'Main menu' : 'Back to settings'}</button>`}
-        <h1>${esc(T.title || E.FORMATS[T.format].name)} <span class="muted" style="font-size:.55em;font-family:var(--font)">· ${entrants(T)}</span></h1>
+        <h1>${themeOf(T.theme) && themeOf(T.theme).logo ? `<img class="ev-brand-logo" src="${themeOf(T.theme).logo}" alt="" />` : ''}${esc(T.title || E.FORMATS[T.format].name)} <span class="muted" style="font-size:.55em;font-family:var(--font)">· ${entrants(T)}</span></h1>
         <div class="head-actions">
           <div style="min-width:140px"><div class="progress" title="${pct}% complete"><i style="width:${pct}%"></i></div><div class="muted mono" style="font-size:11px;margin-top:4px">${played} series played · ${esc(cs.name)}</div></div>
           <button class="btn sm" data-action="sim-day" ${ready.length && !isLive ? '' : 'disabled'}>Simulate ${cs.type === 'bracket' ? 'round' : 'matchday'}</button>
@@ -1826,6 +1827,7 @@
         sim('Custom match', 'One series between any two teams.', 'custom-match'),
         sim('Build a league', 'Pick a field and play a full round-robin season.', 'build-league'),
         sim('Head to head', 'Compare two teams with simulated odds.', 'h2h'),
+        sim('Tournament builder', 'Your own branding, self-made teams and generated players.', 'nav', 'builder', `<span class="hx-sim-n">${ic('trophy')}</span>`),
         sim('Theme studio', 'Your own themes, host cities, intros and music.', 'nav', 'studio', `<span class="hx-sim-n">${ic('edit')}</span>`),
         live ? sim('Resume tournament', `${played} series played`, 'resume') : null,
       ].filter(Boolean).join('');
@@ -2108,7 +2110,7 @@
     if (state.view === 'tournament' && !state.T) state.view = 'home';
     const th = state.view === 'tournament' && state.T ? themeOf(state.T.theme) : null;
     // whole-screen event palette: tournament theme, or the career hub's upcoming event
-    const pth = th || (state.view === 'setup' ? themeOf(state.setup.theme) : null) || (state.view === 'studio' && window.RLStudio ? themeOf(window.RLStudio.selected) : null) || (state.view === 'career' && window.RLCareer && window.RLCareer.theme ? window.RLCareer.theme() : null);
+    const pth = th || (state.view === 'setup' ? themeOf(state.setup.theme) : null) || (state.view === 'studio' && window.RLStudio ? themeOf(window.RLStudio.selected) : null) || (state.view === 'builder' && window.RLBuilder ? themeOf(window.RLBuilder.themeKey) : null) || (state.view === 'career' && window.RLCareer && window.RLCareer.theme ? window.RLCareer.theme() : null);
     // background music for where we are (js/bgm.js): the event's own track, or the house loop
     if (window.RLBgm) {
       const bk = state.view === 'tournament' && state.T ? state.T.theme : state.view === 'setup' ? state.setup.theme : state.view === 'studio' && window.RLStudio ? window.RLStudio.selected : state.view === 'career' && window.RLCareer && window.RLCareer.themeKey ? window.RLCareer.themeKey() : null;
@@ -2116,7 +2118,7 @@
       window.RLBgm.setContext({ key: bk || '', name: (bth && bth.name) || (state.view === 'tournament' && state.T ? state.T.title || '' : '') });
     }
     const root = document.documentElement;
-    { const tt = state.view === 'tournament' && state.T ? (state.T.title || E.FORMATS[state.T.format].name) : state.view === 'career' ? 'Career' : state.view === 'studio' ? 'Theme studio' : state.view === 'setup' ? 'Custom tournament' : state.view === 'teams' ? 'Teams' : state.view === 'team' ? (getTeam(state.ui.teamId || '').name || 'Team') : '';
+    { const tt = state.view === 'tournament' && state.T ? (state.T.title || E.FORMATS[state.T.format].name) : state.view === 'career' ? 'Career' : state.view === 'studio' ? 'Theme studio' : state.view === 'builder' ? 'Tournament builder' : state.view === 'setup' ? 'Custom tournament' : state.view === 'teams' ? 'Teams' : state.view === 'team' ? (getTeam(state.ui.teamId || '').name || 'Team') : '';
       document.title = tt ? tt + ' · RL Esports Simulator' : 'RL Esports Simulator'; }
     root.classList.toggle('menu-home', state.view === 'home'); // the home menu carries its own top bar, tabs and credits
     root.dataset.view = state.view; // menu-styled pages (tournament, career) hook their look on this
@@ -2138,6 +2140,7 @@
     else if (state.view === 'team') renderTeamPage();
     else if (state.view === 'career') window.RLCareer.render(app);
     else if (state.view === 'studio' && window.RLStudio) window.RLStudio.render(app);
+    else if (state.view === 'builder' && window.RLBuilder) window.RLBuilder.render(app);
     else { state.view = 'home'; renderHome(); }
     // page entrance animation: only when the page (or tournament / stage tab / archive season) changes.
     // Worked out after rendering (views pick defaults such as the stage tab while they render); the class is
@@ -2162,11 +2165,12 @@
     const a = el.dataset.action, v = el.dataset.v, id = el.dataset.id;
     const s = state.setup;
     if (a.startsWith('sd-') && window.RLStudio && window.RLStudio.onAction(a, v, el)) return;
+    if (a.startsWith('bt-') && window.RLBuilder && window.RLBuilder.onAction(a, v, el)) return;
     if ((a.startsWith('career-') || a.startsWith('mk-') || a.startsWith('th-') || a.startsWith('x-') || a.startsWith('pro-')) && a !== 'career-out-sim' && window.RLCareer.onAction(a, el)) return;
     switch (a) {
       case 'career-out-sim': { closeModal(); const T = state.T; T.managedOutShown = true; T.championShown = true; window.RLCareer.simRest(T); save(); go('career'); break; }
       case 'close-modal': closeModal(); break;
-      case 'go-setup': ev.preventDefault(); go(state.T && ((state.T.cfg && state.T.cfg.custom) || state.T.side) ? 'home' : 'setup'); break;
+      case 'go-setup': ev.preventDefault(); go(state.T && /^bt-/.test(state.T.theme || '') ? 'builder' : state.T && ((state.T.cfg && state.T.cfg.custom) || state.T.side) ? 'home' : 'setup'); break;
       case 'go-home': ev.preventDefault(); state.ui.homePath = []; go('home'); break;
       case 'nav': ev.preventDefault(); closeModal(); go(v); break;
       case 'resume': go('tournament'); break;
@@ -2431,6 +2435,7 @@
     add('Page', 'Teams & rankings', 'Every roster and rating', () => go('teams'));
     add('Page', 'Custom tournament', 'Build your own event', () => go('setup'));
     add('Page', 'Theme studio', 'Themes, host cities, intros and music', () => go('studio'));
+    add('Page', 'Tournament builder', 'Your own tournament: branding, teams and players', () => go('builder'));
     if (state.T) add('Page', 'Resume tournament', state.T.title || E.FORMATS[state.T.format].name, () => go('tournament'));
     add('Action', 'Settings', 'Speed, sound, display, backup', () => openSettings());
     add('Action', 'Compare teams', 'Head to head odds for any two teams', () => openH2H());
@@ -2486,6 +2491,12 @@
       useTheme: (k) => { state.setup.theme = k; toast('Branding set for your custom tournament'); go('setup'); } });
     window.RLStudio.apply();
   }
+  if (window.RLBuilder) {
+    window.RLBuilder.attach({ state, E, esc, badge, toast, openModal, closeModal, modalHead, render: () => render(), go, getTeam, invalidateTeams,
+      libraryNames: () => allTeams().map((t) => String(t.name).toLowerCase()),
+      confirm: (title, sub, btn, fn) => { openModal(`${modalHead(title, sub)}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" id="btConfirm">${esc(btn)}</button></div>`, { size: 'sm' }); $('#btConfirm').onclick = fn; },
+      startBuilt: (cfg, toSetup) => { state.setup = Object.assign(defaultSetup(), cfg); save(); if (toSetup) { go('setup'); return; } startTournament(); } });
+  }
   window.RLCareer.init({
     E, state, esc, badge, toast, openModal, closeModal, modalHead, launch, go, render: () => render(), getTeam,
     // career calendar: build an event in the background, save it, and play one of its matches live
@@ -2503,7 +2514,7 @@
     autoFill(false);
   }
   $('#dataStamp').textContent = dataStamp();
-  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h.startsWith('team/')) { state.ui.teamId = decodeURIComponent(h.slice(5)); return 'team'; } return h === 'studio' ? 'studio' : h === 'custom-tournament' ? 'setup' : h === 'tournament' && state.T ? 'tournament' : h === 'teams' ? 'teams' : h === 'career' ? 'career' : 'home'; };
+  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h.startsWith('team/')) { state.ui.teamId = decodeURIComponent(h.slice(5)); return 'team'; } return h === 'studio' ? 'studio' : h === 'builder' ? 'builder' : h === 'custom-tournament' ? 'setup' : h === 'tournament' && state.T ? 'tournament' : h === 'teams' ? 'teams' : h === 'career' ? 'career' : 'home'; };
   state.view = fromHash();
   const onHist = () => { const prevKey = scrollKey(), y0 = window.scrollY; const v = fromHash(); if (v === state.view && v !== 'team') return; scrollMem[prevKey] = y0; stopLive(); closeModal(); state.view = v; render(); const y = scrollMem[scrollKey()] || 0; window.scrollTo({ top: 0 }); if (y) requestAnimationFrame(() => window.scrollTo({ top: y })); };
   window.addEventListener('hashchange', onHist);

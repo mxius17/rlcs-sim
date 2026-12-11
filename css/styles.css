@@ -5402,3 +5402,55 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .duo-opt.on { border-color: var(--mn-hl, #fb923c); background: color-mix(in srgb, var(--mn-hl, #fb923c) 14%, transparent); }
 @media (max-width: 560px) { .duo-list { grid-template-columns: 1fr; } }
 .duo-solo { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 6px; background: rgba(255,255,255,.1); font: 800 10px var(--font); }
+
+/* ================= Tournament builder (js/builder.js) ================= */
+.bt-saved { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; }
+.bt-chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--a) 14%, rgba(255,255,255,.03)); color: inherit; cursor: pointer; flex: none; max-width: 260px; text-align: left; }
+.bt-chip img { width: 34px; height: 34px; }
+.bt-chip span { display: grid; min-width: 0; } .bt-chip b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bt-chip small { font-size: 11.5px; opacity: .7; }
+.bt-chip.on { border-color: var(--a); box-shadow: inset 0 -3px 0 var(--a); }
+.bt-empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 48px 16px; border: 1px dashed var(--line-strong, rgba(255,255,255,.2)); border-radius: 14px; }
+.bt-empty img { width: 110px; height: 110px; } .bt-empty h2 { margin: 0; font: italic 800 30px var(--display); text-transform: uppercase; } .bt-empty p { max-width: 520px; margin: 0; opacity: .85; }
+.bt-prev { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-right: 1px solid var(--cs-line, var(--line)); min-width: 0; }
+.bt-banner { position: relative; display: flex; align-items: center; gap: 14px; padding: 18px; min-height: 150px; border-radius: 12px; overflow: hidden; color: var(--on); background: linear-gradient(135deg, var(--a), var(--b)); }
+.bt-banner.art { background: linear-gradient(90deg, color-mix(in srgb, var(--b) 92%, transparent) 30%, color-mix(in srgb, var(--b) 30%, transparent)), var(--art) center / cover; color: #fff; }
+.bt-banner::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--c); }
+.bt-evlogo { width: 96px; height: 96px; flex: none; filter: drop-shadow(0 6px 16px rgba(0,0,0,.35)); }
+.bt-banner small { display: block; font: 700 11.5px var(--font); text-transform: uppercase; letter-spacing: .06em; opacity: .85; }
+.bt-banner b { display: block; font: italic 800 28px/1 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+.bt-swatches { display: flex; gap: 6px; } .bt-swatches span { flex: 1; height: 10px; border-radius: 4px; }
+.bt-mini { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bt-row2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+.bt-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; flex: 1; }
+.bt-row2 label, .bt-row3 label, .bt-cols label, .bt-inline { display: grid; gap: 4px; font-size: 12.5px; opacity: .9; min-width: 0; }
+.bt-pals { display: flex; flex-wrap: wrap; gap: 6px; }
+.bt-pal { display: flex; padding: 3px; border-radius: 8px; border: 2px solid transparent; background: rgba(255,255,255,.05); cursor: pointer; }
+.bt-pal i { width: 18px; height: 26px; } .bt-pal i:first-child { border-radius: 4px 0 0 4px; } .bt-pal i:last-child { border-radius: 0 4px 4px 0; }
+.bt-pal.on { border-color: #fff; }
+.bt-cols { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; } .bt-cols input { width: 64px; height: 36px; border: 0; padding: 0; background: none; cursor: pointer; }
+.co-opt img { width: 34px; height: 34px; display: block; }
+.bt-opt { font: 500 12px var(--font); text-transform: none; letter-spacing: 0; }
+.bt-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; } .bt-acts .muted { font-size: 12.5px; }
+.bt-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.bt-team { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 10px; border: 1px solid var(--line); border-left: 4px solid var(--tc); background: rgba(255,255,255,.03); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.bt-team:hover { background: rgba(255,255,255,.07); }
+.bt-team span { display: grid; min-width: 0; gap: 1px; } .bt-team b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-team small { font-size: 11.5px; opacity: .7; } .bt-team em { font-style: normal; font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-formats { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.bt-fmt { display: grid; gap: 3px; text-align: left; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: inherit; cursor: pointer; }
+.bt-fmt b { font: italic 800 18px var(--display); text-transform: uppercase; } .bt-fmt small { font-size: 12px; opacity: .8; } .bt-fmt em { font-style: normal; font-size: 12px; opacity: .65; line-height: 1.4; }
+.bt-fmt.on { border-color: var(--mn-hl, #fb923c); background: color-mix(in srgb, var(--mn-hl, #fb923c) 14%, transparent); }
+.bt-thead { display: flex; gap: 14px; align-items: flex-end; }
+.bt-inline { grid-auto-flow: column; align-items: center; margin-left: auto; }
+.bt-players { display: grid; gap: 8px; margin-top: 12px; }
+.bt-prow { display: grid; grid-template-columns: 74px minmax(0, 1.4fr) minmax(0, 1fr) 72px; gap: 8px; align-items: center; }
+.bt-prow small { font-size: 11.5px; opacity: .7; }
+.ev-brand-logo { width: 1.25em; height: 1.25em; vertical-align: -0.25em; margin-right: .3em; filter: drop-shadow(0 2px 6px rgba(0,0,0,.4)); }
+@media (min-width: 901px) { .bt-card { grid-template-columns: minmax(260px, 0.8fr) 1.7fr; } .bt-prev { position: sticky; top: 70px; align-self: start; } }
+@media (max-width: 900px) { .bt-prev { border-right: 0; border-bottom: 1px solid var(--cs-line, var(--line)); } }
+@media (max-width: 600px) {
+  .bt-row2, .bt-row3 { grid-template-columns: 1fr; }
+  .bt-prow { grid-template-columns: minmax(0, 1fr) 72px; } .bt-prow small { grid-column: 1 / -1; } .bt-prow select { grid-column: 1 / -1; grid-row: 3; }
+  .bt-thead { flex-direction: column; align-items: stretch; } .bt-inline { margin-left: 0; }
+  .bt-evlogo { width: 72px; height: 72px; } .bt-banner b { font-size: 22px; }
+}
