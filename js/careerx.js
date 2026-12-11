@@ -842,42 +842,73 @@
     const n = NEG, p = C().players[n.pid], me = K.userTeam(), api = K.api();
     const k = persOf(p), P = PERS[k];
     const pat = (v) => `<span class="x-pat"><i style="width:${v}%" class="${v < 35 ? 'low' : ''}"></i></span>`;
-    const log = n.log.map((l) => `<div class="x-neg-l ${l.c || ''}"><b>${esc(l.who)}</b> ${l.t}</div>`).join('');
-    let body;
+    const iso = C().date || (C().season - 1) + '-12-01';
+    const MO = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const d = new Date(iso + 'T12:00:00Z'), dateTxt = d.getUTCDate() + ' ' + MO[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+    const ref = 'RLCS-' + C().season + '/' + String(Math.abs([...(p.name + n.pid)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % 90000 + 10000);
+    const sel = n.stage !== 'player' && n.stage !== 'done' ? true : false;
+    const from = p.team ? tname(p.team) : null, mine = me.name;
+    const sig = (name, signed, role) => `<div class="ct-sig"><span class="ct-sig-line">${signed ? `<i class="ct-ink">${esc(name)}</i>` : '<i class="ct-await">awaiting signature</i>'}</span><small>${esc(role)}</small></div>`;
+    const blank = (inner) => `<span class="ct-blank">${inner}</span>`;
+    const corr = n.log.length ? `<div class="ct-corr"><div class="ct-corr-h">Correspondence</div>${n.log.map((l) => `<div class="ct-memo ${l.c || ''}"><b>${esc(l.who.replace(/:$/, ''))}</b><span>${l.t}</span></div>`).join('')}</div>` : '';
+    const steps = `<div class="ct-steps">${(p.team ? [['club', 'Transfer agreement'], ['player', 'Player contract'], ['done', 'Registered']] : [['player', 'Player contract'], ['done', 'Registered']]).map(([s, l], i, arr) => { const idx = arr.findIndex((x) => x[0] === n.stage); return `<span class="${s === n.stage ? 'on' : i < idx ? 'ok' : ''}">${i < idx ? '✓ ' : ''}${l}</span>`; }).join('')}</div>`;
+    const head = (title) => `<div class="ct-head">${api.badge(K.teamObj(K.userTeam().id || C().user), 'md')}<div class="ct-title"><small>Rocket League Championship Series · ${C().season}</small><h2>${title}</h2><small>Ref. ${ref} · ${dateTxt}</small></div>${n.stage === 'club' ? api.badge(K.teamObj(p.team), 'md') : `<span class="ct-ava">${K.avatar(p, 'sm')}</span>`}</div>`;
+    const playerLine = `<b>${esc(p.name)}</b> (${p.flag || ''} ${esc(p.country || 'unknown')}, age ${K.ageLabel(p)}, rated ${p.rating})`;
+    let doc;
     if (n.stage === 'club') {
-      body = `<div class="x-neg-step"><span class="on">1 · Club</span><span>2 · Player</span><span>3 · Done</span></div>
-        <div class="x-neg-who">${api.badge(K.teamObj(p.team), 'md')}<div><b>${esc(tname(p.team))}</b><small>Patience</small>${pat(n.clubPat)}</div></div>
-        <div class="field"><label for="ngFee">Your transfer fee offer</label><input class="input" type="number" id="ngFee" min="0" step="5000" value="${n.counter || n.fee}" /><p class="help">Market value about ${K.money(K.valueFor(p))}. ${p.contract <= 1 ? 'Contract ends this season: they may take less.' : ''} Lowballing costs patience; when it runs out they end the talks.</p></div>
-        <div class="field"><label for="ngSellOn">Sell-on clause for ${esc(tname(p.team))}</label><select class="select" id="ngSellOn"><option value="0">None</option><option value="10">10% of a future sale</option><option value="20">20% of a future sale</option></select><p class="help">Sweetens the deal: each 10% is worth about 5% of the fee to them.</p></div>`;
+      doc = `${head('Transfer Agreement')}
+        <p class="ct-pre">This agreement is made on <b>${dateTxt}</b> between <b>${esc(from)}</b> (“the Selling Club”) and <b>${esc(mine)}</b> (“the Buying Club”) for the permanent transfer of the registration of ${playerLine}.</p>
+        <ol class="ct-cl">
+          <li><h4>Transfer fee</h4><p>The Buying Club shall pay the Selling Club a fee of ${blank(`$ <input class="ct-in" type="number" id="ngFee" min="0" step="5000" value="${n.counter || n.fee}" aria-label="Transfer fee" />`)} in full on registration.</p><p class="ct-note">Market value about ${K.money(K.valueFor(p))}.${p.contract <= 1 ? ' The player’s contract ends this season, so the Selling Club may accept less.' : ''} Lowball offers cost goodwill.</p></li>
+          <li><h4>Sell-on clause</h4><p>On any future sale of the player, the Buying Club shall pay the Selling Club ${blank(`<select class="ct-in" id="ngSellOn" aria-label="Sell-on clause"><option value="0" ${!n.sellOn ? 'selected' : ''}>no share</option><option value="10" ${n.sellOn === 10 ? 'selected' : ''}>10%</option><option value="20" ${n.sellOn === 20 ? 'selected' : ''}>20%</option></select>`)} of the fee received.</p><p class="ct-note">Each 10% makes the offer worth about 5% more to them.</p></li>
+          <li><h4>Conditions</h4><p>This agreement is subject to the player agreeing personal terms with the Buying Club. The Buying Club confirms its available budget of <b>${K.money(me.budget)}</b>.</p></li>
+        </ol>
+        <div class="ct-sigs">${sig(mine, n.offered, 'For the Buying Club')}${sig(from, false, 'For the Selling Club')}</div>
+        <div class="ct-mood"><small>${esc(from)}’s patience</small>${pat(n.clubPat)}</div>`;
     } else if (n.stage === 'player') {
-      body = `<div class="x-neg-step"><span class="ok">1 · Club ✓</span><span class="on">2 · Player</span><span>3 · Done</span></div>
-        <div class="x-neg-who">${K.avatar(p)}<div><b>${esc(p.name)}'s agent</b><small>${P.i} ${esc(P.n)} · ${esc(P.d)}</small><small>Patience</small>${pat(n.agentPat)}</div></div>
-        <div class="form-grid">
-          <div class="field"><label for="ngSal">Salary per season</label><input class="input" type="number" id="ngSal" min="0" step="1000" value="${n.counter ? n.counter.sal : Math.round(n.want * 0.95 / 1000) * 1000}" /></div>
-          <div class="field"><label for="ngYears">Contract length</label><select class="select" id="ngYears">${[1, 2, 3].map((y) => `<option value="${y}" ${y === (n.counter ? n.counter.years : n.prefYears) ? 'selected' : ''}>${y} season${y > 1 ? 's' : ''}</option>`).join('')}</select></div>
-          <div class="field"><label for="ngBonus">Signing bonus (one-off)</label><input class="input" type="number" id="ngBonus" min="0" step="5000" value="${n.counter ? n.counter.bonus : 0}" /></div>
-          <div class="field"><label for="ngRole">Role promise</label><select class="select" id="ngRole"><option value="none">No promise</option><option value="starter" ${n.counter && n.counter.role === 'starter' ? 'selected' : ''}>Guaranteed starter</option></select></div>
-          <div class="field"><label for="ngClause">Release clause</label><select class="select" id="ngClause"><option value="0">None</option><option value="1.5">1.5× value</option><option value="2.5">2.5× value</option></select></div>
-        </div>
-        <p class="help">The agent hints at about <b>${K.money(n.want)}</b> a season${n.prefYears === 3 ? ' and likes a longer deal' : ''}. A signing bonus counts for a lot. ${k === 'ambitious' ? 'A starting-spot promise matters to this player.' : ''}${k === 'mercenary' || k === 'ambitious' ? ' A release clause would appeal.' : ''} Break a promise later and morale suffers.</p>`;
+      const yrs = n.counter ? n.counter.years : n.prefYears;
+      doc = `${head('Player Contract')}
+        <p class="ct-pre">This contract of employment is made on <b>${dateTxt}</b> between <b>${esc(mine)}</b> (“the Club”) and ${playerLine} (“the Player”), represented by his agent.</p>
+        <ol class="ct-cl">
+          <li><h4>Term</h4><p>The Player is engaged for ${blank(`<select class="ct-in" id="ngYears" aria-label="Contract length">${[1, 2, 3].map((y) => `<option value="${y}" ${y === yrs ? 'selected' : ''}>${y} season${y > 1 ? 's' : ''}</option>`).join('')}</select>`)}, ending after the RLCS ${C().season + yrs - 1} season.</p></li>
+          <li><h4>Remuneration</h4><p>The Club shall pay the Player a salary of ${blank(`$ <input class="ct-in" type="number" id="ngSal" min="0" step="1000" value="${n.counter ? n.counter.sal : Math.round(n.want * 0.95 / 1000) * 1000}" aria-label="Salary per season" />`)} per season.</p></li>
+          <li><h4>Signing bonus</h4><p>A one-off payment of ${blank(`$ <input class="ct-in" type="number" id="ngBonus" min="0" step="5000" value="${n.counter ? n.counter.bonus : 0}" aria-label="Signing bonus" />`)} on signature.</p></li>
+          <li><h4>Playing time</h4><p>The Club ${blank(`<select class="ct-in" id="ngRole" aria-label="Role promise"><option value="none">makes no promise of a starting place</option><option value="starter" ${n.counter && n.counter.role === 'starter' ? 'selected' : ''}>guarantees a starting place</option></select>`)}.</p></li>
+          <li><h4>Release clause</h4><p>The Player may leave for a fee of ${blank(`<select class="ct-in" id="ngClause" aria-label="Release clause"><option value="0">— (no release clause)</option><option value="1.5" ${n.counter && n.counter.clause === 1.5 ? 'selected' : ''}>1.5× his market value</option><option value="2.5" ${n.counter && n.counter.clause === 2.5 ? 'selected' : ''}>2.5× his market value</option></select>`)}.</p></li>
+        </ol>
+        <div class="ct-agent">${K.avatar(p, 'sm')}<div><small>Agent’s note · ${P.i} ${esc(P.n)}</small><p>“My client is looking for about <b>${K.money(n.want)}</b> a season${n.prefYears === 3 ? ' and would like a longer deal' : ''}. A signing bonus counts for a lot.${k === 'ambitious' ? ' A starting place matters to him.' : ''}${k === 'mercenary' || k === 'ambitious' ? ' A release clause would appeal.' : ''}”</p></div></div>
+        <div class="ct-sigs">${sig(mine, n.offered, 'For the Club')}${sig(p.name, false, 'The Player')}</div>
+        <div class="ct-mood"><small>Agent’s patience</small>${pat(n.agentPat)}${n.fee ? `<span class="ct-fee">Transfer fee agreed: <b>${K.money(n.fee)}</b>${n.sellOn ? ` + ${n.sellOn}% sell-on` : ''}</span>` : ''}</div>`;
     } else {
-      body = `<div class="x-neg-step"><span class="ok">1 · Club ✓</span><span class="ok">2 · Player ✓</span><span class="on">3 · Done</span></div><p><b>${esc(p.name)}</b> has signed for ${esc(me.name)}. Welcome aboard! ✍️</p>`;
+      const t = n.final || {};
+      doc = `${head('Player Contract')}
+        <p class="ct-pre">This contract of employment is made on <b>${dateTxt}</b> between <b>${esc(mine)}</b> (“the Club”) and ${playerLine} (“the Player”).</p>
+        <ol class="ct-cl ct-done">
+          ${n.fee ? `<li><h4>Transfer</h4><p>From ${esc(n.from || '')} for <b>${K.money(n.fee)}</b>${n.sellOn ? `, ${n.sellOn}% sell-on` : ''}.</p></li>` : '<li><h4>Transfer</h4><p>Free transfer.</p></li>'}
+          <li><h4>Term</h4><p><b>${t.years} season${t.years > 1 ? 's' : ''}</b>, ending after the RLCS ${C().season + t.years - 1} season.</p></li>
+          <li><h4>Remuneration</h4><p><b>${K.money(t.sal)}</b> per season${t.bonus ? `, signing bonus <b>${K.money(t.bonus)}</b>` : ''}.</p></li>
+          <li><h4>Other terms</h4><p>${t.role === 'starter' ? 'Guaranteed starting place. ' : ''}${p.clause ? `Release clause <b>${K.money(p.clause)}</b>.` : 'No release clause.'}</p></li>
+        </ol>
+        <div class="ct-sigs">${sig(mine, true, 'For the Club')}${sig(p.name, true, 'The Player')}</div>
+        <div class="ct-stamp" aria-hidden="true">Signed &amp; registered</div>
+        <p class="ct-welcome"><b>${esc(p.name)}</b> has signed for ${esc(mine)}. Welcome aboard!</p>`;
     }
     const foot = n.stage === 'done' ? `<button class="btn primary" data-action="career-market">To the transfer hub</button>`
-      : `<button class="btn" data-action="career-market">Walk away</button>${n.counter && n.stage === 'club' ? `<button class="btn" data-action="x-neg-acc">Accept ${K.money(n.counter)}</button>` : ''}${n.counter && n.stage === 'player' ? `<button class="btn" data-action="x-neg-acc">Accept their terms</button>` : ''}<button class="btn primary" data-action="x-neg-go">${n.stage === 'club' ? 'Make offer' : 'Offer contract'}</button>`;
-    api.openModal(`${api.modalHead('Negotiate: ' + p.name, `${p.flag || ''} ${esc(p.country || '')} · age ${K.ageLabel(p)} · OVR ${p.rating} · ${p.team ? esc(tname(p.team)) : 'free agent'} · your budget ${K.money(me.budget)}`)}
-      <div class="modal-body x-neg">${body}${log ? `<div class="x-neg-log">${log}</div>` : ''}</div><div class="modal-foot">${foot}</div>`, { size: 'md', onClose: K.render });
+      : `<button class="btn" data-action="career-market">Walk away</button>${n.counter && n.stage === 'club' ? `<button class="btn" data-action="x-neg-acc">Accept ${K.money(n.counter)}</button>` : ''}${n.counter && n.stage === 'player' ? `<button class="btn" data-action="x-neg-acc">Accept their terms</button>` : ''}<button class="btn primary ct-signbtn" data-action="x-neg-go">✍ ${n.stage === 'club' ? 'Sign &amp; send offer' : 'Sign &amp; offer contract'}</button>`;
+    api.openModal(`${api.modalHead(n.stage === 'club' ? 'Transfer talks · ' + p.name : n.stage === 'player' ? 'Contract talks · ' + p.name : 'Deal done · ' + p.name, `${p.team && n.stage === 'club' ? esc(tname(p.team)) + ' · ' : ''}your budget ${K.money(me.budget)}`)}
+      <div class="modal-body x-neg">${steps}<div class="ct-paper ${n.stage === 'done' ? 'signed' : ''}">${doc}</div>${corr}</div><div class="modal-foot">${foot}</div>`, { size: 'lg', cls: 'ct-modal', onClose: K.render });
   }
   function negGo(accept) {
     const n = NEG; if (!n) return;
     const p = C().players[n.pid], me = K.userTeam(), api = K.api();
+    n.offered = true;
     if (n.stage === 'club') {
       const fee = accept ? n.counter : Math.max(0, +document.getElementById('ngFee').value || 0);
       const sellOn = accept ? n.sellOn || 0 : +document.getElementById('ngSellOn').value;
       if (fee > me.budget) return api.toast('Not enough budget for that fee.');
       const eff = accept ? n.need : fee * (1 + sellOn / 200); // accepting their own counter always closes the club side
       n.fee = fee; n.sellOn = sellOn;
-      if (eff >= n.need) { n.log.push({ who: tname(p.team) + ':', t: `“${K.money(fee)}${sellOn ? ' plus ' + sellOn + '% sell-on' : ''}. We have a deal. Talk to the player.”`, c: 'ok' }); n.stage = 'player'; n.counter = null; return drawNeg(); }
+      if (eff >= n.need) { n.log.push({ who: tname(p.team) + ':', t: `“${K.money(fee)}${sellOn ? ' plus ' + sellOn + '% sell-on' : ''}. We have a deal. Talk to the player.”`, c: 'ok' }); n.stage = 'player'; n.counter = null; n.offered = false; return drawNeg(); }
       const ratio = eff / n.need;
       n.clubPat -= ratio < 0.7 ? 45 : ratio < 0.85 ? 25 : 12;
       if (n.clubPat <= 0) { n.log.push({ who: tname(p.team) + ':', t: '“We are done here. He is not for sale to you.”', c: 'bad' }); C().x.negBlock = C().x.negBlock || {}; C().x.negBlock[n.pid] = C().season + '|' + C().step; K.save(); drawNeg(); setTimeout(() => { api.toast(tname(p.team) + ' ended the talks.'); K.openMarket(); }, 1200); return; }
@@ -919,6 +950,7 @@
     K.news('transfer', `<b>${esc(p.name)}</b> signs for ${esc(me.name)}${from ? ` from ${esc(tname(from))} for ${K.money(n.fee)}` : ' as a free agent'} · ${t.years}-year deal, ${K.money(t.sal)} a season${t.bonus ? ', ' + K.money(t.bonus) + ' signing bonus' : ''}${p.clause ? ', release clause ' + K.money(p.clause) : ''}${p.promise ? ', promised a starting spot' : ''}.`, { pid: p.id, from: from || null, to: C().user, fee: n.fee });
     post(playerAcct(p), pick(['New home. 🏠 Let\'s get to work.', 'Excited for this new chapter ✍️', 'Here to win. 🏆']), { kind: 'player', mood: 'good' });
     if (!from || n.fee < 150000) post(clubAcct(C().user), `Welcome, ${esc(p.name)}! ✍️`, { kind: 'club' });
+    n.final = t; n.from = from ? tname(from) : null;
     n.stage = 'done'; K.bump(); K.save();
     K.api().state.ui.thTab = 'squad'; K.api().state.ui.thSel = p.id;
     drawNeg();
