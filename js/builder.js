@@ -114,7 +114,7 @@
     D.list.forEach((b) => {
       const br = b.brand;
       TH[themeKey(b)] = { name: br.name, a: br.a, b: br.b, c: br.c, on: onColor(br.a), art: br.art || undefined, pos: br.pos || 'center', logo: eventLogo(br), builder: true };
-      b.teams.forEach((t) => { const lg = teamLogo(b, t); if (lg) L[logoKey(b, t)] = lg; });
+      b.teams.forEach((t) => { const lg = global.RLGen ? global.RLGen.logo(entName(b, t), t.color, entTag(b, t), t.seed) : null; if (lg) L[logoKey(b, t)] = lg; });
     });
   }
   /** The build's teams as the app's custom teams (kept in sync, so a saved tournament still finds them after a reload). */
@@ -122,8 +122,8 @@
     const st = K.state;
     st.customTeams = st.customTeams.filter((x) => !(x.builder === b.id && !b.teams.some((t) => teamId(b, t) === x.id)));
     b.teams.forEach((t) => {
-      const row = { id: teamId(b, t), name: t.name, tag: t.tag, region: t.region, color: t.color, logoKey: logoKey(b, t), custom: true, builder: b.id,
-        players: t.players.map((p) => ({ name: p.name, country: p.country, flag: (global.RL_DATA && global.RL_DATA.flagFor && global.RL_DATA.flagFor(p.country)) || '', rating: clamp(+p.rating || 70, 40, 99) })) };
+      const row = { id: teamId(b, t), name: entName(b, t), tag: entTag(b, t), region: t.region, color: t.color, logoKey: logoKey(b, t), custom: true, builder: b.id, side: modeOf(b) === 3 ? undefined : modeOf(b),
+        players: (modeOf(b) === 3 ? t.players : used(b, t)).map((p) => ({ name: p.name, country: p.country, flag: (global.RL_DATA && global.RL_DATA.flagFor && global.RL_DATA.flagFor(p.country)) || '', rating: clamp(+p.rating || 70, 40, 99) })) };
       const i = st.customTeams.findIndex((x) => x.id === row.id);
       if (i >= 0) st.customTeams[i] = row; else st.customTeams.push(row);
     });
@@ -150,7 +150,7 @@
   function render(app) {
     const b = cur();
     const head = `<div class="page-head" data-crumb="Tournament builder"><button class="btn sm" data-action="nav" data-v="home">${ic('left')} Main menu</button><h1>Tournament builder</h1><div class="head-actions"><button class="btn sm primary" data-action="bt-new">${ic('edit')} New tournament</button></div></div>`;
-    const saved = D.list.length ? `<div class="bt-saved">${D.list.map((x) => `<button class="bt-chip${b && x.id === b.id ? ' on' : ''}" data-action="bt-open" data-v="${x.id}" style="--a:${x.brand.a};--b:${x.brand.b}"><img src="${eventLogo(x.brand, 40)}" alt="" /><span><b>${esc(x.brand.name)}</b><small>${x.teams.length} teams · ${esc(K.E.FORMATS[x.format] ? K.E.FORMATS[x.format].name : '')}</small></span></button>`).join('')}</div>` : '';
+    const saved = D.list.length ? `<div class="bt-saved">${D.list.map((x) => `<button class="bt-chip${b && x.id === b.id ? ' on' : ''}" data-action="bt-open" data-v="${x.id}" style="--a:${x.brand.a};--b:${x.brand.b}"><img src="${eventLogo(x.brand, 40)}" alt="" /><span><b>${esc(x.brand.name)}</b><small>${modeOf(x) === 3 ? '' : modeOf(x) + 'v' + modeOf(x) + ' · '}${x.teams.length} ${unit(x, x.teams.length)} · ${esc(K.E.FORMATS[x.format] ? K.E.FORMATS[x.format].name : '')}</small></span></button>`).join('')}</div>` : '';
     if (!b) {
       app.innerHTML = `<div class="bt">${head}${saved}<div class="bt-empty"><img src="${eventLogo({ a: '#2563EB', b: '#0B1226', c: '#F59E0B', shape: 'shield', emblem: 'trophy', abbr: 'YOU' }, 120)}" alt="" /><h2>Build your own tournament</h2><p>Your own branding and a field of self-made teams with generated players you can rename, give a nation and rate. Then pick a format and play it.</p><button class="btn primary" data-action="bt-new">${ic('edit')} Start building</button></div></div>`;
       return;
@@ -158,9 +158,9 @@
     const at = clamp(ui.step, 0, STEPS.length - 1), br = b.brand;
     const stepper = `<ol class="cw-steps bt-steps" aria-label="Builder steps">${STEPS.map((l, i) => `<li><button class="${i === at ? 'on' : i < at ? 'done' : ''}" data-action="bt-step" data-v="${i}" ${i === at ? 'aria-current="step"' : ''}><i>${i < at ? '✓' : i + 1}</i><span>${l}</span></button></li>`).join('')}</ol>`;
     const preview = `<aside class="bt-prev" style="--a:${br.a};--b:${br.b};--c:${br.c};--on:${onColor(br.a)}${br.art ? `;--art:url(${br.art})` : ''}">
-        <div class="bt-banner${br.art ? ' art' : ''}"><img class="bt-evlogo" src="${eventLogo(br, 120)}" alt="Event logo" /><div><small>${b.teams.length} teams · ${esc(K.E.FORMATS[b.format] ? K.E.FORMATS[b.format].name : '')}</small><b id="btPrevName">${esc(br.name || 'Your tournament')}</b></div></div>
+        <div class="bt-banner${br.art ? ' art' : ''}"><img class="bt-evlogo" src="${eventLogo(br, 120)}" alt="Event logo" /><div><small>${modeOf(b)}v${modeOf(b)} · ${b.teams.length} ${unit(b, b.teams.length)} · ${esc(K.E.FORMATS[b.format] ? K.E.FORMATS[b.format].name : '')}</small><b id="btPrevName">${esc(br.name || 'Your tournament')}</b></div></div>
         <div class="bt-swatches"><span style="background:${br.a}"></span><span style="background:${br.b}"></span><span style="background:${br.c}"></span></div>
-        <div class="bt-mini">${b.teams.slice(0, 12).map((t) => K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: logoKey(b, t) }, 'sm')).join('')}${b.teams.length > 12 ? `<span class="muted">+${b.teams.length - 12}</span>` : ''}</div>
+        <div class="bt-mini">${b.teams.slice(0, 12).map((t) => K.badge({ name: entName(b, t), tag: entTag(b, t), color: t.color, logoKey: logoKey(b, t) }, 'sm')).join('')}${b.teams.length > 12 ? `<span class="muted">+${b.teams.length - 12}</span>` : ''}</div>
       </aside>`;
     let page = '';
     if (at === 0) {
@@ -173,24 +173,34 @@
           <small class="muted">Emblem</small><div class="co-opts">${Object.keys(EMBLEMS).map((k) => `<button class="co-opt${br.emblem === k ? ' on' : ''}" data-action="bt-brand" data-k="emblem" data-v="${k}" title="${k}">${k === 'none' ? '<b>Aa</b>' : `<img src="${eventLogo(Object.assign({}, br, { emblem: k, abbr: '' }), 40)}" alt="${k}" />`}</button>`).join('')}</div></div>
         <div class="co-step"><h3><i>4</i> Key art <span class="muted bt-opt">optional</span></h3><div class="co-upr"><label class="btn sm co-upbtn">${ic('upload')} ${br.art ? 'Replace image' : 'Upload image'}<input type="file" id="btArt" accept="image/png,image/jpeg,image/webp" /></label>${br.art ? '<button class="btn sm" data-action="bt-brand" data-k="noart">Remove image</button>' : ''}<span class="muted">A wide picture for the banner behind the tournament.</span></div></div>`;
     } else if (at === 1) {
-      page = `<div class="co-step"><h3><i>1</i> Field</h3>
-          <div class="bt-row3"><label>Teams<select class="select" id="btSize">${SIZES.map((n) => `<option value="${n}" ${n === b.size ? 'selected' : ''}>${n} teams</option>`).join('')}</select></label>
+      const m = modeOf(b);
+      page = `<div class="co-step"><h3><i>1</i> Mode</h3><div class="seg bt-mode" role="radiogroup" aria-label="Mode">${[[3, '3v3 · teams'], [2, '2v2 · duos'], [1, '1v1 · players']].map(([k, l]) => `<button role="radio" aria-checked="${k === m}" class="${k === m ? 'active' : ''}" data-action="bt-mode" data-v="${k}">${l}</button>`).join('')}</div>
+          <small class="muted">${m === 3 ? 'Clubs of three starters and a substitute.' : m === 2 ? 'Two players per entrant, under a duo name and logo of your choice.' : 'Every entrant is one player, with their own colour and logo.'}</small></div>
+        <div class="co-step"><h3><i>2</i> Field</h3>
+          <div class="bt-row3"><label>${m === 3 ? 'Teams' : m === 2 ? 'Duos' : 'Players'}<select class="select" id="btSize">${SIZES.map((n) => `<option value="${n}" ${n === b.size ? 'selected' : ''}>${n} ${unit(b, n)}</option>`).join('')}</select></label>
           <label>Strength<select class="select" id="btStrength">${Object.entries(STRENGTH).map(([k, v]) => `<option value="${k}" ${k === b.strength ? 'selected' : ''}>${v[0]} · ${v[1]}</option>`).join('')}</select></label>
           <label>Players from<select class="select" id="btRegion"><option value="mixed" ${b.region === 'mixed' ? 'selected' : ''}>All regions</option>${Object.entries(REGIONS).map(([k, v]) => `<option value="${k}" ${b.region === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
-          <div class="bt-acts"><button class="btn sm" data-action="bt-regen" data-v="all">${ic('replay')} New teams</button><button class="btn sm" data-action="bt-regen" data-v="players">${ic('replay')} New players only</button><span class="muted">Strength and region apply when you generate.</span></div></div>
-        <div class="co-step"><h3><i>2</i> Teams <span class="muted bt-opt">click a team to edit it</span></h3><div class="bt-teams">${b.teams.map((t, i) => { const ovr = Math.round((t.players.slice(0, 3).reduce((s, p) => s + (+p.rating || 0), 0)) / 3);
-            return `<button class="bt-team" data-action="bt-team" data-v="${i}" style="--tc:${t.color}">${K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: logoKey(b, t) }, 'md')}<span><b>${esc(t.name)}</b><small>${esc(t.tag)} · ${esc(t.region)} · OVR ${ovr}</small><em>${t.players.slice(0, 3).map((p) => esc(p.name)).join(' · ')}</em></span></button>`; }).join('')}</div></div>`;
+          <div class="bt-acts"><button class="btn sm" data-action="bt-regen" data-v="all">${ic('replay')} New ${unit(b, 2)}</button><button class="btn sm" data-action="bt-regen" data-v="players">${ic('replay')} New players only</button><span class="muted">Strength and region apply when you generate.</span></div></div>
+        <div class="co-step"><h3><i>3</i> ${m === 3 ? 'Teams' : m === 2 ? 'Duos' : 'Players'} <span class="muted bt-opt">click to edit</span></h3><div class="bt-teams">${b.teams.map((t, i) => { const ovr = Math.round(avg(t, b)), p0 = t.players[0];
+            return `<button class="bt-team" data-action="bt-team" data-v="${i}" style="--tc:${t.color}">${K.badge({ name: entName(b, t), tag: entTag(b, t), color: t.color, logoKey: logoKey(b, t) }, 'md')}<span><b>${esc(entName(b, t))}</b><small>${m === 1 ? `${esc(p0.country)} · rating ${p0.rating}` : `${esc(t.tag)} · ${esc(t.region)} · OVR ${ovr}`}</small>${m === 1 ? '' : `<em>${used(b, t).map((p) => esc(p.name)).join(m === 2 ? ' & ' : ' · ')}</em>`}</span></button>`; }).join('')}</div></div>`;
     } else {
       const fs = formatsFor(b.size), F = K.E.FORMATS;
       page = `<div class="co-step"><h3><i>1</i> Format</h3><div class="bt-formats">${fs.map((k) => `<button class="bt-fmt${k === b.format ? ' on' : ''}" data-action="bt-format" data-v="${k}"><b>${esc(F[k].name)}</b><small>${esc(F[k].short || '')}</small><em>${esc(F[k].desc || '')}</em></button>`).join('')}</div></div>
-        <div class="co-step"><h3><i>2</i> Ready</h3><p class="help">${esc(br.name)} · ${b.teams.length} teams · ${esc(F[b.format] ? F[b.format].name : '')}. Strongest: ${b.teams.slice().sort((x, y) => avg(y) - avg(x)).slice(0, 3).map((t) => esc(t.name) + ' (' + Math.round(avg(t)) + ')').join(', ')}.</p>
-          <div class="bt-acts"><button class="btn primary" data-action="bt-start">${ic('right')} Start ${esc(br.name)}</button><button class="btn" data-action="bt-setup">Fine-tune in custom setup</button><button class="btn danger" data-action="bt-delete">Delete this tournament</button></div></div>`;
+        <div class="co-step"><h3><i>2</i> Ready</h3><p class="help">${esc(br.name)} · ${modeOf(b)}v${modeOf(b)} · ${b.teams.length} ${unit(b, b.teams.length)} · ${esc(F[b.format] ? F[b.format].name : '')}. Strongest: ${b.teams.slice().sort((x, y) => avg(y, b) - avg(x, b)).slice(0, 3).map((t) => esc(entName(b, t)) + ' (' + Math.round(avg(t, b)) + ')').join(', ')}.</p>
+          <div class="bt-acts"><button class="btn primary" data-action="bt-start">${ic('right')} Start ${esc(br.name)}</button>${modeOf(b) === 3 ? '<button class="btn" data-action="bt-setup">Fine-tune in custom setup</button>' : ''}<button class="btn danger" data-action="bt-delete">Delete this tournament</button></div></div>`;
     }
     const nav = `<div class="cw-nav">${at > 0 ? `<button class="btn" data-action="bt-step" data-v="${at - 1}">${ic('left')} Back</button>` : '<span></span>'}<span></span>${at < STEPS.length - 1 ? `<button class="btn primary cw-next" data-action="bt-step" data-v="${at + 1}">Next: ${STEPS[at + 1]} ${ic('right')}</button>` : ''}</div>`;
     app.innerHTML = `<div class="bt cw">${head}${saved}<div class="co-card cw-card bt-card">${preview}<div class="co-setup cw-main">${stepper}<div class="cw-page" data-step="${at}">${page}</div>${nav}</div></div></div>`;
     bind(app, b);
   }
-  const avg = (t) => t.players.slice(0, 3).reduce((s, p) => s + (+p.rating || 0), 0) / 3;
+  const modeOf = (b) => (b.mode === 1 || b.mode === 2 ? b.mode : 3);
+  const used = (b, t) => t.players.slice(0, modeOf(b) === 3 ? 3 : modeOf(b));
+  const avg = (t, b) => { const ps = b ? used(b, t) : t.players.slice(0, 3); return ps.reduce((s, p) => s + (+p.rating || 0), 0) / Math.max(1, ps.length); };
+  /** what an entrant is called: the club for 3v3, the duo's name for 2v2, the player for 1v1 */
+  const entName = (b, t) => (modeOf(b) === 1 ? t.players[0].name : t.name);
+  const entTag = (b, t) => (modeOf(b) === 1 ? String(t.players[0].name).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 4).toUpperCase() || t.tag : t.tag);
+  const UNIT = { 3: ['team', 'teams'], 2: ['duo', 'duos'], 1: ['player', 'players'] };
+  const unit = (b, n) => UNIT[modeOf(b)][n === 1 ? 0 : 1];
   function bind(app, b) {
     const br = b.brand, $ = (s) => app.querySelector(s);
     const nm = $('#btName'); if (nm) { nm.addEventListener('input', () => { const p = $('#btPrevName'); if (p) p.textContent = nm.value || 'Your tournament'; }); nm.addEventListener('change', () => { br.name = nm.value.trim().slice(0, 40) || 'My tournament'; done(); }); }
@@ -217,15 +227,16 @@
     const b = cur(), t = b && b.teams[i]; if (!t) return;
     const all = Object.keys((global.RL_DATA && global.RL_DATA.flags) || {}).filter((c) => /^[A-Z]/.test(c)).sort((x, y) => x.localeCompare(y));
     const opts = (c) => all.map((x) => `<option value="${esc(x)}" ${x === c ? 'selected' : ''}>${esc(x)}</option>`).join('');
-    K.openModal(`${K.modalHead('Edit team', 'Everything here is yours to change. Ratings run from 40 to 99; the first three players start.')}
+    const m = modeOf(b), ps = m === 3 ? t.players : t.players.slice(0, m);
+    K.openModal(`${K.modalHead(m === 1 ? 'Edit player' : m === 2 ? 'Edit duo' : 'Edit team', m === 1 ? 'Name, nation, rating (40–99), colour and logo.' : m === 2 ? 'The duo’s name, tag, colour and logo, and its two players (ratings 40–99).' : 'Everything here is yours to change. Ratings run from 40 to 99; the first three players start.')}
       <form class="modal-body bt-tform" id="btTeamForm">
-        <div class="bt-thead"><span class="bt-tlogo">${K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: logoKey(b, t) }, 'lg')}</span><div class="bt-row3">
-          <label>Team name<input class="input" name="name" maxlength="32" value="${esc(t.name)}" required /></label>
-          <label>Tag<input class="input" name="tag" maxlength="4" value="${esc(t.tag)}" /></label>
+        <div class="bt-thead"><span class="bt-tlogo">${K.badge({ name: entName(b, t), tag: entTag(b, t), color: t.color, logoKey: logoKey(b, t) }, 'lg')}</span><div class="bt-row3">
+          ${m === 1 ? `<input type="hidden" name="name" value="${esc(t.name)}" /><input type="hidden" name="tag" value="${esc(t.tag)}" />` : `<label>${m === 2 ? 'Duo name' : 'Team name'}<input class="input" name="name" maxlength="32" value="${esc(t.name)}" required /></label>
+          <label>Tag<input class="input" name="tag" maxlength="4" value="${esc(t.tag)}" /></label>`}
           <label>Colour<input type="color" class="input" name="color" value="${t.color}" style="height:40px;padding:3px" /></label></div></div>
-        <div class="bt-acts"><button type="button" class="btn sm" data-action="bt-tlogo" data-v="${i}">${ic('replay')} New logo</button><button type="button" class="btn sm" data-action="bt-tplayers" data-v="${i}">${ic('replay')} New players</button>
+        <div class="bt-acts"><button type="button" class="btn sm" data-action="bt-tlogo" data-v="${i}">${ic('replay')} New logo</button><button type="button" class="btn sm" data-action="bt-tplayers" data-v="${i}">${ic('replay')} ${m === 1 ? 'New player' : 'New players'}</button>
           <label class="bt-inline">Region<select class="select" name="region">${Object.entries(REGIONS).map(([k, v]) => `<option value="${k}" ${k === t.region ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
-        <div class="bt-players">${t.players.map((p, k) => `<div class="bt-prow"><small>${k < 3 ? 'Starter ' + (k + 1) : 'Substitute'}</small><input class="input" name="pn${k}" maxlength="16" value="${esc(p.name)}" aria-label="Player ${k + 1} name" required /><select class="select" name="pc${k}" aria-label="Nation">${opts(p.country)}</select><input class="input bt-rate" type="number" name="pr${k}" min="40" max="99" value="${p.rating}" aria-label="Rating" /></div>`).join('')}</div>
+        <div class="bt-players">${ps.map((p, k) => `<div class="bt-prow"><small>${m === 1 ? 'Player' : m === 2 ? 'Player ' + (k + 1) : k < 3 ? 'Starter ' + (k + 1) : 'Substitute'}</small><input class="input" name="pn${k}" maxlength="16" value="${esc(p.name)}" aria-label="Player ${k + 1} name" required /><select class="select" name="pc${k}" aria-label="Nation">${opts(p.country)}</select><input class="input bt-rate" type="number" name="pr${k}" min="40" max="99" value="${p.rating}" aria-label="Rating" /></div>`).join('')}</div>
       </form>
       <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="bt-tsave" data-v="${i}">Save team</button></div>`, { size: 'md' });
   }
@@ -237,7 +248,8 @@
     t.tag = (String(fd.get('tag') || '').replace(/[^\p{L}\p{N}]/gu, '').toUpperCase().slice(0, 4)) || t.name.split(/\s+/).map((w) => w[0]).join('').toUpperCase().slice(0, 4);
     if (okHex(String(fd.get('color')))) t.color = String(fd.get('color'));
     t.region = String(fd.get('region') || t.region);
-    t.players = t.players.map((p, k) => ({ name: String(fd.get('pn' + k) || p.name).trim().slice(0, 16) || p.name, country: String(fd.get('pc' + k) || p.country), rating: clamp(parseInt(fd.get('pr' + k), 10) || p.rating, 40, 99) }));
+    t.players = t.players.map((p, k) => (fd.get('pn' + k) == null ? p : { name: String(fd.get('pn' + k) || p.name).trim().slice(0, 16) || p.name, country: String(fd.get('pc' + k) || p.country), rating: clamp(parseInt(fd.get('pr' + k), 10) || p.rating, 40, 99) }));
+    if (modeOf(cur()) === 1) t.tag = entTag(cur(), t);
     return true;
   }
 
@@ -258,12 +270,13 @@
       case 'bt-team': openTeam(+v); return true;
       case 'bt-tlogo': { const t = b.teams[+v]; readTeamForm(t); t.seed = ri(1, 9999); persist(); register(); openTeam(+v); K.render(); return true; }
       case 'bt-tplayers': { const t = b.teams[+v]; readTeamForm(t); t.players = genPlayers(b, t, avg(t)); persist(); openTeam(+v); K.render(); return true; }
-      case 'bt-tsave': { const t = b.teams[+v]; if (!readTeamForm(t)) return true; K.closeModal(); done(); K.toast(t.name + ' saved.'); return true; }
+      case 'bt-tsave': { const t = b.teams[+v]; if (!readTeamForm(t)) return true; K.closeModal(); done(); K.toast(entName(b, t) + ' saved.'); return true; }
       case 'bt-format': b.format = v; done(); return true;
+      case 'bt-mode': b.mode = +v === 1 || +v === 2 ? +v : 3; done(); return true;
       case 'bt-start': case 'bt-setup': {
         syncTeams(b); register();
         const n = b.teams.length, cfg = { format: b.format, size: n, groupSize: groupSizeFor(n), advance: 2, teams: b.teams.map((t) => teamId(b, t)), title: b.brand.name, theme: themeKey(b) };
-        persist(); K.startBuilt(cfg, a === 'bt-setup');
+        persist(); K.startBuilt(cfg, a === 'bt-setup' && modeOf(b) === 3, modeOf(b) === 3 ? null : { side: { n: modeOf(b), builder: true } });
         return true;
       }
       case 'bt-delete': K.confirm('Delete ' + b.brand.name + '?', 'The tournament, its branding and its teams are removed from this browser.', 'Delete', () => {

@@ -221,7 +221,7 @@
     launch(cfg, title, { theme, side: { n, reg, season: se } });
   }
   function recordSide(T) {
-    if (!T.side || T.side.recorded || !T.finished || !T.champion) return;
+    if (!T.side || T.side.builder || T.side.recorded || !T.finished || !T.champion) return;
     T.side.recorded = true;
     sideStore(T.side.season, T.side.n)[T.side.reg] = T.champion;
     save();
@@ -2495,7 +2495,7 @@
     window.RLBuilder.attach({ state, E, esc, badge, toast, openModal, closeModal, modalHead, render: () => render(), go, getTeam, invalidateTeams,
       libraryNames: () => allTeams().map((t) => String(t.name).toLowerCase()),
       confirm: (title, sub, btn, fn) => { openModal(`${modalHead(title, sub)}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" id="btConfirm">${esc(btn)}</button></div>`, { size: 'sm' }); $('#btConfirm').onclick = fn; },
-      startBuilt: (cfg, toSetup) => { state.setup = Object.assign(defaultSetup(), cfg); save(); if (toSetup) { go('setup'); return; } startTournament(); } });
+      startBuilt: (cfg, toSetup, extra) => { state.setup = Object.assign(defaultSetup(), cfg); save(); if (toSetup) { go('setup'); return; } if (extra) launch(state.setup, cfg.title, Object.assign({ theme: cfg.theme }, extra)); else startTournament(); } });
   }
   window.RLCareer.init({
     E, state, esc, badge, toast, openModal, closeModal, modalHead, launch, go, render: () => render(), getTeam,
