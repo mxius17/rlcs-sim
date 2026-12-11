@@ -867,7 +867,11 @@
      Players outside 3v3 RLCS who only play 1v1. They never join a 3v3 roster; a club can sign one as its 1v1 player
      (prize money goes to the club). Each 1v1 region keeps a pool of them; retirements are replaced each season. */
   const SOLO_N = { EU: 8, NA: 7, SAM: 5, MENA: 5 };
-  const SOLO_TOP = { EU: 93, NA: 92, SAM: 89, MENA: 90 };
+  /** the region's n-th best 1v1 rating among club starters: specialists are rated by where they rank */
+  function soloRankRating(region, n) {
+    const r = regionTeams(region).flatMap((cid) => C.teams[cid].roster.slice(0, 3)).map((pid) => C.players[pid]).filter(Boolean).map((p) => E.modeRating(p, 1)).sort((a, b) => b - a);
+    return r.length ? r[Math.min(r.length - 1, Math.max(0, n - 1))] : 80;
+  }
   const soloList = () => (C && C.solo || []).map((id) => C.players[id]).filter(Boolean);
   const soloOf = (cid) => soloList().find((p) => p.soloClub === cid) || null;
   const soloSalary = (p) => Math.max(5000, Math.round((salaryFor(E.modeRating(p, 1)) * 0.45) / 1000) * 1000);
@@ -890,11 +894,11 @@
       (global.RL_SOLO || []).forEach((x) => {
         if (taken.has(x.name.toLowerCase()) || !SIDE_REGIONS.includes(x.region)) return;
         const born = bornOf(x.name, x.country), known = born ? ageFromBorn(born) : null, age = known != null ? known : ri(18, 25);
-        const rating = clamp(x.r1 - ri(6, 12), 55, 90);
-        C.solo.push(addPlayer({ curve: pickCurve(), name: x.name, country: x.country, flag: global.RL_DATA.flagFor(x.country) || '', region: x.region, age, born: born || undefined, ageKnown: known != null, rating, pot: clamp(rating + Math.max(0, 23 - age) * ri(0, 2) + ri(0, 3), rating, 95), r1: x.r1, solo: true, real: true, contract: 0, salary: 0 }));
+        const r1 = clamp(soloRankRating(x.region, x.best || 30) + ri(-1, 1), 60, 97), rating = clamp(r1 - ri(6, 12), 55, 90);
+        C.solo.push(addPlayer({ curve: pickCurve(), name: x.name, country: x.country, flag: global.RL_DATA.flagFor(x.country) || '', region: x.region, age, born: born || undefined, ageKnown: known != null, rating, pot: clamp(rating + Math.max(0, 23 - age) * ri(0, 2) + ri(0, 3), rating, 95), r1, solo: true, real: true, contract: 0, salary: 0 }));
       });
     }
-    SIDE_REGIONS.forEach((r) => { const have = soloList().filter((p) => p.region === r).length; for (let i = have; i < SOLO_N[r]; i++) { C.solo.push(makeSolo(r, clamp(SOLO_TOP[r] - i * 2 - ri(0, 3), 70, 97))); ch = true; } });
+    SIDE_REGIONS.forEach((r) => { const have = soloList().filter((p) => p.region === r).length; for (let i = have; i < SOLO_N[r]; i++) { C.solo.push(makeSolo(r, clamp(soloRankRating(r, ri(6, 40)) + ri(-1, 1), 60, 97))); ch = true; } });
     return ch;
   }
   /** Clubs sign unattached specialists as their 1v1 players (season start). */
@@ -3168,16 +3172,16 @@
       else acts = `<button class="btn primary" data-action="mk-offer" data-id="${p.id}" ${open && roster.length < 4 ? '' : 'disabled'}>${club ? 'Make a bid' : 'Offer a contract'}</button><button class="btn" data-action="th-star" data-id="${p.id}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg> Shortlisted' : '<svg class="ic ic-star" aria-hidden="true"><use href="#i-star"></use></svg> Shortlist'}</button>`;
       const why = V() ? '' : p.solo ? (open ? `1v1 specialists never play 3v3. Signed as your 1v1 player, ${esc(p.name)} enters the 1v1 Opens and Worlds for your club for ${money(soloSalary(p))} a season (2-year deal)${club && !mine ? `; ${esc(club.name)} want ${money(soloFee(p))} to let them go` : ''}.` : `1v1 deals happen in the transfer windows. Next: the ${esc(nextWindowLabel())}.`) : !mine && !open ? `Deals reopen at the ${esc(nextWindowLabel())}.` : !mine && roster.length >= 4 ? 'Your roster is full: sell or release a player first.' : mine && !open ? 'Contracts, sales and releases open in the next transfer window.' : '';
       detail = `<button class="th-back" data-action="th-top"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"></use></svg> Back to the list</button><div class="th-dhead" style="--tc:${(tobj && tobj.color) || 'var(--azure)'}">
-          <div class="th-dname"><small>${club ? esc(club.name) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${p.region ? ' · ' + esc(p.region) + ' player' : ''}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}${!V() && !mine && p.region && p.region !== userTeam().region ? ` · <i class="th-import" title="2/3 rule: if two of your three starters are ${esc(p.region)} players, your team moves to ${esc(api.regions[p.region] || p.region)} when the window closes.">import for you</i>` : ''}</span></div>
+          <div class="th-dname"><small>${p.solo ? (club ? esc(club.name) + ' · 1v1 player' : '1v1 specialist · unsigned') : club ? esc(club.name) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${p.region ? ' · ' + esc(p.region) + ' player' : ''}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}${!V() && !mine && p.region && p.region !== userTeam().region ? ` · <i class="th-import" title="2/3 rule: if two of your three starters are ${esc(p.region)} players, your team moves to ${esc(api.regions[p.region] || p.region)} when the window closes.">import for you</i>` : ''}</span></div>
           <div class="th-dovr"><small>3v3 ${seasonTrend(p)}</small><b>${p.rating}</b><span class="th-modes"><span title="2v2 rating">2v2 <b>${E.modeRating(p, 2)}</b></span><span title="1v1 rating">1v1 <b>${E.modeRating(p, 1)}</b></span></span></div>
           <div class="th-dphoto">${ph ? `<img src="${esc(ph)}" alt="${esc(p.name)}" onerror="this.remove()">` : ''}<span>${esc(initialsOf(p.name))}</span></div>
         </div>
         <div class="th-dbody">
           <div class="th-grid">
             <div><small>Market value</small><b>${money(valueFor(p))}</b></div>
-            <div><small>${mine ? 'Salary' : 'Asking salary'}</small><b>${money(mine ? p.salary : askingSalary(p, C.user))}</b></div>
+            <div><small>${p.solo ? '1v1 salary' : mine ? 'Salary' : 'Asking salary'}</small><b>${money(p.solo ? (mine ? p.salary : soloSalary(p)) : mine ? p.salary : askingSalary(p, C.user))}</b></div>
             <div><small>Potential</small><b>${X() && p.team !== C.user ? (() => { const e = X().potEst(p); return e.lo === e.hi ? e.lo : e.lo + '–' + e.hi; })() : '~' + p.pot}</b></div>
-            <div><small>Contract</small><b>${p.team ? p.contract + ' season' + (p.contract === 1 ? '' : 's') : 'None'}</b></div>
+            <div><small>Contract</small><b>${p.solo ? (p.soloClub ? p.contract + ' season' + (p.contract === 1 ? '' : 's') + ' (1v1)' : 'None') : p.team ? p.contract + ' season' + (p.contract === 1 ? '' : 's') : 'None'}</b></div>
             <div><small>Games · goals</small><b>${p.stats.gp} · ${p.stats.g}</b></div>
             <div><small>Assists · saves</small><b>${p.stats.a} · ${p.stats.sv}</b></div>
             <div><small>Form</small><b>${formChip(p)}</b></div>
