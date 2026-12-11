@@ -810,7 +810,26 @@
     refresh(T);
   }
 
+  /** 3v3, 2v2 and 1v1 are different games: every player has a rating for each mode. The 3v3 rating is the main one;
+      2v2 and 1v1 sit around it by a personal offset (some players are duel specialists, others pure team players).
+      The offsets are fixed per player (from the name) and partly shared, since 1v1 and 2v2 both reward mechanics. */
+  function modeHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
+  function modeOffset(name, n) {
+    if (n === 3) return 0;
+    const key = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const mech = modeHash(key + '|mech') * 2 - 1, own = modeHash(key + '|' + n) * 2 - 1;
+    return Math.round((n === 1 ? 8 : 6) * (0.55 * mech + 0.45 * own)) - 1;
+  }
+  function modeRating(p, n) {
+    if (!p) return 0;
+    const base = +p.rating || 0;
+    if (n === 1 && p.r1 != null) return p.r1;
+    if (n === 2 && p.r2 != null) return p.r2;
+    return Math.max(35, Math.min(99, base + modeOffset(p.name, n)));
+  }
+
   global.RLEngine = {
+    modeRating, modeOffset,
     FORMATS, SIM_STYLES, GOAL_LEVELS, PLAYSTYLES, validSizes, buildTournament, refresh, readyMatches, nextDay, isReady,
     simSeries, commitResult, groupTable, swissStandings, stageComplete, sourceLabel, resolve, updateEliminations, teamHasFuture,
     seedOrder, shuffle, pick, clamp, isPow2, pow2ceil, teamStrength, ordinal, groupLetter,

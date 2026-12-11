@@ -5262,3 +5262,11 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 @media (max-width: 1080px) { .fc-hub { grid-template-columns: 1fr; } .fc-hub-r .fc-feature { min-height: 320px; } }
 @media (max-width: 600px) { .fc-hub-row { grid-template-columns: 1fr; } .hub-h h3 { font-size: 22px; } }
 .fc-season-adv { margin-bottom: 14px; }
+/* 3v3 / 2v2 / 1v1 ratings */
+.mode-chips { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.mode-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px 1px 1px; border-radius: 3px; background: rgba(255,255,255,.07); font: 700 12px var(--display); }
+.mode-chip i { font-style: normal; font-size: 9.5px; padding: 1px 4px; border-radius: 2px; background: rgba(255,255,255,.14); opacity: .9; }
+.mode-chip.m3 i { background: var(--azure, #1f8bff); }
+.mode-chip.up { color: #4ade80; } .mode-chip.down { color: #f87171; }
+.th-dovr .th-modes { display: flex; gap: 8px; margin-top: 4px; font: 600 11px var(--display); text-transform: uppercase; opacity: .9; white-space: nowrap; }
+.th-dovr .th-modes b { font-size: 13px; }

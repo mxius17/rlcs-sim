@@ -135,7 +135,7 @@
     if (!ps.length) return null;
     const o = { id, side: n, club: base.name, region: base.region, season: base.season, color: base.color, logoKey: base.logoKey || base.name,
       name: ps.map((p) => p.name).join(' & '), tag: n === 1 ? (ps[0].name.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || base.tag) : base.tag,
-      players: ps.map((p) => Object.assign({}, p)) };
+      players: ps.map((p) => Object.assign({}, p, { rating: E.modeRating(p, n), r3: p.rating })) };
     o.ovr = Math.round(E.teamStrength(o));
     sideCache[id] = o;
     return o;
@@ -146,10 +146,10 @@
     const out = [], seen = new Set();
     teams.forEach((t) => {
       const st = t.players.slice(0, 3).map((p, i) => ({ p, i })).filter((x) => x.p && x.p.name && !/^stand-in/i.test(x.p.name));
-      if (n === 1) st.forEach(({ p, i }) => { if (!seen.has(p.name)) { seen.add(p.name); out.push({ id: 'x1:' + t.id + '|' + i, r: p.rating }); } });
+      if (n === 1) st.forEach(({ p, i }) => { if (!seen.has(p.name)) { seen.add(p.name); out.push({ id: 'x1:' + t.id + '|' + i, r: E.modeRating(p, 1) }); } });
       else {
-        const two = st.slice().sort((a, b) => b.p.rating - a.p.rating).slice(0, 2);
-        if (two.length === 2 && !two.some((x) => seen.has(x.p.name))) { two.forEach((x) => seen.add(x.p.name)); out.push({ id: 'x2:' + t.id + '|' + two.map((x) => x.i).sort().join('|'), r: (two[0].p.rating + two[1].p.rating) / 2 }); }
+        const two = st.slice().sort((a, b) => E.modeRating(b.p, 2) - E.modeRating(a.p, 2)).slice(0, 2); // a club sends its best 2v2 duo
+        if (two.length === 2 && !two.some((x) => seen.has(x.p.name))) { two.forEach((x) => seen.add(x.p.name)); out.push({ id: 'x2:' + t.id + '|' + two.map((x) => x.i).sort().join('|'), r: (E.modeRating(two[0].p, 2) + E.modeRating(two[1].p, 2)) / 2 }); }
       }
     });
     return out.sort((a, b) => b.r - a.r).slice(0, 16).map((x) => x.id);
@@ -229,6 +229,9 @@
     if (logo) return `<span class="badge logo ${cls || ''}" style="--c:${esc(t.color || '#2f8cff')}" title="${esc(t.name)}" aria-hidden="true"><img src="${logo}" alt="" decoding="async" /></span>`;
     return `<span class="badge ${cls || ''}" style="--c:${esc(t.color || '#2f8cff')}" aria-hidden="true">${esc((t.tag || t.name || '?').slice(0, 4))}</span>`;
   };
+  /** The three mode ratings of a player: 3v3 (main), 2v2 and 1v1. */
+  const modeChips = (p) => { const r = [[3, p.rating], [2, E.modeRating(p, 2)], [1, E.modeRating(p, 1)]]; return `<span class="mode-chips">${r.map(([n, v]) => `<span class="mode-chip m${n} ${n !== 3 && v >= p.rating + 3 ? 'up' : n !== 3 && v <= p.rating - 4 ? 'down' : ''}" title="${n}v${n} rating"><i>${n}v${n}</i>${v}</span>`).join('')}</span>`; };
+  window.RLModeChips = modeChips;
   const flagsOf = (t) => t.players.slice(0, 3).map((p) => p.flag || '').join('');
   /** "16 teams", or "16 players" / "4 duos" in the 1v1 and 2v2 Championships. */
   const entrants = (T) => { const ids = T.teams || []; const side = T.side ? T.side.n : (/^(x1:|c:~1:)/.test(ids[0] || '') ? 1 : /^(x2:|c:~2:)/.test(ids[0] || '') ? 2 : 0); return ids.length + (side === 1 ? ' players' : side === 2 ? ' duos' : /^(c:~n:|xn:)/.test(ids[0] || '') ? ' nations' : ' teams'); };
@@ -2036,6 +2039,7 @@
               <div class="tp-photo"><span class="tp-initials" aria-hidden="true">${initials(p.name)}</span>${photo ? `<img src="${esc(photo)}" alt="${esc(p.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<span class="tp-rating">${p.rating}</span></div>
               <div class="tp-pinfo"><b>${esc(p.name)}</b><small>${p.flag || ''} ${esc(p.country || 'Unknown')}</small>
                 <small>${i >= 3 ? 'Substitute' : 'Starter'}${age ? ' · ' + (age.approx ? '~' : '') + age.age + ' years old' : ''}</small>
+                ${modeChips(p)}
                 ${page ? `<a class="tp-lp" href="https://liquipedia.net/rocketleague/${encodeURIComponent(page.replace(/ /g, '_'))}" target="_blank" rel="noopener">Liquipedia ↗</a>` : ''}</div>
               <div class="tp-bar"><i style="width:${Math.max(4, Math.min(100, (p.rating - 50) * 2))}%"></i></div>
             </article>`).join('')}</div>

@@ -417,7 +417,7 @@
     if (!ps.length) return null;
     const club = C.teams[ps[0].team] || null;
     const obj = { id, side: +id[3], logoKey: club ? club.logoKey || club.name : undefined, name: ps.map((p) => p.name).join(' & '), tag: club ? club.tag : ps[0].name.slice(0, 4).toUpperCase(), region: club ? club.region : ps[0].region, color: club ? club.color : '#556', club: club ? club.name : 'Free agent',
-      players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: p.rating, pid: p.id })), career: true };
+      players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: E.modeRating(p, +id[3]), r3: p.rating, pid: p.id })), career: true };
     obj.ovr = Math.round(E.teamStrength(obj));
     teamCache[id] = obj;
     return obj;
@@ -804,8 +804,8 @@
     const out = [];
     regionTeams(reg).forEach((cid) => {
       const st = C.teams[cid].roster.slice(0, 3).map((pid) => C.players[pid]).filter(Boolean);
-      if (n === 1) st.forEach((p) => out.push({ id: 'c:~1:' + p.id, r: p.rating }));
-      else { const two = st.sort((a, b) => b.rating - a.rating).slice(0, 2); if (two.length === 2) out.push({ id: 'c:~2:' + two[0].id + '.' + two[1].id, r: (two[0].rating + two[1].rating) / 2 }); }
+      if (n === 1) st.forEach((p) => out.push({ id: 'c:~1:' + p.id, r: E.modeRating(p, 1) }));
+      else { const two = st.sort((a, b) => E.modeRating(b, 2) - E.modeRating(a, 2)).slice(0, 2); if (two.length === 2) out.push({ id: 'c:~2:' + two[0].id + '.' + two[1].id, r: (E.modeRating(two[0], 2) + E.modeRating(two[1], 2)) / 2 }); }
     });
     return out.sort((a, b) => b.r - a.r).slice(0, 16).map((x) => x.id);
   }
@@ -2487,6 +2487,7 @@
       const cards = roster.map((p, i) => { const ph = photoOf(p); return `<button class="sq-card" data-action="th-pick" data-v="squad" data-id="${p.id}" title="Open ${esc(p.name)} in the transfer hub">
           <span class="sq-photo" style="--tc:${t.color || 'var(--azure)'}${(C.teams[C.user] || {}).color2 ? ';--tc2:' + C.teams[C.user].color2 : ''}">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sq-ini">${esc(initialsOf(p.name))}</span><span class="sq-ovr">${p.rating}</span><span class="sq-role">${i < 3 ? 'Starter' : 'Sub'}</span></span>
           <span class="sq-info"><b>${esc(p.name)}</b><small>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}</small>
+          ${global.RLModeChips ? global.RLModeChips(p) : ''}
           <span class="sq-line"><span><i>GP</i>${p.stats.gp}</span><span><i>G</i>${p.stats.g}</span><span><i>A</i>${p.stats.a}</span><span><i>Sv</i>${p.stats.sv}</span></span>
           <span class="sq-contract">${p.contract}y · ${money(p.salary)}/yr · pot. ~${p.pot}</span></span></button>`; }).join('');
       const slots = Array.from({ length: Math.max(0, 4 - roster.length) }, (_, k) => `<button class="sq-card sq-empty" data-action="th-tab" data-v="${C.fa.length ? 'fa' : 'scout'}"><span class="sq-plus" aria-hidden="true">+</span><b>${roster.length + k < 3 ? 'Starter needed' : 'Open sub slot'}</b><small>Find a player in the transfer hub</small></button>`).join('');
@@ -2934,7 +2935,7 @@
       const why = V() ? '' : !mine && !open ? `Deals reopen at the ${esc(nextWindowLabel())}.` : !mine && roster.length >= 4 ? 'Your roster is full: sell or release a player first.' : mine && !open ? 'Contracts, sales and releases open in the next transfer window.' : '';
       detail = `<button class="th-back" data-action="th-top"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"></use></svg> Back to the list</button><div class="th-dhead" style="--tc:${(tobj && tobj.color) || 'var(--azure)'}">
           <div class="th-dname"><small>${club ? esc(club.name) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${p.region ? ' · ' + esc(p.region) + ' player' : ''}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}${!V() && !mine && p.region && p.region !== userTeam().region ? ` · <i class="th-import" title="2/3 rule: if two of your three starters are ${esc(p.region)} players, your team moves to ${esc(api.regions[p.region] || p.region)} when the window closes.">import for you</i>` : ''}</span></div>
-          <div class="th-dovr"><small>OVR</small><b>${p.rating}</b></div>
+          <div class="th-dovr"><small>3v3</small><b>${p.rating}</b><span class="th-modes"><span title="2v2 rating">2v2 <b>${E.modeRating(p, 2)}</b></span><span title="1v1 rating">1v1 <b>${E.modeRating(p, 1)}</b></span></span></div>
           <div class="th-dphoto">${ph ? `<img src="${esc(ph)}" alt="${esc(p.name)}" onerror="this.remove()">` : ''}<span>${esc(initialsOf(p.name))}</span></div>
         </div>
         <div class="th-dbody">
@@ -3139,13 +3140,14 @@
   const SENDER = { career: 'Chief Executive', trophy: 'Board of directors', transfer: 'Transfers', rumour: 'Scouting network', scene: 'League office', info: 'RLCS', board: 'Board of directors' };
   function notifItems() {
     const out = [], pm = pendingMatch();
+    if (P() && P().needsClub && P().needsClub()) out.push({ from: 'Your agent', text: '[Offers] Clubs want to sign you. Pick one in the Season tab.', act: 'career-tab', v: 'season', ic: 'person' });
     if (pm) { const o = C.teams[pm.m.a === C.user ? pm.m.b : pm.m.a]; out.push({ from: 'Match day', text: `[${esc(pm.m.roundName || 'Match')}] vs ${esc(o ? o.name : '')}`, act: 'career-cal-sim-ask', ic: 'play' }); }
     ((C.x && C.x.bids) || []).filter((b) => C.players[b.pid] && C.players[b.pid].team === C.user && C.teams[b.from]).forEach((b) => out.push({ from: C.teams[b.from].name, text: `[Offer] ${money(b.fee)} for ${esc(C.players[b.pid].name)}`, act: 'x-bidopen', id: b.pid, ic: 'mail' }));
     (C.news || []).slice(0, 6).forEach((n, i) => { const t = String(n.html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); out.push({ from: SENDER[n.kind] || 'Inbox', text: `[${esc(n.kind === 'transfer' ? 'Transfer' : n.kind === 'trophy' ? 'Trophy' : n.kind === 'rumour' ? 'Rumour' : 'Info')}] ${esc(t.length > 70 ? t.slice(0, 68) + '…' : t)}`, act: 'career-view', v: 'news', ic: 'mail', unread: i < unreadCount() }); });
     return out.slice(0, 5);
   }
   function notifTile() {
-    if (V()) return '';
+    if (V() && !P()) return '';
     const items = notifItems(), ui = api.state.ui, k = Math.min(items.length - 1, Math.max(0, ui.notiIdx || 0)), it = items[k];
     const unread = unreadCount();
     return `<section class="fc-panel hub-tile hub-noti"><div class="hub-h"><h3>Notifications</h3>${unread ? `<span class="hub-count">${Math.min(99, unread)}</span>` : ''}</div>
