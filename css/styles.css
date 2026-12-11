@@ -5270,3 +5270,9 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .mode-chip.up { color: #4ade80; } .mode-chip.down { color: #f87171; }
 .th-dovr .th-modes { display: flex; gap: 8px; margin-top: 4px; font: 600 11px var(--display); text-transform: uppercase; opacity: .9; white-space: nowrap; }
 .th-dovr .th-modes b { font-size: 13px; }
+/* transfer market: 2v2 and 1v1 columns */
+.th-row { grid-template-columns: 40px minmax(0, 1fr) 42px 42px 40px 40px 46px 78px 18px; }
+.th-row .th-m { opacity: .85; font-size: 13px; }
+.th-row .th-m.up { color: #4ade80; opacity: 1; } .th-row .th-m.down { color: #f87171; opacity: 1; }
+.th-headrow .th-m { font-size: inherit; }
+@media (max-width: 600px) { .th-row { grid-template-columns: 30px minmax(0, 1fr) 28px 30px 28px 28px 58px 12px; gap: 5px; } .th-row .th-m { font-size: 12px; } }

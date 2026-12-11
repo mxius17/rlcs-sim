@@ -2872,7 +2872,7 @@
     else if (tab === 'scout') pool = Object.values(C.players).filter((p) => p.team && p.team !== C.user && C.teams[p.team] && (reg === 'all' || C.teams[p.team].region === reg));
     if (tab !== 'squad' && tab !== 'activity') {
       pool = pool.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.team && C.teams[p.team].name.toLowerCase().includes(q)));
-      const key = { ovr: (p) => -p.rating, pot: (p) => -p.pot, age: (p) => p.age, value: (p) => -valueFor(p) }[sort] || ((p) => -p.rating);
+      const key = { ovr: (p) => -p.rating, r2: (p) => -E.modeRating(p, 2), r1: (p) => -E.modeRating(p, 1), pot: (p) => -p.pot, age: (p) => p.age, value: (p) => -valueFor(p) }[sort] || ((p) => -p.rating);
       pool.sort((a, b) => key(a) - key(b) || b.rating - a.rating);
       pool = pool.slice(0, 60);
       const picked = ui.thSel && C.players[ui.thSel];
@@ -2896,7 +2896,7 @@
     const tools = tab === 'squad' || tab === 'activity' ? '' : `<div class="th-tools">
         <div class="search"><input class="input" id="thQ" placeholder="Search players or teams" value="${esc(ui.thQ || '')}" aria-label="Search players or teams" /></div>
         ${tab === 'scout' ? `<div class="seg th-reg">${[['all', 'All'], ...REGIONS.map((k) => [k, k])].map(([k, v]) => `<button class="${k === reg ? 'active' : ''}" data-action="th-reg" data-v="${k}">${v}</button>`).join('')}</div>` : ''}
-        <label class="th-sort">Sort <select class="select" id="thSort">${[['ovr', 'Rating'], ['pot', 'Potential'], ['value', 'Value'], ['age', 'Youngest']].map(([k, v]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="th-sort">Sort <select class="select" id="thSort">${[['ovr', '3v3 rating'], ['r2', '2v2 rating'], ['r1', '1v1 rating'], ['pot', 'Potential'], ['value', 'Value'], ['age', 'Youngest']].map(([k, v]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>`;
     if (tab === 'rank' && X()) return `<div class="th"><div class="th-crumb">Career <span aria-hidden="true">›</span> <b>Transfer hub</b></div>${stats}${tabs}${X().talentHTML()}</div>`;
     let list;
@@ -2905,12 +2905,12 @@
       list = `<div class="th-feed"><div class="tile-kicker th-feed-h">Headline moves</div>${moves.slice(0, 40).map((n) => `<div class="th-feed-row"><small>${esc(n.when)}</small><span>${n.html}</span></div>`).join('') || '<p class="muted th-empty">No transfers yet. Moves by every club appear here.</p>'}
         ${minor.length ? `<div class="tile-kicker th-feed-h">Other moves</div>${minor.slice(0, 40).map((n) => `<div class="th-feed-row minor"><small>${esc(n.when)}</small><span>${n.html}</span></div>`).join('')}` : ''}</div>`;
     } else {
-      const head = `<div class="th-row th-headrow" aria-hidden="true"><span></span><span>${tab === 'squad' ? 'Player · role' : 'Player · club'}</span><span class="th-c">Age</span><span class="th-c">OVR</span><span class="th-c hide-sm">Pot.</span><span class="th-c">${tab === 'fa' ? 'Asks' : tab === 'squad' ? 'Salary' : 'Value'}</span><span></span></div>`;
+      const head = `<div class="th-row th-headrow" aria-hidden="true"><span></span><span>${tab === 'squad' ? 'Player · role' : 'Player · club'}</span><span class="th-c">Age</span><span class="th-c">3v3</span><span class="th-c th-m">2v2</span><span class="th-c th-m">1v1</span><span class="th-c hide-sm">Pot.</span><span class="th-c">${tab === 'fa' ? 'Asks' : tab === 'squad' ? 'Salary' : 'Value'}</span><span></span></div>`;
       const rows = pool.map((p) => {
         const club = p.team && C.teams[p.team];
         const sub = tab === 'squad' ? (me.roster.indexOf(p.id) < 3 ? 'Starter' : 'Substitute') + ' · ' + p.contract + 'y left' : club ? `${api.badge(teamObj(p.team), 'sm')}<span>${esc(club.name)}</span>` : 'Free agent';
         const val = tab === 'fa' ? askingSalary(p, C.user) : tab === 'squad' ? p.salary : valueFor(p);
-        return `<button class="th-row ${sel && sel.id === p.id ? 'on' : ''}" data-action="th-sel" data-id="${p.id}">${avatar(p)}<span class="th-who"><b>${p.flag || ''} ${esc(p.name)}</b><small>${sub}</small></span><span class="th-c">${ageLabel(p)}</span><span class="th-c th-ovr">${p.rating}</span><span class="th-c hide-sm">~${p.pot}</span><span class="th-c th-val">${money(val)}</span><span class="th-star" aria-label="${sl.has(p.id) ? 'Shortlisted' : ''}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg>' : ''}</span></button>`;
+        return `<button class="th-row ${sel && sel.id === p.id ? 'on' : ''}" data-action="th-sel" data-id="${p.id}">${avatar(p)}<span class="th-who"><b>${p.flag || ''} ${esc(p.name)}</b><small>${sub}</small></span><span class="th-c">${ageLabel(p)}</span><span class="th-c th-ovr">${p.rating}</span>${(() => { const r2 = E.modeRating(p, 2), r1 = E.modeRating(p, 1), c = (v) => (v >= p.rating + 3 ? 'up' : v <= p.rating - 4 ? 'down' : ''); return `<span class="th-c th-m ${c(r2)}">${r2}</span><span class="th-c th-m ${c(r1)}">${r1}</span>`; })()}<span class="th-c hide-sm">~${p.pot}</span><span class="th-c th-val">${money(val)}</span><span class="th-star" aria-label="${sl.has(p.id) ? 'Shortlisted' : ''}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg>' : ''}</span></button>`;
       }).join('');
       const empty = { shortlist: 'Your shortlist is empty. Select a player and press ☆ Shortlist to track them here.', fa: 'No free agents right now.', scout: 'No players match.', squad: 'Your roster is empty.' }[tab];
       list = `${head}<div class="th-rows">${rows || `<p class="muted th-empty">${empty}</p>`}</div>`;
