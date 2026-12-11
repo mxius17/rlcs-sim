@@ -2460,7 +2460,7 @@
         <div class="fc-feature-foot"><button class="fc-link" data-action="career-view" data-v="news">Go to News</button>
           <span class="fc-dots">${nS > 1 ? `<button class="fc-arrow" data-action="career-news" data-v="${(ni - 1 + nS) % nS}" aria-label="Previous slide">‹</button>` : ''}${slides.map((_, k) => `<button class="fc-dot ${k === ni ? 'on' : ''}" data-action="career-news" data-v="${k}" aria-label="Slide ${k + 1}"></button>`).join('')}${nS > 1 ? `<button class="fc-arrow" data-action="career-news" data-v="${(ni + 1) % nS}" aria-label="Next slide">›</button>` : ''}</span></div>
       </div>`;
-    const VIEWS = [['calendar', 'Calendar', C.date ? fmtDate(C.date) : 'Season'], ['next', 'Next up', st.name], ['standings', 'Standings', api.regions[reg]], ['schedule', 'Season schedule', 'RLCS ' + C.season], viewer ? ['objectives', 'Power rankings', 'Top 16 worldwide'] : ['objectives', 'Objectives', C.objectives.length + (C.objectives.length === 1 ? ' goal' : ' goals')], ['news', 'News', newsList.length + (newsList.length === 1 ? ' story' : ' stories')], ['social', 'Social', X() ? ((C.x.social || []).length + ' posts') : '']].filter(([k]) => k !== 'social' || X());
+    const VIEWS = [['calendar', 'Calendar', C.date ? fmtDate(C.date) : 'Season'], ['standings', 'Standings', api.regions[reg]], ['schedule', 'Season schedule', 'RLCS ' + C.season], viewer ? ['objectives', 'Power rankings', 'Top 16 worldwide'] : ['objectives', 'Objectives', C.objectives.length + (C.objectives.length === 1 ? ' goal' : ' goals')], ['news', 'News', newsList.length + (newsList.length === 1 ? ' story' : ' stories')], ['social', 'Social', X() ? ((C.x.social || []).length + ' posts') : '']].filter(([k]) => k !== 'social' || X());
     const mainView = view === 'standings' ? `<div class="fc-panel-body"><h3 class="fc-h">${esc(api.regions[reg])} standings</h3><p class="help">${st.type === 'worlds' || st.type === 'review' ? 'Season points · top ' + slots + ' reach Worlds' : 'Split ' + (splitKey === 's1' ? 1 : 2) + ' points · top ' + slots + ' reach the Major'}</p>${tableHtml}</div>`
       : view === 'schedule' ? `<div class="fc-panel-body"><h3 class="fc-h">Season ${C.season}</h3>${timelineHtml}</div>`
       : view === 'objectives' && viewer ? `<div class="fc-panel-body"><h3 class="fc-h">Power rankings</h3><p class="help">The 16 strongest teams in the world by team rating, with this season's circuit points.</p>${powerHtml()}</div>`
@@ -2543,7 +2543,11 @@
         <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${cabinet}</div></section>
           <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${X() ? X().historyExtras() : ''}`;
     }
-    else if (tab === 'central') body = `${(() => { const w = calWhat(); return w ? advanceStrip(w.what) : ''; })()}<div class="fc-central"><section class="fc-panel fc-main">${mainView}</section>${sideCard}</div>${tiles}`;
+    else if (tab === 'central') {
+      const w = calWhat();
+      const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${notifTile()}${standTile(reg, table, slots, st.type === 'worlds' || st.type === 'review' ? 'season' : splitKey)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
+      body = `${hub}<div class="fc-central"><section class="fc-panel fc-main">${view === 'next' ? calendarHTML() : mainView}</section>${sideCard}</div>${tiles}`;
+    }
     app.innerHTML = `
       <div class="fc ${enter ? 'fc-enter' : ''} ${tabChanged ? 'fc-tabin' : ''}${hostTheme(st) ? ' fc-host' : ''}" style="${hostVars(hostTheme(st))}">
         <div class="fc-top">
@@ -3130,6 +3134,32 @@
       <div class="cal-agenda"><small>Coming up</small>${upcoming.map((x) => `<div class="cal-ag ${x.i === C.step ? 'now' : ''}"><span class="cal-ag-d">${esc(fmtDate(x.from))}${x.to !== x.from ? ' – ' + esc(fmtDate(x.to)) : ''}</span><span class="cal-dot t-${x.type}"></span><b>${esc(x.st.name)}</b>${hostCity(x.st) && x.i >= C.step ? `<small>${esc(hostCity(x.st))}</small>` : ''}</div>`).join('')}</div>
     </div>`;
   }
+  /* ---- Central hub tiles (FIFA-style): notifications and a compact standings table ---- */
+  const SENDER = { career: 'Chief Executive', trophy: 'Board of directors', transfer: 'Transfers', rumour: 'Scouting network', scene: 'League office', info: 'RLCS', board: 'Board of directors' };
+  function notifItems() {
+    const out = [], pm = pendingMatch();
+    if (pm) { const o = C.teams[pm.m.a === C.user ? pm.m.b : pm.m.a]; out.push({ from: 'Match day', text: `[${esc(pm.m.roundName || 'Match')}] vs ${esc(o ? o.name : '')}`, act: 'career-cal-sim-ask', ic: 'play' }); }
+    ((C.x && C.x.bids) || []).filter((b) => C.players[b.pid] && C.players[b.pid].team === C.user && C.teams[b.from]).forEach((b) => out.push({ from: C.teams[b.from].name, text: `[Offer] ${money(b.fee)} for ${esc(C.players[b.pid].name)}`, act: 'x-bidopen', id: b.pid, ic: 'mail' }));
+    (C.news || []).slice(0, 6).forEach((n, i) => { const t = String(n.html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); out.push({ from: SENDER[n.kind] || 'Inbox', text: `[${esc(n.kind === 'transfer' ? 'Transfer' : n.kind === 'trophy' ? 'Trophy' : n.kind === 'rumour' ? 'Rumour' : 'Info')}] ${esc(t.length > 70 ? t.slice(0, 68) + '…' : t)}`, act: 'career-view', v: 'news', ic: 'mail', unread: i < unreadCount() }); });
+    return out.slice(0, 5);
+  }
+  function notifTile() {
+    if (V()) return '';
+    const items = notifItems(), ui = api.state.ui, k = Math.min(items.length - 1, Math.max(0, ui.notiIdx || 0)), it = items[k];
+    const unread = unreadCount();
+    return `<section class="fc-panel hub-tile hub-noti"><div class="hub-h"><h3>Notifications</h3>${unread ? `<span class="hub-count">${Math.min(99, unread)}</span>` : ''}</div>
+      ${it ? `<button class="hub-noti-b" data-action="${it.act}" ${it.id ? `data-id="${esc(it.id)}"` : ''} ${it.v ? `data-v="${it.v}"` : ''} key="${k}"><span class="hub-env ${it.unread || it.act !== 'career-view' ? 'new' : ''}">${global.RLIcon ? global.RLIcon(it.ic) : '✉'}</span><b>${esc(it.from)}</b><small>${it.text}</small></button>` : '<p class="muted">No messages.</p>'}
+      ${items.length > 1 ? `<div class="hub-dots">${items.map((_, i) => `<button class="${i === k ? 'on' : ''}" data-action="career-noti" data-v="${i}" aria-label="Message ${i + 1}"></button>`).join('')}</div>` : ''}</section>`;
+  }
+  function standTile(reg, table, slots, key) {
+    const ui = api.state.ui, per = 6, pages = Math.max(1, Math.min(4, Math.ceil(table.length / per)));
+    const meIdx = table.indexOf(C.user);
+    let pg = ui.stPg == null ? (meIdx >= 0 ? Math.min(pages - 1, Math.floor(meIdx / per)) : 0) : Math.min(pages - 1, ui.stPg);
+    const rows = table.slice(pg * per, pg * per + per);
+    return `<section class="fc-panel hub-tile hub-stand"><div class="hub-h"><h3>Standings</h3><button class="hub-reg" data-action="career-view" data-v="standings">${esc(reg)}</button></div>
+      <table class="hub-st" key="${pg}"><thead><tr><th></th><th class="l"></th><th>OVR</th><th>PTS</th></tr></thead><tbody>${rows.map((id, i) => { const n = pg * per + i, tt = teamObj(id); return `<tr class="${id === C.user ? 'me' : ''} ${n < slots ? 'q' : ''}" style="--i:${i}"><td class="pos">${n + 1}</td><td class="l"><span class="tcell">${api.badge(tt, 'sm')}<span>${esc(tt.name)}</span></span></td><td>${tt.ovr}</td><td><b>${C.points[id][key]}</b></td></tr>`; }).join('')}</tbody></table>
+      <div class="hub-dots">${Array.from({ length: pages }, (_, i) => `<button class="${i === pg ? 'on' : ''}" data-action="career-stpg" data-v="${i}" aria-label="Page ${i + 1}"></button>`).join('')}</div></section>`;
+  }
   /* ---- calendar animation: days tick by, the strip slides, the month grid cascades in ---- */
   let advPrev = null, calPrevMonth = null, advIntro = true;
   function calAnimate(app) {
@@ -3502,6 +3532,8 @@
       case 'career-cal-sim': calSimMine(); api.render(); return true;
       case 'career-cal-sim-ask': { const m = document.querySelector('.cal-match'); if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); } return true; }
       case 'career-cal-play': { const pm = pendingMatch(); if (pm) { delete C.calPending; save(); pm.T.calDate[pm.m.id] = C.date; api.saveApp(); api.playLive(pm.m.id); } return true; }
+      case 'career-noti': api.state.ui.notiIdx = +v; api.render(); return true;
+      case 'career-stpg': api.state.ui.stPg = +v; api.render(); return true;
       case 'career-cal-month': api.state.ui.calOff = v === '0' ? 0 : (api.state.ui.calOff || 0) + (+v); api.render(); return true;
       case 'career-sim': { const b = el; b.disabled = true; b.textContent = 'Simulating…'; setTimeout(() => { runStep(null); api.render(); }, 30); return true; }
       case 'career-ff': fastForward(v); return true;
