@@ -5375,3 +5375,20 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .sq-solo b { font-size: 15px; }
 .sq-solo em { font-style: normal; font-size: 12.5px; opacity: .75; }
 .th-solo1 { font-weight: 800; }
+
+/* Central: match card in place of the notifications while you are in an event */
+.hub-play .hub-h h3 { color: var(--mn-hl, #fb923c); }
+.hub-play.today { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mn-hl, #fb923c) 60%, transparent); }
+.hub-play.today .hub-h h3::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: middle; border-radius: 50%; background: #ef4444; animation: acctPulse 1s infinite alternate; }
+@keyframes acctPulse { to { opacity: .3; } }
+.hub-play-rec { font: 700 12px var(--font); padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.08); white-space: nowrap; }
+.hub-play-ev { font-size: 12.5px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-play-vs { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; margin: 10px 0; }
+.hub-play-vs > span { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; min-width: 0; }
+.hub-play-vs b { font-size: 14px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-play-vs small { font-size: 11.5px; opacity: .7; }
+.hub-play-vs i { font: italic 800 18px var(--display); opacity: .7; }
+.hub-tbd { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 12px; border: 1px dashed rgba(255,255,255,.3); font: 800 22px var(--display); opacity: .6; }
+.hub-play-act { display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 6px; }
+.hub-play-act .btn { flex: 1; justify-content: center; }
+.hub-play.today .hub-h h3 { display: flex; align-items: center; }

@@ -2779,7 +2779,7 @@
     }
     else if (tab === 'central') {
       const w = calWhat();
-      const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${notifTile()}${standTile(reg, table, slots, st.type === 'worlds' || st.type === 'review' ? 'season' : splitKey)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
+      const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${matchTile() || notifTile()}${standTile(reg, table, slots, st.type === 'worlds' || st.type === 'review' ? 'season' : splitKey)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
       body = `${hub}${tiles}`;
     }
     else if (tab === 'season') body = `${(() => { const w = calWhat(); return w ? `<div class="fc-season-adv">${advanceStrip(w.what)}</div>` : ''; })()}<div class="fc-central"><section class="fc-panel fc-main">${view === 'next' ? calendarHTML() : mainView}</section>${sideCard}</div>${tiles}`;
@@ -3386,6 +3386,23 @@
     ((C.x && C.x.bids) || []).filter((b) => C.players[b.pid] && C.players[b.pid].team === C.user && C.teams[b.from]).forEach((b) => out.push({ from: C.teams[b.from].name, text: `[Offer] ${money(b.fee)} for ${esc(C.players[b.pid].name)}`, act: 'x-bidopen', id: b.pid, ic: 'mail' }));
     (C.news || []).slice(0, 6).forEach((n, i) => { const t = String(n.html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); out.push({ from: SENDER[n.kind] || 'Inbox', text: `[${esc(n.kind === 'transfer' ? 'Transfer' : n.kind === 'trophy' ? 'Trophy' : n.kind === 'rumour' ? 'Rumour' : 'Info')}] ${esc(t.length > 70 ? t.slice(0, 68) + '…' : t)}`, act: 'career-view', v: 'news', ic: 'mail', unread: i < unreadCount() }); });
     return out.slice(0, 5);
+  }
+  /** While you are still in the current event: your next match (Play / Sim on match day) in place of the notifications. */
+  function matchTile() {
+    if (V() || !C.user) return '';
+    const T = liveT(); if (!T || T.finished) return '';
+    const mineId = (T.teams || []).find((id) => id === C.user || (isSide(id) && sideClub(id) === C.user));
+    if (!mineId) return '';
+    const pm = pendingMatch(), all = Object.values(T.matches || {});
+    const m = pm ? pm.m : all.find((x) => !x.result && (x.a === mineId || x.b === mineId));
+    if (!m) return '';
+    const done = all.filter((x) => x.result && x.a && x.b && !x.result.bye && (x.result.sa + x.result.sb) > 0 && (x.a === mineId || x.b === mineId)), w = done.filter((x) => x.result.winner === mineId).length;
+    const oppId = m.a === mineId ? m.b : m.a, me = teamObj(mineId), o = oppId ? teamObj(oppId) : null;
+    const today = !!pm;
+    return `<section class="fc-panel hub-tile hub-play${today ? ' today' : ''}"><div class="hub-h"><h3>${today ? 'Match day' : 'Next match'}</h3><span class="hub-play-rec" title="Your series in this event">${done.length ? `${w}W · ${done.length - w}L` : 'First match'}</span></div>
+      <small class="hub-play-ev">${esc(T.title || step().name)} · ${esc(m.label || m.roundName || '')}${m.bo ? ' · Bo' + m.bo : ''}</small>
+      <div class="hub-play-vs"><span>${api.badge(me, 'lg')}<b>${esc(me ? me.name : '')}</b><small>${me ? me.ovr + ' OVR' : ''}</small></span><i>vs</i><span>${o ? api.badge(o, 'lg') : '<span class="hub-tbd">?</span>'}<b>${o ? esc(o.name) : 'To be decided'}</b><small>${o ? o.ovr + ' OVR' : 'waiting on a result'}</small></span></div>
+      <div class="hub-play-act">${today ? `<button class="btn primary" data-action="career-cal-play">${global.RLIcon ? global.RLIcon('play') : ''} Play match</button><button class="btn" data-action="career-cal-sim">Sim match</button>` : `<button class="btn primary" data-action="career-cal-continue">${global.RLIcon ? global.RLIcon('right') : ''} Advance to match day</button>`}</div></section>`;
   }
   function notifTile() {
     if (V() && !P()) return '';
