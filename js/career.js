@@ -931,7 +931,7 @@
       .sort((a, b) => E.modeRating(b, 2) - E.modeRating(a, 2));
     const used = new Set(), pairs = [];
     const clubOf = (p) => p.team || p.soloClub || null;
-    const fit = (p, q) => E.modeRating(q, 2) + (clubOf(p) && clubOf(p) === clubOf(q) ? 4 : 0) + hash(C.season + [p.id, q.id].sort().join('.')) * 3;
+    const fit = (p, q) => E.modeRating(q, 2) + (clubOf(p) && clubOf(p) === clubOf(q) ? 6 : 0) + hash(C.season + [p.id, q.id].sort().join('.')) * 3;
     // your chosen duos first
     Object.entries(C.duoPick || {}).forEach(([a, b]) => { const p = C.players[a], q = C.players[b]; if (p && q && (p.team === C.user || p.soloClub === C.user) && !used.has(p.id) && !used.has(q.id) && pool.includes(p) && pool.includes(q)) { pairs.push([p, q]); used.add(p.id); used.add(q.id); } });
     pool.forEach((p) => {

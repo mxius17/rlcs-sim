@@ -166,7 +166,7 @@
       // duos: every starter teams up with the best free partner in the region; club-mates get a chemistry bonus and each
       // pairing a small per-season affinity, so most duos are club-mates but players from different clubs pair up too
       const h = (str) => { let x = 2166136261; for (let k = 0; k < str.length; k++) { x ^= str.charCodeAt(k); x = Math.imul(x, 16777619); } return (x >>> 0) / 4294967295; };
-      const r2 = (x) => E.modeRating(x.p, 2), fit = (a, b) => r2(b) + (a.t === b.t ? 4 : 0) + h(se + [a.p.name, b.p.name].sort().join('.')) * 3;
+      const r2 = (x) => E.modeRating(x.p, 2), fit = (a, b) => r2(b) + (a.t === b.t ? 6 : 0) + h(se + [a.p.name, b.p.name].sort().join('.')) * 3;
       pool.sort((a, b) => r2(b) - r2(a));
       const used = new Set();
       pool.forEach((a) => {
