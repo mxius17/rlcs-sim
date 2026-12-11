@@ -121,14 +121,27 @@
   /* ---------------- 1v1 & 2v2 Championships ----------------
      RLCS format: online 1v1 and 2v2 Opens in North America, Europe, South America and MENA after the second Major;
      each regional winner qualifies for a four-entrant single-elimination World Championship at Worlds.
-     Entrants are built from real rosters: "x1:<teamId>|<player>" is one player, "x2:<teamId>|<i>|<j>" a duo. */
+     Entrants are built from real rosters: "x1:<teamId>|<player>" is one player, "x2:<teamId>|<i>|<j>" a club duo and
+     "x2:<teamA>|<i>+<teamB>|<j>" a duo of players from two clubs. */
   const SIDE_REGIONS = ['NA', 'EU', 'SAM', 'MENA'];
   const SIDE = { 1: { name: '1v1', full: '1v1 Championship', prize: '$85,000', unit: 'players' }, 2: { name: '2v2', full: '2v2 Championship', prize: '$170,000', unit: 'duos' } };
   let sideCache = {};
   function sideTeam(id) {
     if (sideCache[id]) return sideCache[id];
-    const n = +id[1], parts = id.slice(3).split('|');
+    const n = +id[1];
     if (!tmap) tmap = teamMap();
+    if (id.includes('+')) { // a duo from two clubs
+      const sides = id.slice(3).split('+').map((x) => x.split('|')), bs = sides.map(([tid]) => tmap[tid]);
+      if (bs.some((x) => !x)) return null;
+      const ps = sides.map(([, i], k) => bs[k].players[+i]).filter(Boolean);
+      if (ps.length < 2) return null;
+      const o = { id, side: n, mixed: true, club: bs.map((b) => b.tag || b.name).join(' / '), region: bs[0].region, season: bs[0].season, color: bs[0].color,
+        name: ps.map((p) => p.name).join(' & '), tag: ps.map((p) => p.name[0]).join('').toUpperCase(),
+        players: ps.map((p) => Object.assign({}, p, { rating: E.modeRating(p, n), r3: p.rating })) };
+      o.ovr = Math.round(E.teamStrength(o));
+      return (sideCache[id] = o);
+    }
+    const parts = id.slice(3).split('|');
     const base = tmap[parts[0]];
     if (!base) return null;
     const ps = parts.slice(1).map((i) => base.players[+i]).filter(Boolean);
@@ -143,15 +156,28 @@
   /** A region's 16 best players (1v1) or 16 best duos (the top two starters of each club, 2v2). */
   function sideField(n, reg, se) {
     const teams = rankedTeams(se).filter((t) => t.region === reg && !t.custom);
-    const out = [], seen = new Set();
+    const out = [], seen = new Set(), pool = [];
     teams.forEach((t) => {
       const st = t.players.slice(0, 3).map((p, i) => ({ p, i })).filter((x) => x.p && x.p.name && !/^stand-in/i.test(x.p.name));
       if (n === 1) st.forEach(({ p, i }) => { if (!seen.has(p.name)) { seen.add(p.name); out.push({ id: 'x1:' + t.id + '|' + i, r: E.modeRating(p, 1) }); } });
-      else {
-        const two = st.slice().sort((a, b) => E.modeRating(b.p, 2) - E.modeRating(a.p, 2)).slice(0, 2); // a club sends its best 2v2 duo
-        if (two.length === 2 && !two.some((x) => seen.has(x.p.name))) { two.forEach((x) => seen.add(x.p.name)); out.push({ id: 'x2:' + t.id + '|' + two.map((x) => x.i).sort().join('|'), r: (E.modeRating(two[0].p, 2) + E.modeRating(two[1].p, 2)) / 2 }); }
-      }
+      else st.forEach(({ p, i }) => { if (!seen.has(p.name)) { seen.add(p.name); pool.push({ p, i, t }); } });
     });
+    if (n === 2) {
+      // duos: every starter teams up with the best free partner in the region; club-mates get a chemistry bonus and each
+      // pairing a small per-season affinity, so most duos are club-mates but players from different clubs pair up too
+      const h = (str) => { let x = 2166136261; for (let k = 0; k < str.length; k++) { x ^= str.charCodeAt(k); x = Math.imul(x, 16777619); } return (x >>> 0) / 4294967295; };
+      const r2 = (x) => E.modeRating(x.p, 2), fit = (a, b) => r2(b) + (a.t === b.t ? 4 : 0) + h(se + [a.p.name, b.p.name].sort().join('.')) * 3;
+      pool.sort((a, b) => r2(b) - r2(a));
+      const used = new Set();
+      pool.forEach((a) => {
+        if (used.has(a)) return;
+        const c = pool.filter((b) => b !== a && !used.has(b)); if (!c.length) return;
+        const b = c.reduce((best, x) => (fit(a, x) > fit(a, best) ? x : best), c[0]);
+        used.add(a); used.add(b);
+        const id = a.t === b.t ? 'x2:' + a.t.id + '|' + [a.i, b.i].sort().join('|') : 'x2:' + a.t.id + '|' + a.i + '+' + b.t.id + '|' + b.i;
+        out.push({ id, r: (r2(a) + r2(b)) / 2 });
+      });
+    }
     return out.sort((a, b) => b.r - a.r).slice(0, 16).map((x) => x.id);
   }
   const sideStore = (se, n) => { const S = (state.settings.side = state.settings.side || {}); S[se] = S[se] || {}; S[se][n] = S[se][n] || {}; return S[se][n]; };
@@ -171,7 +197,7 @@
     };
     openModal(`${brand ? `<div class="event-banner has-art" style="${themeVars(brand)};background-image:linear-gradient(180deg, rgba(11,18,38,0.05), rgba(11,18,38,0.45)),url(${brand.art});background-position:center" role="img" aria-label="${esc(brand.name)} key art"><span class="event-swatches"><i style="background:${brand.a}"></i><i style="background:${brand.b}"></i><i style="background:${brand.c}"></i></span></div>` : ''}${modalHead(M.full, 'RLCS format: regional Opens after Major 2. The four winners meet at Worlds.')}
       <div class="modal-body">
-        <p class="help" style="margin-top:0">${seasonLabel(se)} rosters. Each Open is a 16-${n === 1 ? 'player' : 'duo'} single-elimination bracket (Bo5, Bo7 from the quarter-finals). ${n === 2 ? 'Duos are the two best starters of each club. ' : ''}The winners of North America, Europe, South America and MENA qualify for the ${M.full.replace('Championship', 'World Championship')} (${M.prize}).</p>
+        <p class="help" style="margin-top:0">${seasonLabel(se)} rosters. Each Open is a 16-${n === 1 ? 'player' : 'duo'} single-elimination bracket (Bo5, Bo7 from the quarter-finals). ${n === 2 ? 'Every starter teams up with the best partner in the region: usually a club-mate, sometimes a player from another club. ' : ''}The winners of North America, Europe, South America and MENA qualify for the ${M.full.replace('Championship', 'World Championship')} (${M.prize}).</p>
         <div class="field-label" style="margin:12px 0 8px">Regional Opens</div>
         <div class="side-rows">${SIDE_REGIONS.map(row).join('')}</div>
         <div class="field-label" style="margin:16px 0 8px">World Championship · semi-finals and final (Bo7)</div>

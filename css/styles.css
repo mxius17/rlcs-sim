@@ -5401,3 +5401,4 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .duo-opt:first-child { flex-direction: column; align-items: flex-start; gap: 2px; }
 .duo-opt.on { border-color: var(--mn-hl, #fb923c); background: color-mix(in srgb, var(--mn-hl, #fb923c) 14%, transparent); }
 @media (max-width: 560px) { .duo-list { grid-template-columns: 1fr; } }
+.duo-solo { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 6px; background: rgba(255,255,255,.1); font: 800 10px var(--font); }

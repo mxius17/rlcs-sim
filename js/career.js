@@ -482,7 +482,7 @@
     const ps = sidePids(id).map((pid) => C.players[pid]).filter(Boolean);
     if (!ps.length) return null;
     const clubs = sideClubs(id).map((cid) => C.teams[cid]).filter(Boolean), mixed = clubs.length > 1;
-    const club = mixed ? null : C.teams[ps[0].team || ps[0].soloClub] || null;
+    const club = mixed ? null : clubs[0] || null;
     const obj = { id, side: +id[3], mixed, logoKey: club ? club.logoKey || club.name : undefined, name: ps.map((p) => p.name).join(' & '), tag: club ? club.tag : mixed ? ps.map((p) => p.name[0]).join('').toUpperCase() : ps[0].name.slice(0, 4).toUpperCase(), region: club ? club.region : mixed ? clubs[0].region : ps[0].region, color: club ? club.color : mixed ? clubs[0].color : '#556', club: club ? club.name : mixed ? clubs.map((t) => t.tag || t.name).join(' / ') : 'Free agent',
       players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: clamp(Math.round(E.modeRating(p, +id[3]) + formBoost(p)), 45, 99), r3: p.rating, pid: p.id })), career: true };
     obj.ovr = Math.round(E.teamStrength(obj));
@@ -882,7 +882,7 @@
   const soloFee = (p) => (p.soloClub ? Math.round((soloSalary(p) * 1.6) / 1000) * 1000 : 0);
   function makeSolo(region, r1) {
     const country = pick(ROOKIE_COUNTRIES[region]), age = ri(17, 27), rating = clamp(r1 - ri(7, 14), 55, 90);
-    return addPlayer({ curve: pickCurve(), name: newName(country, region), country, flag: global.RL_DATA.flagFor(country), region, age, rating, pot: clamp(rating + Math.max(0, 23 - age) * ri(0, 2) + ri(0, 3), rating, 95), r1, solo: true, contract: 0, salary: 0 });
+    return addPlayer({ curve: pickCurve(), name: newName(country, region), country, flag: global.RL_DATA.flagFor(country), region, age, rating, pot: clamp(rating + Math.max(0, 23 - age) * ri(0, 2) + ri(0, 3), rating, 95), r1, r2: clamp(r1 - ri(2, 5), 45, 99), solo: true, contract: 0, salary: 0 });
   }
   /** Keep every 1v1 region's specialist pool full (new careers, old saves, after retirements). */
   function fixSolo() {
@@ -891,6 +891,7 @@
     const before = (C.solo || []).length;
     C.solo = (C.solo || []).filter((id) => C.players[id] && C.players[id].solo && !C.players[id].team);
     if (C.solo.length !== before) ch = true;
+    soloList().forEach((p) => { if (p.r2 == null && p.r1 != null) { p.r2 = clamp(p.r1 - ri(2, 5), 45, 99); ch = true; } }); // specialists are good 2v2 players too
     // real 1v1 players who are not on a 3v3 roster (js/solo1v1.js, from the RLCS 2026 1v1 Opens on Liquipedia), once per career
     if (!C.soloReal) {
       C.soloReal = true; ch = true;
@@ -899,7 +900,7 @@
         if (taken.has(x.name.toLowerCase()) || !SIDE_REGIONS.includes(x.region)) return;
         const born = bornOf(x.name, x.country), known = born ? ageFromBorn(born) : null, age = known != null ? known : ri(18, 25);
         const r1 = clamp(soloRankRating(x.region, x.best || 30) + ri(-1, 1), 60, 97), rating = clamp(r1 - ri(6, 12), 55, 90);
-        C.solo.push(addPlayer({ curve: pickCurve(), name: x.name, country: x.country, flag: global.RL_DATA.flagFor(x.country) || '', region: x.region, age, born: born || undefined, ageKnown: known != null, rating, pot: clamp(rating + Math.max(0, 23 - age) * ri(0, 2) + ri(0, 3), rating, 95), r1, solo: true, real: true, contract: 0, salary: 0 }));
+        C.solo.push(addPlayer({ curve: pickCurve(), name: x.name, country: x.country, flag: global.RL_DATA.flagFor(x.country) || '', region: x.region, age, born: born || undefined, ageKnown: known != null, rating, pot: clamp(rating + Math.max(0, 23 - age) * ri(0, 2) + ri(0, 3), rating, 95), r1, r2: clamp(r1 - ri(2, 5), 45, 99), solo: true, real: true, contract: 0, salary: 0 }));
       });
     }
     SIDE_REGIONS.forEach((r) => { const have = soloList().filter((p) => p.region === r).length; for (let i = have; i < SOLO_N[r]; i++) { C.solo.push(makeSolo(r, clamp(soloRankRating(r, ri(6, 40)) + ri(-1, 1), 60, 97))); ch = true; } });
@@ -925,15 +926,18 @@
    *  each pairing a small per-season affinity, so most duos are club-mates but strong players from different clubs team up too.
    *  Your own players can be given a fixed partner (C.duoPick). */
   function duoPairs(reg) {
-    const pool = regionTeams(reg).flatMap((cid) => C.teams[cid].roster.slice(0, 3)).map((pid) => C.players[pid]).filter(Boolean).sort((a, b) => E.modeRating(b, 2) - E.modeRating(a, 2));
+    const pool = regionTeams(reg).flatMap((cid) => C.teams[cid].roster.slice(0, 3)).map((pid) => C.players[pid]).filter(Boolean)
+      .concat(soloList().filter((p) => p.region === reg)) // 1v1 specialists play 2v2 too
+      .sort((a, b) => E.modeRating(b, 2) - E.modeRating(a, 2));
     const used = new Set(), pairs = [];
-    const fit = (p, q) => E.modeRating(q, 2) + (p.team === q.team ? 4 : 0) + hash(C.season + [p.id, q.id].sort().join('.')) * 3;
+    const clubOf = (p) => p.team || p.soloClub || null;
+    const fit = (p, q) => E.modeRating(q, 2) + (clubOf(p) && clubOf(p) === clubOf(q) ? 4 : 0) + hash(C.season + [p.id, q.id].sort().join('.')) * 3;
     // your chosen duos first
-    Object.entries(C.duoPick || {}).forEach(([a, b]) => { const p = C.players[a], q = C.players[b]; if (p && q && p.team === C.user && !used.has(p.id) && !used.has(q.id) && pool.includes(p) && pool.includes(q)) { pairs.push([p, q]); used.add(p.id); used.add(q.id); } });
+    Object.entries(C.duoPick || {}).forEach(([a, b]) => { const p = C.players[a], q = C.players[b]; if (p && q && (p.team === C.user || p.soloClub === C.user) && !used.has(p.id) && !used.has(q.id) && pool.includes(p) && pool.includes(q)) { pairs.push([p, q]); used.add(p.id); used.add(q.id); } });
     pool.forEach((p) => {
       if (used.has(p.id)) return;
       // a player picked by you (the "pick partner" side) is never stolen by another club
-      const cands = pool.filter((q) => q !== p && !used.has(q.id) && !(q.team === C.user && C.duoPick && C.duoPick[q.id] && C.duoPick[q.id] !== p.id));
+      const cands = pool.filter((q) => q !== p && !used.has(q.id) && !((q.team === C.user || q.soloClub === C.user) && C.duoPick && C.duoPick[q.id] && C.duoPick[q.id] !== p.id));
       if (!cands.length) return;
       const q = cands.reduce((best, x) => (fit(p, x) > fit(p, best) ? x : best), cands[0]);
       pairs.push([p, q]); used.add(p.id); used.add(q.id);
@@ -942,16 +946,20 @@
   }
   /** Pick the 2v2 partner of one of your starters: a teammate or any starter in your region. */
   function openDuo(focus) {
-    const me = userTeam(), reg = me.region, mine = me.roster.slice(0, 3).map((pid) => C.players[pid]).filter(Boolean);
+    const me = userTeam(), reg = me.region, mine = me.roster.slice(0, 3).map((pid) => C.players[pid]).filter(Boolean).concat(soloOf(C.user) && soloOf(C.user).region === reg ? [soloOf(C.user)] : []);
     if (!mine.length) return;
     const a = C.players[focus] && mine.includes(C.players[focus]) ? C.players[focus] : mine[0];
     const pairs = duoPairs(reg), cur = (pairs.find(([x, y]) => x === a || y === a) || []).find((x) => x !== a);
-    const pool = regionTeams(reg).flatMap((cid) => C.teams[cid].roster.slice(0, 3)).map((pid) => C.players[pid]).filter((q) => q && q !== a).sort((x, y) => (y.team === C.user) - (x.team === C.user) || E.modeRating(y, 2) - E.modeRating(x, 2)).slice(0, 14);
+    const ours = (x) => x.team === C.user || x.soloClub === C.user;
+    const byR2 = (x, y) => E.modeRating(y, 2) - E.modeRating(x, 2);
+    const pool = regionTeams(reg).flatMap((cid) => C.teams[cid].roster.slice(0, 3)).map((pid) => C.players[pid]).filter((q) => q && q !== a).sort((x, y) => ours(y) - ours(x) || byR2(x, y)).slice(0, 14)
+      .concat(soloList().filter((x) => x.region === reg && x !== a).sort(byR2).slice(0, 6));
+    const clubTxt = (q) => (q.solo ? (C.teams[q.soloClub] ? esc(C.teams[q.soloClub].name) + ' · 1v1 specialist' : 'Unsigned 1v1 specialist') : esc(C.teams[q.team].name));
     const pick = C.duoPick && C.duoPick[a.id];
-    api.openModal(`${api.modalHead('2v2 partners', 'Each of your starters can team up with a club-mate or with a starter from another club in ' + esc(reg) + '. Prize money is split between the two clubs.')}
-      <div class="modal-body"><div class="seg duo-who">${mine.map((p) => `<button class="${p === a ? 'active' : ''}" data-action="career-duo-who" data-id="${p.id}">${esc(p.name)} · 2v2 ${E.modeRating(p, 2)}</button>`).join('')}</div>
-      <p class="help">Now: <b>${cur ? esc(cur.name) + (cur.team === C.user ? ' (your club)' : ' (' + esc(C.teams[cur.team].name) + ')') : 'no partner'}</b>${pick ? ' · your pick' : ' · picked automatically'}</p>
-      <div class="duo-list"><button class="duo-opt${pick ? '' : ' on'}" data-action="career-duo-set" data-id="${a.id}" data-v=""><b>Automatic</b><small>Best partner available</small></button>${pool.map((q) => `<button class="duo-opt${pick === q.id ? ' on' : ''}" data-action="career-duo-set" data-id="${a.id}" data-v="${q.id}">${api.badge(teamObj(q.team), 'sm')}<span><b>${q.flag || ''} ${esc(q.name)}</b><small>${esc(C.teams[q.team].name)} · 2v2 ${E.modeRating(q, 2)} · duo ${Math.round((E.modeRating(a, 2) + E.modeRating(q, 2)) / 2)}</small></span></button>`).join('')}</div></div>
+    api.openModal(`${api.modalHead('2v2 partners', 'Each of your starters (and your 1v1 specialist) can team up with a club-mate, a starter from another club or a 1v1 specialist in ' + esc(reg) + '. Prize money is split between the clubs.')}
+      <div class="modal-body"><div class="seg duo-who">${mine.map((p) => `<button class="${p === a ? 'active' : ''}" data-action="career-duo-who" data-id="${p.id}">${esc(p.name)}${p.solo ? ' (1v1)' : ''} · 2v2 ${E.modeRating(p, 2)}</button>`).join('')}</div>
+      <p class="help">Now: <b>${cur ? esc(cur.name) + (ours(cur) ? ' (your club)' : ' (' + clubTxt(cur) + ')') : 'no partner'}</b>${pick ? ' · your pick' : ' · picked automatically'}</p>
+      <div class="duo-list"><button class="duo-opt${pick ? '' : ' on'}" data-action="career-duo-set" data-id="${a.id}" data-v=""><b>Automatic</b><small>Best partner available</small></button>${pool.map((q) => `<button class="duo-opt${pick === q.id ? ' on' : ''}" data-action="career-duo-set" data-id="${a.id}" data-v="${q.id}">${q.team || C.teams[q.soloClub] ? api.badge(teamObj(q.team || q.soloClub), 'sm') : '<span class="duo-solo">1v1</span>'}<span><b>${q.flag || ''} ${esc(q.name)}</b><small>${clubTxt(q)} · 2v2 ${E.modeRating(q, 2)} · duo ${Math.round((E.modeRating(a, 2) + E.modeRating(q, 2)) / 2)}</small></span></button>`).join('')}</div></div>
       <div class="modal-foot"><button class="btn primary" data-action="close-modal">Done</button></div>`, { size: 'md' });
   }
   /** A region's best 16 players (1v1, specialists included) or duos (the two best starters of each club, 2v2). */
@@ -2779,8 +2787,8 @@
       body = `<section class="fc-panel"><div class="fc-panel-body">
           ${(() => { if (roster.length < 2) return ''; const by = (n) => roster.slice().sort((a, b) => E.modeRating(b, n) - E.modeRating(a, n)); const d = by(2).slice(0, 2), o = [by(1)[0], soloOf(C.user)].filter(Boolean).sort((a, b) => E.modeRating(b, 1) - E.modeRating(a, 1))[0]; return `<div class="sq-modes"><span class="sq-mode m3"><i>3v3</i><b>${t.ovr}</b><small>Team rating</small></span><span class="sq-mode m2"><i>2v2</i><b>${Math.round((E.modeRating(d[0], 2) + E.modeRating(d[1], 2)) / 2)}</b><small>Best duo · ${esc(d[0].name)} &amp; ${esc(d[1].name)}</small></span><span class="sq-mode m1"><i>1v1</i><b>${E.modeRating(o, 1)}</b><small>Best 1v1 · ${esc(o.name)}${o.solo ? ' (specialist)' : ''}</small></span></div>`; })()}
           ${(() => { const so = soloOf(C.user); return `<div class="sq-solo">${so ? `${avatar(so, 'sm')}<span><small>1v1 specialist</small><b>${so.flag || ''} ${esc(so.name)} · 1v1 ${E.modeRating(so, 1)}${formDot(so)}</b><em>${so.contract}y · ${money(so.salary)}/yr · plays only the 1v1 events</em></span><button class="btn sm" data-action="th-tab" data-v="solo">Manage</button>` : `<span><small>1v1 specialist</small><b>None signed</b><em>Sign a 1v1-only player to enter the 1v1 events alongside your 3v3 roster.</em></span><button class="btn sm" data-action="th-tab" data-v="solo">Browse specialists</button>`}</div>`; })()}
-          ${(() => { const reg = t.region; if (!SIDE_REGIONS.includes(reg)) return ''; const pr = duoPairs(reg).filter(([a, b]) => a.team === C.user || b.team === C.user);
-            const line = (a, b) => { const other = [a, b].find((x) => x.team !== C.user); return `<span class="sq-duo-p"><b>${esc(a.name)} &amp; ${esc(b.name)}</b> <small>2v2 ${Math.round((E.modeRating(a, 2) + E.modeRating(b, 2)) / 2)}${other ? ' · with ' + esc(C.teams[other.team].name) : ' · club duo'}${C.duoPick && (C.duoPick[a.id] === b.id || C.duoPick[b.id] === a.id) ? ' · your pick' : ''}</small></span>`; };
+          ${(() => { const reg = t.region; if (!SIDE_REGIONS.includes(reg)) return ''; const ours = (x) => x.team === C.user || x.soloClub === C.user, pr = duoPairs(reg).filter(([a, b]) => ours(a) || ours(b));
+            const line = (a, b) => { const other = [a, b].find((x) => !ours(x)), oc = other && C.teams[other.team || other.soloClub]; return `<span class="sq-duo-p"><b>${esc(a.name)} &amp; ${esc(b.name)}</b> <small>2v2 ${Math.round((E.modeRating(a, 2) + E.modeRating(b, 2)) / 2)}${other ? ' · with ' + (oc ? esc(oc.name) + (other.solo ? ' (1v1 specialist)' : '') : 'an unsigned 1v1 specialist') : ' · club duo'}${C.duoPick && (C.duoPick[a.id] === b.id || C.duoPick[b.id] === a.id) ? ' · your pick' : ''}</small></span>`; };
             return `<div class="sq-solo sq-duo"><span><small>2v2 duos this season</small>${pr.length ? pr.map(([a, b]) => line(a, b)).join('') : '<b>None</b>'}<em>Players team up with the best partner in ${esc(reg)}, from any club. Choose your own partners if you like.</em></span><button class="btn sm" data-action="career-duo">Choose partners</button></div>`; })()}
           <div class="sq-head"><h3 class="fc-h">Squad · OVR ${t.ovr}</h3><span class="sq-meta">Plays in ${esc(t.region)}${ruleRegion(C.user) !== t.region ? ` <b class="sq-move">→ ${esc(ruleRegion(C.user))} when the window closes</b>` : ''} · Average age ${avgAge} · wage bill ${money(salaries)}/season · ${roster.length}/4 players</span><button class="btn primary" data-action="th-tab" data-v="squad">Manage in transfer hub <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>
           <div class="sq-cards">${cards}${slots}</div></div></section>
