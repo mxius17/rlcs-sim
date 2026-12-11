@@ -5209,3 +5209,11 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .adv-run .adv-what .ic { display: none; }
 .adv-run.adv-go .adv-day { animation-duration: .16s; animation-delay: 0s; }
 .cal-next { padding-bottom: 10px; margin-bottom: 10px; }
+/* incoming offer letter */
+.ct-offer { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 12px 0; padding: 10px 14px; border: 1px solid rgba(42,33,22,.3); background: rgba(138,109,59,.08); }
+.ct-offer small { font: 700 12px 'EB Garamond', Georgia, serif; text-transform: uppercase; letter-spacing: .12em; color: #5a4a33; }
+.ct-offer b { font: 700 28px 'EB Garamond', Georgia, serif; color: #1d1710; }
+.ct-offer span { font-style: italic; font-size: 14px; } .ct-offer .up { color: #166534; } .ct-offer .down { color: #b42318; }
+.ct-letter .ct-head { grid-template-columns: auto 1fr auto; }
+.ct-letter p { margin: 6px 0; }
+.adv-lab.offer { color: #fbbf24; }

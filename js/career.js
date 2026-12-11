@@ -3181,6 +3181,9 @@
         const fx = myFixtures().filter((f) => f.date === iso);
         inner = fx.length ? `<span class="adv-badge">${api.badge(teamObj(fx[fx.length - 1].opp), 'sm')}</span><span class="adv-lab ${fx[fx.length - 1].won ? 'w' : 'l'}">${fx[fx.length - 1].won ? 'Won' : 'Lost'} ${fx[fx.length - 1].sa}-${fx[fx.length - 1].sb}</span>`
           : `<span class="adv-ev t-${ev.type}">${ev.type === 'major' || ev.type === 'worlds' || ev.type === 'kickoff' || ev.type === 'ewc' ? '<svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg>' : ''}</span><span class="adv-lab">${esc(ev.st.short)}${first || !mine ? '' : ''}</span>`;
+      } else if (k === 0 && w && ((C.x && C.x.bids) || []).some((b) => b.day === iso)) {
+        const bd = C.x.bids.filter((b) => b.day === iso).slice(-1)[0];
+        inner = `<span class="adv-badge pop">${api.badge(teamObj(bd.from), 'sm')}</span><span class="adv-lab offer">Offer · ${esc(C.players[bd.pid] ? C.players[bd.pid].name : '')}</span>`;
       } else if (w && iso === w.to) inner = `<span class="adv-ev t-window"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg></span><span class="adv-lab">Deadline</span>`;
       else if (w && iso === w.from) inner = `<span class="adv-ev t-window"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg></span><span class="adv-lab">Window opens</span>`;
       return `<div class="adv-day ${k === 0 ? 'today' : ''} ${w ? 'win' : ''}" style="--i:${k}"><span class="adv-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]}</span><span class="adv-num">${d.getUTCDate()}</span>${inner}</div>`;
@@ -3199,7 +3202,7 @@
     if (!C.date) calSync();
     const st = step(), r = calRange(st), today = C.date, T = liveT();
     if (!r || st.type === 'review' || C.sacked) return null;
-    if (calRunning) return { what: 'Click to stop', sub: 'Days pass one by one. It stops on deadline day, when an event starts, and on your match days.' };
+    if (calRunning) return { what: 'Click to stop', sub: 'Days pass one by one. It stops on deadline day, when an offer comes in, when an event starts and on your match days.' };
     if (pendingMatch()) return { what: 'Play or simulate your match', sub: '' };
     if (st.type === 'window') return C.date < r[1] ? { what: 'Advance to deadline day', sub: `The window closes on ${fmtDate(r[1], true)} (${daysBetween(today, r[1])} day${daysBetween(today, r[1]) === 1 ? '' : 's'}). Days pass one by one; clubs make deals along the way.` } : { what: 'Close the window', sub: 'Deadline day. AI clubs complete their deals when the window closes.' };
     if (today < r[0]) return { what: 'Advance to ' + st.short, sub: `${st.name} starts ${fmtDate(r[0], true)} (${daysBetween(today, r[0])} day${daysBetween(today, r[0]) === 1 ? '' : 's'} away).` };
@@ -3220,18 +3223,25 @@
     return `<div class="cal-next"><small>${esc(fmtDate(today, true))}</small><p class="help">${esc(w.sub)}</p></div>`;
   }
   /* ---- Advance runs day by day: the date ticks on until something happens ---- */
-  let calRunning = false, calRunTimer = null;
+  let calRunning = false, calRunTimer = null, calOffer = null;
   function calStop(msg) { calRunning = false; clearTimeout(calRunTimer); calRunTimer = null; if (C) save(); if (msg) api.toast(msg); api.render(); }
   /** One day of the calendar. Returns a stop reason, or null to keep going. */
   function calStepDay() {
     const st = step(), r = calRange(st);
     if (!r || st.type === 'review' || C.sacked) return 'review';
     if (st.type === 'window') {
-      if (C.date < r[1]) { C.date = addDays(C.date, 1); windowDay(); return C.date >= r[1] ? 'deadline' : null; }
+      if (C.date < r[1]) {
+        C.date = addDays(C.date, 1); windowDay();
+        const bid = X() && userOn() && !P() ? X().dailyBid(C.date, addDays(C.date, 5)) : null;
+        if (bid) { calOffer = bid.pid; return 'offer'; }
+        return C.date >= r[1] ? 'deadline' : null;
+      }
       if (P() && P().needsClub()) { api.toast('Sign with a club first: pick an offer in Next up.'); return 'blocked'; }
+      if (userOn() && userTeam().roster.length < 3) { api.toast('You need at least three players. Sign someone in the transfer market.'); return 'blocked'; }
       aiWindow(); relocateClubs(); applyRegionRule(); advance(); return 'closed';
     }
     if (C.date < r[0]) { C.date = addDays(C.date, 1); return C.date >= r[0] ? 'start' : null; }
+    if (userOn() && userTeam().roster.length < 3) { api.toast('You need at least three players. Sign someone in the transfer market.'); return 'blocked'; }
     if (!calDaily(st)) { runStep(null); return 'event'; }
     if (pendingMatch()) return 'match';
     let T = liveT();
@@ -3269,9 +3279,13 @@
       let why;
       try { why = calStepDay(); } catch (e) { calRunning = false; throw e; }
       bump();
-      if (why || C.step !== startStep || C.season !== startSeason) { calRunning = false; clearTimeout(calRunTimer); save(); api.render(); return; }
+      if (why || C.step !== startStep || C.season !== startSeason) {
+        calRunning = false; clearTimeout(calRunTimer); save(); api.render();
+        if (why === 'offer' && calOffer && X()) { const pid = calOffer; calOffer = null; setTimeout(() => X().offerPopup(pid), 350); }
+        return;
+      }
       api.render();
-      calRunTimer = setTimeout(tick, reduceMotion() ? 30 : 130);
+      calRunTimer = setTimeout(tick, reduceMotion() ? 60 : 320);
     };
     api.render();
     calRunTimer = setTimeout(tick, 120);

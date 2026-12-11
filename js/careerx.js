@@ -955,12 +955,63 @@
     K.api().state.ui.thTab = 'squad'; K.api().state.ui.thSel = p.id;
     drawNeg();
   }
+  /** A club may bid for one of your players on any day of a transfer window. Returns the new bid, or null. */
+  function dailyBid(today, until) {
+    if (!mine() || !K.isWindow()) return null;
+    const x = C().x; x.bids = x.bids || [];
+    // offers you leave unanswered expire
+    x.bids = x.bids.filter((b) => { const keep = !b.until || b.until >= today; if (!keep && C().players[b.pid] && C().teams[b.from]) K.news('transfer', `${esc(tname(b.from))} withdraw their ${K.money(b.fee)} offer for <b>${esc(C().players[b.pid].name)}</b>: you did not reply.`, { pid: b.pid }); return keep; });
+    if (x.bids.length >= 3) return null;
+    const ro = K.userTeam().roster.map((id) => C().players[id]).filter((p) => p && p.rating >= 72 && !x.bids.some((b) => b.pid === p.id));
+    if (!ro.length) return null;
+    const heat = ro.reduce((a, p) => a + (p.rating >= 88 ? 0.06 : p.rating >= 82 ? 0.04 : 0.02) + (p.wantsOut ? 0.06 : 0), 0);
+    if (Math.random() > Math.min(0.3, 0.05 + heat)) return null;
+    const w = ro.map((p) => Math.max(1, p.rating - 70) * (p.wantsOut ? 2.5 : 1));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0), p = ro[0];
+    for (let i = 0; i < ro.length; i++) { r -= w[i]; if (r <= 0) { p = ro[i]; break; } }
+    const value = K.valueFor(p);
+    // richer and bigger clubs first; a strong player attracts clubs with money even if they are smaller
+    const buyers = Object.keys(C().teams).filter((id) => id !== C().user && C().teams[id].budget > value * 0.45 && K.tierOf(id) >= Math.min(3, K.tierOf(C().user) - 1)).sort((a, b) => C().teams[b].budget - C().teams[a].budget).slice(0, 14);
+    if (!buyers.length) return null;
+    const from = pick(buyers), fee = Math.round(Math.min(value * rnd(0.8, 1.18), C().teams[from].budget * 0.95) / 1000) * 1000; // never more than they can pay
+    const bid = { pid: p.id, from, fee, max: Math.round(Math.min(value * rnd(1.08, 1.35), C().teams[from].budget)), round: 0, day: today, until, fresh: true };
+    x.bids.push(bid);
+    K.news('transfer', `📨 <b>${esc(tname(from))}</b> make a ${K.money(fee)} offer for <b>${esc(p.name)}</b>.`, { pid: p.id });
+    post(pressAcct(), `${esc(tname(from))} have made an offer for ${esc(K.userTeam().name)}'s ${esc(p.name)}. 📝`, { kind: 'press' });
+    K.save();
+    return bid;
+  }
+  /** The offer arrives as a letter from the bidding club. */
+  function offerPopup(pid) {
+    const x = C().x, b = (x.bids || []).find((y) => y.pid === pid), api = K.api(); if (!b) return;
+    const p = C().players[pid], me = K.userTeam(), value = K.valueFor(p);
+    b.fresh = false;
+    const MO = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const dt = (iso) => { if (!iso) return ''; const d = new Date(iso + 'T12:00:00Z'); return d.getUTCDate() + ' ' + MO[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
+    const diff = Math.round((b.fee / value - 1) * 100);
+    api.openModal(`${api.modalHead('Offer received · ' + p.name, `${esc(tname(b.from))} · ${esc(dt(b.day))}`)}
+      <div class="modal-body x-neg"><div class="ct-paper ct-letter">
+        <div class="ct-head">${api.badge(K.teamObj(b.from), 'md')}<div class="ct-title"><small>${esc(tname(b.from))} · Sporting director’s office</small><h2>Transfer Offer</h2><small>${esc(dt(b.day))}</small></div>${K.avatar(p, 'sm')}</div>
+        <p class="ct-pre">To the manager of <b>${esc(me.name)}</b>,</p>
+        <p>${esc(tname(b.from))} would like to make a formal offer for the permanent transfer of <b>${esc(p.name)}</b> (${p.flag || ''} ${esc(p.country || '')}, age ${K.ageLabel(p)}, rated ${p.rating}).</p>
+        <div class="ct-offer"><small>Transfer fee</small><b>${K.money(b.fee)}</b><span class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${diff}% vs. market value ${K.money(value)}</span></div>
+        <ol class="ct-cl">
+          <li><h4>Payment</h4><p>The full fee is paid on registration.</p></li>
+          ${p.sellOn ? `<li><h4>Sell-on</h4><p>${p.sellOn.pct}% (${K.money(Math.round(b.fee * p.sellOn.pct / 100))}) goes to ${esc(tname(p.sellOn.club))} under the earlier sell-on clause.</p></li>` : ''}
+          <li><h4>Validity</h4><p>This offer stands until <b>${esc(dt(b.until))}</b>.</p></li>
+        </ol>
+        ${p.wantsOut ? '<p class="ct-note">The player has told the club he wants to leave.</p>' : ''}
+        <p class="ct-pre" style="margin-top:14px">Yours sincerely,</p>
+        <div class="ct-sigs"><div class="ct-sig"><span class="ct-sig-line"><i class="ct-ink">${esc(tname(b.from))}</i></span><small>Sporting director, ${esc(tname(b.from))}</small></div><div></div></div>
+      </div></div>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Decide later</button><button class="btn" data-action="x-bidm" data-v="rej" data-id="${pid}">Reject</button><button class="btn" data-action="x-bidm" data-v="ctr" data-id="${pid}">Counter +15%</button><button class="btn primary" data-action="x-bidm" data-v="acc" data-id="${pid}">Accept ${K.money(b.fee)}</button></div>`, { size: 'lg', cls: 'ct-modal', onClose: K.render });
+  }
   /** Incoming bids for your players, shown at the top of the transfer hub during a window. */
   function bidsHTML() {
     if (!mine() || !K.isWindow()) return '';
     const bids = (C().x.bids || []).filter((b) => C().players[b.pid] && C().players[b.pid].team === C().user && C().teams[b.from]);
     if (!bids.length) return '';
-    return `<section class="fc-panel x-bids"><div class="fc-panel-body"><h3 class="fc-h">Incoming offers <span class="pill warn">${bids.length}</span></h3>${bids.map((b) => { const p = C().players[b.pid]; return `<div class="x-bid">${K.avatar(p, 'sm')}<span><b>${esc(tname(b.from))}</b> offer <b>${K.money(b.fee)}</b> for ${esc(p.name)} <small>(value ${K.money(K.valueFor(p))}${p.wantsOut ? ' · wants to leave' : ''}${p.sellOn ? ' · ' + p.sellOn.pct + '% sell-on owed' : ''})</small></span>
+    return `<section class="fc-panel x-bids"><div class="fc-panel-body"><h3 class="fc-h">Incoming offers <span class="pill warn">${bids.length}</span></h3>${bids.map((b) => { const p = C().players[b.pid]; return `<div class="x-bid">${K.avatar(p, 'sm')}<span><b>${esc(tname(b.from))}</b> offer <b>${K.money(b.fee)}</b> for ${esc(p.name)} <small>(value ${K.money(K.valueFor(p))}${p.wantsOut ? ' · wants to leave' : ''}${p.sellOn ? ' · ' + p.sellOn.pct + '% sell-on owed' : ''}${b.until ? ' · open until ' + esc(b.until.slice(8, 10).replace(/^0/, '') + '/' + b.until.slice(5, 7).replace(/^0/, '')) : ''})</small></span>
       <span class="x-bid-act"><button class="btn sm primary" data-action="x-bid" data-v="acc" data-id="${b.pid}">Accept</button><button class="btn sm" data-action="x-bid" data-v="ctr" data-id="${b.pid}">Counter +15%</button><button class="btn sm" data-action="x-bid" data-v="rej" data-id="${b.pid}">Reject</button></span></div>`; }).join('')}</div></section>`;
   }
   function bidAct(pid, v) {
@@ -1170,6 +1221,7 @@
       case 'x-neg-go': negGo(false); return true;
       case 'x-neg-acc': negGo(true); return true;
       case 'x-bid': bidAct(id, v); return true;
+      case 'x-bidm': K.api().closeModal(); bidAct(id, v); return true;
       case 'x-awards': openAwards(+v); return true;
       case 'x-aw-next': awNext(); return true;
       case 'x-job': { const old = K.userTeam().name; C().user = id; C().sacked = false; C().board = 55; C().x.offers = []; mgr().clubs.push(C().teams[id].name); mgr().rep = clamp(mgr().rep + 3, 0, 100); K.bump(); K.setObjectives(); K.news('career', `✍️ You leave ${esc(old)} and take over <b>${esc(C().teams[id].name)}</b>.`); post(pressAcct(), `OFFICIAL: ${esc(C().teams[id].name)} appoint the former ${esc(old)} manager. Big move. ✍️`, { kind: 'press', big: true }); expectations(); K.save(); K.render(); window.scrollTo({ top: 0 }); return true; }
@@ -1188,7 +1240,7 @@
     },
     blocked: (pid) => { const b = C().x && C().x.negBlock && C().x.negBlock[pid]; return !!(b && b === C().season + '|' + C().step); },
     persChip, moraleBar, persOf, potEst, knowOf,
-    tacticsHTML, managerHTML, offersHTML, awardsButton, historyExtras, powerHTML, socialHTML, talentHTML, bidsHTML,
+    dailyBid, offerPopup, tacticsHTML, managerHTML, offersHTML, awardsButton, historyExtras, powerHTML, socialHTML, talentHTML, bidsHTML,
     kindLabel: (k) => KIND_LABEL[k] || 'News',
     newsCats: () => NEWS_CATS, newsIn,
     hasAwards: () => { const a = (C().x.awards || {})[C().season]; return !!(a && a.length); },
