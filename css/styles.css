@@ -5133,3 +5133,71 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .ct-ink { display: inline-block; white-space: nowrap; padding: 0 6px 2px 0; }
 .ct-blank { max-width: 100%; }
 @media (max-width: 600px) { select.ct-in { max-width: calc(100vw - 150px); white-space: normal; } .ct-blank { flex-wrap: wrap; } }
+/* Advance strip inside the Next up card (compact) + calendar animations */
+.fc-side .adv { margin: 0 0 6px; }
+.fc-side .adv-top { padding: 8px 10px 4px; }
+.adv-tl { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fc-side .adv-top h2 { font-size: 24px; }
+.adv-what { display: inline-flex; align-items: center; gap: 4px; font: 700 11.5px var(--display); text-transform: uppercase; letter-spacing: .05em; color: rgba(255,255,255,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-what .ic { width: 12px; height: 12px; transition: transform .2s; }
+.adv:hover .adv-what .ic { transform: translateX(4px); }
+.fc-side .adv-month { font-size: 15px; }
+.fc-side .adv-right small { font-size: 10.5px; }
+.fc-side .adv-days { grid-template-columns: 1.5fr repeat(4, 1fr); }
+.fc-side .adv-day { min-height: 76px; grid-template-columns: 1fr; padding-bottom: 6px; }
+.fc-side .adv-wd { font-size: 12px; padding: 2px 8px 4px; }
+.fc-side .adv-num { font-size: 26px; padding: 6px 8px 0; }
+.fc-side .adv-day.today .adv-num { font-size: 32px; }
+.fc-side .adv-badge, .fc-side .adv-ev { grid-column: 1; grid-row: 3; justify-self: start; align-self: start; margin: 4px 8px 0; padding: 0; }
+.fc-side .adv-day.today .adv-badge, .fc-side .adv-day.today .adv-ev { grid-column: 1; grid-row: 2; justify-self: end; align-self: center; margin: 6px 8px 0 0; }
+.fc-side .adv-ev { width: 22px; height: 22px; }
+.fc-side .adv-ev .ic { width: 12px; height: 12px; }
+.fc-side .adv-ev:empty { width: 9px; height: 9px; }
+.fc-side .adv-lab { font-size: 9.5px; padding: 3px 8px 0; }
+.fc-side .adv-day.today .adv-lab { font-size: 10.5px; }
+.adv-help { margin: 0 0 10px !important; font-size: 12.5px; }
+/* life */
+.adv { transition: border-color .2s, transform .15s, box-shadow .2s; }
+.adv:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(0,0,0,.35), 0 0 0 1px rgba(94,234,212,.35); }
+.adv:active { transform: translateY(1px) scale(.995); }
+.adv-day.today::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 100%; background: linear-gradient(180deg, rgba(94,234,212,.10), transparent 60%); pointer-events: none; }
+.adv-day.today .adv-wd { position: relative; overflow: hidden; }
+.adv-day.today .adv-wd::after { content: ''; position: absolute; bottom: -4px; left: -40%; width: 40%; height: 4px; background: linear-gradient(90deg, transparent, #5eead4, transparent); animation: advSweep 2.6s ease-in-out infinite; }
+@keyframes advSweep { to { left: 100%; } }
+.adv-intro .adv-day { animation: advIn .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 60ms); }
+@keyframes advIn { from { opacity: 0; transform: translateY(10px); } }
+.adv-go .adv-day { animation: advSlide .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 45ms); }
+@keyframes advSlide { from { opacity: 0; transform: translateX(28px); } }
+.adv-go .adv-top h2 { animation: advFlash .6s ease; }
+@keyframes advFlash { 30% { text-shadow: 0 0 18px rgba(94,234,212,.9); transform: skewX(-6deg); } }
+.adv-num.ticking { color: #5eead4; }
+.adv-busy { pointer-events: none; }
+.adv-busy::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(94,234,212,.18) 45%, transparent 70%); background-size: 250% 100%; animation: advBusy .9s linear infinite; z-index: 3; }
+.adv-busy .adv-top h2::after { content: '…'; }
+@keyframes advBusy { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+.adv-match { border-color: rgba(251,146,60,.7); animation: advGlow 1.8s ease-in-out infinite; }
+@keyframes advGlow { 50% { box-shadow: 0 0 0 1px rgba(251,146,60,.6), 0 0 22px rgba(251,146,60,.35); } }
+.adv-badge.pop { animation: advPop .55s cubic-bezier(.3,1.6,.5,1) both .15s; }
+@keyframes advPop { from { transform: scale(0) rotate(-20deg); opacity: 0; } }
+.cal-match { animation: advIn .4s ease both; }
+.cal-match .cal-vs .badge:first-child { animation: vsL .5s cubic-bezier(.2,.8,.2,1) both .1s; }
+.cal-match .cal-vs .badge:last-child { animation: vsR .5s cubic-bezier(.2,.8,.2,1) both .1s; }
+@keyframes vsL { from { transform: translateX(-30px); opacity: 0; } } @keyframes vsR { from { transform: translateX(30px); opacity: 0; } }
+/* month grid */
+.cal-in .cal-d { animation: calCell .35s ease both; animation-delay: calc(var(--i, 0) * 12ms); }
+.cal-in.cal-back .cal-d { animation-name: calCellB; }
+@keyframes calCell { from { opacity: 0; transform: translateX(14px) scale(.97); } }
+@keyframes calCellB { from { opacity: 0; transform: translateX(-14px) scale(.97); } }
+.cal-in .cal-ev { animation: calBar .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 12ms + 120ms); transform-origin: left center; }
+@keyframes calBar { from { transform: scaleX(0); } }
+.cal-fx.fresh { animation: advPop .5s cubic-bezier(.3,1.6,.5,1) both .2s; }
+.cal-d.today { animation: calToday 2.4s ease-in-out infinite; }
+@keyframes calToday { 50% { box-shadow: inset 0 0 0 1px var(--vermilion), 0 0 16px rgba(242,84,45,.45); } }
+.cal-d:not(.out):hover { background: rgba(255,255,255,.08); transform: translateY(-1px); transition: transform .15s, background .15s; }
+.cal-ag { animation: advIn .4s ease both; }
+.cal-ag:nth-child(2) { animation-delay: .05s; } .cal-ag:nth-child(3) { animation-delay: .1s; } .cal-ag:nth-child(4) { animation-delay: .15s; } .cal-ag:nth-child(5) { animation-delay: .2s; } .cal-ag:nth-child(6) { animation-delay: .25s; }
+.cal-ag.now .cal-dot { animation: calDot 1.4s ease-in-out infinite; }
+@keyframes calDot { 50% { transform: scale(1.5); box-shadow: 0 0 10px var(--tc); } }
+@media (prefers-reduced-motion: reduce) {
+  .adv *, .adv, .adv::after, .cal-d, .cal-ev, .cal-fx, .cal-ag, .cal-dot, .cal-match, .cal-match * { animation: none !important; transition: none !important; }
+}

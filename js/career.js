@@ -2542,7 +2542,7 @@
         <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${cabinet}</div></section>
           <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${X() ? X().historyExtras() : ''}`;
     }
-    else if (tab === 'central') body = `${advanceStrip()}<div class="fc-central"><section class="fc-panel fc-main">${mainView}</section>${sideCard}</div>${tiles}`;
+    else if (tab === 'central') body = `<div class="fc-central"><section class="fc-panel fc-main">${mainView}</section>${sideCard}</div>${tiles}`;
     app.innerHTML = `
       <div class="fc ${enter ? 'fc-enter' : ''} ${tabChanged ? 'fc-tabin' : ''}${hostTheme(st) ? ' fc-host' : ''}" style="${hostVars(hostTheme(st))}">
         <div class="fc-top">
@@ -3133,24 +3133,52 @@
       const f = fx.filter((x) => x.date === iso);
       const mine = pm && iso === today ? pm.m : null;
       const past = iso < today;
-      cells.push(`<div class="cal-d ${iso === today ? 'today' : ''} ${past ? 'past' : ''} ${win ? 'win' : ''}" ${evs.length ? `title="${esc(evs.map((x) => x.st.name).join(', '))}"` : ''}>
+      cells.push(`<div style="--i:${startW + d - 1}" class="cal-d ${iso === today ? 'today' : ''} ${past ? 'past' : ''} ${win ? 'win' : ''}" ${evs.length ? `title="${esc(evs.map((x) => x.st.name).join(', '))}"` : ''}>
         <span class="cal-n">${d}</span>
         ${evs.map((x) => `<span class="cal-ev t-${x.type} ${x.from === iso || d === 1 ? 'first' : ''}">${x.from === iso || d === 1 ? esc(x.st.short) : ''}</span>`).join('')}
         ${win && (win.from === iso || win.to === iso) ? `<span class="cal-win">${win.to === iso ? 'Deadline' : 'Window opens'}</span>` : ''}
-        ${f.map((x) => { const o = C.teams[x.opp]; return `<span class="cal-fx ${x.won ? 'w' : 'l'}">${x.won ? 'W' : 'L'} ${x.sa}-${x.sb} <i>${esc(o ? o.tag || o.name.slice(0, 4) : '?')}</i></span>`; }).join('')}
+        ${f.map((x) => { const o = C.teams[x.opp]; return `<span class="cal-fx ${x.won ? 'w' : 'l'} ${iso === today || iso === addDays(today, -1) ? 'fresh' : ''}">${x.won ? 'W' : 'L'} ${x.sa}-${x.sb} <i>${esc(o ? o.tag || o.name.slice(0, 4) : '?')}</i></span>`; }).join('')}
         ${mine ? (() => { const o = C.teams[mine.a === C.user ? mine.b : mine.a]; return `<span class="cal-fx next">vs <i>${esc(o ? o.tag || o.name.slice(0, 4) : '?')}</i></span>`; })() : ''}
       </div>`);
     }
     const upcoming = items.filter((x) => x.to >= today).slice(0, 5);
     return `<div class="fc-panel-body cal">
       <div class="cal-head"><button class="fc-arrow" data-action="career-cal-month" data-v="-1" aria-label="Previous month">‹</button><h3 class="fc-h">${MONTHS[mo]} ${y}</h3><button class="fc-arrow" data-action="career-cal-month" data-v="1" aria-label="Next month">›</button>${ui.calOff ? '<button class="btn sm" data-action="career-cal-month" data-v="0">Today</button>' : ''}<span class="cal-today">Today · <b>${esc(fmtDate(today, true))}</b></span></div>
-      <div class="cal-grid">${WDAYS.map((w) => `<div class="cal-w">${w}</div>`).join('')}${cells.join('')}</div>
+      <div class="cal-grid" data-month="${y}-${pad2(mo + 1)}">${WDAYS.map((w) => `<div class="cal-w">${w}</div>`).join('')}${cells.join('')}</div>
       <div class="cal-legend"><span class="t-window">Transfer window</span><span class="t-kickoff">Kick-Off</span><span class="t-open">Open</span><span class="t-major">Major</span><span class="t-ewc">EWC</span><span class="t-worlds">Worlds</span><span class="t-side">1v1 / 2v2</span><span class="t-nation">National teams</span></div>
       <div class="cal-agenda"><small>Coming up</small>${upcoming.map((x) => `<div class="cal-ag ${x.i === C.step ? 'now' : ''}"><span class="cal-ag-d">${esc(fmtDate(x.from))}${x.to !== x.from ? ' – ' + esc(fmtDate(x.to)) : ''}</span><span class="cal-dot t-${x.type}"></span><b>${esc(x.st.name)}</b>${hostCity(x.st) && x.i >= C.step ? `<small>${esc(hostCity(x.st))}</small>` : ''}</div>`).join('')}</div>
     </div>`;
   }
+  /* ---- calendar animation: days tick by, the strip slides, the month grid cascades in ---- */
+  let advPrev = null, calPrevMonth = null, advIntro = true;
+  function calAnimate(app) {
+    if (!C || !C.date) return;
+    const strip = app.querySelector('.adv'), today = C.date, prev = advPrev;
+    advPrev = today;
+    if (strip && advIntro) { strip.classList.add('adv-intro'); advIntro = false; }
+    const grid = app.querySelector('.cal-grid');
+    if (grid) { const mk = (grid.dataset.month || ''); if (mk !== calPrevMonth) { grid.classList.add('cal-in'); grid.classList.toggle('cal-back', calPrevMonth && mk < calPrevMonth); calPrevMonth = mk; } }
+    if (!strip || !prev || prev === today || reduceMotion()) return;
+    const gap = daysBetween(prev, today);
+    if (gap <= 0 || gap > 120) return;
+    strip.classList.add('adv-go');
+    // the big date counts up through the days that pass
+    const num = strip.querySelector('.adv-day.today .adv-num'), wd = strip.querySelector('.adv-day.today .adv-wd');
+    if (!num) return;
+    const steps = Math.min(gap, 24), dur = Math.min(1100, 260 + gap * 45), t0 = performance.now();
+    const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const tick = (now) => {
+      const f = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - f, 3);
+      const iso = addDays(prev, Math.round(gap - (1 - e) * steps * (gap / steps)));
+      const d = toD(f >= 1 ? today : iso);
+      num.textContent = d.getUTCDate(); if (wd) wd.textContent = WD[d.getUTCDay()];
+      num.classList.toggle('ticking', f < 1);
+      if (f < 1 && document.body.contains(num)) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
   /** FIFA-style Advance strip: today and the next four days, click to advance. */
-  function advanceStrip() {
+  function advanceStrip(what) {
     if (!C.date) calSync();
     const st = step(), today = C.date, r = calRange(st);
     if (!r || st.type === 'review' || C.sacked) return '';
@@ -3166,21 +3194,21 @@
       let inner = '';
       if (k === 0 && pm) {
         const o = teamObj(pm.m.a === C.user ? pm.m.b : pm.m.a);
-        inner = `<span class="adv-badge">${api.badge(o, 'md')}</span><span class="adv-lab">${esc((pm.m.roundName || 'Match').replace(/ · .*/, ''))}</span>`;
+        inner = `<span class="adv-badge pop">${api.badge(o, 'sm')}</span><span class="adv-lab">${esc((pm.m.roundName || 'Match').replace(/ · .*/, ''))}</span>`;
       } else if (ev) {
         const first = iso === ev.from, mine = ev.st.type === 'review' ? false : true;
         const fx = myFixtures().filter((f) => f.date === iso);
-        inner = fx.length ? `<span class="adv-badge">${api.badge(teamObj(fx[fx.length - 1].opp), 'md')}</span><span class="adv-lab ${fx[fx.length - 1].won ? 'w' : 'l'}">${fx[fx.length - 1].won ? 'Won' : 'Lost'} ${fx[fx.length - 1].sa}-${fx[fx.length - 1].sb}</span>`
+        inner = fx.length ? `<span class="adv-badge">${api.badge(teamObj(fx[fx.length - 1].opp), 'sm')}</span><span class="adv-lab ${fx[fx.length - 1].won ? 'w' : 'l'}">${fx[fx.length - 1].won ? 'Won' : 'Lost'} ${fx[fx.length - 1].sa}-${fx[fx.length - 1].sb}</span>`
           : `<span class="adv-ev t-${ev.type}">${ev.type === 'major' || ev.type === 'worlds' || ev.type === 'kickoff' || ev.type === 'ewc' ? '<svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg>' : ''}</span><span class="adv-lab">${esc(ev.st.short)}${first || !mine ? '' : ''}</span>`;
       } else if (w && iso === w.to) inner = `<span class="adv-ev t-window"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg></span><span class="adv-lab">Deadline</span>`;
       else if (w && iso === w.from) inner = `<span class="adv-ev t-window"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg></span><span class="adv-lab">Window opens</span>`;
-      return `<div class="adv-day ${k === 0 ? 'today' : ''} ${w ? 'win' : ''}"><span class="adv-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]}</span><span class="adv-num">${d.getUTCDate()}</span>${inner}</div>`;
+      return `<div class="adv-day ${k === 0 ? 'today' : ''} ${w ? 'win' : ''}" style="--i:${k}"><span class="adv-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]}</span><span class="adv-num">${d.getUTCDate()}</span>${inner}</div>`;
     }).join('');
     const right = `<span class="adv-month">${win ? '<svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg> ' : ''}${MONTHS[d0.getUTCMonth()].slice(0, 3).toUpperCase()} ${d0.getUTCFullYear()}</span><small>${win ? 'Deadline ' + esc(fmtDate(win.to).toUpperCase()) : nextEv ? esc(nextEv.st.short) + ' · ' + esc(fmtDate(nextEv.from).toUpperCase()) : ''}</small>`;
     const label = pm ? 'Match day' : 'Advance';
     return `<div class="adv ${pm ? 'adv-match' : ''}">
       <button class="adv-hit" data-action="${pm ? 'career-cal-sim-ask' : 'career-cal-continue'}" aria-label="${pm ? 'Match day: play or simulate your match' : 'Advance the calendar'}"></button>
-      <div class="adv-top"><h2>${label}</h2><div class="adv-right">${right}</div></div>
+      <div class="adv-top"><div class="adv-tl"><h2>${label}</h2>${what ? `<span class="adv-what">${esc(what)} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></span>` : ''}</div><div class="adv-right">${right}</div></div>
       <div class="adv-days">${cols}</div>
     </div>`;
   }
@@ -3192,7 +3220,7 @@
     const pm = pendingMatch();
     if (pm) {
       const m = pm.m, o = teamObj(m.a === C.user ? m.b : m.a), me = teamObj(C.user);
-      return `<div class="cal-match"><small>Match day · ${esc(fmtDate(today, true))}</small><b class="cal-mt">${esc(pm.T.title || st.name)}</b><span class="cal-round">${esc(m.label || m.roundName || '')} · Bo${m.bo}</span>
+      return advanceStrip('Play or simulate your match') + `<div class="cal-match"><small>Match day · ${esc(fmtDate(today, true))}</small><b class="cal-mt">${esc(pm.T.title || st.name)}</b><span class="cal-round">${esc(m.label || m.roundName || '')} · Bo${m.bo}</span>
         <div class="cal-vs">${api.badge(me, 'lg')}<span>vs</span>${api.badge(o, 'lg')}</div><div class="cal-vsn"><b>${esc(me.name)}</b><b>${esc(o.name)}</b></div><div class="cal-vsn"><small>${me.ovr} OVR</small><small>${o.ovr} OVR</small></div>
         <div class="action-row"><button class="btn primary" data-action="career-cal-play">${global.RLIcon ? global.RLIcon('play') : ''} Play match</button><button class="btn" data-action="career-cal-sim">Sim match</button></div></div>`;
     }
@@ -3202,7 +3230,7 @@
     else if (today < r[0]) { what = 'Continue to ' + st.short; sub = `${st.name} starts ${fmtDate(r[0], true)} (${daysBetween(today, r[0])} day${daysBetween(today, r[0]) === 1 ? '' : 's'}).`; }
     else if (!calDaily(st)) { what = 'Continue'; sub = `${st.name} · ${fmtDate(r[0])}${r[1] !== r[0] ? ' – ' + fmtDate(r[1]) : ''}. ${userOn() && ['open', 'kickoff', 'major', 'ewc', 'worlds'].includes(st.type) ? '' : 'Results come in when you continue.'}`; }
     else { const n = daysBetween(r[0], r[1]) + 1, i = daysBetween(r[0], today) + 1; what = T ? 'Continue · day ' + Math.min(i, n) + ' of ' + n : 'Start ' + st.short; sub = T ? `${doneCount(T)} series played. Matches run day by day; it stops on your match days.` : `Day 1 of ${n}. Matches run day by day and it stops on your match days.`; }
-    return `<div class="cal-next"><small>${esc(fmtDate(today, true))}</small><button class="btn primary cal-go" data-action="career-cal-continue">${esc(what)} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button><p class="help">${esc(sub)}</p></div>`;
+    return advanceStrip(what) + `<p class="help adv-help">${esc(sub)}</p>`;
   }
   function ffHtml(activeEvent) {
     const st = step();
@@ -3366,7 +3394,7 @@
         openSaves(); if (api.state.view === 'career' || api.state.view === 'home') api.render(); api.toast('Save deleted.'); return true;
       }
       case 'career-play': playEvent(); return true;
-      case 'career-cal-continue': { const b = el; b.disabled = true; setTimeout(() => { calContinue(); api.render(); }, 20); return true; }
+      case 'career-cal-continue': { const b = el; b.disabled = true; const st = b.closest && b.closest('.adv'); if (st) st.classList.add('adv-busy'); setTimeout(() => { calContinue(); api.render(); }, st ? 260 : 20); return true; }
       case 'career-cal-force': api.closeModal(); api.state.T = null; calContinue(); api.render(); return true;
       case 'career-cal-sim': calSimMine(); api.render(); return true;
       case 'career-cal-sim-ask': { const m = document.querySelector('.cal-match'); if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); } return true; }
@@ -3442,7 +3470,7 @@
     if (!uiRestored) { uiRestored = true; try { const o = JSON.parse(localStorage.getItem('rlsim.careerUi') || '{}'); UI_KEYS.forEach((k) => { if (o[k] != null && api.state.ui[k] == null) api.state.ui[k] = o[k]; }); } catch (e) { /* ignore */ } }
     setTimeout(rememberUi, 0);
     if (api.state.ui.proNew && global.RLPro) { app.innerHTML = global.RLPro.creatorHTML(); global.RLPro.bindCreator(app); return; }
-    if (!C) (api.state.ui.cmode === 'org' ? renderOrgStart(app) : renderStart(app)); else renderHub(app);
+    if (!C) (api.state.ui.cmode === 'org' ? renderOrgStart(app) : renderStart(app)); else { renderHub(app); calAnimate(app); }
   }
   function canAdvanceCheck() { return !C || V() || userTeam().roster.length >= 3; }
 
