@@ -5392,3 +5392,12 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .hub-play-act { display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 6px; }
 .hub-play-act .btn { flex: 1; justify-content: center; }
 .hub-play.today .hub-h h3 { display: flex; align-items: center; }
+.sq-duo-p { display: block; } .sq-duo-p small { font-size: 12px; opacity: .75; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.duo-who { flex-wrap: wrap; margin-bottom: 8px; }
+.duo-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.duo-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.duo-opt span { display: grid; min-width: 0; } .duo-opt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duo-opt small { font-size: 11.5px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duo-opt:first-child { flex-direction: column; align-items: flex-start; gap: 2px; }
+.duo-opt.on { border-color: var(--mn-hl, #fb923c); background: color-mix(in srgb, var(--mn-hl, #fb923c) 14%, transparent); }
+@media (max-width: 560px) { .duo-list { grid-template-columns: 1fr; } }

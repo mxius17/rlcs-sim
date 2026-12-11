@@ -474,12 +474,16 @@
   const isSide = (id) => typeof id === 'string' && id.startsWith('c:~');
   const sidePids = (id) => id.slice(5).split('.');
   const sideClub = (id) => { const p = C.players[sidePids(id)[0]]; return p ? p.team || p.soloClub || null : null; };
+  /** every club behind a 1v1/2v2 entrant (a 2v2 duo can pair players from two clubs) */
+  const sideClubs = (id) => Array.from(new Set(sidePids(id).map((pid) => C.players[pid]).filter(Boolean).map((p) => p.team || p.soloClub).filter(Boolean)));
+  const sideHas = (id, cid) => isSide(id) && sideClubs(id).includes(cid);
   function sideObj(id) {
     if (teamCache[id]) return teamCache[id];
     const ps = sidePids(id).map((pid) => C.players[pid]).filter(Boolean);
     if (!ps.length) return null;
-    const club = C.teams[ps[0].team || ps[0].soloClub] || null;
-    const obj = { id, side: +id[3], logoKey: club ? club.logoKey || club.name : undefined, name: ps.map((p) => p.name).join(' & '), tag: club ? club.tag : ps[0].name.slice(0, 4).toUpperCase(), region: club ? club.region : ps[0].region, color: club ? club.color : '#556', club: club ? club.name : 'Free agent',
+    const clubs = sideClubs(id).map((cid) => C.teams[cid]).filter(Boolean), mixed = clubs.length > 1;
+    const club = mixed ? null : C.teams[ps[0].team || ps[0].soloClub] || null;
+    const obj = { id, side: +id[3], mixed, logoKey: club ? club.logoKey || club.name : undefined, name: ps.map((p) => p.name).join(' & '), tag: club ? club.tag : mixed ? ps.map((p) => p.name[0]).join('').toUpperCase() : ps[0].name.slice(0, 4).toUpperCase(), region: club ? club.region : mixed ? clubs[0].region : ps[0].region, color: club ? club.color : mixed ? clubs[0].color : '#556', club: club ? club.name : mixed ? clubs.map((t) => t.tag || t.name).join(' / ') : 'Free agent',
       players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: clamp(Math.round(E.modeRating(p, +id[3]) + formBoost(p)), 45, 99), r3: p.rating, pid: p.id })), career: true };
     obj.ovr = Math.round(E.teamStrength(obj));
     teamCache[id] = obj;
@@ -917,14 +921,47 @@
     soloList().forEach((p) => { if (!p.soloClub) return; p.contract = (p.contract || 1) - 1; if (p.contract <= 0) { if (p.soloClub === C.user && !V()) news('transfer', `<b>${esc(p.name)}</b>'s 1v1 contract ends: they leave ${esc(userTeam().name)}.`); p.soloClub = null; } });
     fixSolo(); soloMarket();
   }
+  /** 2v2 duos for a season: every starter looks for the best partner in the region. Teammates get a chemistry bonus and
+   *  each pairing a small per-season affinity, so most duos are club-mates but strong players from different clubs team up too.
+   *  Your own players can be given a fixed partner (C.duoPick). */
+  function duoPairs(reg) {
+    const pool = regionTeams(reg).flatMap((cid) => C.teams[cid].roster.slice(0, 3)).map((pid) => C.players[pid]).filter(Boolean).sort((a, b) => E.modeRating(b, 2) - E.modeRating(a, 2));
+    const used = new Set(), pairs = [];
+    const fit = (p, q) => E.modeRating(q, 2) + (p.team === q.team ? 4 : 0) + hash(C.season + [p.id, q.id].sort().join('.')) * 3;
+    // your chosen duos first
+    Object.entries(C.duoPick || {}).forEach(([a, b]) => { const p = C.players[a], q = C.players[b]; if (p && q && p.team === C.user && !used.has(p.id) && !used.has(q.id) && pool.includes(p) && pool.includes(q)) { pairs.push([p, q]); used.add(p.id); used.add(q.id); } });
+    pool.forEach((p) => {
+      if (used.has(p.id)) return;
+      // a player picked by you (the "pick partner" side) is never stolen by another club
+      const cands = pool.filter((q) => q !== p && !used.has(q.id) && !(q.team === C.user && C.duoPick && C.duoPick[q.id] && C.duoPick[q.id] !== p.id));
+      if (!cands.length) return;
+      const q = cands.reduce((best, x) => (fit(p, x) > fit(p, best) ? x : best), cands[0]);
+      pairs.push([p, q]); used.add(p.id); used.add(q.id);
+    });
+    return pairs;
+  }
+  /** Pick the 2v2 partner of one of your starters: a teammate or any starter in your region. */
+  function openDuo(focus) {
+    const me = userTeam(), reg = me.region, mine = me.roster.slice(0, 3).map((pid) => C.players[pid]).filter(Boolean);
+    if (!mine.length) return;
+    const a = C.players[focus] && mine.includes(C.players[focus]) ? C.players[focus] : mine[0];
+    const pairs = duoPairs(reg), cur = (pairs.find(([x, y]) => x === a || y === a) || []).find((x) => x !== a);
+    const pool = regionTeams(reg).flatMap((cid) => C.teams[cid].roster.slice(0, 3)).map((pid) => C.players[pid]).filter((q) => q && q !== a).sort((x, y) => (y.team === C.user) - (x.team === C.user) || E.modeRating(y, 2) - E.modeRating(x, 2)).slice(0, 14);
+    const pick = C.duoPick && C.duoPick[a.id];
+    api.openModal(`${api.modalHead('2v2 partners', 'Each of your starters can team up with a club-mate or with a starter from another club in ' + esc(reg) + '. Prize money is split between the two clubs.')}
+      <div class="modal-body"><div class="seg duo-who">${mine.map((p) => `<button class="${p === a ? 'active' : ''}" data-action="career-duo-who" data-id="${p.id}">${esc(p.name)} · 2v2 ${E.modeRating(p, 2)}</button>`).join('')}</div>
+      <p class="help">Now: <b>${cur ? esc(cur.name) + (cur.team === C.user ? ' (your club)' : ' (' + esc(C.teams[cur.team].name) + ')') : 'no partner'}</b>${pick ? ' · your pick' : ' · picked automatically'}</p>
+      <div class="duo-list"><button class="duo-opt${pick ? '' : ' on'}" data-action="career-duo-set" data-id="${a.id}" data-v=""><b>Automatic</b><small>Best partner available</small></button>${pool.map((q) => `<button class="duo-opt${pick === q.id ? ' on' : ''}" data-action="career-duo-set" data-id="${a.id}" data-v="${q.id}">${api.badge(teamObj(q.team), 'sm')}<span><b>${q.flag || ''} ${esc(q.name)}</b><small>${esc(C.teams[q.team].name)} · 2v2 ${E.modeRating(q, 2)} · duo ${Math.round((E.modeRating(a, 2) + E.modeRating(q, 2)) / 2)}</small></span></button>`).join('')}</div></div>
+      <div class="modal-foot"><button class="btn primary" data-action="close-modal">Done</button></div>`, { size: 'md' });
+  }
   /** A region's best 16 players (1v1, specialists included) or duos (the two best starters of each club, 2v2). */
   function sideField(n, reg) {
     const out = [];
     regionTeams(reg).forEach((cid) => {
       const st = C.teams[cid].roster.slice(0, 3).map((pid) => C.players[pid]).filter(Boolean);
       if (n === 1) st.forEach((p) => out.push({ id: 'c:~1:' + p.id, r: E.modeRating(p, 1) }));
-      else { const two = st.sort((a, b) => E.modeRating(b, 2) - E.modeRating(a, 2)).slice(0, 2); if (two.length === 2) out.push({ id: 'c:~2:' + two[0].id + '.' + two[1].id, r: (E.modeRating(two[0], 2) + E.modeRating(two[1], 2)) / 2 }); }
     });
+    if (n === 2) duoPairs(reg).forEach(([a, b]) => out.push({ id: 'c:~2:' + a.id + '.' + b.id, r: (E.modeRating(a, 2) + E.modeRating(b, 2)) / 2 }));
     if (n === 1) soloList().filter((p) => p.region === reg).forEach((p) => out.push({ id: 'c:~1:' + p.id, r: E.modeRating(p, 1) }));
     return out.sort((a, b) => b.r - a.r).slice(0, 16).map((x) => x.id);
   }
@@ -1102,11 +1139,12 @@
     const list = placements(T);
     const prizes = SIDE_PRIZE[st.type][st.mode];
     list.forEach(({ id, place }) => {
-      const cid = sideClub(id), t = C.teams[cid];
-      if (!t) return;
-      const prize = Math.round((prizes[place - 1] || 0) * (cid === C.user ? diff().prize : PRIZE_SHARE));
-      t.budget += prize;
-      if (cid === C.user) C.seasonFin.prize += prize;
+      const cs = sideClubs(id).filter((cid) => C.teams[cid]);
+      cs.forEach((cid) => {
+        const t = C.teams[cid], prize = Math.round(((prizes[place - 1] || 0) / cs.length) * (cid === C.user ? diff().prize : PRIZE_SHARE));
+        t.budget += prize;
+        if (cid === C.user) C.seasonFin.prize += prize;
+      });
     });
     if (st.mode === 1) {
       const n = list.length, seed = {};
@@ -1123,10 +1161,10 @@
       bump();
     }
     const champ = T.champion, co = sideObj(champ);
-    const me = V() ? null : list.find((x) => sideClub(x.id) === C.user);
-    const entry = { title, champion: champ, champName: co ? co.name : '?', champClub: sideClub(champ), runnerUp: T.runnerUp, top: list.slice(0, 8), me: me ? { place: me.place, label: placeLabel(me.place, list), name: entName(me.id) } : null, side: st.mode };
+    const me = V() ? null : list.find((x) => sideHas(x.id, C.user));
+    const entry = { title, champion: champ, champName: co ? co.name : '?', champClub: sideHas(champ, C.user) ? C.user : sideClub(champ), runnerUp: T.runnerUp, top: list.slice(0, 8), me: me ? { place: me.place, label: placeLabel(me.place, list), name: entName(me.id) } : null, side: st.mode };
     if (st.type === 'side') { C.results[st.key] = C.results[st.key] || {}; C.results[st.key][region] = entry; } else C.results[st.key] = entry;
-    const clubName = C.teams[entry.champClub] ? C.teams[entry.champClub].name : 'free agent';
+    const clubName = co && co.mixed ? sideClubs(champ).map((cid) => C.teams[cid].name).join(' / ') : C.teams[entry.champClub] ? C.teams[entry.champClub].name : 'free agent';
     if (!V() && entry.champClub === C.user) { C.trophies.push({ season: C.season, title: title + ' · ' + entry.champName }); news('trophy', `🏆 <b>${esc(entry.champName)}</b> ${st.mode === 1 ? 'wins' : 'win'} the ${esc(title)} for ${esc(userTeam().name)}!`, { ev: st.key, region, champ: C.user, place: 1 }); }
     else if (st.type === 'sidew' || region === sideHome()) news('result', `<b>${esc(entry.champName)}</b> (${esc(clubName)}) ${st.mode === 1 ? 'wins' : 'win'} the ${esc(title)}${st.type === 'side' ? ` and ${st.mode === 1 ? 'qualifies' : 'qualify'} for the World Championship` : ''}${entry.me ? ` · ${esc(entry.me.name)} finished <b>${entry.me.label}</b>` : ''}.`, { ev: st.key, region, champ: entry.champClub, mine: entry.me ? entry.me.label : null });
     if (X()) { const ps = (id) => (id ? sidePids(id).map((pid) => C.players[pid]).filter(Boolean) : []); X().onSide(T, st, region, title, { champ: ps(champ), runner: ps(T.runnerUp), mine: entry.me, mode: st.mode, world: st.type === 'sidew' }); }
@@ -1161,7 +1199,7 @@
     if (st.type === 'sidew') {
       const title = eventTitle(st);
       if (userT) applySide(userT, st, null, title);
-      else { const ev = eventCfg(st); if (ev.cfg.size) { if (!V() && !ev.cfg.teams.some((id) => sideClub(id) === C.user)) news('info', `No ${esc(userTeam().name)} player${st.mode === 2 ? 's' : ''} at the ${esc(title)}.`); applySide(simInstant(ev.cfg), st, null, title); } }
+      else { const ev = eventCfg(st); if (ev.cfg.size) { if (!V() && !ev.cfg.teams.some((id) => sideHas(id, C.user))) news('info', `No ${esc(userTeam().name)} player${st.mode === 2 ? 's' : ''} at the ${esc(title)}.`); applySide(simInstant(ev.cfg), st, null, title); } }
       advance(); return;
     }
     if (st.type === 'open') {
@@ -2562,7 +2600,7 @@
     const n = st.mode, W = st.type === 'sidew', hr = sideHome(), mode = n + 'v' + n;
     const ev = W ? eventCfg(st) : hr ? eventCfg(st, hr) : null;
     const ids = ev ? ev.cfg.teams : [];
-    const mine = V() ? [] : ids.filter((id) => sideClub(id) === C.user);
+    const mine = V() ? [] : ids.filter((id) => sideHas(id, C.user));
     const title = W ? eventTitle(st) : hr ? eventTitle(st, hr) : 'RLCS ' + C.season + ' ' + st.name;
     const desc = W ? `The four regional ${mode} Open winners · semi-finals and final, best of seven · ${n === 1 ? '$85,000' : '$170,000'}`
       : `16 ${n === 1 ? 'players' : 'duos'} · single elimination (Bo5, Bo7 from the quarter-finals) · the winner goes to the ${mode} World Championship`;
@@ -2570,7 +2608,7 @@
       : hr ? `${mode} Opens run in North America, Europe, South America and MENA at the same time. ${n === 2 ? 'Duos are the two best starters of each club. ' : ''}You ${V() ? 'watch' : 'follow'} the ${esc(api.regions[hr])} Open.`
       : `Only North America, Europe, South America and MENA hold a ${mode} Open, so there is none in ${esc(api.regions[homeReg()])}. Simulate to see who qualifies.`;
     const mineTxt = V() || !ev ? '' : mine.length ? `<p class="help">Your entr${mine.length === 1 ? 'y' : 'ies'}: <b>${mine.map((id) => esc(entName(id))).join('</b>, <b>')}</b>. Prize money goes to the club.</p>` : `<p class="help">None of your players made the ${W ? 'World Championship' : 'top 16'}.</p>`;
-    const field = ids.length ? `<div class="sf-grid">${ids.map((id, i) => { const o = sideObj(id); if (!o) return ''; const me = sideClub(id) === C.user; return `<span class="sf-chip${me ? ' me' : ''}"><i>${W ? esc(o.region) : i + 1}</i><span><b>${o.players.map((p) => p.flag || '').join('')} ${esc(o.name)}</b><small>${esc(o.club)} · ${o.ovr}</small></span></span>`; }).join('')}</div>` : '';
+    const field = ids.length ? `<div class="sf-grid">${ids.map((id, i) => { const o = sideObj(id); if (!o) return ''; const me = sideHas(id, C.user); return `<span class="sf-chip${me ? ' me' : ''}"><i>${W ? esc(o.region) : i + 1}</i><span><b>${o.players.map((p) => p.flag || '').join('')} ${esc(o.name)}</b><small>${esc(o.club)} · ${o.ovr}</small></span></span>`; }).join('')}</div>` : '';
     return `<p><b>${esc(title)}</b> · ${desc}.</p><p class="help">${help}</p>${mineTxt}${field}
       <div class="action-row">${activeEvent ? `<button class="btn primary" data-action="resume">Resume event <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button><button class="btn" data-action="career-sim-rest">Simulate the rest</button>`
         : `${ids.length ? `<button class="btn primary" data-action="career-play"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> ${mine.length ? 'Play' : 'Watch'} event</button>` : ''}<button class="btn ${ids.length ? '' : 'primary'}" data-action="career-sim">Simulate event${W ? '' : 's'}</button>`}</div>`;
@@ -2741,6 +2779,9 @@
       body = `<section class="fc-panel"><div class="fc-panel-body">
           ${(() => { if (roster.length < 2) return ''; const by = (n) => roster.slice().sort((a, b) => E.modeRating(b, n) - E.modeRating(a, n)); const d = by(2).slice(0, 2), o = [by(1)[0], soloOf(C.user)].filter(Boolean).sort((a, b) => E.modeRating(b, 1) - E.modeRating(a, 1))[0]; return `<div class="sq-modes"><span class="sq-mode m3"><i>3v3</i><b>${t.ovr}</b><small>Team rating</small></span><span class="sq-mode m2"><i>2v2</i><b>${Math.round((E.modeRating(d[0], 2) + E.modeRating(d[1], 2)) / 2)}</b><small>Best duo · ${esc(d[0].name)} &amp; ${esc(d[1].name)}</small></span><span class="sq-mode m1"><i>1v1</i><b>${E.modeRating(o, 1)}</b><small>Best 1v1 · ${esc(o.name)}${o.solo ? ' (specialist)' : ''}</small></span></div>`; })()}
           ${(() => { const so = soloOf(C.user); return `<div class="sq-solo">${so ? `${avatar(so, 'sm')}<span><small>1v1 specialist</small><b>${so.flag || ''} ${esc(so.name)} · 1v1 ${E.modeRating(so, 1)}${formDot(so)}</b><em>${so.contract}y · ${money(so.salary)}/yr · plays only the 1v1 events</em></span><button class="btn sm" data-action="th-tab" data-v="solo">Manage</button>` : `<span><small>1v1 specialist</small><b>None signed</b><em>Sign a 1v1-only player to enter the 1v1 events alongside your 3v3 roster.</em></span><button class="btn sm" data-action="th-tab" data-v="solo">Browse specialists</button>`}</div>`; })()}
+          ${(() => { const reg = t.region; if (!SIDE_REGIONS.includes(reg)) return ''; const pr = duoPairs(reg).filter(([a, b]) => a.team === C.user || b.team === C.user);
+            const line = (a, b) => { const other = [a, b].find((x) => x.team !== C.user); return `<span class="sq-duo-p"><b>${esc(a.name)} &amp; ${esc(b.name)}</b> <small>2v2 ${Math.round((E.modeRating(a, 2) + E.modeRating(b, 2)) / 2)}${other ? ' · with ' + esc(C.teams[other.team].name) : ' · club duo'}${C.duoPick && (C.duoPick[a.id] === b.id || C.duoPick[b.id] === a.id) ? ' · your pick' : ''}</small></span>`; };
+            return `<div class="sq-solo sq-duo"><span><small>2v2 duos this season</small>${pr.length ? pr.map(([a, b]) => line(a, b)).join('') : '<b>None</b>'}<em>Players team up with the best partner in ${esc(reg)}, from any club. Choose your own partners if you like.</em></span><button class="btn sm" data-action="career-duo">Choose partners</button></div>`; })()}
           <div class="sq-head"><h3 class="fc-h">Squad · OVR ${t.ovr}</h3><span class="sq-meta">Plays in ${esc(t.region)}${ruleRegion(C.user) !== t.region ? ` <b class="sq-move">→ ${esc(ruleRegion(C.user))} when the window closes</b>` : ''} · Average age ${avgAge} · wage bill ${money(salaries)}/season · ${roster.length}/4 players</span><button class="btn primary" data-action="th-tab" data-v="squad">Manage in transfer hub <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>
           <div class="sq-cards">${cards}${slots}</div></div></section>
         ${academyHtml}
@@ -2914,7 +2955,7 @@
     const note = V() ? `${home} team${home === 1 ? '' : 's'} from ${api.regions[homeReg()]} made it.` : mineIn ? `${userTeam().name} are in, ${wc ? 'one of ' + ids.length + ' teams chasing the world title.' : 'seeded ' + E.ordinal(ids.indexOf(C.user) + 1) + ' of ' + ids.length + '.'}` : `${userTeam().name} did not qualify. You can still simulate the event and follow the results.`;
     const prev = (C.history || []).find((h) => h.season === C.season - 1);
     // Worlds Week: the 1v1 and 2v2 World Championships, then the World Championship itself
-    const sideList = (n) => sideWorldsField(n).map((id) => { const o = sideObj(id); return o && { name: o.name, region: o.region, badge: api.badge(o, 'sm'), mine: !V() && sideClub(id) === C.user }; }).filter(Boolean);
+    const sideList = (n) => sideWorldsField(n).map((id) => { const o = sideObj(id); return o && { name: o.name, region: o.region, badge: api.badge(o, 'sm'), mine: !V() && sideHas(id, C.user) }; }).filter(Boolean);
     const now = cur.type === 'sidew' ? 'wd' + cur.mode : 'w';
     const week = wc ? [
       { key: 'wd1', day: 'Day 1', name: '1v1 World Championship', sub: 'The four regional 1v1 Open winners · $85,000', list: sideList(1), done: !!C.results.wd1 },
@@ -3391,7 +3432,7 @@
   function matchTile() {
     if (V() || !C.user) return '';
     const T = liveT(); if (!T || T.finished) return '';
-    const mineId = (T.teams || []).find((id) => id === C.user || (isSide(id) && sideClub(id) === C.user));
+    const mineId = (T.teams || []).find((id) => id === C.user || sideHas(id, C.user));
     if (!mineId) return '';
     const pm = pendingMatch(), all = Object.values(T.matches || {});
     const m = pm ? pm.m : all.find((x) => !x.result && (x.a === mineId || x.b === mineId));
@@ -3670,7 +3711,7 @@
       const reg = st.type === 'side' ? sideHome() : null;
       if (st.type === 'side' && !reg) { api.toast('There is no ' + st.name.replace('s', '') + ' in ' + api.regions[homeReg()] + ' — simulate it instead.'); return; }
       const ev = eventCfg(st, reg);
-      const mine = V() ? null : ev.cfg.teams.find((id) => sideClub(id) === C.user);
+      const mine = V() ? null : ev.cfg.teams.find((id) => sideHas(id, C.user));
       if (!ev.cfg.size) { api.toast('Not enough entrants — simulate it instead.'); return; }
       ev.cfg.managed = mine || null;
       save();
@@ -3774,6 +3815,9 @@
       case 'career-logorestore': restoreClubLogo(); return true;
       case 'career-owncol': (api.state.ui.cown = api.state.ui.cown || {}).color = v; api.render(); return true;
       case 'career-ownstep': { const own = api.state.ui.corgTab === 'own'; api.state.ui[own ? 'cownStep' : 'corgStep'] = Math.max(0, Math.min((own ? OWN_STEPS : ORG_STEPS).length - 1, +v || 0)); } api.render(); window.scrollTo({ top: 0 }); return true;
+      case 'career-duo': openDuo(); return true;
+      case 'career-duo-set': { C.duoPick = C.duoPick || {}; Object.keys(C.duoPick).forEach((k) => { if (k === id || C.duoPick[k] === id || (v && (k === v || C.duoPick[k] === v))) delete C.duoPick[k]; }); if (v) C.duoPick[id] = v; save(); openDuo(id); api.render(); api.toast(v ? `${C.players[id].name} will team up with ${C.players[v].name} in 2v2.` : `${C.players[id].name} picks a partner automatically.`); return true; }
+      case 'career-duo-who': openDuo(id); return true;
       case 'career-genmode': (api.state.ui.cown = api.state.ui.cown || {}).players = v === 'gen' ? 'gen' : 'real'; api.render(); return true;
       case 'career-genroll': { const po = pickedOrg(); rollGen(v, REGIONS.includes(api.state.ui.corgReg) ? api.state.ui.corgReg : (po && po.region) || 'EU'); } api.render(); return true;
       case 'career-owntier': (api.state.ui.cown = api.state.ui.cown || {}).tier = +v; api.render(); return true;
