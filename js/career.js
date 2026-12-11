@@ -1863,6 +1863,7 @@
   }
   /* ---- your own club's first squad: real players bought from the scene, or generated players you name yourself ---- */
   const OWN_STEPS = ['Identity', 'Logo', 'Region & squad', 'Players', 'Start'];
+  const ORG_STEPS = ['Organisation', 'Region & squad', 'Players', 'Start'];
   const GEN_RATE = { grass: [62, 69], build: [70, 76], mid: [77, 82], strong: [82, 86], super: [87, 91] };
   let libNames = null;
   function libNameSet() { if (!libNames) { libNames = new Set(); api.libraryTeams().forEach((t) => t.players.forEach((p) => libNames.add(String(p.name).toLowerCase()))); } return libNames; }
@@ -1975,32 +1976,38 @@
     const stepReg = (n) => `<div class="co-step"><h3><i>${n}</i> Region</h3><div class="seg co-reg" role="radiogroup" aria-label="Starting region">${REGIONS.map((k) => `<button role="radio" aria-checked="${k === reg}" class="${k === reg ? 'active' : ''}" data-action="career-orgreg" data-v="${k}" title="${esc(api.regions[k])}">${k}${k === o.region && !o.own ? ' <small>home</small>' : ''}</button>`).join('')}</div><small class="muted">${esc(api.regions[reg])}${moved && !o.own ? ` · they used to play in ${esc(o.region)}` : ''}</small></div>`;
     const stepLvl = (n) => `<div class="co-step"><h3><i>${n}</i> Squad level</h3><div class="co-lvls" role="radiogroup" aria-label="Squad level">${Object.entries(ORG_LEVELS).map(([k, l], i) => `<button role="radio" aria-checked="${k === lk}" class="co-lvl ${k === lk ? 'on' : ''}" data-action="career-orglvl" data-v="${k}"><span class="co-bars">${[0, 1, 2, 3, 4].map((n2) => `<i class="${n2 <= i ? 'f' : ''}"></i>`).join('')}</span><b>${l.name}</b><small>${ownGen ? `A generated squad rated about ${GEN_RATE[k][0]}–${GEN_RATE[k][1]}.` : l.blurb}</small></button>`).join('')}</div></div>`;
     const stepDiff = (n) => `<div class="co-step"><h3><i>${n}</i> Difficulty</h3><div class="seg" role="radiogroup" aria-label="Difficulty">${Object.entries(DIFF).map(([k, d]) => `<button role="radio" aria-checked="${k === dk}" class="${k === dk ? 'active' : ''}" data-action="career-diff" data-v="${k}">${d.name}</button>`).join('')}</div><small class="muted">${esc(DIFF[dk].blurb)}</small></div>`;
-    if (o.own) {
-      // creating your own club: one page per step
+    {
+      // one page per step: your own club (identity, logo, …) or an existing organisation (pick, region & squad, …)
       const bad = ownGen ? genIssues(ownGen) : [], genBad = bad.some(Boolean);
-      const steps = OWN_STEPS, at = Math.min(steps.length - 1, Math.max(0, o.ok ? +ui.cownStep || 0 : 0));
-      const blocked = (i) => i > 0 && !o.ok ? 'Give your club a name first.' : i > 3 && genBad ? bad.find(Boolean) : '';
-      const stepper = `<ol class="cw-steps" aria-label="Club creation steps">${steps.map((l, i) => `<li><button class="${i === at ? 'on' : i < at ? 'done' : ''}" data-action="career-ownstep" data-v="${i}" ${blocked(i) ? 'disabled' : ''} ${i === at ? 'aria-current="step"' : ''}><i>${i < at ? '✓' : i + 1}</i><span>${l}</span></button></li>`).join('')}</ol>`;
-      const roster = ownGen ? `<ul class="cw-roster">${ownGen.map((g, i) => `<li><span>${global.RL_DATA.flagFor(g.country) || ''}</span><b>${esc(cleanGenName(g.name) || '?')}</b><small>${i < 3 ? 'Starter' : 'Sub'} · ${esc(g.country)} · ${g.age}</small></li>`).join('')}</ul>` : `<p class="muted">Real players are signed to match the ${esc(L.name)} level when the career starts.</p>`;
-      const page = [
+      const steps = o.own ? OWN_STEPS : ORG_STEPS, sk = o.own ? 'cownStep' : 'corgStep', at = Math.min(steps.length - 1, Math.max(0, o.ok || !o.own ? +ui[sk] || 0 : 0));
+      const blocked = (i) => o.own && i > 0 && !o.ok ? 'Give your club a name first.' : i >= steps.length - 1 && genBad ? bad.find(Boolean) : '';
+      const stepper = `<ol class="cw-steps" aria-label="Setup steps">${steps.map((l, i) => `<li><button class="${i === at ? 'on' : i < at ? 'done' : ''}" data-action="career-ownstep" data-v="${i}" ${blocked(i) ? 'disabled' : ''} ${i === at ? 'aria-current="step"' : ''}><i>${i < at ? '✓' : i + 1}</i><span>${l}</span></button></li>`).join('')}</ol>`;
+      const roster = ownGen ? `<ul class="cw-roster">${ownGen.map((g, i) => `<li><span>${global.RL_DATA.flagFor(g.country) || ''}</span><b>${esc(cleanGenName(g.name) || '?')}</b><small>${i < 3 ? 'Starter' : 'Sub'} · ${esc(g.country)} · ${g.age}</small></li>`).join('')}</ul>` : `<p class="muted">${!o.own && (o.old || []).length ? `Old players come back if they are free (${o.old.slice(0, 4).map(esc).join(', ')}), and ` : ''}${!o.own && (o.old || []).length ? 'real' : 'Real'} players are signed to match the ${esc(L.name)} level when the career starts.</p>`;
+      const summary = () => `${stepDiff(1)}<div class="co-step cw-sum"><h3><i>2</i> Summary</h3>
+            <div class="co-money"><div><small>Transfer budget</small><b>${money(budget)}</b></div><div><small>Organisation</small><b>${esc(tierName(tier))}</b></div><div><small>Region</small><b>${esc(reg)}</b></div><div><small>Squad</small><b>${esc(L.name)}</b></div></div>
+            <div class="co-exp">${exp.map(([l, n]) => `<div class="cs-exp"><b>${l}</b><span class="lv ${LEVELS[Math.min(6, n)][1]}"><i>${Math.min(6, n)}</i>${LEVELS[Math.min(6, n)][0]}</span></div>`).join('')}</div>
+            <div><small class="muted">First squad</small>${roster}</div></div>`;
+      const page = (o.own ? [
         () => `<div class="co-step"><h3><i>1</i> Name &amp; colours</h3>${ownForm(o)}</div>`,
         () => logoDesigner(o),
         () => stepReg(1) + stepLvl(2),
         () => genStep(o, lk, ownGen, 1),
-        () => `${stepDiff(1)}<div class="co-step cw-sum"><h3><i>2</i> Summary</h3>
-            <div class="co-money"><div><small>Transfer budget</small><b>${money(budget)}</b></div><div><small>Organisation</small><b>${esc(tierName(tier))}</b></div><div><small>Region</small><b>${esc(reg)}</b></div><div><small>Squad</small><b>${esc(L.name)}</b></div></div>
-            <div class="co-exp">${exp.map(([l, n]) => `<div class="cs-exp"><b>${l}</b><span class="lv ${LEVELS[Math.min(6, n)][1]}"><i>${Math.min(6, n)}</i>${LEVELS[Math.min(6, n)][0]}</span></div>`).join('')}</div>
-            <div><small class="muted">First squad</small>${roster}</div></div>`,
-      ][at]();
+        summary,
+      ] : [
+        () => browse,
+        () => stepReg(1) + stepLvl(2),
+        () => genStep(o, lk, ownGen, 1),
+        summary,
+      ])[at]();
       const next = at < steps.length - 1 ? `<button class="btn primary cw-next" data-action="career-ownstep" data-v="${at + 1}" ${blocked(at + 1) ? 'disabled' : ''}>Next: ${steps[at + 1]} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>`
-        : `<button class="btn primary cs-go" data-action="career-orggo" ${!o.ok || genBad ? 'disabled' : ''}>Start with ${esc(o.name || 'your club')} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>`;
+        : `<button class="btn primary cs-go" data-action="career-orggo" ${(o.own && !o.ok) || genBad ? 'disabled' : ''}>Start with ${esc(o.name || 'your club')} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>`;
       const why = blocked(at + 1) || (at === steps.length - 1 && genBad ? bad.find(Boolean) : '');
       app.innerHTML = `<div class="cs co cw">${head}
         <div class="co-card cw-card">
           <aside class="co-id cw-id">
-            <div class="co-crest co-own"><img src="${ownLogo(o)}" alt="Club logo" /></div>
+            ${o.own ? `<div class="co-crest co-own"><img src="${ownLogo(o)}" alt="Club logo" /></div>` : `<div class="co-crest">${api.badge(logo(o), 'xl')}</div>`}
             <h2>${esc(o.name || 'Your club')}</h2>
-            <span class="co-kind found">Founded 2027${o.tag ? ' · ' + esc(o.tag) : ''}</span>
+            <span class="co-kind ${o.own ? 'found' : o.kind}">${o.own ? 'Founded 2027' + (o.tag ? ' · ' + esc(o.tag) : '') : o.kind === 'enter' ? 'Joins Rocket League' : 'Returning club'}</span>
             <p>${story}</p>
           </aside>
           <div class="co-setup cw-main">
@@ -2009,31 +2016,9 @@
             <div class="cw-nav">${at > 0 ? `<button class="btn" data-action="career-ownstep" data-v="${at - 1}"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Back</button>` : `<button class="btn" data-action="career-orgmode" data-v="club"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Existing clubs</button>`}${why ? `<span class="co-bad cw-why" role="alert">${esc(why)}</span>` : '<span></span>'}${next}</div>
           </div>
         </div>
-        ${browse}</div>`;
+        ${o.own ? browse : ''}</div>`;
       bindOrgQ(app);
-      return;
     }
-    app.innerHTML = `<div class="cs co">${head}
-      <div class="co-card">
-        <div class="co-id">
-          ${o.own ? ownForm(o) : `<div class="co-crest">${api.badge(logo(o), 'xl')}</div>
-          <h2>${esc(o.name)}</h2>`}
-          <span class="co-kind ${o.kind}">${o.own ? 'Founded ' + 2027 : o.kind === 'enter' ? 'Joins Rocket League' : 'Returning club'}</span>
-          <p>${story}</p>
-          <div class="co-money"><div><small>Transfer budget</small><b>${money(budget)}</b></div><div><small>Organisation</small><b>${esc(tierName(tier))}</b></div></div>
-          <div class="co-exp">${exp.map(([l, n]) => `<div class="cs-exp"><b>${l}</b><span class="lv ${LEVELS[Math.min(6, n)][1]}"><i>${Math.min(6, n)}</i>${LEVELS[Math.min(6, n)][0]}</span></div>`).join('')}</div>
-        </div>
-        <div class="co-setup">
-          ${o.own ? logoDesigner(o) : ''}
-          ${stepReg(1)}
-          ${stepLvl(2)}
-          ${genStep(o, lk, ownGen, 3)}
-          ${stepDiff(4)}
-          <div class="cs-legend"><button class="cs-key" data-action="career-orgmode" data-v="club"><kbd>Esc</kbd> Back</button><button class="btn primary cs-go" data-action="career-orggo" ${ownGen && genIssues(ownGen).some(Boolean) ? 'disabled' : ''}>Start with ${esc(o.name || 'your club')} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>
-        </div>
-      </div>
-      ${browse}</div>`;
-    bindOrgQ(app);
   }
   function ownForm(o) {
     const w = api.state.ui.cown;
@@ -3595,8 +3580,8 @@
       case 'career-setdiff': if (C && DIFF[v]) { C.diff = v; save(); api.toast('Difficulty set to ' + DIFF[v].name + '. It applies from now on.'); api.render(); } return true;
       case 'career-reg': api.state.ui.careerReg = v; api.render(); return true;
       case 'career-preview': api.state.ui.cpick = id; api.render(); return true;
-      case 'career-orgmode': api.state.ui.cmode = v === 'club' ? null : 'org'; if (v === 'own') { api.state.ui.corgTab = 'own'; api.state.ui.cownStep = 0; } else if (v !== 'club' && api.state.ui.corgTab === 'own') api.state.ui.corgTab = 'fresh'; api.render(); window.scrollTo({ top: 0 }); return true;
-      case 'career-orgtab': api.state.ui.corgTab = v; api.state.ui.corgPick = null; api.render(); return true;
+      case 'career-orgmode': api.state.ui.cmode = v === 'club' ? null : 'org'; api.state.ui.corgStep = 0; if (v === 'own') { api.state.ui.corgTab = 'own'; api.state.ui.cownStep = 0; } else if (v !== 'club' && api.state.ui.corgTab === 'own') api.state.ui.corgTab = 'fresh'; api.render(); window.scrollTo({ top: 0 }); return true;
+      case 'career-orgtab': api.state.ui.corgTab = v; api.state.ui.corgPick = null; if (v === 'own') api.state.ui.cownStep = 0; else api.state.ui.corgStep = 0; api.render(); return true;
       case 'career-orgpick': api.state.ui.corgPick = v; api.state.ui.corgReg = null; api.render(); return true;
       case 'career-orgreg': api.state.ui.corgReg = v; api.render(); return true;
       case 'career-orglvl': api.state.ui.corgLvl = v; api.render(); return true;
@@ -3623,7 +3608,7 @@
       case 'career-renamesave': saveRename(); return true;
       case 'career-logorestore': restoreClubLogo(); return true;
       case 'career-owncol': (api.state.ui.cown = api.state.ui.cown || {}).color = v; api.render(); return true;
-      case 'career-ownstep': api.state.ui.cownStep = Math.max(0, Math.min(OWN_STEPS.length - 1, +v || 0)); api.render(); window.scrollTo({ top: 0 }); return true;
+      case 'career-ownstep': { const own = api.state.ui.corgTab === 'own'; api.state.ui[own ? 'cownStep' : 'corgStep'] = Math.max(0, Math.min((own ? OWN_STEPS : ORG_STEPS).length - 1, +v || 0)); } api.render(); window.scrollTo({ top: 0 }); return true;
       case 'career-genmode': (api.state.ui.cown = api.state.ui.cown || {}).players = v === 'gen' ? 'gen' : 'real'; api.render(); return true;
       case 'career-genroll': { const po = pickedOrg(); rollGen(v, REGIONS.includes(api.state.ui.corgReg) ? api.state.ui.corgReg : (po && po.region) || 'EU'); } api.render(); return true;
       case 'career-owntier': (api.state.ui.cown = api.state.ui.cown || {}).tier = +v; api.render(); return true;
