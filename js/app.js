@@ -2458,6 +2458,10 @@
   }
   window.RLCareer.init({
     E, state, esc, badge, toast, openModal, closeModal, modalHead, launch, go, render: () => render(), getTeam,
+    // career calendar: build an event in the background, save it, and play one of its matches live
+    prepare: (cfg, title, extra) => { stopLive(); const T = E.buildTournament(cfg, getTeam); T.cfg = JSON.parse(JSON.stringify(cfg)); T.title = title || null; if (extra) Object.assign(T, extra); E.refresh(T); state.T = T; state.ui.stageTab = null; save(); return T; },
+    saveApp: () => save(),
+    playLive: (mid) => { go('tournament'); startLive(mid); },
     regions: REGIONS, libraryTeams: () => rankedTeams(HAS27 ? '2027' : '2026').filter((t) => !t.custom).map((t) => Object.assign({}, t)),
   });
   if (state.T) { try { E.refresh(state.T); } catch (e) { state.T = null; state.view = 'setup'; } }

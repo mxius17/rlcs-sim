@@ -325,7 +325,7 @@
   }
 
   /* ---------------- persistence ---------------- */
-  function load() { loadSlots(); try { const raw = localStorage.getItem(KEY); C = raw ? JSON.parse(raw) : null; } catch (e) { C = null; } fixAges(); fixEconomy(); fixHosts(); fixSchedule(); fixScheduleEwc(); fixScheduleNations(); fixScheduleKickoff(); if (C && !C.academyV1) { fixAcademy(); save(); } registerGenLogos(); bump(); if (C && global.RLCareerX) { const fresh = !C.x; C.x = C.x || {}; global.RLCareerX.migrate(); if (fresh) save(); } if (C) { try { slots.list[slots.active] = Object.assign(slotMeta(), { at: (slots.list[slots.active] || {}).at || Date.now() }); saveSlots(); } catch (e) { /* meta is best effort */ } } }
+  function load() { loadSlots(); try { const raw = localStorage.getItem(KEY); C = raw ? JSON.parse(raw) : null; } catch (e) { C = null; } fixAges(); fixEconomy(); fixHosts(); fixSchedule(); fixScheduleEwc(); fixScheduleNations(); fixScheduleKickoff(); if (C && !C.academyV1) { fixAcademy(); save(); } registerGenLogos(); if (C) calSync(); bump(); if (C && global.RLCareerX) { const fresh = !C.x; C.x = C.x || {}; global.RLCareerX.migrate(); if (fresh) save(); } if (C) { try { slots.list[slots.active] = Object.assign(slotMeta(), { at: (slots.list[slots.active] || {}).at || Date.now() }); saveSlots(); } catch (e) { /* meta is best effort */ } } }
   /** Saves from before the 1v1/2v2 Championships: Worlds and the review moved four steps later. */
   function fixSchedule() {
     if (!C || C.schedV2) return;
@@ -690,7 +690,7 @@
     resetPoints();
     bump();
     if (org) startAsOrg(org);
-    C.startSeason = C.season;
+    C.startSeason = C.season; C.date = (C.season - 1) + '-12-01';
     setObjectives();
     news('career', V() ? `You follow the ${C.season} RLCS season as a neutral viewer, with ${esc(api.regions[C.vreg])} as your home region.` : `You take charge of <b>${esc(userTeam().name)}</b> for the ${C.season} RLCS season.`);
     if (global.RLCareerX) { C.x = {}; global.RLCareerX.onNew(); }
@@ -1055,6 +1055,7 @@
   function advance() {
     C.step++;
     if (C.step >= SCHEDULE.length) C.step = SCHEDULE.length - 1;
+    calSync(); delete C.calPending;
     Object.keys(DRAWS).forEach((d) => { if (sIdx(DRAWS[d].at) === C.step) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${DRAWS[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
     if (step().key === 'mid') sceneChanges('mid');
     if (X()) X().onStep();
@@ -1786,7 +1787,7 @@
       if (!(C.review.letGo || []).includes(pid) && userTeam().budget >= sal) { p.contract = 2; p.salary = sal; news('transfer', `${esc(p.name)} re-signs for two seasons (${money(sal)}/yr).`); }
       else { removeFromTeam(pid); C.fa.push(pid); news('transfer', `${esc(p.name)} leaves as a free agent.`); }
     });
-    C.season++;
+    C.season++; C.date = (C.season - 1) + '-12-01'; delete C.calPending;
     seasonHosts(C.season); // announce the new season's hosts
     C.step = 0;
     C.review = null;
@@ -2086,6 +2087,11 @@
       const opp = m.a === C.user ? m.b : m.a; if (!opp || !C.teams[opp]) return;
       const mine = m.a === C.user ? r.sa : r.sb, theirs = m.a === C.user ? r.sb : r.sa, won = r.winner === C.user;
       const h = C.h2h[opp] = C.h2h[opp] || { w: 0, l: 0, gw: 0, gl: 0 };
+      C.fixtures = C.fixtures || [];
+      const days = [...new Set(Object.values(T.matches).map((x) => x.day))].sort((x, y) => x - y), rg = calRange(step());
+      const date = (T.calDate && T.calDate[m.id]) || (rg ? addDays(rg[0], Math.round(days.indexOf(m.day) / Math.max(1, days.length - 1) * daysBetween(rg[0], rg[1]))) : C.date);
+      C.fixtures.push({ season: C.season, date, opp, sa: mine, sb: theirs, won, ev: title });
+      if (C.fixtures.length > 400) C.fixtures = C.fixtures.slice(-400);
       if (won) h.w++; else h.l++; h.gw += mine || 0; h.gl += theirs || 0; h.last = { season: C.season, won, score: `${mine}-${theirs}`, ev: title };
       if (opp === rivalId()) {
         const o = C.teams[opp], me = userTeam();
@@ -2411,7 +2417,7 @@
     const roster = me.roster.map((id) => C.players[id]);
     const salaries = roster.reduce((s, p) => s + p.salary, 0);
     const ui = api.state.ui;
-    let tab = ui.ctab || 'central'; const view = ui.cview || 'next';
+    let tab = ui.ctab || 'central'; const view = ui.cview || 'calendar';
     if (viewer && (tab === 'squad' || tab === 'office' || tab === 'tactics')) tab = ui.ctab = 'central';
     if (tab === 'player' && !PA()) tab = ui.ctab = 'central';
     if (tab === 'tactics' && !X()) tab = ui.ctab = 'central';
@@ -2453,11 +2459,12 @@
         <div class="fc-feature-foot"><button class="fc-link" data-action="career-view" data-v="news">Go to News</button>
           <span class="fc-dots">${nS > 1 ? `<button class="fc-arrow" data-action="career-news" data-v="${(ni - 1 + nS) % nS}" aria-label="Previous slide">‹</button>` : ''}${slides.map((_, k) => `<button class="fc-dot ${k === ni ? 'on' : ''}" data-action="career-news" data-v="${k}" aria-label="Slide ${k + 1}"></button>`).join('')}${nS > 1 ? `<button class="fc-arrow" data-action="career-news" data-v="${(ni + 1) % nS}" aria-label="Next slide">›</button>` : ''}</span></div>
       </div>`;
-    const VIEWS = [['next', 'Next up', st.name], ['standings', 'Standings', api.regions[reg]], ['schedule', 'Season schedule', 'RLCS ' + C.season], viewer ? ['objectives', 'Power rankings', 'Top 16 worldwide'] : ['objectives', 'Objectives', C.objectives.length + (C.objectives.length === 1 ? ' goal' : ' goals')], ['news', 'News', newsList.length + (newsList.length === 1 ? ' story' : ' stories')], ['social', 'Social', X() ? ((C.x.social || []).length + ' posts') : '']].filter(([k]) => k !== 'social' || X());
+    const VIEWS = [['calendar', 'Calendar', C.date ? fmtDate(C.date) : 'Season'], ['next', 'Next up', st.name], ['standings', 'Standings', api.regions[reg]], ['schedule', 'Season schedule', 'RLCS ' + C.season], viewer ? ['objectives', 'Power rankings', 'Top 16 worldwide'] : ['objectives', 'Objectives', C.objectives.length + (C.objectives.length === 1 ? ' goal' : ' goals')], ['news', 'News', newsList.length + (newsList.length === 1 ? ' story' : ' stories')], ['social', 'Social', X() ? ((C.x.social || []).length + ' posts') : '']].filter(([k]) => k !== 'social' || X());
     const mainView = view === 'standings' ? `<div class="fc-panel-body"><h3 class="fc-h">${esc(api.regions[reg])} standings</h3><p class="help">${st.type === 'worlds' || st.type === 'review' ? 'Season points · top ' + slots + ' reach Worlds' : 'Split ' + (splitKey === 's1' ? 1 : 2) + ' points · top ' + slots + ' reach the Major'}</p>${tableHtml}</div>`
       : view === 'schedule' ? `<div class="fc-panel-body"><h3 class="fc-h">Season ${C.season}</h3>${timelineHtml}</div>`
       : view === 'objectives' && viewer ? `<div class="fc-panel-body"><h3 class="fc-h">Power rankings</h3><p class="help">The 16 strongest teams in the world by team rating, with this season's circuit points.</p>${powerHtml()}</div>`
       : view === 'objectives' ? `<div class="fc-panel-body"><h3 class="fc-h">Board objectives</h3>${objHtml}<h3 class="fc-h" style="margin-top:18px">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${trophyHtml}</div>`
+      : view === 'calendar' ? calendarHTML()
       : view === 'news' ? `<div class="fc-panel-body"><h3 class="fc-h">News</h3>${newsHtml}</div>`
       : view === 'social' && X() ? X().socialHTML()
       : feature;
@@ -2467,9 +2474,9 @@
         <div class="fc-side-row"><span class="fc-day">${C.step + 1}</span><span><small>${esc(st.type === 'window' ? 'Transfer window' : st.type === 'review' ? 'Season review' : st.type === 'open' ? 'Regional Open' : st.type === 'major' ? 'Major' : st.type === 'kickoff' ? 'Season opener' : st.type === 'ewc' ? 'Club event · not RLCS' : st.type === 'nation' ? 'Off-season · national teams' : st.type === 'side' ? (st.mode === 1 ? '1v1' : '2v2') + ' Championship' : st.type === 'sidew' ? 'Worlds week' : 'World Championship')}</small><b>${esc(st.short || st.name)}</b></span><span class="fc-ico" aria-hidden="true">${st.type === 'window' ? '⇄' : st.type === 'review' ? '★' : '🏆'}</span></div>
         <div class="fc-side-mid"><small>${P() ? esc(P().name()) + ' · ' + (C.players[C.pro.pid].team ? esc(C.teams[C.players[C.pro.pid].team].name) : 'free agent') + ' · ' + esc(api.regions[reg]) : viewer ? 'Neutral viewer · home region ' + esc(api.regions[reg]) : esc(t.name) + ' · ' + regionRankLabel() + ' in ' + esc(api.regions[reg])}</small>
           <div class="fc-rings">${P() ? (() => { const pp = C.players[C.pro.pid]; return ring(pp.rating - 60, 39, 'Your rating', `<span data-count="${pp.rating}">${pp.rating}</span>`, '◆') + ring(C.pro.morale, 100, 'Morale', `<span data-count="${C.pro.morale}">${C.pro.morale}</span>`, '☺'); })() : viewer ? (() => { const n88 = Object.values(C.players).filter((p) => p.team && p.rating >= 88).length, base = (C.base || talentBase()).n88; return ring(t.ovr - 60, 40, 'Region leader', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆') + ring(n88, Math.round(base * 1.5), 'Stars 88+', `<span data-count="${n88}">${n88}</span>`, '★'); })() : ring(t.ovr - 60, 40, 'Team rating', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆')}${viewer ? '' : ring(C.board, 100, 'Board', `<span data-count="${C.board}" data-suf="%">${C.board}%</span>`, '☺')}${ring(C.step + 1, SCHEDULE.length, 'Season', (C.step + 1) + '/' + SCHEDULE.length, '▶')}</div></div>
-        <div class="fc-next">${P() ? P().nextHTML() : ''}${next}${ffHtml(activeEvent)}${C.step === 0 && sceneEntries(C.season).length ? `<button class="fc-intro" data-action="career-scene">${global.RLIcon ? global.RLIcon('play') : ''} Who joined and who left</button>` : ''}${drawNow() ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${esc(DRAWS[drawNow()].name)} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
+        <div class="fc-next">${calNextHTML()}${P() ? P().nextHTML() : ''}${next}${ffHtml(activeEvent)}${C.step === 0 && sceneEntries(C.season).length ? `<button class="fc-intro" data-action="career-scene">${global.RLIcon ? global.RLIcon('play') : ''} Who joined and who left</button>` : ''}${drawNow() ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${esc(DRAWS[drawNow()].name)} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
       </aside>`;
-    const tiles = `<nav class="fc-tiles" aria-label="Career hub">${VIEWS.map(([k, l, sub]) => `<button class="fc-tile ${k === view && tab === 'central' ? 'on' : ''}" data-action="career-view" data-v="${k}"><b>${l}</b><small>${esc(sub)}</small><span class="fc-tile-ico" aria-hidden="true">${{ next: '<svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg>', standings: '<svg class="ic ic-list" aria-hidden="true"><use href="#i-list"></use></svg>', schedule: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', objectives: '<svg class="ic ic-goal" aria-hidden="true"><use href="#i-goal"></use></svg>', news: '<svg class="ic ic-news" aria-hidden="true"><use href="#i-news"></use></svg>', social: '<svg class="ic ic-hash" aria-hidden="true"><use href="#i-hash"></use></svg>' }[k]}</span></button>`).join('')}</nav>`;
+    const tiles = `<nav class="fc-tiles" aria-label="Career hub">${VIEWS.map(([k, l, sub]) => `<button class="fc-tile ${k === view && tab === 'central' ? 'on' : ''}" data-action="career-view" data-v="${k}"><b>${l}</b><small>${esc(sub)}</small><span class="fc-tile-ico" aria-hidden="true">${{ calendar: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', next: '<svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg>', standings: '<svg class="ic ic-list" aria-hidden="true"><use href="#i-list"></use></svg>', schedule: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', objectives: '<svg class="ic ic-goal" aria-hidden="true"><use href="#i-goal"></use></svg>', news: '<svg class="ic ic-news" aria-hidden="true"><use href="#i-news"></use></svg>', social: '<svg class="ic ic-hash" aria-hidden="true"><use href="#i-hash"></use></svg>' }[k]}</span></button>`).join('')}</nav>`;
     // ---- tabs ----
     const TABS = [['central', 'Central']].concat(PA() ? [['player', 'Player']] : [], [['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']]).filter(([k]) => (!viewer || !['squad', 'office', 'tactics'].includes(k)) && (k !== 'tactics' || X()));
     let body;
@@ -2535,7 +2542,7 @@
         <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${cabinet}</div></section>
           <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${X() ? X().historyExtras() : ''}`;
     }
-    else if (tab === 'central') body = `<div class="fc-central"><section class="fc-panel fc-main">${mainView}</section>${sideCard}</div>${tiles}`;
+    else if (tab === 'central') body = `${advanceStrip()}<div class="fc-central"><section class="fc-panel fc-main">${mainView}</section>${sideCard}</div>${tiles}`;
     app.innerHTML = `
       <div class="fc ${enter ? 'fc-enter' : ''} ${tabChanged ? 'fc-tabin' : ''}${hostTheme(st) ? ' fc-host' : ''}" style="${hostVars(hostTheme(st))}">
         <div class="fc-top">
@@ -2996,6 +3003,207 @@
 
   /* ---------------- fast-forward: simulate step after step up to a target ---------------- */
   const FF = { major: ['Next Major', (s) => s.type === 'major'], worlds: ['Worlds', (s) => s.type === 'worlds'], review: ['Season end', (s) => s.type === 'review'] };
+  /* ---------------- calendar (FIFA-style): every step has dates; Continue moves day by day ---------------- */
+  // [month, day] of start and end; months after November belong to the season's first calendar year (December of S-1)
+  const CAL = { pre: [[12, 1], [12, 8]], ko: [[12, 9], [12, 13]], o1: [[1, 15], [1, 18]], o2: [[2, 5], [2, 8]], o3: [[2, 26], [3, 1]], m1: [[3, 19], [3, 22]], mid: [[3, 23], [4, 12]],
+    o4: [[4, 16], [4, 19]], o5: [[5, 7], [5, 10]], o6: [[5, 28], [5, 31]], m2: [[6, 18], [6, 21]], d1: [[7, 3], [7, 5]], d2: [[7, 10], [7, 12]], ewc: [[8, 13], [8, 16]],
+    wd1: [[9, 8], [9, 8]], wd2: [[9, 9], [9, 9]], w: [[9, 10], [9, 13]], enc: [[11, 5], [11, 8]], fifae: [[11, 19], [11, 22]], review: [[11, 28], [11, 30]] };
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const isoOf = (season, md) => (md[0] === 12 ? season - 1 : season) + '-' + pad2(md[0]) + '-' + pad2(md[1]);
+  const calRange = (st, season) => { const c = CAL[st.key]; return c ? [isoOf(season || C.season, c[0]), isoOf(season || C.season, c[1])] : null; };
+  const dayMs = 86400000;
+  const toD = (iso) => new Date(iso + 'T12:00:00Z');
+  const addDays = (iso, n) => new Date(toD(iso).getTime() + n * dayMs).toISOString().slice(0, 10);
+  const daysBetween = (a, b) => Math.round((toD(b) - toD(a)) / dayMs);
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const WDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const fmtDate = (iso, long) => { const d = toD(iso); return (long ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()] + ' ' : '') + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()].slice(0, long ? 99 : 3) + (long ? ' ' + d.getUTCFullYear() : ''); };
+  /** Keep the career date inside the current step: never before it starts. */
+  function calSync() {
+    if (!C) return;
+    const r = calRange(step()); if (!r) return;
+    if (!C.date || C.date < r[0]) C.date = r[0];
+    const prev = SCHEDULE[C.step - 1] && calRange(SCHEDULE[C.step - 1]);
+    if (prev && C.date <= prev[1] && step().type !== 'window') C.date = r[0];
+  }
+  const calTypeOf = (st) => st.type === 'window' ? 'window' : st.type === 'kickoff' ? 'kickoff' : st.type === 'major' ? 'major' : st.type === 'worlds' ? 'worlds' : st.type === 'open' ? 'open' : st.type === 'ewc' ? 'ewc' : st.type === 'nation' ? 'nation' : st.type === 'review' ? 'review' : 'side';
+  const userOn = () => !V() && C.user && C.teams[C.user];
+  /** Can this step be played day by day? Club events your team is in (Opens, Kick-Off, Majors, EWC, Worlds). */
+  function calDaily(st) {
+    if (!userOn() || P()) return false;
+    if (!['open', 'kickoff', 'major', 'ewc', 'worlds'].includes(st.type)) return false;
+    return true;
+  }
+  const liveT = () => { const T = api.state.T; return T && T.career && T.career.season === C.season && T.career.step === C.step && !T.career.recorded && sameSlot(T) ? T : null; };
+  /** Start the event in the background (the same tournament the event screen shows) so it can be played day by day. */
+  function calPrepare() {
+    const st = step(), reg = homeReg(), ev = eventCfg(st, reg);
+    if (st.type === 'open') noteQualifier(ev, eventTitle(st, reg));
+    if (!ev.cfg.teams.includes(C.user)) return null; // not in it: simulated in one go
+    ev.cfg.managed = C.user;
+    const tk = themeKeyFor(st);
+    const T = api.prepare(ev.cfg, eventTitle(st, reg), Object.assign({ career: { season: C.season, step: C.step } }, tk ? { theme: tk } : {}, X() ? X().tacticFor(st.type) : {}));
+    // how many series the event has (a quick dry run), so the matches spread over its days
+    const dry = simInstant(JSON.parse(JSON.stringify(ev.cfg)), null);
+    T.calTotal = Object.values(dry.matches).filter((m) => m.result && !m.result.bye).length || 1;
+    T.calDate = {};
+    api.saveApp();
+    return T;
+  }
+  const doneCount = (T) => Object.values(T.matches).filter((m) => m.result && !m.result.bye).length;
+  /** Play today's matches of the live event; stop at your own match (FIFA match day). */
+  function calSimDay(T) {
+    const st = step(), r = calRange(step()), n = daysBetween(r[0], r[1]) + 1, i = Math.max(0, Math.min(n - 1, daysBetween(r[0], C.date)));
+    const target = i >= n - 1 ? Infinity : Math.ceil(T.calTotal * (i + 1) / n);
+    let guard = 0;
+    while (guard++ < 4000 && doneCount(T) < target && !T.finished) {
+      const ready = E.readyMatches(T); if (!ready.length) break;
+      const day = Math.min(...ready.map((m) => m.day)), round = ready.filter((m) => m.day === day);
+      const mine = round.find((m) => m.a === C.user || m.b === C.user);
+      const others = round.filter((m) => m !== mine);
+      for (const m of others) { if (doneCount(T) >= target) break; if (E.isReady(m)) { E.commitResult(T, m, E.simSeries(T, m, api.getTeam)); T.calDate[m.id] = C.date; } }
+      if (mine && doneCount(T) < target && E.isReady(mine)) { C.calPending = mine.id; break; }
+      if (!others.length && !mine) break;
+    }
+    api.saveApp();
+    if (T.finished) { delete C.calPending; recordFromT(T); return 'done'; }
+    if (C.calPending) { save(); return 'match'; }
+    return 'day';
+  }
+  function pendingMatch() { const T = liveT(); if (!T || !C.calPending) return null; const m = T.matches[C.calPending]; if (!m || m.result) { delete C.calPending; return null; } return { T, m }; }
+  /** Continue: move to the next thing on the calendar. */
+  function calContinue() {
+    const st = step(), r = calRange(st);
+    if (!r) return;
+    if (st.type === 'review') return; // the review card has its own button
+    if (st.type === 'window') {
+      if (C.date < r[1]) { C.date = r[1]; save(); api.toast('Deadline day: ' + fmtDate(r[1], true) + '. Continue again to close the window.'); return; }
+      if (P() && P().needsClub()) { api.toast('Sign with a club first: pick an offer in Next up.'); return; }
+      aiWindow(); relocateClubs(); applyRegionRule(); advance(); save(); return;
+    }
+    if (C.date < r[0]) { C.date = r[0]; save(); return; }
+    if (!calDaily(st)) { runStep(null); return; } // events you are not playing: the whole event on its first day
+    if (pendingMatch()) { api.toast('It is match day: play or simulate your match first.'); return; }
+    let T = liveT();
+    if (!T) {
+      const other = api.state.T;
+      if (other && !other.career && !other.finished) { api.openModal(`${api.modalHead('Replace your custom tournament?', 'Your career event runs in the same place as custom tournaments. Continuing deletes the unfinished custom tournament.')}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-cal-force">Continue career</button></div>`, { size: 'sm' }); return; }
+      T = calPrepare();
+      if (!T) { runStep(null); return; }
+    }
+    const res = calSimDay(T);
+    if (res === 'day') { C.date = C.date < r[1] ? addDays(C.date, 1) : C.date; save(); }
+  }
+  /** Simulate your match on match day, then let the rest of the day play out. */
+  function calSimMine() {
+    const pm = pendingMatch(); if (!pm) return;
+    E.commitResult(pm.T, pm.m, E.simSeries(pm.T, pm.m, api.getTeam)); pm.T.calDate[pm.m.id] = C.date;
+    const r = pm.m.result, won = r.winner === C.user, opp = C.teams[pm.m.a === C.user ? pm.m.b : pm.m.a];
+    delete C.calPending;
+    api.toast(`${won ? 'Win' : 'Defeat'}: ${pm.m.a === C.user ? r.sa + '-' + r.sb : r.sb + '-' + r.sa} against ${opp ? opp.name : 'your opponent'}.`);
+    const res = calSimDay(pm.T);
+    const rr = calRange(step());
+    if (res === 'day' && rr && C.date < rr[1]) C.date = addDays(C.date, 1);
+    save();
+  }
+  /** Everything on the calendar this season: events, windows and your results. */
+  function calItems(season) {
+    return SCHEDULE.map((st, i) => { const r = calRange(st, season); return r ? { st, i, from: r[0], to: r[1], type: calTypeOf(st) } : null; }).filter(Boolean);
+  }
+  function myFixtures() {
+    const out = (C.fixtures || []).filter((f) => f.season === C.season).slice();
+    const T = liveT();
+    if (T && T.calDate) Object.values(T.matches).forEach((m) => { if (m.result && !m.result.bye && (m.a === C.user || m.b === C.user) && T.calDate[m.id]) { const me = m.a === C.user; out.push({ date: T.calDate[m.id], opp: me ? m.b : m.a, sa: me ? m.result.sa : m.result.sb, sb: me ? m.result.sb : m.result.sa, won: m.result.winner === C.user, ev: T.title || '' }); } });
+    return out;
+  }
+  function calendarHTML() {
+    const ui = api.state.ui, today = C.date || calRange(step())[0];
+    const base = toD(today); let y = base.getUTCFullYear(), mo = base.getUTCMonth() + (ui.calOff || 0);
+    y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12;
+    const first = y + '-' + pad2(mo + 1) + '-01', startW = (toD(first).getUTCDay() + 6) % 7, nDays = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+    const items = calItems(C.season).concat(calItems(C.season + 1).filter((x) => x.st.key === 'pre' || x.st.key === 'ko'));
+    const fx = myFixtures(), pm = pendingMatch();
+    const cells = [];
+    for (let k = 0; k < startW; k++) cells.push('<div class="cal-d out"></div>');
+    for (let d = 1; d <= nDays; d++) {
+      const iso = y + '-' + pad2(mo + 1) + '-' + pad2(d);
+      const its = items.filter((x) => iso >= x.from && iso <= x.to);
+      const win = its.find((x) => x.type === 'window');
+      const evs = its.filter((x) => x.type !== 'window');
+      const f = fx.filter((x) => x.date === iso);
+      const mine = pm && iso === today ? pm.m : null;
+      const past = iso < today;
+      cells.push(`<div class="cal-d ${iso === today ? 'today' : ''} ${past ? 'past' : ''} ${win ? 'win' : ''}" ${evs.length ? `title="${esc(evs.map((x) => x.st.name).join(', '))}"` : ''}>
+        <span class="cal-n">${d}</span>
+        ${evs.map((x) => `<span class="cal-ev t-${x.type} ${x.from === iso || d === 1 ? 'first' : ''}">${x.from === iso || d === 1 ? esc(x.st.short) : ''}</span>`).join('')}
+        ${win && (win.from === iso || win.to === iso) ? `<span class="cal-win">${win.to === iso ? 'Deadline' : 'Window opens'}</span>` : ''}
+        ${f.map((x) => { const o = C.teams[x.opp]; return `<span class="cal-fx ${x.won ? 'w' : 'l'}">${x.won ? 'W' : 'L'} ${x.sa}-${x.sb} <i>${esc(o ? o.tag || o.name.slice(0, 4) : '?')}</i></span>`; }).join('')}
+        ${mine ? (() => { const o = C.teams[mine.a === C.user ? mine.b : mine.a]; return `<span class="cal-fx next">vs <i>${esc(o ? o.tag || o.name.slice(0, 4) : '?')}</i></span>`; })() : ''}
+      </div>`);
+    }
+    const upcoming = items.filter((x) => x.to >= today).slice(0, 5);
+    return `<div class="fc-panel-body cal">
+      <div class="cal-head"><button class="fc-arrow" data-action="career-cal-month" data-v="-1" aria-label="Previous month">‹</button><h3 class="fc-h">${MONTHS[mo]} ${y}</h3><button class="fc-arrow" data-action="career-cal-month" data-v="1" aria-label="Next month">›</button>${ui.calOff ? '<button class="btn sm" data-action="career-cal-month" data-v="0">Today</button>' : ''}<span class="cal-today">Today · <b>${esc(fmtDate(today, true))}</b></span></div>
+      <div class="cal-grid">${WDAYS.map((w) => `<div class="cal-w">${w}</div>`).join('')}${cells.join('')}</div>
+      <div class="cal-legend"><span class="t-window">Transfer window</span><span class="t-kickoff">Kick-Off</span><span class="t-open">Open</span><span class="t-major">Major</span><span class="t-ewc">EWC</span><span class="t-worlds">Worlds</span><span class="t-side">1v1 / 2v2</span><span class="t-nation">National teams</span></div>
+      <div class="cal-agenda"><small>Coming up</small>${upcoming.map((x) => `<div class="cal-ag ${x.i === C.step ? 'now' : ''}"><span class="cal-ag-d">${esc(fmtDate(x.from))}${x.to !== x.from ? ' – ' + esc(fmtDate(x.to)) : ''}</span><span class="cal-dot t-${x.type}"></span><b>${esc(x.st.name)}</b>${hostCity(x.st) && x.i >= C.step ? `<small>${esc(hostCity(x.st))}</small>` : ''}</div>`).join('')}</div>
+    </div>`;
+  }
+  /** FIFA-style Advance strip: today and the next four days, click to advance. */
+  function advanceStrip() {
+    if (!C.date) calSync();
+    const st = step(), today = C.date, r = calRange(st);
+    if (!r || st.type === 'review' || C.sacked) return '';
+    const items = calItems(C.season).concat(calItems(C.season + 1).filter((x) => x.st.key === 'pre'));
+    const pm = pendingMatch(), T = liveT();
+    const nextEv = items.find((x) => x.type !== 'window' && x.from > today);
+    const win = items.find((x) => x.type === 'window' && today >= x.from && today <= x.to);
+    const d0 = toD(today);
+    const cols = [0, 1, 2, 3, 4].map((k) => {
+      const iso = addDays(today, k), d = toD(iso);
+      const its = items.filter((x) => iso >= x.from && iso <= x.to);
+      const ev = its.find((x) => x.type !== 'window'), w = its.find((x) => x.type === 'window');
+      let inner = '';
+      if (k === 0 && pm) {
+        const o = teamObj(pm.m.a === C.user ? pm.m.b : pm.m.a);
+        inner = `<span class="adv-badge">${api.badge(o, 'md')}</span><span class="adv-lab">${esc((pm.m.roundName || 'Match').replace(/ · .*/, ''))}</span>`;
+      } else if (ev) {
+        const first = iso === ev.from, mine = ev.st.type === 'review' ? false : true;
+        const fx = myFixtures().filter((f) => f.date === iso);
+        inner = fx.length ? `<span class="adv-badge">${api.badge(teamObj(fx[fx.length - 1].opp), 'md')}</span><span class="adv-lab ${fx[fx.length - 1].won ? 'w' : 'l'}">${fx[fx.length - 1].won ? 'Won' : 'Lost'} ${fx[fx.length - 1].sa}-${fx[fx.length - 1].sb}</span>`
+          : `<span class="adv-ev t-${ev.type}">${ev.type === 'major' || ev.type === 'worlds' || ev.type === 'kickoff' || ev.type === 'ewc' ? '<svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg>' : ''}</span><span class="adv-lab">${esc(ev.st.short)}${first || !mine ? '' : ''}</span>`;
+      } else if (w && iso === w.to) inner = `<span class="adv-ev t-window"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg></span><span class="adv-lab">Deadline</span>`;
+      else if (w && iso === w.from) inner = `<span class="adv-ev t-window"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg></span><span class="adv-lab">Window opens</span>`;
+      return `<div class="adv-day ${k === 0 ? 'today' : ''} ${w ? 'win' : ''}"><span class="adv-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]}</span><span class="adv-num">${d.getUTCDate()}</span>${inner}</div>`;
+    }).join('');
+    const right = `<span class="adv-month">${win ? '<svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg> ' : ''}${MONTHS[d0.getUTCMonth()].slice(0, 3).toUpperCase()} ${d0.getUTCFullYear()}</span><small>${win ? 'Deadline ' + esc(fmtDate(win.to).toUpperCase()) : nextEv ? esc(nextEv.st.short) + ' · ' + esc(fmtDate(nextEv.from).toUpperCase()) : ''}</small>`;
+    const label = pm ? 'Match day' : 'Advance';
+    return `<div class="adv ${pm ? 'adv-match' : ''}">
+      <button class="adv-hit" data-action="${pm ? 'career-cal-sim-ask' : 'career-cal-continue'}" aria-label="${pm ? 'Match day: play or simulate your match' : 'Advance the calendar'}"></button>
+      <div class="adv-top"><h2>${label}</h2><div class="adv-right">${right}</div></div>
+      <div class="adv-days">${cols}</div>
+    </div>`;
+  }
+  /** The Continue block at the top of the side card. */
+  function calNextHTML() {
+    if (!C.date) calSync();
+    const st = step(), r = calRange(st), today = C.date;
+    if (!r || st.type === 'review' || C.sacked) return '';
+    const pm = pendingMatch();
+    if (pm) {
+      const m = pm.m, o = teamObj(m.a === C.user ? m.b : m.a), me = teamObj(C.user);
+      return `<div class="cal-match"><small>Match day · ${esc(fmtDate(today, true))}</small><b class="cal-mt">${esc(pm.T.title || st.name)}</b><span class="cal-round">${esc(m.label || m.roundName || '')} · Bo${m.bo}</span>
+        <div class="cal-vs">${api.badge(me, 'lg')}<span>vs</span>${api.badge(o, 'lg')}</div><div class="cal-vsn"><b>${esc(me.name)}</b><b>${esc(o.name)}</b></div><div class="cal-vsn"><small>${me.ovr} OVR</small><small>${o.ovr} OVR</small></div>
+        <div class="action-row"><button class="btn primary" data-action="career-cal-play">${global.RLIcon ? global.RLIcon('play') : ''} Play match</button><button class="btn" data-action="career-cal-sim">Sim match</button></div></div>`;
+    }
+    const T = liveT();
+    let what, sub;
+    if (st.type === 'window') { what = C.date < r[1] ? 'Continue to deadline day' : 'Close the window'; sub = C.date < r[1] ? `The window closes on ${fmtDate(r[1], true)}. AI clubs make their moves on deadline day.` : 'Deadline day. AI clubs complete their deals when the window closes.'; }
+    else if (today < r[0]) { what = 'Continue to ' + st.short; sub = `${st.name} starts ${fmtDate(r[0], true)} (${daysBetween(today, r[0])} day${daysBetween(today, r[0]) === 1 ? '' : 's'}).`; }
+    else if (!calDaily(st)) { what = 'Continue'; sub = `${st.name} · ${fmtDate(r[0])}${r[1] !== r[0] ? ' – ' + fmtDate(r[1]) : ''}. ${userOn() && ['open', 'kickoff', 'major', 'ewc', 'worlds'].includes(st.type) ? '' : 'Results come in when you continue.'}`; }
+    else { const n = daysBetween(r[0], r[1]) + 1, i = daysBetween(r[0], today) + 1; what = T ? 'Continue · day ' + Math.min(i, n) + ' of ' + n : 'Start ' + st.short; sub = T ? `${doneCount(T)} series played. Matches run day by day; it stops on your match days.` : `Day 1 of ${n}. Matches run day by day and it stops on your match days.`; }
+    return `<div class="cal-next"><small>${esc(fmtDate(today, true))}</small><button class="btn primary cal-go" data-action="career-cal-continue">${esc(what)} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button><p class="help">${esc(sub)}</p></div>`;
+  }
   function ffHtml(activeEvent) {
     const st = step();
     if (activeEvent || st.type === 'review' || C.sacked) return '';
@@ -3067,7 +3275,7 @@
       <div class="modal-foot"><button class="btn" data-action="close-modal">Close</button><button class="btn primary" data-action="career-slot-new" ${free ? '' : 'disabled title="All slots are full: delete a save first"'}>+ New career</button></div>`, { size: 'md' });
     { const f = document.querySelector('#modalRoot .sv-row .btn.primary') || document.querySelector('#modalRoot [data-action="career-slot-new"]:not([disabled])'); if (f) f.focus({ preventScroll: true }); }
   }
-  function resetUi() { const ui = api.state.ui; ui.ctab = 'central'; ui.cview = 'next'; ui.cnews = 0; ui.cpick = null; ui.thSel = null; }
+  function resetUi() { const ui = api.state.ui; ui.ctab = 'central'; ui.cview = 'calendar'; ui.calOff = 0; ui.cnews = 0; ui.cpick = null; ui.thSel = null; }
   function switchSlot(id) {
     if (C) save();
     slots.active = id; saveSlots();
@@ -3158,6 +3366,12 @@
         openSaves(); if (api.state.view === 'career' || api.state.view === 'home') api.render(); api.toast('Save deleted.'); return true;
       }
       case 'career-play': playEvent(); return true;
+      case 'career-cal-continue': { const b = el; b.disabled = true; setTimeout(() => { calContinue(); api.render(); }, 20); return true; }
+      case 'career-cal-force': api.closeModal(); api.state.T = null; calContinue(); api.render(); return true;
+      case 'career-cal-sim': calSimMine(); api.render(); return true;
+      case 'career-cal-sim-ask': { const m = document.querySelector('.cal-match'); if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); } return true; }
+      case 'career-cal-play': { const pm = pendingMatch(); if (pm) { delete C.calPending; save(); pm.T.calDate[pm.m.id] = C.date; api.saveApp(); api.playLive(pm.m.id); } return true; }
+      case 'career-cal-month': api.state.ui.calOff = v === '0' ? 0 : (api.state.ui.calOff || 0) + (+v); api.render(); return true;
       case 'career-sim': { const b = el; b.disabled = true; b.textContent = 'Simulating…'; setTimeout(() => { runStep(null); api.render(); }, 30); return true; }
       case 'career-ff': fastForward(v); return true;
       case 'career-sim-rest': { const T = api.state.T; simRest(T); api.render(); return true; }
