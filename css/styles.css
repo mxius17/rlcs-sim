@@ -5367,3 +5367,11 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .rh circle { stroke: #0b1226; stroke-width: 1.5; fill: #94a3b8; }
 .rh circle.rh-up { fill: #4ade80; } .rh circle.rh-down { fill: #f87171; }
 .rh-ends { display: flex; justify-content: space-between; font: 700 12px var(--font); opacity: .8; }
+
+/* 1v1 specialists */
+.sq-solo { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin: 0 0 14px; border: 1px dashed var(--line-strong, rgba(255,255,255,.2)); border-radius: 8px; background: rgba(255,255,255,.03); }
+.sq-solo > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.sq-solo small { font: 700 11px var(--display); text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
+.sq-solo b { font-size: 15px; }
+.sq-solo em { font-style: normal; font-size: 12.5px; opacity: .75; }
+.th-solo1 { font-weight: 800; }
