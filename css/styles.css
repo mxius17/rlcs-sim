@@ -5201,3 +5201,11 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .adv *, .adv, .adv::after, .cal-d, .cal-ev, .cal-fx, .cal-ag, .cal-dot, .cal-match, .cal-match * { animation: none !important; transition: none !important; }
 }
+/* Advance strip back on top of Central: running state */
+.adv-run { border-color: #5eead4; }
+.adv-run::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(94,234,212,.14) 45%, transparent 70%); background-size: 250% 100%; animation: advBusy 1.1s linear infinite; z-index: 1; pointer-events: none; }
+.adv-run .adv-top h2 { color: #fff; }
+.adv-run .adv-top h2::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 10px; border-radius: 50%; background: #5eead4; animation: calDot 0.8s ease-in-out infinite; vertical-align: middle; }
+.adv-run .adv-what .ic { display: none; }
+.adv-run.adv-go .adv-day { animation-duration: .16s; animation-delay: 0s; }
+.cal-next { padding-bottom: 10px; margin-bottom: 10px; }

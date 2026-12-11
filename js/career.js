@@ -2542,7 +2542,7 @@
         <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${cabinet}</div></section>
           <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${X() ? X().historyExtras() : ''}`;
     }
-    else if (tab === 'central') body = `<div class="fc-central"><section class="fc-panel fc-main">${mainView}</section>${sideCard}</div>${tiles}`;
+    else if (tab === 'central') body = `${(() => { const w = calWhat(); return w ? advanceStrip(w.what) : ''; })()}<div class="fc-central"><section class="fc-panel fc-main">${mainView}</section>${sideCard}</div>${tiles}`;
     app.innerHTML = `
       <div class="fc ${enter ? 'fc-enter' : ''} ${tabChanged ? 'fc-tabin' : ''}${hostTheme(st) ? ' fc-host' : ''}" style="${hostVars(hostTheme(st))}">
         <div class="fc-top">
@@ -3022,9 +3022,12 @@
   function calSync() {
     if (!C) return;
     const r = calRange(step()); if (!r) return;
-    if (!C.date || C.date < r[0]) C.date = r[0];
     const prev = SCHEDULE[C.step - 1] && calRange(SCHEDULE[C.step - 1]);
-    if (prev && C.date <= prev[1] && step().type !== 'window') C.date = r[0];
+    // a new save starts on the step's first day; afterwards the date only moves past what has already happened,
+    // so the days between events still pass one by one on the Advance strip
+    if (!C.date) C.date = prev ? addDays(prev[1], 1) : r[0];
+    if (prev && C.date <= prev[1]) C.date = step().type === 'window' ? r[0] : addDays(prev[1], 1);
+    if (C.date > r[1]) C.date = r[1];
   }
   const calTypeOf = (st) => st.type === 'window' ? 'window' : st.type === 'kickoff' ? 'kickoff' : st.type === 'major' ? 'major' : st.type === 'worlds' ? 'worlds' : st.type === 'open' ? 'open' : st.type === 'ewc' ? 'ewc' : st.type === 'nation' ? 'nation' : st.type === 'review' ? 'review' : 'side';
   const userOn = () => !V() && C.user && C.teams[C.user];
@@ -3071,29 +3074,6 @@
     return 'day';
   }
   function pendingMatch() { const T = liveT(); if (!T || !C.calPending) return null; const m = T.matches[C.calPending]; if (!m || m.result) { delete C.calPending; return null; } return { T, m }; }
-  /** Continue: move to the next thing on the calendar. */
-  function calContinue() {
-    const st = step(), r = calRange(st);
-    if (!r) return;
-    if (st.type === 'review') return; // the review card has its own button
-    if (st.type === 'window') {
-      if (C.date < r[1]) { C.date = r[1]; save(); api.toast('Deadline day: ' + fmtDate(r[1], true) + '. Continue again to close the window.'); return; }
-      if (P() && P().needsClub()) { api.toast('Sign with a club first: pick an offer in Next up.'); return; }
-      aiWindow(); relocateClubs(); applyRegionRule(); advance(); save(); return;
-    }
-    if (C.date < r[0]) { C.date = r[0]; save(); return; }
-    if (!calDaily(st)) { runStep(null); return; } // events you are not playing: the whole event on its first day
-    if (pendingMatch()) { api.toast('It is match day: play or simulate your match first.'); return; }
-    let T = liveT();
-    if (!T) {
-      const other = api.state.T;
-      if (other && !other.career && !other.finished) { api.openModal(`${api.modalHead('Replace your custom tournament?', 'Your career event runs in the same place as custom tournaments. Continuing deletes the unfinished custom tournament.')}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-cal-force">Continue career</button></div>`, { size: 'sm' }); return; }
-      T = calPrepare();
-      if (!T) { runStep(null); return; }
-    }
-    const res = calSimDay(T);
-    if (res === 'day') { C.date = C.date < r[1] ? addDays(C.date, 1) : C.date; save(); }
-  }
   /** Simulate your match on match day, then let the rest of the day play out. */
   function calSimMine() {
     const pm = pendingMatch(); if (!pm) return;
@@ -3161,6 +3141,7 @@
     if (!strip || !prev || prev === today || reduceMotion()) return;
     const gap = daysBetween(prev, today);
     if (gap <= 0 || gap > 120) return;
+    if (gap === 1) { strip.classList.add('adv-go'); return; } // one day at a time: just the slide
     strip.classList.add('adv-go');
     // the big date counts up through the days that pass
     const num = strip.querySelector('.adv-day.today .adv-num'), wd = strip.querySelector('.adv-day.today .adv-wd');
@@ -3205,32 +3186,95 @@
       return `<div class="adv-day ${k === 0 ? 'today' : ''} ${w ? 'win' : ''}" style="--i:${k}"><span class="adv-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]}</span><span class="adv-num">${d.getUTCDate()}</span>${inner}</div>`;
     }).join('');
     const right = `<span class="adv-month">${win ? '<svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg> ' : ''}${MONTHS[d0.getUTCMonth()].slice(0, 3).toUpperCase()} ${d0.getUTCFullYear()}</span><small>${win ? 'Deadline ' + esc(fmtDate(win.to).toUpperCase()) : nextEv ? esc(nextEv.st.short) + ' · ' + esc(fmtDate(nextEv.from).toUpperCase()) : ''}</small>`;
-    const label = pm ? 'Match day' : 'Advance';
-    return `<div class="adv ${pm ? 'adv-match' : ''}">
-      <button class="adv-hit" data-action="${pm ? 'career-cal-sim-ask' : 'career-cal-continue'}" aria-label="${pm ? 'Match day: play or simulate your match' : 'Advance the calendar'}"></button>
+    const label = pm ? 'Match day' : calRunning ? 'Advancing' : 'Advance';
+    return `<div class="adv ${pm ? 'adv-match' : ''} ${calRunning ? 'adv-run' : ''}">
+      <button class="adv-hit" data-action="career-cal-continue" aria-label="${pm ? 'Match day: play or simulate your match' : calRunning ? 'Stop advancing' : 'Advance the calendar'}"></button>
       <div class="adv-top"><div class="adv-tl"><h2>${label}</h2>${what ? `<span class="adv-what">${esc(what)} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></span>` : ''}</div><div class="adv-right">${right}</div></div>
       <div class="adv-days">${cols}</div>
     </div>`;
   }
   /** The Continue block at the top of the side card. */
-  function calNextHTML() {
+  /** What the next Advance does, in words. */
+  function calWhat() {
     if (!C.date) calSync();
-    const st = step(), r = calRange(st), today = C.date;
-    if (!r || st.type === 'review' || C.sacked) return '';
-    const pm = pendingMatch();
+    const st = step(), r = calRange(st), today = C.date, T = liveT();
+    if (!r || st.type === 'review' || C.sacked) return null;
+    if (calRunning) return { what: 'Click to stop', sub: 'Days pass one by one. It stops on deadline day, when an event starts, and on your match days.' };
+    if (pendingMatch()) return { what: 'Play or simulate your match', sub: '' };
+    if (st.type === 'window') return C.date < r[1] ? { what: 'Advance to deadline day', sub: `The window closes on ${fmtDate(r[1], true)} (${daysBetween(today, r[1])} day${daysBetween(today, r[1]) === 1 ? '' : 's'}). Days pass one by one; clubs make deals along the way.` } : { what: 'Close the window', sub: 'Deadline day. AI clubs complete their deals when the window closes.' };
+    if (today < r[0]) return { what: 'Advance to ' + st.short, sub: `${st.name} starts ${fmtDate(r[0], true)} (${daysBetween(today, r[0])} day${daysBetween(today, r[0]) === 1 ? '' : 's'} away).` };
+    if (!calDaily(st)) return { what: 'Play ' + st.short, sub: `${st.name} · ${fmtDate(r[0])}${r[1] !== r[0] ? ' – ' + fmtDate(r[1]) : ''}. The results come in when you advance.` };
+    const n = daysBetween(r[0], r[1]) + 1, i = daysBetween(r[0], today) + 1;
+    return { what: T ? 'Advance · day ' + Math.min(i, n) + ' of ' + n : 'Start ' + st.short, sub: T ? `${doneCount(T)} series played. Days run on until your next match.` : `Day 1 of ${n}. Matches run day by day and stop on your match days.` };
+  }
+  /** The side card: the match card on match days, otherwise a short note on what Advance will do. */
+  function calNextHTML() {
+    const w = calWhat(); if (!w) return '';
+    const st = step(), today = C.date, pm = pendingMatch();
     if (pm) {
       const m = pm.m, o = teamObj(m.a === C.user ? m.b : m.a), me = teamObj(C.user);
-      return advanceStrip('Play or simulate your match') + `<div class="cal-match"><small>Match day · ${esc(fmtDate(today, true))}</small><b class="cal-mt">${esc(pm.T.title || st.name)}</b><span class="cal-round">${esc(m.label || m.roundName || '')} · Bo${m.bo}</span>
+      return `<div class="cal-match"><small>Match day · ${esc(fmtDate(today, true))}</small><b class="cal-mt">${esc(pm.T.title || st.name)}</b><span class="cal-round">${esc(m.label || m.roundName || '')} · Bo${m.bo}</span>
         <div class="cal-vs">${api.badge(me, 'lg')}<span>vs</span>${api.badge(o, 'lg')}</div><div class="cal-vsn"><b>${esc(me.name)}</b><b>${esc(o.name)}</b></div><div class="cal-vsn"><small>${me.ovr} OVR</small><small>${o.ovr} OVR</small></div>
         <div class="action-row"><button class="btn primary" data-action="career-cal-play">${global.RLIcon ? global.RLIcon('play') : ''} Play match</button><button class="btn" data-action="career-cal-sim">Sim match</button></div></div>`;
     }
-    const T = liveT();
-    let what, sub;
-    if (st.type === 'window') { what = C.date < r[1] ? 'Continue to deadline day' : 'Close the window'; sub = C.date < r[1] ? `The window closes on ${fmtDate(r[1], true)}. AI clubs make their moves on deadline day.` : 'Deadline day. AI clubs complete their deals when the window closes.'; }
-    else if (today < r[0]) { what = 'Continue to ' + st.short; sub = `${st.name} starts ${fmtDate(r[0], true)} (${daysBetween(today, r[0])} day${daysBetween(today, r[0]) === 1 ? '' : 's'}).`; }
-    else if (!calDaily(st)) { what = 'Continue'; sub = `${st.name} · ${fmtDate(r[0])}${r[1] !== r[0] ? ' – ' + fmtDate(r[1]) : ''}. ${userOn() && ['open', 'kickoff', 'major', 'ewc', 'worlds'].includes(st.type) ? '' : 'Results come in when you continue.'}`; }
-    else { const n = daysBetween(r[0], r[1]) + 1, i = daysBetween(r[0], today) + 1; what = T ? 'Continue · day ' + Math.min(i, n) + ' of ' + n : 'Start ' + st.short; sub = T ? `${doneCount(T)} series played. Matches run day by day; it stops on your match days.` : `Day 1 of ${n}. Matches run day by day and it stops on your match days.`; }
-    return advanceStrip(what) + `<p class="help adv-help">${esc(sub)}</p>`;
+    return `<div class="cal-next"><small>${esc(fmtDate(today, true))}</small><p class="help">${esc(w.sub)}</p></div>`;
+  }
+  /* ---- Advance runs day by day: the date ticks on until something happens ---- */
+  let calRunning = false, calRunTimer = null;
+  function calStop(msg) { calRunning = false; clearTimeout(calRunTimer); calRunTimer = null; if (C) save(); if (msg) api.toast(msg); api.render(); }
+  /** One day of the calendar. Returns a stop reason, or null to keep going. */
+  function calStepDay() {
+    const st = step(), r = calRange(st);
+    if (!r || st.type === 'review' || C.sacked) return 'review';
+    if (st.type === 'window') {
+      if (C.date < r[1]) { C.date = addDays(C.date, 1); windowDay(); return C.date >= r[1] ? 'deadline' : null; }
+      if (P() && P().needsClub()) { api.toast('Sign with a club first: pick an offer in Next up.'); return 'blocked'; }
+      aiWindow(); relocateClubs(); applyRegionRule(); advance(); return 'closed';
+    }
+    if (C.date < r[0]) { C.date = addDays(C.date, 1); return C.date >= r[0] ? 'start' : null; }
+    if (!calDaily(st)) { runStep(null); return 'event'; }
+    if (pendingMatch()) return 'match';
+    let T = liveT();
+    if (!T) {
+      const other = api.state.T;
+      if (other && !other.career && !other.finished) { api.openModal(`${api.modalHead('Replace your custom tournament?', 'Your career event runs in the same place as custom tournaments. Continuing deletes the unfinished custom tournament.')}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-cal-force">Continue career</button></div>`, { size: 'sm' }); return 'blocked'; }
+      T = calPrepare();
+      if (!T) { runStep(null); return 'event'; }
+    }
+    const res = calSimDay(T);
+    if (res === 'done') return 'event';
+    if (res === 'match') return 'match';
+    if (C.date < r[1]) C.date = addDays(C.date, 1);
+    return null;
+  }
+  /** Small things happen on quiet window days: an AI club completes a deal now and then. */
+  function windowDay() {
+    if (Math.random() > 0.35) return;
+    const fa = C.fa.map((id) => C.players[id]).filter((p) => p && p.rating >= 70).sort((a, b) => b.rating - a.rating).slice(0, 12);
+    const p = pick(fa); if (!p) return;
+    const club = pick(Object.keys(C.teams).filter((id) => id !== C.user && C.teams[id].region === (p.region || C.teams[id].region) && C.teams[id].roster.length < 4 && keepsRegion(id, p, null)));
+    if (!club) return;
+    joinTeam(p.id, club, salaryFor(p.rating), ri(1, 2));
+    minorMove(`<b>${esc(p.name)}</b> (${p.rating}) joins ${esc(C.teams[club].name)} as a free agent.`);
+    if (p.rating >= 80) news('transfer', `${esc(C.teams[club].name)} sign free agent <b>${esc(p.name)}</b> (${p.rating}).`);
+  }
+  function calRun() {
+    if (calRunning) return calStop();
+    if (pendingMatch()) { const m = document.querySelector('.cal-match'); if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); } return; }
+    calRunning = true;
+    const startStep = C.step, startSeason = C.season;
+    const tick = () => {
+      if (!calRunning) return;
+      if (api.state.view !== 'career' || (api.state.ui.ctab || 'central') !== 'central') return calStop();
+      let why;
+      try { why = calStepDay(); } catch (e) { calRunning = false; throw e; }
+      bump();
+      if (why || C.step !== startStep || C.season !== startSeason) { calRunning = false; clearTimeout(calRunTimer); save(); api.render(); return; }
+      api.render();
+      calRunTimer = setTimeout(tick, reduceMotion() ? 30 : 130);
+    };
+    api.render();
+    calRunTimer = setTimeout(tick, 120);
   }
   function ffHtml(activeEvent) {
     const st = step();
@@ -3394,8 +3438,8 @@
         openSaves(); if (api.state.view === 'career' || api.state.view === 'home') api.render(); api.toast('Save deleted.'); return true;
       }
       case 'career-play': playEvent(); return true;
-      case 'career-cal-continue': { const b = el; b.disabled = true; const st = b.closest && b.closest('.adv'); if (st) st.classList.add('adv-busy'); setTimeout(() => { calContinue(); api.render(); }, st ? 260 : 20); return true; }
-      case 'career-cal-force': api.closeModal(); api.state.T = null; calContinue(); api.render(); return true;
+      case 'career-cal-continue': calRun(); return true;
+      case 'career-cal-force': api.closeModal(); api.state.T = null; calRun(); return true;
       case 'career-cal-sim': calSimMine(); api.render(); return true;
       case 'career-cal-sim-ask': { const m = document.querySelector('.cal-match'); if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); } return true; }
       case 'career-cal-play': { const pm = pendingMatch(); if (pm) { delete C.calPending; save(); pm.T.calDate[pm.m.id] = C.date; api.saveApp(); api.playLive(pm.m.id); } return true; }
