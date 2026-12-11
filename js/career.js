@@ -325,7 +325,7 @@
   }
 
   /* ---------------- persistence ---------------- */
-  function load() { loadSlots(); try { const raw = localStorage.getItem(KEY); C = raw ? JSON.parse(raw) : null; } catch (e) { C = null; } fixAges(); fixEconomy(); fixHosts(); fixSchedule(); fixScheduleEwc(); fixScheduleNations(); fixScheduleKickoff(); if (C && !C.academyV1) { fixAcademy(); save(); } registerGenLogos(); if (C) calSync(); bump(); if (C && global.RLCareerX) { const fresh = !C.x; C.x = C.x || {}; global.RLCareerX.migrate(); if (fresh) save(); } if (C) { try { slots.list[slots.active] = Object.assign(slotMeta(), { at: (slots.list[slots.active] || {}).at || Date.now() }); saveSlots(); } catch (e) { /* meta is best effort */ } } }
+  function load() { loadSlots(); try { const raw = localStorage.getItem(KEY); C = raw ? JSON.parse(raw) : null; } catch (e) { C = null; } fixAges(); fixEconomy(); fixHosts(); fixSchedule(); fixScheduleEwc(); fixScheduleNations(); fixScheduleKickoff(); if (C && !C.academyV1) { fixAcademy(); save(); } registerGenLogos(); if (C) { calSync(); if (fixOrphans()) save(); } bump(); if (C && global.RLCareerX) { const fresh = !C.x; C.x = C.x || {}; global.RLCareerX.migrate(); if (fresh) save(); } if (C) { try { slots.list[slots.active] = Object.assign(slotMeta(), { at: (slots.list[slots.active] || {}).at || Date.now() }); saveSlots(); } catch (e) { /* meta is best effort */ } } }
   /** Saves from before the 1v1/2v2 Championships: Worlds and the review moved four steps later. */
   function fixSchedule() {
     if (!C || C.schedV2) return;
@@ -695,6 +695,7 @@
     news('career', V() ? `You follow the ${C.season} RLCS season as a neutral viewer, with ${esc(api.regions[C.vreg])} as your home region.` : `You take charge of <b>${esc(userTeam().name)}</b> for the ${C.season} RLCS season.`);
     if (global.RLCareerX) { C.x = {}; global.RLCareerX.onNew(); }
     sceneChanges('start');
+    fixOrphans();
     save();
   }
   /** Your own organisation enters the circuit: a new club in the region you chose, with a squad of the level you chose. */
@@ -3257,8 +3258,52 @@
     if (C.date < r[1]) C.date = addDays(C.date, 1);
     return null;
   }
-  /** Small things happen on quiet window days: an AI club completes a deal now and then. */
+  /** Players whose club does not list them (left over from roster changes) rejoin it if there is room, or become free agents. */
+  function fixOrphans() {
+    if (!C) return 0; let n = 0;
+    Object.values(C.players).forEach((p) => {
+      const t = p.team && C.teams[p.team];
+      if (p.team && !t) { p.team = null; if (!C.fa.includes(p.id)) C.fa.push(p.id); n++; return; }
+      if (!t || t.roster.includes(p.id)) return;
+      n++;
+      if (t.roster.length < 4) t.roster.push(p.id); else { p.team = null; if (!C.fa.includes(p.id)) C.fa.push(p.id); }
+    });
+    return n;
+  }
+  /** AI clubs bid for each other's players on window days: some bids are accepted, others turned down. */
+  function aiDailyBids() {
+    const n = Math.random() < 0.55 ? 1 : Math.random() < 0.5 ? 2 : 0;
+    for (let k = 0; k < n; k++) {
+      const buyer = pick(Object.keys(C.teams).filter((id) => !sceneLocked(id) && C.teams[id].roster.length >= 3 && C.teams[id].budget > 60000));
+      if (!buyer) continue;
+      const bt = C.teams[buyer], starters = startersOf(buyer), weakest = starters.slice().sort((a, b) => a.rating - b.rating)[0];
+      if (!weakest) continue;
+      // a clear upgrade they can (nearly) afford, from a club in their region or one their 2/3 rule allows
+      const pool = Object.values(C.players).filter((p) => p.team && p.team !== buyer && !sceneLocked(p.team) && C.teams[p.team] && !p.pro && p.rating >= weakest.rating + 3 && p.rating <= weakest.rating + 12 &&
+        valueFor(p) <= bt.budget * 1.1 && (p.lastMove || '') !== C.season + '|' + C.step && keepsRegion(buyer, p, weakest) && (C.teams[p.team].region === bt.region || Math.random() < 0.15));
+      if (!pool.length) continue;
+      const p = pick(pool.sort((a, b) => b.rating - a.rating).slice(0, 6)), seller = p.team, st = C.teams[seller];
+      const value = valueFor(p), fee = Math.round(Math.min(bt.budget, value * rnd(0.82, 1.2)) / 1000) * 1000;
+      const isStar = startersOf(seller).slice().sort((a, b) => b.rating - a.rating)[0] === p;
+      const want = value * (isStar ? rnd(1.05, 1.3) : rnd(0.9, 1.1)) * (p.contract <= 1 ? 0.85 : 1);
+      if (fee < want) {
+        if (p.rating >= 80 || Math.random() < 0.4) minorMove(`${esc(st.name)} turn down a ${money(fee)} bid from ${esc(bt.name)} for <b>${esc(p.name)}</b> (${p.rating}).`);
+        if (p.rating >= 86) news('transfer', `💬 <b>${esc(st.name)}</b> reject ${esc(bt.name)}'s ${money(fee)} bid for <b>${esc(p.name)}</b>.`, { pid: p.id });
+        continue;
+      }
+      // deal: the signing starts, the weakest starter drops to the bench (or leaves if the bench is taken)
+      bt.budget -= fee; st.budget += fee;
+      joinTeam(p.id, buyer, salaryFor(p.rating), ri(2, 3)); p.lastMove = C.season + '|' + C.step;
+      const ro = bt.roster; ro.splice(ro.indexOf(p.id), 1); ro.splice(Math.min(ro.indexOf(weakest.id), 2), 0, p.id);
+      if (ro.length > 4) { const out = C.players[ro[4]]; removeFromTeam(out.id); if (!C.fa.includes(out.id)) C.fa.push(out.id); }
+      recordDeal(p, seller, buyer, fee); aiFill(seller);
+      if (p.rating >= 82 || fee >= 300000) news('transfer', `✍️ <b>${esc(bt.name)}</b> sign <b>${esc(p.name)}</b> (${p.rating}) from ${esc(st.name)} for ${money(fee)}.`, { pid: p.id, from: seller, to: buyer, fee });
+      else minorMove(`<b>${esc(p.name)}</b> (${p.rating}) moves from ${esc(st.name)} to ${esc(bt.name)} for ${money(fee)}.`);
+    }
+  }
+  /** Small things happen on quiet window days: AI clubs bid for players and pick up free agents. */
   function windowDay() {
+    aiDailyBids();
     if (Math.random() > 0.35) return;
     const fa = C.fa.map((id) => C.players[id]).filter((p) => p && p.rating >= 70).sort((a, b) => b.rating - a.rating).slice(0, 12);
     const p = pick(fa); if (!p) return;
