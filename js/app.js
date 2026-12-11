@@ -2396,8 +2396,8 @@
     const add = (k, label, sub, run, w) => items.push({ k, label, sub, run, w: w || 0, hay: (label + ' ' + sub + ' ' + k + (/world championship/i.test(label) ? ' worlds wc' : '') + (/esports world cup/i.test(label) ? ' ewc' : '') + (/settings/i.test(label) ? ' options preferences' : '')).toLowerCase() });
     add('Page', 'Main menu', 'Home', () => { state.ui.homePath = []; go('home'); });
     add('Page', 'Career', 'Your club or neutral viewer', () => go('career'));
-    if (window.RLCareer.has()) [['central', 'Central'], ['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']].forEach(([k, l]) => add('Career', 'Career · ' + l, 'Career tab', () => { state.ui.ctab = k; go('career'); }));
-    if (window.RLCareer.has()) [['news', 'News'], ['social', 'Social'], ['standings', 'Standings'], ['schedule', 'Season schedule']].forEach(([k, l]) => add('Career', 'Career · ' + l, 'Central view', () => { state.ui.ctab = 'central'; state.ui.cview = k; go('career'); }));
+    if (window.RLCareer.has()) [['central', 'Central'], ['season', 'Season'], ['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']].forEach(([k, l]) => add('Career', 'Career · ' + l, 'Career tab', () => { state.ui.ctab = k; go('career'); }));
+    if (window.RLCareer.has()) [['news', 'News'], ['social', 'Social'], ['standings', 'Standings'], ['schedule', 'Season schedule']].forEach(([k, l]) => add('Career', 'Career · ' + l, 'Season view', () => { state.ui.ctab = 'season'; state.ui.cview = k; go('career'); }));
     add('Page', 'Teams & rankings', 'Every roster and rating', () => go('teams'));
     add('Page', 'Custom tournament', 'Build your own event', () => go('setup'));
     add('Page', 'Theme studio', 'Themes, host cities, intros and music', () => go('studio'));

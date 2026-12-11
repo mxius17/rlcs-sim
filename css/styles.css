@@ -5261,3 +5261,4 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .hub-st tbody tr { animation: advIn .3s ease both; animation-delay: calc(var(--i) * 35ms); }
 @media (max-width: 1080px) { .fc-hub { grid-template-columns: 1fr; } .fc-hub-r .fc-feature { min-height: 320px; } }
 @media (max-width: 600px) { .fc-hub-row { grid-template-columns: 1fr; } .hub-h h3 { font-size: 22px; } }
+.fc-season-adv { margin-bottom: 14px; }
