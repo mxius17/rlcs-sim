@@ -5288,3 +5288,15 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .sq-mode small { font-size: 12px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-nums .ac-m b { font-size: 15px; opacity: .85; }
 @media (max-width: 700px) { .sq-modes { grid-template-columns: 1fr; } }
+
+/* own club: generated starting players with editable names */
+.co-gen-list { display: grid; gap: 6px; }
+.co-gen-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.co-gen-row.bad { border-color: #fb7185; }
+.co-gen-flag { font-size: 20px; line-height: 1; text-align: center; }
+.co-gen-flag img { width: 24px; height: auto; }
+.co-gen-name { display: grid; gap: 3px; min-width: 0; }
+.co-gen-name small { font-size: 11.5px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.co-gen-name .input { padding: 6px 10px; font-weight: 700; }
+.co-gen-roll { padding: 6px 9px; }
+.co-gen-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
