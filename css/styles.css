@@ -5217,3 +5217,12 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .ct-letter .ct-head { grid-template-columns: auto 1fr auto; }
 .ct-letter p { margin: 6px 0; }
 .adv-lab.offer { color: #fbbf24; }
+.ct-counter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; padding: 10px 12px; border: 1px dashed rgba(42,33,22,.4); }
+.ct-counter label { font: 700 12px 'EB Garamond', Georgia, serif; text-transform: uppercase; letter-spacing: .12em; color: #5a4a33; }
+.ct-counter small { flex-basis: 100%; font-style: italic; color: #6b5b43; font-size: 13px; }
+.ct-counter .btn { font-family: var(--display); }
+.ct-talks { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.ct-talks .ct-memo { background: rgba(138,109,59,.08); border-left-color: rgba(42,33,22,.35); color: #2a2116; font-family: 'EB Garamond', Georgia, serif; font-size: 15px; grid-template-columns: 130px 1fr; }
+.ct-talks .ct-memo.ok { border-left-color: #166534; } .ct-talks .ct-memo.warn { border-left-color: #b45309; }
+.ct-counter .btn { background: #2a2116; color: #faf6ea; border: 1px solid #2a2116; box-shadow: none; }
+.ct-counter .btn:hover { background: #1d3a8a; border-color: #1d3a8a; color: #fff; }

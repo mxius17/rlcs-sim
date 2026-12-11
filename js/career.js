@@ -3285,7 +3285,7 @@
         return;
       }
       api.render();
-      calRunTimer = setTimeout(tick, reduceMotion() ? 60 : 320);
+      calRunTimer = setTimeout(tick, reduceMotion() ? 120 : 650);
     };
     api.render();
     calRunTimer = setTimeout(tick, 120);

@@ -1001,6 +1001,8 @@
           <li><h4>Validity</h4><p>This offer stands until <b>${esc(dt(b.until))}</b>.</p></li>
         </ol>
         ${p.wantsOut ? '<p class="ct-note">The player has told the club he wants to leave.</p>' : ''}
+        <div class="ct-counter"><label for="bidAsk">Your counter-offer</label><span class="ct-blank">$ <input class="ct-in" type="number" id="bidAsk" min="0" step="10000" value="${Math.round(Math.max(b.fee * 1.15, value) / 10000) * 10000}" /></span><button class="btn sm" data-action="x-bidm" data-v="custom" data-id="${pid}">Send counter-offer</button><small>Ask too much and they may walk away. They move at most two more times.</small></div>
+        ${(b.log || []).length ? `<div class="ct-talks">${b.log.map((l) => `<div class="ct-memo ${l.c || ''}"><b>${esc(l.who)}</b><span>“${esc(l.t)}”</span></div>`).join('')}</div>` : ''}
         <p class="ct-pre" style="margin-top:14px">Yours sincerely,</p>
         <div class="ct-sigs"><div class="ct-sig"><span class="ct-sig-line"><i class="ct-ink">${esc(tname(b.from))}</i></span><small>Sporting director, ${esc(tname(b.from))}</small></div><div></div></div>
       </div></div>
@@ -1012,13 +1014,34 @@
     const bids = (C().x.bids || []).filter((b) => C().players[b.pid] && C().players[b.pid].team === C().user && C().teams[b.from]);
     if (!bids.length) return '';
     return `<section class="fc-panel x-bids"><div class="fc-panel-body"><h3 class="fc-h">Incoming offers <span class="pill warn">${bids.length}</span></h3>${bids.map((b) => { const p = C().players[b.pid]; return `<div class="x-bid">${K.avatar(p, 'sm')}<span><b>${esc(tname(b.from))}</b> offer <b>${K.money(b.fee)}</b> for ${esc(p.name)} <small>(value ${K.money(K.valueFor(p))}${p.wantsOut ? ' · wants to leave' : ''}${p.sellOn ? ' · ' + p.sellOn.pct + '% sell-on owed' : ''}${b.until ? ' · open until ' + esc(b.until.slice(8, 10).replace(/^0/, '') + '/' + b.until.slice(5, 7).replace(/^0/, '')) : ''})</small></span>
-      <span class="x-bid-act"><button class="btn sm primary" data-action="x-bid" data-v="acc" data-id="${b.pid}">Accept</button><button class="btn sm" data-action="x-bid" data-v="ctr" data-id="${b.pid}">Counter +15%</button><button class="btn sm" data-action="x-bid" data-v="rej" data-id="${b.pid}">Reject</button></span></div>`; }).join('')}</div></section>`;
+      <span class="x-bid-act"><button class="btn sm primary" data-action="x-bid" data-v="acc" data-id="${b.pid}">Accept</button><button class="btn sm" data-action="x-bidopen" data-id="${b.pid}">Counter…</button><button class="btn sm" data-action="x-bid" data-v="rej" data-id="${b.pid}">Reject</button></span></div>`; }).join('')}</div></section>`;
   }
   function bidAct(pid, v) {
     const x = C().x, b = (x.bids || []).find((y) => y.pid === pid); if (!b) return;
     const p = C().players[pid], api = K.api();
     const drop = () => { x.bids = x.bids.filter((y) => y !== b); };
     if (v === 'rej') { drop(); moodShift(p, p.wantsOut ? -12 : 2, 'talk'); K.news('transfer', `You turn down ${esc(tname(b.from))}'s ${K.money(b.fee)} bid for <b>${esc(p.name)}</b>.`, { pid }); K.save(); return K.render(); }
+    if (v === 'custom') {
+      const el = document.getElementById('bidAsk'), ask = Math.round((+(el && el.value) || 0) / 1000) * 1000;
+      if (ask <= 0) return api.toast('Enter the fee you want.');
+      if (ask <= b.fee) { v = 'acc'; }
+      else {
+        const afford = Math.min(b.max, C().teams[b.from].budget);
+        b.round = (b.round || 0) + 1; b.log = b.log || [];
+        b.log.push({ who: K.userTeam().name, t: `We want ${K.money(ask)}.` });
+        if (ask <= afford) { b.fee = ask; b.log.push({ who: tname(b.from), t: `Agreed: ${K.money(ask)}.`, c: 'ok' }); api.toast(`${tname(b.from)} accept ${K.money(ask)}.`); v = 'acc'; }
+        else if (ask <= afford * 1.25 && b.round < 3) {
+          // they move towards you, but not all the way
+          const nf = Math.round(Math.min(afford, b.fee + (ask - b.fee) * rnd(0.35, 0.6)) / 1000) * 1000;
+          b.fee = Math.max(b.fee + 1000, nf);
+          b.log.push({ who: tname(b.from), t: b.fee >= afford ? `${K.money(b.fee)} is as far as we can go. Final offer.` : `Too much. We can go to ${K.money(b.fee)}.`, c: 'warn' });
+          K.save(); if (document.querySelector('.ct-letter')) offerPopup(pid); else K.render(); return;
+        } else {
+          drop(); api.closeModal(); api.toast(`${tname(b.from)} walk away from the talks.`);
+          K.news('transfer', `${esc(tname(b.from))} pull out of the race for <b>${esc(p.name)}</b>: your ${K.money(ask)} asking price was too high.`, { pid }); K.save(); return K.render();
+        }
+      }
+    }
     if (v === 'ctr') {
       const ask = Math.round(b.fee * 1.15 / 1000) * 1000;
       if (ask <= b.max && C().teams[b.from].budget >= ask) { b.fee = ask; api.toast(`${tname(b.from)} accept ${K.money(ask)}.`); v = 'acc'; }
@@ -1221,7 +1244,8 @@
       case 'x-neg-go': negGo(false); return true;
       case 'x-neg-acc': negGo(true); return true;
       case 'x-bid': bidAct(id, v); return true;
-      case 'x-bidm': K.api().closeModal(); bidAct(id, v); return true;
+      case 'x-bidopen': offerPopup(id); return true;
+      case 'x-bidm': if (v !== 'custom') K.api().closeModal(); bidAct(id, v); if (v === 'custom' && !document.querySelector('.ct-letter .ct-counter') && document.querySelector('#modalRoot .modal')) K.api().closeModal(); return true;
       case 'x-awards': openAwards(+v); return true;
       case 'x-aw-next': awNext(); return true;
       case 'x-job': { const old = K.userTeam().name; C().user = id; C().sacked = false; C().board = 55; C().x.offers = []; mgr().clubs.push(C().teams[id].name); mgr().rep = clamp(mgr().rep + 3, 0, 100); K.bump(); K.setObjectives(); K.news('career', `✍️ You leave ${esc(old)} and take over <b>${esc(C().teams[id].name)}</b>.`); post(pressAcct(), `OFFICIAL: ${esc(C().teams[id].name)} appoint the former ${esc(old)} manager. Big move. ✍️`, { kind: 'press', big: true }); expectations(); K.save(); K.render(); window.scrollTo({ top: 0 }); return true; }
