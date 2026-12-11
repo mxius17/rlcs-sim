@@ -5346,3 +5346,24 @@ select.ct-in { cursor: pointer; max-width: 100%; }
   .cw-roster { grid-template-columns: 1fr; }
   .cw-id .co-crest img { width: 96px; height: 96px; }
 }
+
+/* dynamic ratings: form chips, arrows and rating history */
+.fm { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font: 700 11.5px var(--font); white-space: nowrap; border: 1px solid transparent; background: rgba(255,255,255,.07); color: rgba(255,255,255,.8); }
+.fm i { font-style: normal; font-size: 10px; }
+.fm-fire { background: rgba(249,115,22,.2); border-color: rgba(249,115,22,.55); color: #fdba74; }
+.fm-up { background: rgba(34,197,94,.15); border-color: rgba(34,197,94,.45); color: #86efac; }
+.fm-down { background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.45); color: #fca5a5; }
+.fm-cold { background: rgba(56,189,248,.15); border-color: rgba(56,189,248,.5); color: #7dd3fc; }
+.fm-dot { font-style: normal; font-size: 9px; margin-left: 3px; vertical-align: 2px; background: none; border: 0; padding: 0; }
+.fm-dot.fm-fire { color: #fb923c; } .fm-dot.fm-up { color: #4ade80; } .fm-dot.fm-down { color: #f87171; } .fm-dot.fm-cold { color: #38bdf8; }
+.rt { font: 700 11px var(--font); margin-left: 4px; white-space: nowrap; }
+.rt.up { color: #4ade80; } .rt.down { color: #f87171; }
+.sq-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.th-mdr { font-size: 12px; font-weight: 500; }
+.rh { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.03); }
+.rh small { display: block; font-size: 11.5px; opacity: .7; margin-bottom: 4px; }
+.rh svg { width: 100%; height: 56px; display: block; }
+.rh path { stroke: var(--azure, #3b82f6); stroke-width: 2; }
+.rh circle { stroke: #0b1226; stroke-width: 1.5; fill: #94a3b8; }
+.rh circle.rh-up { fill: #4ade80; } .rh circle.rh-down { fill: #f87171; }
+.rh-ends { display: flex; justify-content: space-between; font: 700 12px var(--font); opacity: .8; }

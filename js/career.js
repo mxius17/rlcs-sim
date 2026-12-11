@@ -321,7 +321,70 @@
   function valueFor(p) {
     const ageF = p.age <= 20 ? 1.35 : p.age <= 23 ? 1.15 : p.age <= 26 ? 1 : p.age <= 28 ? 0.8 : 0.55;
     const base = 9000 * Math.exp(0.14 * (p.rating - 60)); // ~$75k at 75, ~$300k at 85, ~$1M+ at 94
-    return Math.max(2000, Math.round((base * ageF + Math.max(0, p.pot - p.rating) * 6000) / 1000) * 1000);
+    const formF = 1 + clamp(p.form || 0, -5, 5) * 0.03; // hot players cost more
+    return Math.max(2000, Math.round(((base * ageF + Math.max(0, p.pot - p.rating) * 6000) * formF) / 1000) * 1000);
+  }
+
+  /* ---------------- dynamic ratings: form and performances ----------------
+     After every event each player's showing (score per game against what their rating predicts, plus how their team
+     placed against its seeding) feeds their form (-5..+5). Form lifts or drops their match-day rating by up to 2.5;
+     a run of strong or weak events moves the real rating, one point at a time. */
+  const formBoost = (p) => Math.round((p.form || 0) * 5) / 10;
+  const liveRating = (p) => clamp(Math.round(p.rating + formBoost(p)), 45, 99);
+  function formState(p) {
+    const f = p.form || 0;
+    return f >= 3 ? ['On fire', 'fire', '🔥'] : f >= 1.2 ? ['In form', 'up', '▲'] : f <= -3 ? ['Slumping', 'cold', '❄'] : f <= -1.2 ? ['Out of form', 'down', '▼'] : ['Steady', 'flat', '•'];
+  }
+  const formTitle = (p) => { const f = p.form || 0; return `Form ${f > 0 ? '+' : ''}${f.toFixed(1)} · match-day rating ${liveRating(p)}`; };
+  function formChip(p) { const [l, c, i] = formState(p); return `<span class="fm fm-${c}" title="${formTitle(p)}"><i aria-hidden="true">${i}</i>${l}</span>`; }
+  /** a small arrow next to a rating when a player is clearly in or out of form */
+  function formDot(p) { const [l, c, i] = formState(p); return c === 'flat' ? '' : `<i class="fm-dot fm-${c}" title="${l} · ${formTitle(p)}" aria-label="${l}">${i}</i>`; }
+  /** rating change since the season started */
+  function seasonTrend(p) { const d = p.rating - (p.rs != null ? p.rs : p.rating); return d ? `<span class="rt ${d > 0 ? 'up' : 'down'}" title="${d > 0 ? '+' : ''}${d} this season (started at ${p.rs})">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>` : ''; }
+  /** last events: rating line with form colours */
+  function ratingHistory(p) {
+    const h = (p.rh || []).slice(-10); if (h.length < 2) return '';
+    const lo = Math.min(...h.map((x) => x.r)) - 1, hi = Math.max(...h.map((x) => x.r)) + 1, W = 220, H = 46;
+    const X = (i) => 6 + (i * (W - 12)) / (h.length - 1), Y = (r) => H - 6 - ((r - lo) / Math.max(1, hi - lo)) * (H - 14);
+    const line = h.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(x.r).toFixed(1)}`).join('');
+    const dots = h.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.r).toFixed(1)}" r="3.2" class="rh-${x.f >= 1.2 ? 'up' : x.f <= -1.2 ? 'down' : 'flat'}"><title>${esc(x.e)}: ${x.r} (form ${x.f > 0 ? '+' : ''}${x.f})</title></circle>`).join('');
+    return `<div class="rh"><small>Rating over the last ${h.length} events</small><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating history: ${h.map((x) => x.r).join(', ')}"><path d="${line}" fill="none"/>${dots}</svg><span class="rh-ends"><span>${h[0].r}</span><span>${h[h.length - 1].r}</span></span></div>`;
+  }
+  /** Update form and ratings from one finished event. */
+  function ratePerformances(T, list, title) {
+    const rows = [];
+    Object.values(T.stats || {}).forEach((s) => {
+      if (!s || !s.name || !s.gp || !C.teams[s.team]) return;
+      const pid = C.teams[s.team].roster.find((x) => C.players[x] && C.players[x].name === s.name);
+      if (pid) rows.push({ p: C.players[pid], spg: s.score / s.gp, gp: s.gp, team: s.team });
+    });
+    if (rows.length < 6) return;
+    const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, sd = (a, m) => Math.sqrt(avg(a.map((x) => (x - m) * (x - m)))) || 1;
+    const sp = rows.map((r) => r.spg), rt = rows.map((r) => r.p.rating), ms = avg(sp), ss = sd(sp, ms), mr = avg(rt), sr = sd(rt, mr);
+    const seed = {}, place = {};
+    list.slice().sort((a, b) => ovr(b.id) - ovr(a.id)).forEach((x, i) => (seed[x.id] = i + 1));
+    list.forEach((x) => (place[x.id] = x.place));
+    const n = list.length, mine = [], played = new Set();
+    rows.forEach((r) => {
+      const p = r.p; played.add(p.id);
+      if (p.rs == null) p.rs = p.rating;
+      const z = (r.spg - ms) / ss, expZ = 0.6 * (p.rating - mr) / sr;
+      const tp = seed[r.team] && place[r.team] ? clamp(((seed[r.team] - place[r.team]) / Math.max(4, n)) * 2, -1, 1) : 0;
+      const perf = clamp(0.7 * (z - expZ) + 0.8 * tp, -2.5, 2.5) * Math.min(1, r.gp / 5);
+      p.form = Math.round(clamp((p.form || 0) * 0.55 + perf * 1.4, -5, 5) * 10) / 10;
+      p.rAcc = (p.rAcc || 0) + perf * 0.45;
+      const was = p.rating;
+      while (p.rAcc >= 1 && p.rating < 99) { p.rating++; p.rAcc -= 1; }
+      while (p.rAcc <= -1 && p.rating > 45) { p.rating--; p.rAcc += 1; }
+      p.rAcc = Math.round(clamp(p.rAcc, -0.99, 0.99) * 100) / 100;
+      if (p.rating > p.pot) p.pot = p.rating;
+      (p.rh = p.rh || []).push({ e: title, r: p.rating, f: p.form }); if (p.rh.length > 14) p.rh.shift();
+      if (p.team === C.user && (p.rating !== was || Math.abs(p.form) >= 3)) mine.push({ p, was });
+    });
+    // squad players who sat the event out cool off
+    list.forEach((x) => { const t = C.teams[x.id]; if (t) t.roster.forEach((pid) => { const p = C.players[pid]; if (p && !played.has(pid) && p.form) p.form = Math.round(p.form * 7) / 10; }); });
+    if (mine.length && !V()) news('info', `<b>Ratings after the ${esc(title)}:</b> ${mine.map(({ p, was }) => `${esc(p.name)} ${p.rating > was ? `<span class="rt up">▲ ${was} → ${p.rating}</span>` : p.rating < was ? `<span class="rt down">▼ ${was} → ${p.rating}</span>` : p.rating} (${formState(p)[0].toLowerCase()})`).join(', ')}.`);
+    bump();
   }
 
   /* ---------------- persistence ---------------- */
@@ -417,7 +480,7 @@
     if (!ps.length) return null;
     const club = C.teams[ps[0].team] || null;
     const obj = { id, side: +id[3], logoKey: club ? club.logoKey || club.name : undefined, name: ps.map((p) => p.name).join(' & '), tag: club ? club.tag : ps[0].name.slice(0, 4).toUpperCase(), region: club ? club.region : ps[0].region, color: club ? club.color : '#556', club: club ? club.name : 'Free agent',
-      players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: E.modeRating(p, +id[3]), r3: p.rating, pid: p.id })), career: true };
+      players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: clamp(Math.round(E.modeRating(p, +id[3]) + formBoost(p)), 45, 99), r3: p.rating, pid: p.id })), career: true };
     obj.ovr = Math.round(E.teamStrength(obj));
     teamCache[id] = obj;
     return obj;
@@ -432,7 +495,7 @@
     if (!ps.length) return null;
     const flag = ps[0].flag || (global.RL_DATA.flagFor ? global.RL_DATA.flagFor(country) : '') || '';
     const obj = { id, nation: true, name: country, tag: flag || country.slice(0, 3).toUpperCase(), color: NATION_COL[country] || '#' + Math.floor(hash(country) * 0xffffff).toString(16).padStart(6, '0'), region: ps[0].region || C.teams[ps[0].team].region, club: ps.map((p) => p.name).join(' · '),
-      players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: p.rating, pid: p.id })), career: true };
+      players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: liveRating(p), base: p.rating, pid: p.id })), career: true };
     while (obj.players.length < 3) obj.players.push({ name: 'Stand-in ' + (obj.players.length + 1), rating: 60, flag });
     obj.ovr = Math.round(E.teamStrength(obj));
     teamCache[id] = obj;
@@ -444,7 +507,7 @@
     if (!C || !C.teams[cid]) return null;
     if (teamCache[cid]) return teamCache[cid];
     const t = C.teams[cid];
-    const players = t.roster.map((pid) => C.players[pid]).filter(Boolean).map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: p.rating, pid: p.id }));
+    const players = t.roster.map((pid) => C.players[pid]).filter(Boolean).map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: liveRating(p), base: p.rating, pid: p.id }));
     while (players.length < 3) players.push({ name: 'Stand-in ' + (players.length + 1), rating: 55, flag: '' });
     const obj = { id: cid, name: t.name, tag: t.tag, region: t.region, color: t.color, logoKey: t.logoKey, players, career: true };
     obj.ovr = Math.round(E.teamStrength(obj));
@@ -966,6 +1029,7 @@
       const ps = C.players[pid].stats;
       ps.gp += s.gp; ps.g += s.g; ps.a += s.a; ps.sv += s.sv; ps.score += s.score;
     });
+    ratePerformances(T, list, title);
     const champ = T.champion;
     const me = list.find((x) => x.id === C.user);
     const entry = { title, champion: champ, runnerUp: T.runnerUp, top: list.slice(0, 8), me: me ? { place: me.place, label: placeLabel(me.place, list) } : null };
@@ -1741,9 +1805,10 @@
       let d;
       if (ea <= 20) d = rnd(1, 5); else if (ea <= 23) d = rnd(0, 3); else if (ea <= 26) d = rnd(-1, 1.5); else if (ea <= 28) d = rnd(-3, 0.5); else d = rnd(-5, -1);
       if (p.rating + d > p.pot) d = Math.min(d, Math.max(0, p.pot - p.rating)) + (d < 0 ? d : 0);
-      if (p.stats.gp > 30) d += clamp((p.stats.score / p.stats.gp - 380) / 120, -1, 1.5);
+      if (p.stats.gp > 30) d += clamp((p.stats.score / p.stats.gp - 380) / 120, -1, 1.5) * 0.5; // in-season form already moved ratings
       p.rating = clamp(Math.round(p.rating + d), 45, 99);
       p.age++;
+      p.rs = p.rating; if (p.form) p.form = Math.round(p.form * 5) / 10; // the new season's baseline; form cools over the off-season
       if (p.team === C.user && p.rating !== old) devLines.push(`${esc(p.name)} ${p.rating > old ? '▲' : '▼'} ${old} → ${p.rating}`);
     });
     if (P()) { P().afterDev(); P().onReview(); }
@@ -2580,10 +2645,11 @@
           <span class="sq-photo" style="--tc:${t.color || 'var(--azure)'}${(C.teams[C.user] || {}).color2 ? ';--tc2:' + C.teams[C.user].color2 : ''}">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sq-ini">${esc(initialsOf(p.name))}</span><span class="sq-ovr">${p.rating}</span><span class="sq-role">${i < 3 ? 'Starter' : 'Sub'}</span></span>
           <span class="sq-info"><b>${esc(p.name)}</b><small>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}</small>
           ${global.RLModeChips ? global.RLModeChips(p) : ''}
+          <span class="sq-form">${formChip(p)}${seasonTrend(p)}</span>
           <span class="sq-line"><span><i>GP</i>${p.stats.gp}</span><span><i>G</i>${p.stats.g}</span><span><i>A</i>${p.stats.a}</span><span><i>Sv</i>${p.stats.sv}</span></span>
           <span class="sq-contract">${p.contract}y · ${money(p.salary)}/yr · pot. ~${p.pot}</span></span></button>`; }).join('');
       const slots = Array.from({ length: Math.max(0, 4 - roster.length) }, (_, k) => `<button class="sq-card sq-empty" data-action="th-tab" data-v="${C.fa.length ? 'fa' : 'scout'}"><span class="sq-plus" aria-hidden="true">+</span><b>${roster.length + k < 3 ? 'Starter needed' : 'Open sub slot'}</b><small>Find a player in the transfer hub</small></button>`).join('');
-      const contracts = roster.slice().sort((x, y) => x.contract - y.contract).map((p) => `<tr><td class="l"><div class="tcell">${avatar(p, 'sm')}<span>${esc(p.name)}</span></div></td><td><b>${p.rating}</b></td><td>${E.modeRating(p, 2)}</td><td>${E.modeRating(p, 1)}</td><td>${p.contract}y</td><td>${money(p.salary)}</td><td>${money(valueFor(p))}</td><td>${p.contract <= 1 ? '<span class="pill warn">Expiring</span>' : '<span class="muted">—</span>'}</td></tr>`).join('');
+      const contracts = roster.slice().sort((x, y) => x.contract - y.contract).map((p) => `<tr><td class="l"><div class="tcell">${avatar(p, 'sm')}<span>${esc(p.name)}</span></div></td><td><b>${p.rating}</b>${formDot(p)}</td><td>${E.modeRating(p, 2)}</td><td>${E.modeRating(p, 1)}</td><td>${p.contract}y</td><td>${money(p.salary)}</td><td>${money(valueFor(p))}</td><td>${p.contract <= 1 ? '<span class="pill warn">Expiring</span>' : '<span class="muted">—</span>'}</td></tr>`).join('');
       const leaders = [['Goals', 'g'], ['Assists', 'a'], ['Saves', 'sv'], ['Games', 'gp']].map(([l, k]) => { const best = roster.slice().sort((x, y) => y.stats[k] - x.stats[k])[0]; return best ? `<div><small>${l}</small><b>${best.stats[k] || '—'}</b><span>${best.stats[k] ? esc(best.name) : 'No games yet'}</span></div>` : ''; }).join('');
       const acIds = (C.academy && C.academy[C.user]) || [], lvl = C.acLevel || 1, canMove = isWindow() || st.type === 'review';
       const acCards = acIds.map((pid) => C.players[pid]).filter(Boolean).sort((a, b) => b.pot - a.pot).map((p) => { const pr = potRange(p), f = clamp((p.rating - 50) / Math.max(1, p.pot - 50), 0, 1);
@@ -3003,7 +3069,7 @@
         const club = p.team && C.teams[p.team];
         const sub = tab === 'squad' ? (me.roster.indexOf(p.id) < 3 ? 'Starter' : 'Substitute') + ' · ' + p.contract + 'y left' : club ? `${api.badge(teamObj(p.team), 'sm')}<span>${esc(club.name)}</span>` : 'Free agent';
         const val = tab === 'fa' ? askingSalary(p, C.user) : tab === 'squad' ? p.salary : valueFor(p);
-        return `<button class="th-row ${sel && sel.id === p.id ? 'on' : ''}" data-action="th-sel" data-id="${p.id}">${avatar(p)}<span class="th-who"><b>${p.flag || ''} ${esc(p.name)}</b><small>${sub}</small></span><span class="th-c">${ageLabel(p)}</span><span class="th-c th-ovr">${p.rating}</span>${(() => { const r2 = E.modeRating(p, 2), r1 = E.modeRating(p, 1), c = (v) => (v >= p.rating + 3 ? 'up' : v <= p.rating - 4 ? 'down' : ''); return `<span class="th-c th-m ${c(r2)}">${r2}</span><span class="th-c th-m ${c(r1)}">${r1}</span>`; })()}<span class="th-c hide-sm">~${p.pot}</span><span class="th-c th-val">${money(val)}</span><span class="th-star" aria-label="${sl.has(p.id) ? 'Shortlisted' : ''}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg>' : ''}</span></button>`;
+        return `<button class="th-row ${sel && sel.id === p.id ? 'on' : ''}" data-action="th-sel" data-id="${p.id}">${avatar(p)}<span class="th-who"><b>${p.flag || ''} ${esc(p.name)}</b><small>${sub}</small></span><span class="th-c">${ageLabel(p)}</span><span class="th-c th-ovr">${p.rating}${formDot(p)}</span>${(() => { const r2 = E.modeRating(p, 2), r1 = E.modeRating(p, 1), c = (v) => (v >= p.rating + 3 ? 'up' : v <= p.rating - 4 ? 'down' : ''); return `<span class="th-c th-m ${c(r2)}">${r2}</span><span class="th-c th-m ${c(r1)}">${r1}</span>`; })()}<span class="th-c hide-sm">~${p.pot}</span><span class="th-c th-val">${money(val)}</span><span class="th-star" aria-label="${sl.has(p.id) ? 'Shortlisted' : ''}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg>' : ''}</span></button>`;
       }).join('');
       const empty = { shortlist: 'Your shortlist is empty. Select a player and press ☆ Shortlist to track them here.', fa: 'No free agents right now.', scout: 'No players match.', squad: 'Your roster is empty.' }[tab];
       list = `${head}<div class="th-rows">${rows || `<p class="muted th-empty">${empty}</p>`}</div>`;
@@ -3028,7 +3094,7 @@
       const why = V() ? '' : !mine && !open ? `Deals reopen at the ${esc(nextWindowLabel())}.` : !mine && roster.length >= 4 ? 'Your roster is full: sell or release a player first.' : mine && !open ? 'Contracts, sales and releases open in the next transfer window.' : '';
       detail = `<button class="th-back" data-action="th-top"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"></use></svg> Back to the list</button><div class="th-dhead" style="--tc:${(tobj && tobj.color) || 'var(--azure)'}">
           <div class="th-dname"><small>${club ? esc(club.name) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${p.region ? ' · ' + esc(p.region) + ' player' : ''}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}${!V() && !mine && p.region && p.region !== userTeam().region ? ` · <i class="th-import" title="2/3 rule: if two of your three starters are ${esc(p.region)} players, your team moves to ${esc(api.regions[p.region] || p.region)} when the window closes.">import for you</i>` : ''}</span></div>
-          <div class="th-dovr"><small>3v3</small><b>${p.rating}</b><span class="th-modes"><span title="2v2 rating">2v2 <b>${E.modeRating(p, 2)}</b></span><span title="1v1 rating">1v1 <b>${E.modeRating(p, 1)}</b></span></span></div>
+          <div class="th-dovr"><small>3v3 ${seasonTrend(p)}</small><b>${p.rating}</b><span class="th-modes"><span title="2v2 rating">2v2 <b>${E.modeRating(p, 2)}</b></span><span title="1v1 rating">1v1 <b>${E.modeRating(p, 1)}</b></span></span></div>
           <div class="th-dphoto">${ph ? `<img src="${esc(ph)}" alt="${esc(p.name)}" onerror="this.remove()">` : ''}<span>${esc(initialsOf(p.name))}</span></div>
         </div>
         <div class="th-dbody">
@@ -3039,7 +3105,10 @@
             <div><small>Contract</small><b>${p.team ? p.contract + ' season' + (p.contract === 1 ? '' : 's') : 'None'}</b></div>
             <div><small>Games · goals</small><b>${p.stats.gp} · ${p.stats.g}</b></div>
             <div><small>Assists · saves</small><b>${p.stats.a} · ${p.stats.sv}</b></div>
+            <div><small>Form</small><b>${formChip(p)}</b></div>
+            <div><small>Match-day rating</small><b>${liveRating(p)} <span class="muted th-mdr">${formBoost(p) ? (formBoost(p) > 0 ? '+' : '') + formBoost(p) + ' form' : 'no form effect'}</span></b></div>
           </div>
+          ${ratingHistory(p)}
           ${X() ? `<div class="x-th-pers">${X().persChip(p)}${p.team === C.user ? X().moraleBar(p) : ''}${p.clause ? `<small>Release clause ${money(p.clause)}</small>` : ''}${p.promise ? '<small>Promised a starting spot</small>' : ''}</div>` : ''}
           <div class="th-note"><span class="th-note-i" aria-hidden="true">!</span><span>${scoutNote(p)}</span></div>
           <div class="th-actions">${acts}</div>
