@@ -1367,7 +1367,7 @@
     C.points[cid] = { s1: 0, s2: 0, season: 0 };
     const back = [];
     // returning clubs first call their old players, if they are free
-    (o.old || []).forEach((nm) => { const p = C.fa.map((id) => C.players[id]).find((x) => x && x.name === nm); if (p && C.teams[cid].roster.length < 3 && (p.region === region || C.teams[cid].roster.every((id) => !C.players[id] || C.players[id].region === region))) { joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2)); back.push(p.name); } /* at most one import (2/3 rule) */ });
+    (o.gen && o.gen.length ? [] : o.old || []).forEach((nm) => { const p = C.fa.map((id) => C.players[id]).find((x) => x && x.name === nm); if (p && C.teams[cid].roster.length < 3 && (p.region === region || C.teams[cid].roster.every((id) => !C.players[id] || C.players[id].region === region))) { joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2)); back.push(p.name); } /* at most one import (2/3 rule) */ });
     const L = o.level && ORG_LEVELS[o.level];
     if (o.gen && o.gen.length) genRoster(cid, o);
     else if (L) { if (L.n) { makeRoom(cid, Math.max(0, C.teams[cid].roster.length + L.n - 4)); sign(cid, L.n, bar(L.lo), L.hi ? bar(L.hi) : 0); } }
@@ -1966,14 +1966,14 @@
     const tier = Math.max(o.tier, L.amb === 'super' ? 3 : L.amb === 'strong' ? 2 : 1);
     const budget = Math.round((Math.round(startBudget(tier, L.amb === 'super' ? 90 : L.amb === 'strong' ? 82 : 72) * (lk === 'grass' ? 0.7 : 1) / 1000) * 1000 * DIFF[dk].start) / 1000) * 1000;
     const moved = !o.own && reg !== o.region;
-    const ownGen = o.own && (api.state.ui.cown || {}).players === 'gen' ? genSquad(reg) : null;
+    const ownGen = (api.state.ui.cown || {}).players === 'gen' ? genSquad(reg) : null;
     const story = o.own ? (o.taken ? `<b class="co-bad">That name belongs to an existing organisation. Pick another one.</b>` : `${esc(o.name || 'Your club')} is a brand-new organisation, founded for the 2027 season in ${esc(api.regions[reg])}. ${esc(tierName(o.tier))} backing: ${o.tier >= 4 ? 'big money from day one' : o.tier >= 3 ? 'a solid budget' : 'every dollar counts'}.`)
       : o.kind === 'enter'
       ? `${esc(o.name)} have never fielded a Rocket League team. You run their first ${esc(api.regions[reg])} roster.`
       : `${esc(o.name)} were last seen in ${esc(o.lastLabel || 'Rocket League')}${o.region ? ` in ${esc(api.regions[o.region])}` : ''}. ${moved ? `This time they come back in <b>${esc(api.regions[reg])}</b>.` : 'They come back with a new roster.'}${(o.old || []).length ? ` Old players: ${o.old.slice(0, 4).map(esc).join(', ')}.` : ''}`;
     const exp = [['Regional success', L.reg], ['International success', L.int], ['Financial', tier]];
     const stepReg = (n) => `<div class="co-step"><h3><i>${n}</i> Region</h3><div class="seg co-reg" role="radiogroup" aria-label="Starting region">${REGIONS.map((k) => `<button role="radio" aria-checked="${k === reg}" class="${k === reg ? 'active' : ''}" data-action="career-orgreg" data-v="${k}" title="${esc(api.regions[k])}">${k}${k === o.region && !o.own ? ' <small>home</small>' : ''}</button>`).join('')}</div><small class="muted">${esc(api.regions[reg])}${moved && !o.own ? ` · they used to play in ${esc(o.region)}` : ''}</small></div>`;
-    const stepLvl = (n) => `<div class="co-step"><h3><i>${n}</i> Squad level</h3><div class="co-lvls" role="radiogroup" aria-label="Squad level">${Object.entries(ORG_LEVELS).map(([k, l], i) => `<button role="radio" aria-checked="${k === lk}" class="co-lvl ${k === lk ? 'on' : ''}" data-action="career-orglvl" data-v="${k}"><span class="co-bars">${[0, 1, 2, 3, 4].map((n2) => `<i class="${n2 <= i ? 'f' : ''}"></i>`).join('')}</span><b>${l.name}</b><small>${o.own && ownGen ? `A generated squad rated about ${GEN_RATE[k][0]}–${GEN_RATE[k][1]}.` : l.blurb}</small></button>`).join('')}</div></div>`;
+    const stepLvl = (n) => `<div class="co-step"><h3><i>${n}</i> Squad level</h3><div class="co-lvls" role="radiogroup" aria-label="Squad level">${Object.entries(ORG_LEVELS).map(([k, l], i) => `<button role="radio" aria-checked="${k === lk}" class="co-lvl ${k === lk ? 'on' : ''}" data-action="career-orglvl" data-v="${k}"><span class="co-bars">${[0, 1, 2, 3, 4].map((n2) => `<i class="${n2 <= i ? 'f' : ''}"></i>`).join('')}</span><b>${l.name}</b><small>${ownGen ? `A generated squad rated about ${GEN_RATE[k][0]}–${GEN_RATE[k][1]}.` : l.blurb}</small></button>`).join('')}</div></div>`;
     const stepDiff = (n) => `<div class="co-step"><h3><i>${n}</i> Difficulty</h3><div class="seg" role="radiogroup" aria-label="Difficulty">${Object.entries(DIFF).map(([k, d]) => `<button role="radio" aria-checked="${k === dk}" class="${k === dk ? 'active' : ''}" data-action="career-diff" data-v="${k}">${d.name}</button>`).join('')}</div><small class="muted">${esc(DIFF[dk].blurb)}</small></div>`;
     if (o.own) {
       // creating your own club: one page per step
@@ -2027,8 +2027,9 @@
           ${o.own ? logoDesigner(o) : ''}
           ${stepReg(1)}
           ${stepLvl(2)}
-          ${stepDiff(3)}
-          <div class="cs-legend"><button class="cs-key" data-action="career-orgmode" data-v="club"><kbd>Esc</kbd> Back</button><button class="btn primary cs-go" data-action="career-orggo" ${o.own && (!o.ok || (ownGen && genIssues(ownGen).some(Boolean))) ? 'disabled' : ''}>Start with ${esc(o.name || 'your club')} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>
+          ${genStep(o, lk, ownGen, 3)}
+          ${stepDiff(4)}
+          <div class="cs-legend"><button class="cs-key" data-action="career-orgmode" data-v="club"><kbd>Esc</kbd> Back</button><button class="btn primary cs-go" data-action="career-orggo" ${ownGen && genIssues(ownGen).some(Boolean) ? 'disabled' : ''}>Start with ${esc(o.name || 'your club')} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>
         </div>
       </div>
       ${browse}</div>`;
@@ -3624,13 +3625,17 @@
       case 'career-owncol': (api.state.ui.cown = api.state.ui.cown || {}).color = v; api.render(); return true;
       case 'career-ownstep': api.state.ui.cownStep = Math.max(0, Math.min(OWN_STEPS.length - 1, +v || 0)); api.render(); window.scrollTo({ top: 0 }); return true;
       case 'career-genmode': (api.state.ui.cown = api.state.ui.cown || {}).players = v === 'gen' ? 'gen' : 'real'; api.render(); return true;
-      case 'career-genroll': rollGen(v, REGIONS.includes(api.state.ui.corgReg) ? api.state.ui.corgReg : 'EU'); api.render(); return true;
+      case 'career-genroll': { const po = pickedOrg(); rollGen(v, REGIONS.includes(api.state.ui.corgReg) ? api.state.ui.corgReg : (po && po.region) || 'EU'); } api.render(); return true;
       case 'career-owntier': (api.state.ui.cown = api.state.ui.cown || {}).tier = +v; api.render(); return true;
       case 'career-orggo': { const o = pickedOrg(); if (!o) return true;
         if (o.own) { if (!o.ok) { api.toast(o.taken ? 'That name is already taken.' : 'Give your club a name first.'); return true; } const ui = api.state.ui;
           const gen = (ui.cown || {}).players === 'gen' ? genSquad(o.region).map((g) => ({ name: cleanGenName(g.name), country: g.country, age: g.age })) : null;
           if (gen && genIssues(gen).some(Boolean)) { api.toast(genIssues(gen).find(Boolean)); return true; }
-          newCareer(null, ui.cdiff || 'normal', null, { name: o.name, tag: o.tag, color: o.color, tier: o.tier, kind: 'found', org: true, logoGen: true, logoOpt: Object.assign({}, logoDesign()), own: true, region: o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build', gen }); ui.cmode = null; api.go('career'); return true; } const ui = api.state.ui; newCareer(null, ui.cdiff || 'normal', null, { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: o.tier, kind: o.kind, lastLabel: o.lastLabel, old: o.old, home: o.region, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; }
+          newCareer(null, ui.cdiff || 'normal', null, { name: o.name, tag: o.tag, color: o.color, tier: o.tier, kind: 'found', org: true, logoGen: true, logoOpt: Object.assign({}, logoDesign()), own: true, region: o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build', gen }); ui.cmode = null; api.go('career'); return true; } const ui = api.state.ui;
+        const oreg = REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region;
+        const ogen = (ui.cown || {}).players === 'gen' ? genSquad(oreg).map((g) => ({ name: cleanGenName(g.name), country: g.country, age: g.age })) : null;
+        if (ogen && genIssues(ogen).some(Boolean)) { api.toast(genIssues(ogen).find(Boolean)); return true; }
+        newCareer(null, ui.cdiff || 'normal', null, { gen: ogen, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: o.tier, kind: o.kind, lastLabel: o.lastLabel, old: o.old, home: o.region, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; }
       case 'career-quit':
         api.openModal(`${api.modalHead('End this career?', 'Your save for this career will be deleted. This cannot be undone.')}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" data-action="career-quit-confirm">End career</button></div>`, { size: 'sm' });
         return true;
