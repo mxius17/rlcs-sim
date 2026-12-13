@@ -1406,6 +1406,23 @@
     triangle: 'M32 4 L61 56 H3 Z',
     star: 'M32 2 L39 21 L60 21 L43 34 L50 56 L32 43 L14 56 L21 34 L4 21 L25 21 Z',
     notch: 'M4 12 L20 4 H44 L60 12 V36 C60 50 46 58 32 62 C18 58 4 50 4 36 Z',
+    pentagon: 'M32 3 L61 24 L50 59 H14 L3 24 Z',
+    oval: 'M32 3 C46 3 54 16 54 32 C54 48 46 61 32 61 C18 61 10 48 10 32 C10 16 18 3 32 3 Z',
+    drop: 'M32 3 C40 16 54 26 54 40 C54 52 44 61 32 61 C20 61 10 52 10 40 C10 26 24 16 32 3 Z',
+    leaf: 'M32 2 C50 14 58 28 52 46 C48 56 40 61 32 61 C24 61 16 56 12 46 C6 28 14 14 32 2 Z',
+    ticket: 'M6 12 H58 V26 A6 6 0 0 0 58 38 V52 H6 V38 A6 6 0 0 0 6 26 Z',
+    cross: 'M22 4 H42 V22 H60 V42 H42 V60 H22 V42 H4 V22 H22 Z',
+    gear: 'M28 3 H36 L38 11 L44 13 L50 8 L56 14 L51 20 L53 26 L61 28 V36 L53 38 L51 44 L56 50 L50 56 L44 51 L38 53 L36 61 H28 L26 53 L20 51 L14 56 L8 50 L13 44 L11 38 L3 36 V28 L11 26 L13 20 L8 14 L14 8 L20 13 L26 11 Z',
+    kite: 'M32 2 L56 22 L32 62 L8 22 Z',
+    slant: 'M16 6 H60 L48 58 H4 Z',
+    ribbon: 'M4 10 H60 L52 32 L60 54 H4 L12 32 Z',
+    soft: 'M32 5 C35 5 37 7 38 9 L59 49 C61 53 58 57 54 57 H10 C6 57 3 53 5 49 L26 9 C27 7 29 5 32 5 Z',
+    vshield: 'M6 6 L32 14 L58 6 V36 C58 48 46 56 32 62 C18 56 6 48 6 36 Z',
+    arch: 'M8 60 V30 C8 14 18 4 32 4 C46 4 56 14 56 30 V60 Z',
+    trapezoid: 'M12 6 H52 L60 58 H4 Z',
+    tablet: 'M10 4 H54 C57 4 60 7 60 10 V54 C60 57 57 60 54 60 H10 C7 60 4 57 4 54 V10 C4 7 7 4 10 4 Z',
+    scallop: (() => { let d = ''; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, b = ((i + 0.5) / 16) * Math.PI * 2, R = 29, r = 25.5; d += (i ? 'L' : 'M') + (32 + R * Math.sin(a)).toFixed(1) + ' ' + (32 - R * Math.cos(a)).toFixed(1) + ' L' + (32 + r * Math.sin(b)).toFixed(1) + ' ' + (32 - r * Math.cos(b)).toFixed(1) + ' '; } return d + 'Z'; })(),
+    burst: (() => { let d = ''; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, R = i % 2 ? 24 : 30; d += (i ? 'L' : 'M') + (32 + R * Math.sin(a)).toFixed(1) + ' ' + (32 - R * Math.cos(a)).toFixed(1) + ' '; } return d + 'Z'; })(),
   };
   const GEN_GLYPHS = {
     bolt: '<path d="M36 12 L21 35 H31 L27 53 L44 27 H34 Z"/>',
@@ -1431,7 +1448,47 @@
     paw: '<ellipse cx="32" cy="40" rx="11" ry="9"/><circle cx="19" cy="27" r="5"/><circle cx="27" cy="19" r="5"/><circle cx="37" cy="19" r="5"/><circle cx="45" cy="27" r="5"/>',
     claw: '<path d="M16 50 C18 34 22 22 30 12 C28 24 27 36 26 50 Z M28 52 C31 36 35 24 43 14 C40 26 39 38 38 52 Z M40 52 C42 40 46 30 52 22 C50 32 49 42 49 52 Z"/>',
   };
-  const GEN_FONTS = ['Arial Black, Arial, sans-serif', 'Impact, Haettenschweiler, sans-serif', 'Georgia, Times New Roman, serif', 'Trebuchet MS, Verdana, sans-serif', 'Verdana, Geneva, sans-serif'];
+  Object.assign(GEN_GLYPHS, {
+    heart: '<path d="M32 50 C14 38 10 28 14 21 C18 14 27 15 32 22 C37 15 46 14 50 21 C54 28 50 38 32 50 Z"/>',
+    moon: '<path d="M38 12 C26 14 18 23 18 33 C18 44 27 52 38 52 C30 48 26 41 26 32 C26 23 31 16 38 12 Z"/>',
+    snowflake: '<path d="M32 10 V54 M13 21 L51 43 M13 43 L51 21" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M26 14 L32 19 L38 14 M26 50 L32 45 L38 50" fill="none" stroke="currentColor" stroke-width="3"/>',
+    leaf: '<path d="M14 50 C14 28 28 14 52 12 C50 36 38 50 14 50 Z"/><path d="M16 48 L40 24" stroke="var(--bg)" stroke-width="2.5"/>',
+    feather: '<path d="M46 10 C30 14 18 28 18 46 L22 50 C40 48 50 34 52 16 Z"/><path d="M14 54 L40 24" stroke="var(--bg)" stroke-width="2.5"/>',
+    key: '<circle cx="22" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="5"/><path d="M29 31 L50 52 M42 44 L47 39 M46 48 L51 43" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
+    hammer: '<rect x="16" y="14" width="32" height="12" rx="2"/><rect x="29" y="26" width="6" height="28" rx="2"/>',
+    axe: '<path d="M30 12 H34 V54 H30 Z"/><path d="M34 14 C46 14 52 22 52 30 C46 28 40 30 34 34 Z"/>',
+    infinity: '<path d="M12 32 C12 24 20 22 25 26 L39 38 C44 42 52 40 52 32 C52 24 44 22 39 26 L25 38 C20 42 12 40 12 32 Z" fill="none" stroke="currentColor" stroke-width="5"/>',
+    atom: '<circle cx="32" cy="32" r="4"/><g fill="none" stroke="currentColor" stroke-width="3"><ellipse cx="32" cy="32" rx="20" ry="8"/><ellipse cx="32" cy="32" rx="20" ry="8" transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="20" ry="8" transform="rotate(-60 32 32)"/></g>',
+    target: '<g fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="32" r="18"/><circle cx="32" cy="32" r="10"/></g><circle cx="32" cy="32" r="4"/>',
+    planet: '<circle cx="32" cy="32" r="12"/><ellipse cx="32" cy="32" rx="22" ry="6" fill="none" stroke="currentColor" stroke-width="3" transform="rotate(-20 32 32)"/>',
+    summit: '<circle cx="42" cy="22" r="6"/><path d="M8 50 L24 26 L33 38 L40 30 L56 50 Z"/>',
+    tree: '<path d="M32 10 L48 34 H40 L50 46 H14 L24 34 H16 Z"/><rect x="29" y="46" width="6" height="8"/>',
+    fish: '<path d="M12 32 C20 20 36 18 46 28 L54 20 V44 L46 36 C36 46 20 44 12 32 Z"/><circle cx="22" cy="30" r="2.5" fill="var(--bg)"/>',
+    bird: '<path d="M10 30 C18 26 24 26 30 30 C36 22 44 18 54 18 C48 24 44 30 40 34 C36 42 26 46 16 44 C22 40 24 36 24 34 C20 32 14 32 10 30 Z"/>',
+    cat: '<path d="M16 50 V20 L26 30 H38 L48 20 V50 Z"/><circle cx="26" cy="38" r="3" fill="var(--bg)"/><circle cx="38" cy="38" r="3" fill="var(--bg)"/>',
+    plus: '<path d="M27 10 H37 V27 H54 V37 H37 V54 H27 V37 H10 V27 H27 Z"/>',
+    hash: '<path d="M24 12 L20 52 M40 12 L36 52 M12 26 H52 M10 40 H50" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
+    dice: '<rect x="14" y="14" width="36" height="36" rx="7"/><g fill="var(--bg)"><circle cx="23" cy="23" r="3.5"/><circle cx="32" cy="32" r="3.5"/><circle cx="41" cy="41" r="3.5"/></g>',
+    note: '<path d="M26 14 L48 10 V40 C48 45 44 48 40 48 C36 48 33 46 33 42 C33 38 36 36 40 36 C41 36 42 36 43 37 V20 L31 22 V44 C31 49 27 52 23 52 C19 52 16 50 16 46 C16 42 19 40 23 40 C24 40 25 40 26 41 Z"/>',
+    pad: '<path d="M14 26 C14 22 17 20 21 20 H43 C47 20 50 22 50 26 L54 42 C55 47 50 50 46 46 L41 40 H23 L18 46 C14 50 9 47 10 42 Z"/><g fill="var(--bg)"><rect x="19" y="27" width="10" height="3"/><rect x="22.5" y="23.5" width="3" height="10"/><circle cx="40" cy="27" r="2.5"/><circle cx="45" cy="31" r="2.5"/></g>',
+    car: '<path d="M10 38 L14 28 C16 24 19 22 24 22 H40 C45 22 48 24 50 28 L54 38 V44 H10 Z"/><g fill="var(--bg)"><path d="M20 28 H44 L46 33 H18 Z"/><circle cx="20" cy="44" r="5"/><circle cx="44" cy="44" r="5"/></g>',
+    helmet: '<path d="M12 40 C12 24 22 14 34 14 C46 14 54 24 54 36 V44 H40 L36 36 H24 V44 H12 Z"/>',
+    tower: '<path d="M18 14 H24 V18 H29 V14 H35 V18 H40 V14 H46 V26 L42 30 V52 H22 V30 L18 26 Z"/><rect x="28" y="40" width="8" height="12" fill="var(--bg)"/>',
+    spiral: '<path d="M32 32 m-3 0 a3 3 0 1 1 6 0 a7 7 0 1 1 -14 0 a11 11 0 1 1 22 0 a15 15 0 1 1 -30 0 a19 19 0 1 1 38 0" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>',
+    pyramid: '<path d="M32 10 L56 52 H8 Z"/><circle cx="32" cy="38" r="6" fill="var(--bg)"/>',
+    jewel: '<path d="M32 10 L50 32 L32 54 L14 32 Z"/><path d="M32 20 L41 32 L32 44 L23 32 Z" fill="var(--bg)"/>',
+    flag: '<path d="M18 12 H22 V54 H18 Z"/><path d="M22 14 C30 10 36 18 46 14 V34 C36 38 30 30 22 34 Z"/>',
+    shuriken: '<path d="M32 8 L37 27 L56 32 L37 37 L32 56 L27 37 L8 32 L27 27 Z"/><circle cx="32" cy="32" r="4" fill="var(--bg)"/>',
+    compass: '<circle cx="32" cy="32" r="20" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M32 14 L37 32 L32 50 L27 32 Z"/>',
+    anchor: '<circle cx="32" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M30 18 H34 V50 H30 Z M22 26 H42 V30 H22 Z"/><path d="M14 36 C14 46 22 52 32 52 C42 52 50 46 50 36" fill="none" stroke="currentColor" stroke-width="4"/>',
+    lightning: '<circle cx="32" cy="32" r="21" fill="none" stroke="currentColor" stroke-width="3"/><path d="M35 14 L22 35 H31 L28 50 L42 28 H33 Z"/>',
+    wolf: '<path d="M14 14 L24 24 H40 L50 14 L48 34 C48 44 40 52 32 54 C24 52 16 44 16 34 Z"/><g fill="var(--bg)"><path d="M23 34 L29 36 L27 39 Z"/><path d="M41 34 L35 36 L37 39 Z"/><path d="M29 46 H35 L32 49 Z"/></g>',
+    owl: '<path d="M16 18 L24 24 H40 L48 18 V40 C48 49 40 54 32 54 C24 54 16 49 16 40 Z"/><g fill="var(--bg)"><circle cx="25" cy="33" r="5.5"/><circle cx="39" cy="33" r="5.5"/></g><path d="M30 40 H34 L32 44 Z"/>',
+    bear: '<circle cx="19" cy="18" r="6"/><circle cx="45" cy="18" r="6"/><path d="M14 34 C14 22 22 16 32 16 C42 16 50 22 50 34 C50 46 42 53 32 53 C22 53 14 46 14 34 Z"/><g fill="var(--bg)"><circle cx="25" cy="32" r="2.5"/><circle cx="39" cy="32" r="2.5"/><ellipse cx="32" cy="42" rx="6" ry="4.5"/></g>',
+  });
+  const GEN_FONTS = ['Arial Black, Arial, sans-serif', 'Impact, Haettenschweiler, sans-serif', 'Georgia, Times New Roman, serif', 'Trebuchet MS, Verdana, sans-serif', 'Verdana, Geneva, sans-serif', 'Courier New, Courier, monospace', 'Palatino Linotype, Book Antiqua, Palatino, serif', 'Tahoma, Geneva, sans-serif', 'Franklin Gothic Medium, Arial Narrow, sans-serif', 'Lucida Console, Monaco, monospace', 'Garamond, Baskerville, serif', 'Segoe UI, Helvetica, Arial, sans-serif'];
+  const GEN_STYLES = 14; // 0 solid · 1 dark + rim · 2 white · 3 diagonal split · 4 gradient · 5 ring · 6 stripe · 7 band · 8 halves · 9 chevron · 10 quarters · 11 double rim · 12 sunburst · 13 dots
+  const GEN_DECOS = 5;   // 0 none · 1 star · 2 three stars · 3 ribbon · 4 top bar
   const GEN_SET = new Set();
   /** Rotate a hex colour's hue: the second colour of a generated logo. */
   function hueShift(hex, deg, light) {
@@ -1449,33 +1506,66 @@
     const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#3b82f6';
     const lumOf = (x) => 0.2126 * parseInt(x.slice(1, 3), 16) / 255 + 0.7152 * parseInt(x.slice(3, 5), 16) / 255 + 0.0722 * parseInt(x.slice(5, 7), 16) / 255;
     const light = lumOf(c) > 0.62;
-    const c2 = O && /^#[0-9a-f]{6}$/i.test(O.c2 || '') ? O.c2 : pk([hueShift(c, 0, 0.22), hueShift(c, 180, 0.5), hueShift(c, 35, 0.55), hueShift(c, -40, 0.45), '#f8fafc', '#facc15', '#0c1224'], 'c2');
+    const c2 = O && /^#[0-9a-f]{6}$/i.test(O.c2 || '') ? O.c2 : pk(logoC2(c), 'c2');
     const shape = GEN_SHAPES[O && GEN_SHAPES[O.shape] ? O.shape : pk(Object.keys(GEN_SHAPES), 's')];
-    const style = O && O.style >= 0 && O.style <= 6 ? +O.style : Math.floor(h('v') * 7); // 0 solid, 1 dark + rim, 2 white, 3 diagonal split, 4 gradient, 5 ring, 6 stripe band
+    const style = O && O.style >= 0 && O.style < GEN_STYLES ? +O.style : Math.floor(h('v') * GEN_STYLES);
     const darkBg = '#0c1224', bg = style === 1 || style === 5 ? darkBg : style === 2 ? (light ? darkBg : '#f8fafc') : c;
-    let ink = style === 1 || style === 2 || style === 5 ? (style === 2 && !light ? c : light && style !== 2 ? c : c) : light ? darkBg : '#ffffff';
+    let ink = style === 1 || style === 2 || style === 5 ? c : light ? darkBg : '#ffffff';
     if ((style === 1 || style === 5) && lumOf(c) < 0.12) ink = c2;
-    const P = `<path d="${shape}"/>`;
+    const P = `<path d="${shape}"/>`, clip = (inner) => `<g clip-path="url(#k)">${inner}</g>`;
     let body = `<defs><clipPath id="k"><path d="${shape}"/></clipPath><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${hueShift(c, 20, 0.25)}"/></linearGradient></defs>`;
     body += `<g fill="${style === 4 ? 'url(#g)' : bg}">${P}</g>`;
-    if (style === 3) body += `<g clip-path="url(#k)"><path d="M64 0 L64 64 L0 64 Z" fill="${c2}" opacity=".9"/></g>`;
-    if (style === 6) body += `<g clip-path="url(#k)"><path d="M-8 44 L44 -8 L58 6 L6 58 Z" fill="${c2}" opacity=".85"/></g>`;
+    if (style === 3) body += clip(`<path d="M64 0 L64 64 L0 64 Z" fill="${c2}" opacity=".9"/>`);
+    if (style === 6) body += clip(`<path d="M-8 44 L44 -8 L58 6 L6 58 Z" fill="${c2}" opacity=".85"/>`);
+    if (style === 7) body += clip(`<rect x="0" y="24" width="64" height="16" fill="${c2}" opacity=".85"/>`); // horizontal band
+    if (style === 8) body += clip(`<rect x="32" y="0" width="32" height="64" fill="${c2}" opacity=".85"/>`); // halves
+    if (style === 9) body += clip(`<path d="M0 22 L32 40 L64 22 V34 L32 52 L0 34 Z" fill="${c2}" opacity=".8"/>`); // chevron
+    if (style === 10) body += clip(`<path d="M32 0 H64 V32 H32 Z M0 32 H32 V64 H0 Z" fill="${c2}" opacity=".8"/>`); // quarters
+    if (style === 12) { let r = ''; for (let i = 0; i < 12; i++) r += `<path d="M32 32 L${(32 + 60 * Math.sin((i * 30 - 6) * Math.PI / 180)).toFixed(1)} ${(32 - 60 * Math.cos((i * 30 - 6) * Math.PI / 180)).toFixed(1)} L${(32 + 60 * Math.sin((i * 30 + 6) * Math.PI / 180)).toFixed(1)} ${(32 - 60 * Math.cos((i * 30 + 6) * Math.PI / 180)).toFixed(1)} Z"/>`; body += clip(`<g fill="${c2}" opacity=".35">${r}</g>`); } // sunburst
+    if (style === 13) { let d = ''; for (let y = 6; y < 64; y += 8) for (let x = 6 + (y % 16 ? 4 : 0); x < 64; x += 8) d += `<circle cx="${x}" cy="${y}" r="1.6"/>`; body += clip(`<g fill="${c2}" opacity=".45">${d}</g>`); } // dots
     if (style === 5) body += `<g fill="none" stroke="${c}" stroke-width="5">${P}</g><g fill="none" stroke="${c2}" stroke-width="1.5" transform="translate(32 32) scale(.8) translate(-32 -32)">${P}</g>`;
+    else if (style === 11) body += `<g fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2">${P}</g><g fill="none" stroke="${c2}" stroke-width="3.5" transform="translate(32 32) scale(.82) translate(-32 -32)">${P}</g>`; // double rim
     else body += `<g fill="none" stroke="${style === 1 ? c : 'rgba(0,0,0,.28)'}" stroke-width="${style === 1 ? 3 : 2}">${P}</g>`;
-    if ((O ? !!O.inner : h('in') < 0.3) && style !== 5) body += `<g fill="none" stroke="${style === 2 ? c : 'rgba(255,255,255,.55)'}" stroke-width="1.2" transform="translate(32 32) scale(.84) translate(-32 -32)">${P}</g>`;
+    if ((O ? !!O.inner : h('in') < 0.3) && style !== 5 && style !== 11) body += `<g fill="none" stroke="${style === 2 ? c : 'rgba(255,255,255,.55)'}" stroke-width="1.2" transform="translate(32 32) scale(.84) translate(-32 -32)">${P}</g>`;
+    // decoration: stars, a ribbon or a bar
+    const deco = O ? +O.deco || 0 : (() => { const r = h('deco'); return r < 0.62 ? 0 : r < 0.72 ? 1 : r < 0.82 ? 2 : r < 0.91 ? 3 : 4; })();
+    const star = (x, y, r) => { let d = ''; for (let i = 0; i < 10; i++) { const a = (i * 36) * Math.PI / 180, rr = i % 2 ? r * 0.45 : r; d += (i ? 'L' : 'M') + (x + rr * Math.sin(a)).toFixed(1) + ' ' + (y - rr * Math.cos(a)).toFixed(1); } return `<path d="${d}Z"/>`; };
+    let decoTop = 0, decoBot = 0;
+    if (deco === 1) { body += `<g fill="${c2 === bg ? ink : c2}">${star(32, 11, 3.6)}</g>`; decoTop = 4; }
+    if (deco === 2) { body += `<g fill="${c2 === bg ? ink : c2}">${star(24, 12.5, 2.6)}${star(32, 10.5, 3.2)}${star(40, 12.5, 2.6)}</g>`; decoTop = 4; }
+    if (deco === 3) { body += clip(`<rect x="0" y="47" width="64" height="7" fill="${c2}"/>`); decoBot = 4; }
+    if (deco === 4) { body += clip(`<rect x="0" y="9" width="64" height="4" fill="${c2}"/>`); decoTop = 3; }
     const letters = String(tag || name.split(/\s+/).map((w) => w[0]).join('')).replace(/[^A-Za-z0-9ÄÖÜ]/g, '').toUpperCase().slice(0, 4) || 'RL';
     const mono = O ? O.emblem === 'tag' || O.emblem === 'letter' || !GEN_GLYPHS[O.emblem] : monoOnly || h('m') < 0.42;
     const font = O ? GEN_FONTS[O.font] || GEN_FONTS[0] : monoOnly ? GEN_FONTS[0] : pk(GEN_FONTS, 'f'), italic = (O ? O.italic : h('it') < 0.6) ? 'italic' : 'normal';
+    const cy = 32 + (decoTop - decoBot) / 2, glyphBg = style === 4 || style === 0 || style === 3 || style === 6 || style >= 7 ? c : bg;
+    const text = (txt, fs, y) => `<text x="32" y="${y}" text-anchor="middle" font-family="${font}" font-weight="900" font-style="${italic}" font-size="${fs}" fill="${ink}" letter-spacing="-0.5" paint-order="stroke" stroke="${style >= 7 && style !== 11 ? 'rgba(0,0,0,.25)' : 'none'}" stroke-width="1.2">${txt.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
     if (mono) {
       const single = O ? O.emblem === 'letter' : !monoOnly && h('one') < 0.35, txt = single ? letters[0] : letters;
       const fs = single ? 34 : txt.length >= 4 ? 15 : txt.length === 3 ? 19 : txt.length === 2 ? 25 : 32;
-      const bar = !single && (O ? !!O.bar : h('bar') < 0.35) ? `<rect x="18" y="${32 + fs * 0.5}" width="28" height="3" rx="1.5" fill="${ink}"/>` : '';
-      body += `<text x="32" y="${32 + fs * 0.36}" text-anchor="middle" font-family="${font}" font-weight="900" font-style="${italic}" font-size="${fs}" fill="${ink}" letter-spacing="-0.5">${txt.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>${bar}`;
+      const bar = !single && (O ? !!O.bar : h('bar') < 0.35) ? `<rect x="18" y="${cy + fs * 0.5}" width="28" height="3" rx="1.5" fill="${ink}"/>` : '';
+      body += text(txt, fs, (cy + fs * 0.36).toFixed(1)) + bar;
     } else {
-      const sc = O ? 0.8 : 0.72 + h('gs') * 0.16;
-      body += `<g fill="${ink}" color="${ink}" style="--bg:${style === 4 || style === 0 || style === 3 || style === 6 ? c : bg}" transform="translate(32 32) scale(${sc.toFixed(2)}) translate(-32 -32)">${GEN_GLYPHS[O ? O.emblem : pk(Object.keys(GEN_GLYPHS), 'g')]}</g>`;
+      const g = GEN_GLYPHS[O ? O.emblem : pk(Object.keys(GEN_GLYPHS), 'g')];
+      const withTag = O ? !!O.withTag : h('wt') < 0.25; // a small emblem over the club's tag
+      if (withTag) {
+        body += `<g fill="${ink}" color="${ink}" style="--bg:${glyphBg}" transform="translate(32 ${cy - 7}) scale(.5) translate(-32 -32)">${g}</g>`;
+        const fs = letters.length >= 4 ? 10 : letters.length === 3 ? 12 : 14;
+        body += text(letters, fs, (cy + 15).toFixed(1));
+      } else {
+        const sc = O ? 0.8 : 0.72 + h('gs') * 0.16;
+        body += `<g fill="${ink}" color="${ink}" style="--bg:${glyphBg}" transform="translate(32 ${cy}) scale(${sc.toFixed(2)}) translate(-32 -32)">${g}</g>`;
+      }
     }
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`);
+  }
+  /** the second colours a generated logo can pick from */
+  const logoC2 = (c) => [hueShift(c, 0, 0.22), hueShift(c, 180, 0.5), hueShift(c, 35, 0.55), hueShift(c, -40, 0.45), hueShift(c, 90, 0.5), hueShift(c, -90, 0.55), hueShift(c, 150, 0.6), hueShift(c, 0, 0.8), '#f8fafc', '#facc15', '#0c1224', '#22d3ee', '#f472b6', '#a3e635', '#fb923c', '#94a3b8'];
+  /** how many different logo designs one colour can get (shapes × colour styles × second colours × emblem layouts × fonts × details) */
+  function logoSpace() {
+    const S = Object.keys(GEN_SHAPES).length, G = Object.keys(GEN_GLYPHS).length, F = GEN_FONTS.length, C2 = logoC2('#3b82f6').length;
+    const layouts = F * 2 * 2 /* tag: font, italic, bar */ + F * 2 /* one letter */ + G /* emblem */ + G * F * 2 /* emblem over tag */;
+    return { shapes: S, emblems: G, fonts: F, styles: GEN_STYLES, decos: GEN_DECOS, colours2: C2, designs: S * GEN_STYLES * C2 * 2 /* inner rim */ * GEN_DECOS * layouts };
   }
   const hasRealLogo = (o) => { const L = global.RL_LOGOS || {}; return !!((o.logoKey && L[o.logoKey] && !GEN_SET.has(o.logoKey)) || (L[o.name] && !GEN_SET.has(o.name))); };
   /** Should a club entering now get a generated logo? Real organisations without a logo and founded organisations always, new teams 40% of the time. */
@@ -2199,10 +2289,11 @@
       <small class="muted">${on ? `Four new players from ${esc(api.regions[gen[0].region])}, rated about <b>${lo}–${hi}</b> at this squad level. Type over any name or roll a new one, and pick each player’s nation.` : 'Sign real players from the scene, picked to match the squad level.'}</small>
       ${on ? `<div class="co-gen-list">${rows}</div><div class="co-gen-foot"><button class="btn sm" data-action="career-genroll" data-v="all">${global.RLIcon ? global.RLIcon('replay') : '↻'} New names for all</button>${err ? `<span class="co-bad" role="alert">${esc(err)}</span>` : ''}</div>` : ''}</div>`;
   }
-  const LOGO_STYLES = ['Solid', 'Outline', 'Light', 'Split', 'Gradient', 'Ring', 'Stripe'];
-  const LOGO_FONTS = ['Heavy', 'Impact', 'Serif', 'Rounded', 'Wide'];
+  const LOGO_STYLES = ['Solid', 'Outline', 'Light', 'Split', 'Gradient', 'Ring', 'Stripe', 'Band', 'Halves', 'Chevron', 'Quarters', 'Double rim', 'Sunburst', 'Dots'];
+  const LOGO_FONTS = ['Heavy', 'Impact', 'Serif', 'Rounded', 'Wide', 'Typewriter', 'Classic', 'Clean', 'Gothic', 'Console', 'Garamond', 'Modern'];
+  const LOGO_DECOS = ['None', 'Star', 'Three stars', 'Ribbon', 'Top bar'];
   const LOGO_C2 = ['#f8fafc', '#0c1224', '#facc15', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#3b82f6', '#0ea5e9', '#22c55e', '#94a3b8'];
-  const LOGO_DEFAULT = { shape: 'shield', style: 0, emblem: 'tag', c2: '#f8fafc', font: 0, italic: true, inner: false, bar: false };
+  const LOGO_DEFAULT = { shape: 'shield', style: 0, emblem: 'tag', c2: '#f8fafc', font: 0, italic: true, inner: false, bar: false, deco: 0, withTag: false };
   const logoTarget = () => (api.state.ui.logoEdit && C ? api.state.ui.logoEdit.d : logoDesign());
   const logoDesign = () => { const w = (api.state.ui.cown = api.state.ui.cown || {}); return (w.logo = Object.assign({}, LOGO_DEFAULT, w.logo || {})); };
   const ownLogo = (o) => genLogo(o.name || 'Your Club', o.color, o.tag || 'YOU', false, 0, logoDesign());
@@ -2219,8 +2310,9 @@
       <div class="co-lrow"><small>Style</small><div class="co-opts" role="radiogroup" aria-label="Logo style">${LOGO_STYLES.map((n, i) => btn('style', i, d.style === i, `<img src="${genLogo(o.name || 'Your Club', o.color, o.tag || 'YOU', false, 0, Object.assign({}, d, { style: i }))}" alt="" />`, n)).join('')}</div></div>
       <div class="co-lrow"><small>Emblem</small><div class="co-opts" role="radiogroup" aria-label="Logo emblem">${btn('emblem', 'tag', d.emblem === 'tag', `<b>${esc((o.tag || 'TAG').slice(0, 4))}</b>`, 'Tag')}${btn('emblem', 'letter', d.emblem === 'letter', `<b>${esc((o.tag || 'T')[0])}</b>`, 'Initial')}${Object.keys(GEN_GLYPHS).map((k) => btn('emblem', k, d.emblem === k, `<svg viewBox="0 0 64 64" fill="currentColor" color="currentColor" style="--bg:#1b2438" aria-hidden="true">${GEN_GLYPHS[k]}</svg>`, k)).join('')}</div></div>
       <div class="co-lrow"><small>Second colour</small><div class="co-cols co-c2" role="radiogroup" aria-label="Second colour">${LOGO_C2.map((c) => `<button role="radio" aria-checked="${c === d.c2}" class="${c === d.c2 ? 'on' : ''}" style="--sw:${c}" data-action="career-logo" data-k="c2" data-v="${c}" aria-label="Second colour ${c}"></button>`).join('')}<label class="co-pick-col" title="Any colour"><input type="color" id="ownC2" value="${d.c2}" aria-label="Any second colour" /></label></div></div>
-      <div class="co-lrow">${textish ? `<small>Lettering</small><div class="seg co-font" role="radiogroup" aria-label="Font">${LOGO_FONTS.map((n, i) => `<button role="radio" aria-checked="${d.font === i}" class="${d.font === i ? 'active' : ''}" data-action="career-logo" data-k="font" data-v="${i}">${n}</button>`).join('')}</div>` : '<small>Details</small>'}
-        <div class="co-toggles">${textish ? `<label><input type="checkbox" data-logo-t="italic" ${d.italic ? 'checked' : ''}/> Italic</label>${d.emblem === 'tag' ? `<label><input type="checkbox" data-logo-t="bar" ${d.bar ? 'checked' : ''}/> Underline</label>` : ''}` : ''}<label><input type="checkbox" data-logo-t="inner" ${d.inner ? 'checked' : ''}/> Inner rim</label></div></div>
+      <div class="co-lrow"><small>Decoration</small><div class="seg co-font" role="radiogroup" aria-label="Decoration">${LOGO_DECOS.map((n, i) => `<button role="radio" aria-checked="${(+d.deco || 0) === i}" class="${(+d.deco || 0) === i ? 'active' : ''}" data-action="career-logo" data-k="deco" data-v="${i}">${n}</button>`).join('')}</div></div>
+      <div class="co-lrow">${textish || d.withTag ? `<small>Lettering</small><div class="seg co-font" role="radiogroup" aria-label="Font">${LOGO_FONTS.map((n, i) => `<button role="radio" aria-checked="${d.font === i}" class="${d.font === i ? 'active' : ''}" data-action="career-logo" data-k="font" data-v="${i}">${n}</button>`).join('')}</div>` : '<small>Details</small>'}
+        <div class="co-toggles">${textish ? `<label><input type="checkbox" data-logo-t="italic" ${d.italic ? 'checked' : ''}/> Italic</label>${d.emblem === 'tag' ? `<label><input type="checkbox" data-logo-t="bar" ${d.bar ? 'checked' : ''}/> Underline</label>` : ''}` : ''}${textish ? '' : `<label><input type="checkbox" data-logo-t="withTag" ${d.withTag ? 'checked' : ''}/> Tag under the emblem</label>${d.withTag ? `<label><input type="checkbox" data-logo-t="italic" ${d.italic ? 'checked' : ''}/> Italic</label>` : ''}`}<label><input type="checkbox" data-logo-t="inner" ${d.inner ? 'checked' : ''}/> Inner rim</label></div></div>
     </div>`;
   }
   function pickedOrg() { const ui = api.state.ui; if (ui.corgTab === 'own') return ownOrg(); const l = orgList(); return l.find((o) => o.name === ui.corgPick) || l[0] || null; }
@@ -3892,8 +3984,8 @@
       case 'career-orglvl': api.state.ui.corgLvl = v; api.render(); return true;
       case 'career-logo': { const d = logoTarget(), k = el.dataset.k;
         if (k === 'noimg') delete d.img;
-        else if (k === 'random') { const keys = Object.keys(GEN_GLYPHS); Object.assign(d, { shape: pick(Object.keys(GEN_SHAPES)), style: ri(0, 6), emblem: Math.random() < 0.45 ? pick(['tag', 'letter']) : pick(keys), c2: pick(LOGO_C2), font: ri(0, 4), italic: Math.random() < 0.6, inner: Math.random() < 0.3, bar: Math.random() < 0.3 }); }
-        else if (k === 'style' || k === 'font') d[k] = +v; else if (k === 'shape' || k === 'emblem' || k === 'c2') d[k] = v;
+        else if (k === 'random') { const keys = Object.keys(GEN_GLYPHS); Object.assign(d, { shape: pick(Object.keys(GEN_SHAPES)), style: ri(0, GEN_STYLES - 1), emblem: Math.random() < 0.45 ? pick(['tag', 'letter']) : pick(keys), c2: pick(LOGO_C2), font: ri(0, GEN_FONTS.length - 1), italic: Math.random() < 0.6, inner: Math.random() < 0.3, bar: Math.random() < 0.3, deco: Math.random() < 0.6 ? 0 : ri(1, GEN_DECOS - 1), withTag: Math.random() < 0.3 }); }
+        else if (k === 'style' || k === 'font' || k === 'deco') d[k] = +v; else if (k === 'shape' || k === 'emblem' || k === 'c2') d[k] = v;
         if (api.state.ui.logoEdit && C) openLogoEditor(); else api.render(); return true; }
       case 'career-editlogo': { const t = userTeam(); api.state.ui.logoEdit = { d: Object.assign({}, LOGO_DEFAULT, t.logoCustom || t.logoOpt || {}), color: t.color || '#3b82f6' }; openLogoEditor(); return true; }
       case 'career-logoedcol': if (api.state.ui.logoEdit) { api.state.ui.logoEdit.color = v; openLogoEditor(); } return true;
@@ -4048,6 +4140,7 @@
   /** generators shared with the tournament builder (js/builder.js) */
   global.RLGen = {
     logo: (name, color, tag, seed) => genLogo(name, color, tag, false, seed || 0),
+    logoSpace: () => logoSpace(),
     name: (country, region, avoid) => previewName(country, region, avoid || new Set()),
     countries: ROOKIE_COUNTRIES,
   };
