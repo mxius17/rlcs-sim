@@ -5454,3 +5454,28 @@ select.ct-in { cursor: pointer; max-width: 100%; }
   .bt-thead { flex-direction: column; align-items: stretch; } .bt-inline { margin-left: 0; }
   .bt-evlogo { width: 72px; height: 72px; } .bt-banner b { font-size: 22px; }
 }
+
+/* ================= Custom worlds (js/world.js) ================= */
+.wd-globe { font-size: 26px; width: 34px; text-align: center; } .wd-big { font-size: 72px; line-height: 1; }
+.wd-top { display: grid; gap: 10px; margin-bottom: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03); }
+.wd-name { display: grid; gap: 4px; font-size: 12.5px; max-width: 420px; }
+.wd-warn { margin: 0; font-size: 13px; }
+.wd-regs { flex-wrap: wrap; margin-bottom: 12px; } .wd-regs button small { opacity: .7; margin-left: 4px; } .wd-regs button.low small { color: #fca5a5; opacity: 1; }
+.wd-region { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); }
+.wd-region h3 { font: italic 800 24px var(--display); text-transform: uppercase; margin: 0 0 6px; }
+.wd-teams { margin-top: 12px; }
+.wd-rank { width: 20px; flex: none; text-align: right; font: 700 12px var(--font); opacity: .6; }
+.wd-phead { display: grid; grid-template-columns: 74px minmax(0, 1.3fr) minmax(0, 1fr) 64px 58px 72px; gap: 8px; font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: .05em; margin-top: 10px; }
+.wd-prow { grid-template-columns: 74px minmax(0, 1.3fr) minmax(0, 1fr) 64px 58px 72px; }
+@media (max-width: 700px) {
+  .wd-phead { display: none; }
+  .wd-prow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); } .wd-prow small { grid-column: 1 / -1; } .wd-prow input[name^="pn"] { grid-column: 1 / -1; } .wd-prow select { grid-column: 1 / -1; }
+}
+.tm-edit { margin-left: 6px; width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: inherit; cursor: pointer; opacity: .75; }
+.tm-edit:hover { opacity: 1; background: rgba(255,255,255,.12); }
+.ce-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.ce-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ce-grid label { display: grid; gap: 4px; font-size: 12.5px; }
+@media (max-width: 560px) { .ce-roster, .ce-grid { grid-template-columns: 1fr; } }
+.wd-n { display: grid; gap: 2px; min-width: 0; } .wd-n small { display: none; font-size: 11px; opacity: .65; } .wd-n input { width: 100%; }
+@media (max-width: 700px) { .wd-n small { display: block; } .wd-prow > small { grid-column: 1 / -1; } }

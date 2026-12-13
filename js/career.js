@@ -639,10 +639,11 @@
   const acRep = (cid) => { C.acRep = C.acRep || {}; if (C.acRep[cid] == null) C.acRep[cid] = Math.round(rnd(0.45, 1.8) * 100) / 100; return C.acRep[cid]; };
   const hasAcademy = (cid) => cid === C.user || tierOf(cid) >= 3;
   /** The star count of the real 2027 scene, used as the long-run target. */
-  function talentBase() {
-    const r = []; (api.libraryTeams() || []).forEach((t) => t.players.slice(0, 4).forEach((p) => r.push(p.rating)));
+  function talentOf(lib) {
+    const r = []; (lib || []).forEach((t) => t.players.slice(0, 4).forEach((p) => r.push(p.rating)));
     return { n90: r.filter((x) => x >= 90).length, n88: r.filter((x) => x >= 88).length, n85: r.filter((x) => x >= 85).length };
   }
+  function talentBase() { return C && C.talent0 ? C.talent0 : talentOf(api.libraryTeams()); }
   function makeProspect(cid, elite) {
     const reg = C.teams[cid] ? C.teams[cid].region : cid;
     const country = pick(ROOKIE_COUNTRIES[reg]);
@@ -733,24 +734,38 @@
     return w ? lo + '–' + Math.min(99, lo + w) : String(p.pot);
   }
 
+  /* ---------------- custom worlds (js/world.js): a career with generated teams instead of the real rosters ---------------- */
+  /** the world of the running career, or the one picked on the start screen */
+  const worldId = () => (C ? C.world || null : api.state.ui.cworld && global.RLWorld && global.RLWorld.get(api.state.ui.cworld) ? api.state.ui.cworld : null);
+  const libTeams = () => { const w = worldId(); return w && !C && global.RLWorld ? global.RLWorld.library(w) : api.libraryTeams(); };
+  function worldCard() {
+    const W = global.RLWorld; if (!W) return '';
+    const w = worldId() && W.get(worldId());
+    if (w) return `<div class="cs-viewer cs-world on"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Custom world: ${esc(w.name)}</b><small>This career uses your own generated teams and players instead of the real RLCS rosters. Real organisations can still join and return along the way.</small></div><div class="cs-viewer-r"><button class="btn" data-action="nav" data-v="world">${global.RLIcon ? global.RLIcon('edit') : ''} Edit world</button><button class="btn" data-action="career-world-off">Use the real RLCS rosters</button></div></div>`;
+    const list = W.list.filter((x) => W.ready(W.get(x.id)));
+    return `<div class="cs-viewer cs-world"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Play in a custom world</b><small>A whole scene of generated teams in every region, every team and player customisable. Build one, then start any kind of career in it.</small></div><div class="cs-viewer-r">${list.length ? `<div class="seg">${list.slice(0, 4).map((x) => `<button data-action="career-world-on" data-v="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : ''}<button class="btn" data-action="nav" data-v="world">${list.length ? 'Manage worlds' : 'Create a world'} ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
+  }
+
   /* ---------------- new career ---------------- */
   function newCareer(teamId, level, vreg, org) {
-    const lib = api.libraryTeams();
+    const wid = worldId(), lib = libTeams();
     C = { v: 1, viewer: (!teamId && !org) || undefined, vreg: teamId || org ? undefined : vreg || 'EU', diff: DIFF[level] ? level : 'normal', agesV2: true, econV2: true, hostsV2: true, schedV2: true, schedV3: true, schedV4: true, schedV5: true, rep: 0, season: 2027, step: 0, user: teamId ? 'c:' + teamId : null, teams: {}, players: {}, nextPid: 1, points: {}, results: {}, news: [], history: [], trophies: [], fa: [], seasonFin: { prize: 0, sponsor: 0, salaries: 0, transfers: 0 }, objectives: [], board: 60, stepNews: [] };
     lib.forEach((t) => {
       const cid = 'c:' + t.id;
       const roster = t.players.slice(0, 4).map((p, i) => {
         const born = bornOf(p.name, p.country);
         const known = born ? ageFromBorn(born) : null;
-        const age = known != null ? known : 17 + Math.floor(hash(t.id + p.name) * 10);
-        const pot = clamp(p.rating + Math.max(0, 23 - age) * (1 + hash(p.name) * 1.4), p.rating, 97);
-        return addPlayer({ curve: pickCurve(), name: p.name, country: p.country, flag: p.flag, region: t.region, age, born: born || undefined, ageKnown: known != null, rating: p.rating, pot: Math.round(pot), team: cid, contract: 1 + Math.floor(hash(p.name + 'c') * 3), sub: i >= 3 });
+        const age = p.age != null ? clamp(+p.age, 15, 40) : known != null ? known : 17 + Math.floor(hash(t.id + p.name) * 10);
+        const pot = p.pot != null ? clamp(+p.pot, p.rating, 99) : clamp(p.rating + Math.max(0, 23 - age) * (1 + hash(p.name) * 1.4), p.rating, 97);
+        return addPlayer({ curve: pickCurve(), name: p.name, country: p.country, flag: p.flag, region: t.region, age, born: born || undefined, ageKnown: known != null || p.age != null, rating: p.rating, pot: Math.round(pot), team: cid, contract: 1 + Math.floor(hash(p.name + 'c') * 3), sub: i >= 3 });
       });
       const base = E.teamStrength(t);
       const tier = orgTier(t.name, !!t.partner, base);
       C.teams[cid] = { id: cid, name: t.name, tag: t.tag, region: t.region, color: t.color, roster, tier, budget: startBudget(tier, base) };
+      if (t.logoGen) { C.teams[cid].logoGen = true; C.teams[cid].logoSeed = t.logoSeed; }
       if (teamId && cid === 'c:' + teamId) C.teams[cid].budget = Math.round((C.teams[cid].budget * diff().start) / 1000) * 1000;
     });
+    if (wid) { C.world = wid; C.worldName = (global.RLWorld.get(wid) || {}).name || 'Custom world'; C.soloReal = true; C.talent0 = talentOf(lib); } // a custom world: no real 1v1 specialists, its own star level
     REGIONS.forEach((r) => { for (let i = 0; i < 6; i++) C.fa.push(makeRookie(r)); });
     seasonHosts(C.season);
     fixAcademy();
@@ -943,6 +958,70 @@
       pairs.push([p, q]); used.add(p.id); used.add(q.id);
     });
     return pairs;
+  }
+  /* ---------------- edit any team or player (career mode) ---------------- */
+  const NATIONS = () => Object.keys((global.RL_DATA && global.RL_DATA.flags) || {}).filter((c) => /^[A-Z]/.test(c)).sort((x, y) => x.localeCompare(y));
+  function openEditTeam(cid) {
+    const t = C.teams[cid]; if (!t) return;
+    api.openModal(`${api.modalHead('Edit ' + esc(t.name), 'Change the club’s name, tag, colour and logo. Players are edited one by one: click a player, then Edit player.')}
+      <form class="modal-body bt-tform" id="ceTeam">
+        <div class="bt-thead"><span class="bt-tlogo">${api.badge(teamObj(cid), 'lg')}</span><div class="bt-row3">
+          <label>Name<input class="input" name="name" maxlength="32" value="${esc(t.name)}" required /></label>
+          <label>Tag<input class="input" name="tag" maxlength="4" value="${esc(t.tag || '')}" /></label>
+          <label>Colour<input type="color" class="input" name="color" value="${/^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#3b82f6'}" style="height:40px;padding:3px" /></label></div></div>
+        <div class="bt-acts"><button type="button" class="btn sm" data-action="career-edit-logo" data-id="${esc(cid)}">${global.RLIcon ? global.RLIcon('replay') : ''} New generated logo</button>${cid === C.user ? '<span class="muted">For your own club, Office › Edit logo has the full logo designer.</span>' : ''}</div>
+        <div class="ce-roster">${t.roster.map((pid) => C.players[pid]).filter(Boolean).map((p) => `<button type="button" class="duo-opt" data-action="career-edit-player" data-id="${p.id}">${avatar(p, 'sm')}<span><b>${p.flag || ''} ${esc(p.name)}</b><small>${p.rating} · age ${p.age} · edit</small></span></button>`).join('')}</div>
+      </form>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-edit-team-save" data-id="${esc(cid)}">Save team</button></div>`, { size: 'md' });
+  }
+  function readEditTeam(cid) {
+    const f = document.getElementById('ceTeam'), t = C.teams[cid]; if (!f || !t) return false;
+    if (!f.reportValidity()) return false;
+    const fd = new FormData(f), name = String(fd.get('name')).trim().slice(0, 32) || t.name;
+    if (name !== t.name) { if (Object.values(C.teams).some((x) => x !== t && x.name.toLowerCase() === name.toLowerCase())) { api.toast('Another club already uses that name.'); return false; } t.formerly = (t.formerly || []).concat(t.name).slice(-6); if (!t.logoKey && !t.logoGen && !t.logoCustom && (global.RL_LOGOS || {})[t.name]) t.logoKey = t.name; /* a real logo stays with the renamed club */ t.name = name; }
+    t.tag = String(fd.get('tag') || '').replace(/[^\p{L}\p{N}.]/gu, '').toUpperCase().slice(0, 4) || t.tag;
+    const col = String(fd.get('color')); if (/^#[0-9a-f]{6}$/i.test(col)) t.color = col;
+    return true;
+  }
+  /** redraw a club's generated logo (after a new seed, name, tag or colour) */
+  function refreshGenLogo(t) {
+    if (!t.logoGen) return;
+    const L = global.RL_LOGOS = global.RL_LOGOS || {}, nm = t.logoName || t.name;
+    delete L[nm]; GEN_SET.delete(nm);
+    registerLogo({ name: nm, logoGen: true, color: t.logoColor || t.color, tag: t.tag, kind: t.sceneKind, logoSeed: t.logoSeed, logoOpt: t.logoOpt });
+  }
+  function openEditPlayer(pid) {
+    const p = C.players[pid]; if (!p) return;
+    const opt = NATIONS().map((c) => `<option value="${esc(c)}" ${c === p.country ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    const r2 = E.modeRating(p, 2), r1 = E.modeRating(p, 1);
+    api.openModal(`${api.modalHead('Edit ' + esc(p.name), 'Every detail of the player. Ratings run from 40 to 99; potential is the rating they can grow to.')}
+      <form class="modal-body" id="cePlayer"><div class="ce-grid">
+        <label>Name<input class="input" name="name" maxlength="16" value="${esc(p.name)}" required /></label>
+        <label>Nation<select class="select" name="country">${opt}</select></label>
+        <label>Resident in<select class="select" name="region">${REGIONS.map((r) => `<option value="${r}" ${r === p.region ? 'selected' : ''}>${esc(api.regions[r])}</option>`).join('')}</select></label>
+        <label>Age<input class="input" type="number" name="age" min="15" max="40" value="${p.age}" /></label>
+        <label>3v3 rating<input class="input" type="number" name="rating" min="40" max="99" value="${p.rating}" /></label>
+        <label>Potential<input class="input" type="number" name="pot" min="40" max="99" value="${p.pot}" /></label>
+        <label>2v2 rating<input class="input" type="number" name="r2" min="40" max="99" value="${r2}" /></label>
+        <label>1v1 rating<input class="input" type="number" name="r1" min="40" max="99" value="${r1}" /></label>
+      </div><p class="help">Residency counts for the 2/3 rule: a club plays where at least two of its three starters live.</p></form>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-edit-player-save" data-id="${p.id}">Save player</button></div>`, { size: 'md' });
+  }
+  function saveEditPlayer(pid) {
+    const f = document.getElementById('cePlayer'), p = C.players[pid]; if (!f || !p) return false;
+    if (!f.reportValidity()) return false;
+    const fd = new FormData(f), num = (k, lo, hi, d) => clamp(parseInt(fd.get(k), 10) || d, lo, hi);
+    const name = String(fd.get('name')).trim().slice(0, 16) || p.name;
+    if (name.toLowerCase() !== p.name.toLowerCase() && Object.values(C.players).some((x) => x !== p && x.name.toLowerCase() === name.toLowerCase())) { api.toast('Another player already has that name.'); return false; }
+    const r2was = E.modeRating(p, 2), r1was = E.modeRating(p, 1);
+    p.name = name; p.country = String(fd.get('country') || p.country); p.flag = (global.RL_DATA.flagFor && global.RL_DATA.flagFor(p.country)) || p.flag;
+    if (REGIONS.includes(String(fd.get('region')))) p.region = String(fd.get('region'));
+    p.age = num('age', 15, 40, p.age); p.ageKnown = true; delete p.born;
+    p.rating = num('rating', 40, 99, p.rating); p.pot = Math.max(p.rating, num('pot', 40, 99, p.pot));
+    const r2 = num('r2', 40, 99, r2was), r1 = num('r1', 40, 99, r1was);
+    if (r2 !== r2was || p.r2 != null) p.r2 = r2; if (r1 !== r1was || p.r1 != null) p.r1 = r1;
+    if (p.rs == null) p.rs = p.rating;
+    return true;
   }
   /** Pick the 2v2 partner of one of your starters: a teammate or any starter in your region. */
   function openDuo(focus) {
@@ -1420,10 +1499,14 @@
   const isOrgName = (o) => o.tier >= 3 || /esports?|gaming|club|team/i.test(o.name);
   /** Every club the app knows from earlier seasons (2026 back to Season 1) that is not in the 2027 data, newest appearance first. */
   let pastCache = null;
+  let pastCacheW = null;
   function pastClubs() {
-    if (pastCache) return pastCache;
+    const wm = !!worldId();
+    if (pastCache && pastCacheW === wm) return pastCache;
+    pastCacheW = wm;
     const seen = {}, out = [];
-    (((global.RL_DATA27 || {}).teams) || []).forEach((t) => (seen[orgNorm(cleanName(t.name))] = 1)); // those return through C.gone once they have left
+    // in the real scene the 2027 clubs return through C.gone once they have left; in a custom world they are former RLCS clubs like the rest
+    if (!wm) (((global.RL_DATA27 || {}).teams) || []).forEach((t) => (seen[orgNorm(cleanName(t.name))] = 1));
     const add = (t, key) => {
       const name = cleanName(t.name), k = orgNorm(name);
       if (!k || seen[k] || !t.players || t.players.length < 3) return;
@@ -1431,6 +1514,7 @@
       const col = !t.color || /^#1f8bff$/i.test(t.color) ? FOUND_COL[Math.floor(hash(name) * FOUND_COL.length)] : t.color;
       out.push({ name, logoKey: t.logoKey || t.name, tag: t.tag || name.slice(0, 3).toUpperCase(), color: col, region: REGIONS.includes(t.region) ? t.region : 'EU', tier: orgTier(name, false, E.teamStrength(t)), old: t.players.map((p) => p.name), last: key, lastLabel: seasonLabelOf(key), kind: 'return' });
     };
+    if (wm) (((global.RL_DATA27 || {}).teams) || []).forEach((t) => add(t, '2027'));
     (((global.RL_DATA || {}).teams) || []).forEach((t) => add(t, '2026'));
     (((global.RL_HIST || {}).seasons) || []).forEach((s) => (s.teams || []).forEach((t) => add(t, s.key)));
     return (pastCache = out);
@@ -1457,10 +1541,13 @@
   };
   /** Organisations you can start a career with: ones new to Rocket League, or former clubs that are not in the 2027 season. */
   let orgPickCache = null;
+  let orgPickW = null;
   function orgChoices() {
-    if (orgPickCache) return orgPickCache;
+    const wm = !!worldId();
+    if (orgPickCache && orgPickW === wm) return orgPickCache;
+    orgPickW = wm;
     const in27 = {};
-    (((global.RL_DATA27 || {}).teams) || []).forEach((t) => (in27[orgNorm(cleanName(t.name))] = 1));
+    if (!wm) (((global.RL_DATA27 || {}).teams) || []).forEach((t) => (in27[orgNorm(cleanName(t.name))] = 1));
     const big = {}, fresh = [], past = [];
     BIG_ORGS.forEach(([name, tag, color, region, tier]) => { const k = orgNorm(name); if (!big[k] && !in27[k]) big[k] = { name, tag, color, region, tier }; });
     const seen = {};
@@ -2042,7 +2129,7 @@
     const tag = (String(w.tag || '').replace(/[^\p{L}\p{N}.+!]/gu, '').toUpperCase().slice(0, 4)) || (name.split(' ').filter(Boolean).map((x) => x[0]).join('').toUpperCase().slice(0, 4) || name.slice(0, 3).toUpperCase());
     const color = /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : '#f97316';
     const k = orgNorm(name);
-    const taken = !!k && (api.libraryTeams().some((t) => orgNorm(cleanName(t.name)) === k) || BIG_ORGS.some((b) => orgNorm(b[0]) === k) || pastClubs().some((x) => orgNorm(x.name) === k));
+    const taken = !!k && (libTeams().some((t) => orgNorm(cleanName(t.name)) === k) || BIG_ORGS.some((b) => orgNorm(b[0]) === k) || pastClubs().some((x) => orgNorm(x.name) === k));
     return { own: true, name, tag, color, tier: Math.min(5, Math.max(1, +w.tier || 2)), seed: w.seed || 1, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : 'EU', kind: 'found', org: true, taken, ok: name.length >= 2 && !!k && !taken };
   }
   /* ---- your own club's first squad: real players bought from the scene, or generated players you name yourself ---- */
@@ -2494,7 +2581,7 @@
     const ui = api.state.ui;
     const q = (ui.careerQ || '').toLowerCase();
     const reg = ui.careerReg || 'all';
-    const all = api.libraryTeams();
+    const all = libTeams();
     const lib = all.slice().sort((a, b) => b.ovr - a.ovr).filter((t) => (reg === 'all' || t.region === reg) && (!q || t.name.toLowerCase().includes(q)));
     let t = lib.find((x) => x.id === ui.cpick) || lib[0];
     const list = `<div class="cs-browse">
@@ -2516,7 +2603,7 @@
     const budget = Math.round((startBudget(tierN, E.teamStrength(t)) * DIFF[dk].start) / 1000) * 1000; // same formula as a new career
     const stars = t.ovr >= 90 ? 5 : t.ovr >= 86 ? 4.5 : t.ovr >= 82 ? 4 : t.ovr >= 78 ? 3.5 : t.ovr >= 74 ? 3 : t.ovr >= 70 ? 2.5 : 2;
     const starHtml = [1, 2, 3, 4, 5].map((n) => `<i class="${stars >= n ? 'f' : stars >= n - 0.5 ? 'h' : ''}">★</i>`).join('');
-    const ages = t.players.slice(0, 4).map((p) => { const b = bornOf(p.name, p.country); return b ? ageFromBorn(b) : null; }).filter((a) => a != null);
+    const ages = t.players.slice(0, 4).map((p) => { if (p.age != null) return +p.age; const b = bornOf(p.name, p.country); return b ? ageFromBorn(b) : null; }).filter((a) => a != null);
     const avgAge = ages.length ? ages.reduce((a, b) => a + b, 0) / ages.length : 21;
     const exp = [
       ['Regional success', tier === 1 ? 1 : tier === 2 ? 2 : tier === 3 ? 3 : 4],
@@ -2530,7 +2617,7 @@
     app.innerHTML = `
       <div class="cs ${motion}">
         <div class="cs-title"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button>${slotList().length ? `<button class="btn sm" data-action="career-saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves (${slotList().length})</button>` : ''}<h1>Choose your club</h1><span class="muted">${lib.length} teams · RLCS 2027</span></div>
-        ${proCard()}${orgCard()}${viewerCard()}
+        ${worldCard()}${proCard()}${orgCard()}${viewerCard()}
         <div class="cs-card">
           <div class="cs-left">
             <div class="cs-box"><b>${esc(api.regions[t.region])}</b><span class="cs-region" style="--rc:${REG_COL[t.region] || 'var(--azure)'}">${esc(t.region)}</span></div>
@@ -3125,7 +3212,7 @@
         return `<button class="tm-pl${q2 ? ' hit' : ''}" data-action="career-teams-pl" data-id="${p.id}" title="Open ${esc(p.name)} in the transfer hub">${avatar(p, 'sm')}<span class="tm-who"><b>${p.flag || ''} ${esc(p.name)}${fresh ? ' <span class="new-tag">New</span>' : ''}</b><small>${i < 3 ? 'Starter' : 'Sub'} · age ${ageLabel(p)} · ${p.contract}y${fr ? ' · from ' + esc(fr) : ''}</small></span><span class="tm-r">${p.rating}</span></button>`; }).join('');
       const empty = Array.from({ length: Math.max(0, 3 - ps.length) }, () => '<div class="tm-pl tm-open"><span class="pav sm"><span>?</span></span><span class="tm-who"><b>Open slot</b><small>Plays with a stand-in</small></span></div>').join('');
       return `<article class="tm-card${mine ? ' mine' : ''}" style="--tc:${tm.color || 'var(--azure)'}">
-        <header class="tm-head">${api.badge(to, 'md')}<span class="tm-name"><b>${esc(tm.name)}${mine ? ' <span class="pill">You</span>' : ''}</b><small>${esc(api.regions[tm.region] || tm.region)} · ${esc(tierName(tierOf(id)))} · ${E.ordinal(rank[id])} · ${pts(id)} pts</small></span><span class="tm-ovr"><b>${to.ovr}</b><small>OVR</small></span></header>
+        <header class="tm-head">${api.badge(to, 'md')}<span class="tm-name"><b>${esc(tm.name)}${mine ? ' <span class="pill">You</span>' : ''}</b><small>${esc(api.regions[tm.region] || tm.region)} · ${esc(tierName(tierOf(id)))} · ${E.ordinal(rank[id])} · ${pts(id)} pts</small></span><span class="tm-ovr"><b>${to.ovr}</b><small>OVR</small></span><button class="tm-edit" data-action="career-edit-team" data-id="${esc(id)}" title="Edit ${esc(tm.name)}" aria-label="Edit ${esc(tm.name)}">${global.RLIcon ? global.RLIcon('edit') : '✎'}</button></header>
         <div class="tm-list">${rows}${empty}</div>
         <footer class="tm-foot"><span>Squad value <b>${money(val(id))}</b></span>${(C.academy && (C.academy[id] || []).length) ? `<span>Academy <b>${C.academy[id].length}</b>${C.academy[id].some((x) => C.players[x] && C.players[x].wonder) ? ' <span class="tag-hot">★</span>' : ''}</span>` : ''}<span>Avg age <b>${ps.length ? (ps.reduce((x, p) => x + p.age, 0) / ps.length).toFixed(1) : '—'}</b></span></footer></article>`;
     }).join('');
@@ -3219,6 +3306,7 @@
           : `<button class="btn primary" data-action="mk-solo-sign" data-id="${p.id}" ${open && me.budget >= fee ? '' : 'disabled'}>${cur ? 'Replace ' + esc(cur.name) + ' with' : 'Sign as your 1v1 player'}${fee ? ' · ' + money(fee) + ' fee' : ''}</button>`; }
       else if (mine) acts = `${idx >= 3 ? `<button class="btn" data-action="mk-promote" data-id="${p.id}">Make starter</button>` : ''}${open ? `<button class="btn" data-action="mk-extend" data-id="${p.id}">Extend contract</button><button class="btn" data-action="mk-sell" data-id="${p.id}">Find a buyer</button><button class="btn danger" data-action="mk-release" data-id="${p.id}">Release</button>` : ''}`;
       else acts = `<button class="btn primary" data-action="mk-offer" data-id="${p.id}" ${open && roster.length < 4 ? '' : 'disabled'}>${club ? 'Make a bid' : 'Offer a contract'}</button><button class="btn" data-action="th-star" data-id="${p.id}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg> Shortlisted' : '<svg class="ic ic-star" aria-hidden="true"><use href="#i-star"></use></svg> Shortlist'}</button>`;
+      acts += `<button class="btn" data-action="career-edit-player" data-id="${p.id}">${global.RLIcon ? global.RLIcon('edit') : ''} Edit player</button>`;
       const why = V() ? '' : p.solo ? (open ? `1v1 specialists never play 3v3. Signed as your 1v1 player, ${esc(p.name)} enters the 1v1 Opens and Worlds for your club for ${money(soloSalary(p))} a season (2-year deal)${club && !mine ? `; ${esc(club.name)} want ${money(soloFee(p))} to let them go` : ''}.` : `1v1 deals happen in the transfer windows. Next: the ${esc(nextWindowLabel())}.`) : !mine && !open ? `Deals reopen at the ${esc(nextWindowLabel())}.` : !mine && roster.length >= 4 ? 'Your roster is full: sell or release a player first.' : mine && !open ? 'Contracts, sales and releases open in the next transfer window.' : '';
       detail = `<button class="th-back" data-action="th-top"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"></use></svg> Back to the list</button><div class="th-dhead" style="--tc:${(tobj && tobj.color) || 'var(--azure)'}">
           <div class="th-dname"><small>${p.solo ? (club ? esc(club.name) + ' · 1v1 player' : '1v1 specialist · unsigned') : club ? esc(club.name) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${p.region ? ' · ' + esc(p.region) + ' player' : ''}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}${!V() && !mine && p.region && p.region !== userTeam().region ? ` · <i class="th-import" title="2/3 rule: if two of your three starters are ${esc(p.region)} players, your team moves to ${esc(api.regions[p.region] || p.region)} when the window closes.">import for you</i>` : ''}</span></div>
@@ -3824,6 +3912,13 @@
       case 'career-owncol': (api.state.ui.cown = api.state.ui.cown || {}).color = v; api.render(); return true;
       case 'career-ownstep': { const own = api.state.ui.corgTab === 'own'; api.state.ui[own ? 'cownStep' : 'corgStep'] = Math.max(0, Math.min((own ? OWN_STEPS : ORG_STEPS).length - 1, +v || 0)); } api.render(); window.scrollTo({ top: 0 }); return true;
       case 'career-duo': openDuo(); return true;
+      case 'career-edit-team': openEditTeam(id); return true;
+      case 'career-edit-team-save': if (readEditTeam(id)) { refreshGenLogo(C.teams[id]); bump(); save(); api.closeModal(); api.toast(C.teams[id].name + ' saved.'); api.render(); } return true;
+      case 'career-edit-logo': { const t = C.teams[id]; if (!t || !readEditTeam(id)) return true; t.logoGen = true; t.logoSeed = ri(1, 9999); delete t.logoCustom; t.logoName = t.logoKey = 'gen:' + id; /* its own key: never overwrites a real logo */ refreshGenLogo(t); bump(); save(); openEditTeam(id); api.render(); return true; }
+      case 'career-edit-player': openEditPlayer(id); return true;
+      case 'career-edit-player-save': if (saveEditPlayer(id)) { bump(); save(); api.closeModal(); api.toast(C.players[id].name + ' saved.'); api.render(); } return true;
+      case 'career-world-on': api.state.ui.cworld = v; api.state.ui.cpick = null; api.render(); return true;
+      case 'career-world-off': api.state.ui.cworld = null; api.state.ui.cpick = null; api.render(); return true;
       case 'career-duo-set': { C.duoPick = C.duoPick || {}; Object.keys(C.duoPick).forEach((k) => { if (k === id || C.duoPick[k] === id || (v && (k === v || C.duoPick[k] === v))) delete C.duoPick[k]; }); if (v) C.duoPick[id] = v; save(); openDuo(id); api.render(); api.toast(v ? `${C.players[id].name} will team up with ${C.players[v].name} in 2v2.` : `${C.players[id].name} picks a partner automatically.`); return true; }
       case 'career-duo-who': openDuo(id); return true;
       case 'career-genmode': (api.state.ui.cown = api.state.ui.cown || {}).players = v === 'gen' ? 'gen' : 'real'; api.render(); return true;
