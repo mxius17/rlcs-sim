@@ -1500,11 +1500,19 @@
     rabbit: '<path d="M24 32 C20 22 20 10 24 8 C28 10 28 22 28 30 Z M40 32 C44 22 44 10 40 8 C36 10 36 22 36 30 Z"/><circle cx="32" cy="42" r="13"/><g fill="var(--bg)"><circle cx="27" cy="40" r="2"/><circle cx="37" cy="40" r="2"/></g>',
     rhino: '<path d="M10 40 C10 30 18 24 28 24 L34 12 L36 24 C46 24 54 30 54 40 C54 48 46 52 36 52 H28 C18 52 10 48 10 40 Z"/><circle cx="40" cy="36" r="2.5" fill="var(--bg)"/>',
   };
+  Object.assign(GEN_MASCOTS, {
+    tiger: '<path d="M14 14 L22 20 H42 L50 14 L50 36 C50 46 42 54 32 54 C22 54 14 46 14 36 Z"/><g fill="var(--bg)"><path d="M30 20 L32 28 L34 20 Z"/><path d="M14 30 L22 32 L14 34 Z"/><path d="M50 30 L42 32 L50 34 Z"/><circle cx="25" cy="34" r="2.5"/><circle cx="39" cy="34" r="2.5"/><path d="M28 44 H36 L32 48 Z"/></g>',
+    gorilla: '<path d="M16 28 C16 16 24 10 32 10 C40 10 48 16 48 28 L50 40 C50 50 42 56 32 56 C22 56 14 50 14 40 Z"/><g fill="var(--bg)"><path d="M20 28 H44 V34 H20 Z"/><ellipse cx="32" cy="44" rx="9" ry="6"/></g><g><circle cx="26" cy="31" r="2"/><circle cx="38" cy="31" r="2"/></g>',
+    octopus: '<path d="M18 30 C18 18 24 10 32 10 C40 10 46 18 46 30 C46 34 44 36 44 36 L50 50 L44 46 L40 54 L36 44 L32 54 L28 44 L24 54 L20 46 L14 50 L20 36 C20 36 18 34 18 30 Z"/><g fill="var(--bg)"><circle cx="27" cy="27" r="3"/><circle cx="37" cy="27" r="3"/></g>',
+    penguin: '<path d="M32 8 C42 8 46 18 46 30 C46 44 42 56 32 56 C22 56 18 44 18 30 C18 18 22 8 32 8 Z"/><path d="M32 18 C38 18 40 26 40 34 C40 44 37 50 32 50 C27 50 24 44 24 34 C24 26 26 18 32 18 Z" fill="var(--bg)"/><path d="M29 22 L35 22 L32 27 Z"/>',
+    phoenix: '<path d="M32 8 L36 22 L52 12 L44 28 L58 30 L42 36 L48 52 L32 42 L16 52 L22 36 L6 30 L20 28 L12 12 L28 22 Z"/><circle cx="32" cy="30" r="3" fill="var(--bg)"/>',
+    hornet: '<ellipse cx="32" cy="38" rx="9" ry="14"/><g fill="var(--bg)"><rect x="23" y="34" width="18" height="3"/><rect x="23" y="41" width="18" height="3"/></g><circle cx="32" cy="20" r="6"/><path d="M24 28 C14 20 10 14 14 10 C20 12 24 20 26 26 Z M40 28 C50 20 54 14 50 10 C44 12 40 20 38 26 Z" opacity=".75"/>',
+  });
   Object.assign(GEN_GLYPHS, GEN_MASCOTS);
   ['wolf', 'owl', 'bear', 'cat'].forEach((k) => { GEN_MASCOTS[k] = GEN_GLYPHS[k]; });
   const GEN_FONTS = ['Arial Black, Arial, sans-serif', 'Impact, Haettenschweiler, sans-serif', 'Georgia, Times New Roman, serif', 'Trebuchet MS, Verdana, sans-serif', 'Verdana, Geneva, sans-serif', 'Courier New, Courier, monospace', 'Palatino Linotype, Book Antiqua, Palatino, serif', 'Tahoma, Geneva, sans-serif', 'Franklin Gothic Medium, Arial Narrow, sans-serif', 'Lucida Console, Monaco, monospace', 'Garamond, Baskerville, serif', 'Segoe UI, Helvetica, Arial, sans-serif'];
   const GEN_STYLES = 20; // … 14 stripes · 15 hoops · 16 radial · 17 checks · 18 pinstripes · 19 outline
-  const GEN_ARCHES = ['badge', 'wordmark', 'monogram', 'emblem', 'roundel', 'pixel', 'geo', 'mascot']; // 0 solid · 1 dark + rim · 2 white · 3 diagonal split · 4 gradient · 5 ring · 6 stripe · 7 band · 8 halves · 9 chevron · 10 quarters · 11 double rim · 12 sunburst · 13 dots
+  const GEN_ARCHES = ['badge', 'wordmark', 'monogram', 'emblem', 'roundel', 'pixel', 'geo', 'mascot', 'shirt', 'sunset', 'flag', 'patch', 'cube', 'mosaic', 'streak', 'crossed']; // 0 solid · 1 dark + rim · 2 white · 3 diagonal split · 4 gradient · 5 ring · 6 stripe · 7 band · 8 halves · 9 chevron · 10 quarters · 11 double rim · 12 sunburst · 13 dots
   const GEN_DECOS = 5;   // 0 none · 1 star · 2 three stars · 3 ribbon · 4 top bar
   const GEN_SET = new Set();
   /** Rotate a hex colour's hue: the second colour of a generated logo. */
@@ -1526,7 +1534,7 @@
     const c2 = O && /^#[0-9a-f]{6}$/i.test(O.c2 || '') ? O.c2 : pk(logoC2(c), 'c2');
     const shape = GEN_SHAPES[O && GEN_SHAPES[O.shape] ? O.shape : pk(Object.keys(GEN_SHAPES), 's')];
     const style = O && O.style >= 0 && O.style < GEN_STYLES ? +O.style : Math.floor(h('v') * GEN_STYLES);
-    const arch = O ? (GEN_ARCHES.includes(O.arch) ? O.arch : 'badge') : (() => { const r = h('arch'); return r < 0.4 ? 'badge' : r < 0.5 ? 'wordmark' : r < 0.58 ? 'monogram' : r < 0.66 ? 'emblem' : r < 0.75 ? 'roundel' : r < 0.83 ? 'pixel' : r < 0.92 ? 'geo' : 'mascot'; })();
+    const arch = O ? (GEN_ARCHES.includes(O.arch) ? O.arch : 'badge') : (() => { const r = h('arch'); if (r < 0.3) return 'badge'; return GEN_ARCHES[1 + Math.floor(((r - 0.3) / 0.7) * (GEN_ARCHES.length - 1))]; })();
     if (arch !== 'badge') return logoArch(arch, { name, tag, c, c2, light, lumOf, h, pk, O, shape, monoOnly });
     const darkBg = '#0c1224', bg = style === 1 || style === 5 || style === 19 ? darkBg : style === 2 ? (light ? darkBg : '#f8fafc') : c;
     let ink = style === 1 || style === 2 || style === 5 || style === 19 ? c : light ? darkBg : '#ffffff';
@@ -1596,13 +1604,17 @@
     const glyphKey = O && GEN_GLYPHS[O.emblem] ? O.emblem : vpk(Object.keys(GEN_GLYPHS), 'g');
     let b = '';
     if (arch === 'wordmark') {
-      const v = O && O.v != null ? +O.v % 6 : Math.floor(vh('wv') * 6), fs = letters.length >= 4 ? 19 : letters.length === 3 ? 24 : 30;
+      const v = O && O.v != null ? +O.v % 10 : Math.floor(vh('wv') * 10), fs = letters.length >= 4 ? 19 : letters.length === 3 ? 24 : 30;
       if (v === 0) b = T(letters, fs, 32, 36, main, `stroke="${darkBg}" stroke-width="1" paint-order="stroke"`) + `<path d="M10 44 C24 40 40 40 56 44 L54 48 C40 45 24 45 8 48 Z" fill="${acc}"/>`;
       else if (v === 1) b = `<path d="M10 18 H58 L54 46 H6 Z" fill="${main}"/>` + T(letters, fs - 2, 32, 32 + fs * 0.3, lumOf(main) > 0.6 ? darkBg : '#fff');
       else if (v === 2) b = T(letters, fs, 32, 32 + fs * 0.34, main) + `<path d="M14 46 L50 16" stroke="${acc}" stroke-width="3.5" stroke-linecap="round"/>`;
       else if (v === 3) b = T(letters.slice(0, 2), 22, 32, 30, main) + T(letters.slice(2) || letters[0], 22, 32, 52, acc);
       else if (v === 4) b = T(letters, fs, 32, 32 + fs * 0.34, main, `stroke="${acc}" stroke-width="2.2" paint-order="stroke"`);
-      else b = `<rect x="5" y="19" width="54" height="26" rx="13" fill="none" stroke="${acc}" stroke-width="3"/>` + T(letters, fs - 4, 32, 32 + (fs - 4) * 0.34, main);
+      else if (v === 5) b = `<rect x="5" y="19" width="54" height="26" rx="13" fill="none" stroke="${acc}" stroke-width="3"/>` + T(letters, fs - 4, 32, 32 + (fs - 4) * 0.34, main);
+      else if (v === 6) b = `<rect x="4" y="16" width="56" height="32" fill="${acc}"/><rect x="4" y="16" width="56" height="32" fill="none" stroke="${main}" stroke-width="2.5"/>` + T(letters, fs - 2, 32, 32 + (fs - 2) * 0.34, lumOf(acc) > 0.55 ? darkBg : '#fff');
+      else if (v === 7) b = `<path d="M6 24 H58 M6 40 H58" stroke="${acc}" stroke-width="2"/>` + T(letters, fs - 2, 32, 32 + (fs - 2) * 0.34, main);
+      else if (v === 8) b = `<circle cx="${letters.length >= 3 ? 12 : 16}" cy="32" r="6" fill="${acc}"/>` + T(letters, fs - 3, 36, 32 + (fs - 3) * 0.34, main);
+      else b = T(letters, fs + 2, 34, 33 + fs * 0.34, acc, 'opacity=".55"') + T(letters, fs + 2, 31, 30 + fs * 0.34, main); // drop shadow
     } else if (arch === 'monogram') {
       const a = letters[0], z = letters[1] || letters[0], v = O && O.v != null ? +O.v % 3 : Math.floor(vh('mv') * 3);
       if (v === 0) b = `<circle cx="32" cy="32" r="27" fill="none" stroke="${acc}" stroke-width="3"/>`;
@@ -1623,7 +1635,7 @@
       let cells = ''; for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { const k = y * 3 + (x < 3 ? x : 4 - x); if (bits[k]) cells += `<rect x="${14.5 + x * 7}" y="${14.5 + y * 7}" width="7" height="7"/>`; }
       b = `<defs><clipPath id="k"><path d="${o.shape}"/></clipPath></defs><path d="${o.shape}" fill="${main}"/><g clip-path="url(#k)" fill="${lumOf(main) > 0.6 ? darkBg : acc === main ? '#fff' : acc}">${cells}</g><path d="${o.shape}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2"/>`;
     } else if (arch === 'geo') {
-      const v = O && O.v != null ? +O.v % 8 : Math.floor(vh('gv') * 8), rot = vpk([0, 0, 15, 30, 45, -15], 'gr');
+      const v = O && O.v != null ? +O.v % 14 : Math.floor(vh('gv') * 14), rot = vpk([0, 0, 15, 30, 45, -15], 'gr');
       const G = [
         `<circle cx="32" cy="32" r="26" fill="${main}"/><circle cx="32" cy="32" r="18" fill="${acc}"/><circle cx="32" cy="32" r="10" fill="${main}"/><circle cx="32" cy="32" r="4" fill="${acc}"/>`,
         `<g opacity=".85"><circle cx="24" cy="26" r="15" fill="${main}"/><circle cx="40" cy="26" r="15" fill="${acc}"/><circle cx="32" cy="40" r="15" fill="${main}"/></g>`,
@@ -1633,8 +1645,49 @@
         `<circle cx="32" cy="32" r="12" fill="${main}"/><circle cx="32" cy="32" r="24" fill="none" stroke="${acc}" stroke-width="3" stroke-dasharray="10 6"/><circle cx="56" cy="32" r="4" fill="${acc}"/>`,
         `<path d="M32 4 L56 18 V46 L32 60 L8 46 V18 Z" fill="${main}"/><path d="M32 16 L46 24 V40 L32 48 L18 40 V24 Z" fill="${acc}"/><path d="M32 26 L38 29 V35 L32 38 L26 35 V29 Z" fill="${main}"/>`,
         `<path d="M32 4 L60 32 L32 60 Z" fill="${main}"/><path d="M32 4 L4 32 L32 60 Z" fill="${acc}"/>`,
+        `<g fill="${main}"><rect x="10" y="10" width="20" height="20" rx="3"/><rect x="34" y="34" width="20" height="20" rx="3"/></g><g fill="${acc}"><rect x="34" y="10" width="20" height="20" rx="10"/><rect x="10" y="34" width="20" height="20" rx="10"/></g>`,
+        `<path d="M8 50 Q32 2 56 50" fill="none" stroke="${main}" stroke-width="7" stroke-linecap="round"/><path d="M18 50 Q32 24 46 50" fill="none" stroke="${acc}" stroke-width="5" stroke-linecap="round"/>`,
+        `<g fill="none" stroke-width="5" stroke-linecap="round"><path d="M10 20 H54" stroke="${main}"/><path d="M10 32 H44" stroke="${acc}"/><path d="M10 44 H34" stroke="${main}"/></g>`,
+        `<path d="M32 6 C46 6 56 18 56 32 C56 46 46 58 32 58 C40 50 44 42 44 32 C44 22 40 14 32 6 Z" fill="${main}"/><circle cx="24" cy="32" r="10" fill="${acc}"/>`,
+        `<path d="M6 46 L20 20 L32 40 L44 14 L58 46 Z" fill="${main}"/><path d="M20 20 L26 30 L14 30 Z M44 14 L50 26 L38 26 Z" fill="${acc}"/>`,
+        `<g fill="${main}"><circle cx="16" cy="16" r="6"/><circle cx="32" cy="16" r="6"/><circle cx="48" cy="16" r="6"/><circle cx="16" cy="32" r="6"/><circle cx="48" cy="32" r="6"/><circle cx="16" cy="48" r="6"/><circle cx="32" cy="48" r="6"/><circle cx="48" cy="48" r="6"/></g><circle cx="32" cy="32" r="8" fill="${acc}"/>`,
       ];
       b = `<g transform="rotate(${v === 0 || v === 5 ? 0 : rot} 32 32)">${G[v]}</g>`;
+    } else if (arch === 'shirt') { // a jersey with stripes and a number or tag
+      const sv = O && O.v != null ? +O.v % 4 : Math.floor(vh('sv') * 4), num = String(1 + Math.floor(vh('sn') * 99));
+      const SH = 'M20 6 L26 4 C28 8 36 8 38 4 L44 6 L58 16 L52 26 L46 22 V58 H18 V22 L12 26 L6 16 Z';
+      let pat = '';
+      if (sv === 1) for (let x = 22; x < 46; x += 8) pat += `<rect x="${x}" y="0" width="4" height="64"/>`;
+      if (sv === 2) for (let y = 14; y < 60; y += 10) pat += `<rect x="0" y="${y}" width="64" height="5"/>`;
+      if (sv === 3) pat = '<path d="M0 20 L64 50 V60 L0 30 Z"/>';
+      b = `<defs><clipPath id="sh"><path d="${SH}"/></clipPath></defs><path d="${SH}" fill="${main}"/><g clip-path="url(#sh)" fill="${acc}" opacity=".85">${pat}</g><path d="${SH}" fill="none" stroke="${darkBg}" stroke-width="1.5"/>`
+        + T(vh('st') < 0.5 ? num : letters.slice(0, 3), 16, 32, 44, lumOf(main) > 0.6 ? darkBg : '#fff', `stroke="${darkBg}" stroke-width="1" paint-order="stroke"`);
+    } else if (arch === 'sunset') { // a retro sun with stripes
+      let st = ''; for (let k = 0; k < 4; k++) st += `<rect x="0" y="${34 + k * 6}" width="64" height="${1.5 + k}" fill="${darkBg}"/>`;
+      b = `<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${acc}"/><stop offset="1" stop-color="${main}"/></linearGradient><clipPath id="sc"><circle cx="32" cy="32" r="26"/></clipPath></defs><circle cx="32" cy="32" r="26" fill="url(#sg)"/><g clip-path="url(#sc)">${st}</g>`
+        + (vh('sx') < 0.5 ? T(letters.slice(0, 3), 13, 32, 29, '#fff', `stroke="${darkBg}" stroke-width="1.5" paint-order="stroke"`) : '');
+    } else if (arch === 'flag') { // a flag: bands or a Nordic cross
+      const fv = O && O.v != null ? +O.v % 4 : Math.floor(vh('fl') * 4), F = 'M6 12 H58 V52 H6 Z', third = hueShift(main, 0, 0.9);
+      const body2 = fv === 0 ? `<rect x="6" y="12" width="17.3" height="40" fill="${main}"/><rect x="23.3" y="12" width="17.4" height="40" fill="${third}"/><rect x="40.7" y="12" width="17.3" height="40" fill="${acc}"/>`
+        : fv === 1 ? `<rect x="6" y="12" width="52" height="13.3" fill="${main}"/><rect x="6" y="25.3" width="52" height="13.4" fill="${third}"/><rect x="6" y="38.7" width="52" height="13.3" fill="${acc}"/>`
+        : fv === 2 ? `<path d="${F}" fill="${main}"/><path d="M20 12 H28 V28 H58 V36 H28 V52 H20 V36 H6 V28 H20 Z" fill="${acc}"/>`
+        : `<path d="${F}" fill="${main}"/><path d="M6 12 L58 52 V44 L16 12 Z M58 12 L6 52 V44 L48 12 Z" fill="${acc}"/>`;
+      b = body2 + `<path d="${F}" fill="none" stroke="${darkBg}" stroke-width="1.5"/>`;
+    } else if (arch === 'patch') { // an embroidered patch with stitching
+      const pv = O && O.v != null ? +O.v % 3 : Math.floor(vh('pv') * 3), P2 = pv === 0 ? 'M12 8 H52 C56 8 58 10 58 14 V50 C58 54 56 56 52 56 H12 C8 56 6 54 6 50 V14 C6 10 8 8 12 8 Z' : pv === 1 ? GEN_SHAPES.circle : GEN_SHAPES.shield;
+      b = `<path d="${P2}" fill="${main}"/><path d="${P2}" fill="none" stroke="${acc}" stroke-width="1.4" stroke-dasharray="2.5 2" transform="translate(32 32) scale(.88) translate(-32 -32)"/>`
+        + (vh('pg') < 0.5 ? T(letters, letters.length >= 4 ? 14 : 18, 32, 38, lumOf(main) > 0.6 ? darkBg : '#fff') : `<g fill="${lumOf(main) > 0.6 ? darkBg : '#fff'}" color="${lumOf(main) > 0.6 ? darkBg : '#fff'}" style="--bg:${main}" transform="translate(32 32) scale(.62) translate(-32 -32)">${GEN_GLYPHS[glyphKey]}</g>`);
+    } else if (arch === 'cube') { // an isometric cube with a letter on the front face
+      b = `<path d="M32 6 L56 19 L32 32 L8 19 Z" fill="${hueShift(main, 0, 0.7)}"/><path d="M8 19 L32 32 V58 L8 45 Z" fill="${main}"/><path d="M56 19 L32 32 V58 L56 45 Z" fill="${hueShift(main, 0, 0.25)}"/>`
+        + T(letters[0], 18, 20, 49, acc, 'transform="skewY(28) translate(0 -10)"');
+    } else if (arch === 'mosaic') { // a triangle mosaic in two colours
+      let tri = ''; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const k = vh('mo' + y + x), x0 = 8 + x * 12, y0 = 8 + y * 12; tri += `<path d="${k < 0.5 ? `M${x0} ${y0} L${x0 + 12} ${y0} L${x0} ${y0 + 12} Z` : `M${x0 + 12} ${y0} L${x0 + 12} ${y0 + 12} L${x0} ${y0} Z`}" fill="${k < 0.33 ? main : k < 0.66 ? acc : hueShift(main, 0, 0.75)}"/>`; }
+      b = `<defs><clipPath id="mc"><path d="${o.shape}"/></clipPath></defs><path d="${o.shape}" fill="${darkBg}"/><g clip-path="url(#mc)" transform="translate(32 32) scale(1.15) translate(-32 -32)">${tri}</g><path d="${o.shape}" fill="none" stroke="${main}" stroke-width="2.5"/>`;
+    } else if (arch === 'streak') { // speed lines and a bold italic letter
+      b = `<g stroke="${acc}" stroke-width="3" stroke-linecap="round"><path d="M4 22 H22"/><path d="M8 32 H20"/><path d="M4 42 H18"/></g>` + T(letters.slice(0, 2), letters.length >= 2 ? 30 : 38, 38, 44, main, `stroke="${darkBg}" stroke-width="1.5" paint-order="stroke" transform="skewX(-12) translate(8 0)"`);
+    } else if (arch === 'crossed') { // two emblems crossed behind a ring
+      const g2 = GEN_GLYPHS[vpk(Object.keys(GEN_GLYPHS), 'g2')];
+      b = `<g fill="${main}" color="${main}" style="--bg:${darkBg}" transform="rotate(-30 32 32) translate(32 32) scale(.75) translate(-32 -32)">${GEN_GLYPHS[glyphKey]}</g><g fill="${acc}" color="${acc}" style="--bg:${darkBg}" opacity=".9" transform="rotate(30 32 32) translate(32 32) scale(.75) translate(-32 -32)">${g2}</g>`;
     } else { // mascot
       const mk = O && GEN_MASCOTS[O.emblem] ? O.emblem : vpk(Object.keys(GEN_MASCOTS), 'mk'), withTag = O ? !!O.withTag : vh('mt') < 0.45;
       const fv = O && O.v != null ? +O.v % 3 : Math.floor(vh('fv') * 3), frame = fv === 0 ? 'M32 3 A29 29 0 1 1 31.99 3 Z' : fv === 1 ? GEN_SHAPES.shield : GEN_SHAPES.hex;
@@ -1651,7 +1704,8 @@
     const S = Object.keys(GEN_SHAPES).length, G = Object.keys(GEN_GLYPHS).length, F = GEN_FONTS.length, C2 = logoC2('#3b82f6').length;
     const layouts = F * 2 * 2 /* tag: font, italic, bar */ + F * 2 /* one letter */ + G /* emblem */ + G * F * 2 /* emblem over tag */;
     const badge = S * GEN_STYLES * C2 * 2 /* inner rim */ * GEN_DECOS * layouts, M = Object.keys(GEN_MASCOTS).length;
-    const others = { wordmark: 6 * F * 2 * C2, monogram: 3 * F * 2 * C2, emblem: G * 5 * C2, roundel: (G + 1) * F * C2, pixel: 32768 * S * C2, geo: 8 * 6 * C2, mascot: M * 2 * F * 2 * C2 };
+    const others = { wordmark: 10 * F * 2 * C2, monogram: 3 * F * 2 * C2, emblem: G * 5 * C2, roundel: (G + 1) * F * C2 * 3, pixel: 32768 * S * C2, geo: 14 * 6 * C2, mascot: M * 2 * F * 2 * C2 * 3,
+      shirt: 4 * 99 * F * 2 * C2, sunset: 2 * F * 2 * C2, flag: 4 * C2, patch: 3 * (G + F * 2) * C2, cube: F * 2 * C2, mosaic: Math.pow(3, 16) * S * C2, streak: F * 2 * C2, crossed: G * G * C2 };
     return { types: GEN_ARCHES.length, shapes: S, emblems: G, mascots: M, fonts: F, styles: GEN_STYLES, decos: GEN_DECOS, colours2: C2, badge, others, designs: badge + Object.values(others).reduce((a, x) => a + x, 0) };
   }
   const hasRealLogo = (o) => { const L = global.RL_LOGOS || {}; return !!((o.logoKey && L[o.logoKey] && !GEN_SET.has(o.logoKey)) || (L[o.name] && !GEN_SET.has(o.name))); };
@@ -2377,7 +2431,7 @@
       ${on ? `<div class="co-gen-list">${rows}</div><div class="co-gen-foot"><button class="btn sm" data-action="career-genroll" data-v="all">${global.RLIcon ? global.RLIcon('replay') : '↻'} New names for all</button>${err ? `<span class="co-bad" role="alert">${esc(err)}</span>` : ''}</div>` : ''}</div>`;
   }
   const LOGO_STYLES = ['Solid', 'Outline', 'Light', 'Split', 'Gradient', 'Ring', 'Stripe', 'Band', 'Halves', 'Chevron', 'Quarters', 'Double rim', 'Sunburst', 'Dots', 'Stripes', 'Hoops', 'Glow', 'Checks', 'Pinstripes', 'Thick rim'];
-  const LOGO_ARCH = [['badge', 'Badge'], ['wordmark', 'Wordmark'], ['monogram', 'Monogram'], ['emblem', 'Emblem only'], ['roundel', 'Roundel'], ['pixel', 'Pixel crest'], ['geo', 'Abstract'], ['mascot', 'Mascot']];
+  const LOGO_ARCH = [['badge', 'Badge'], ['wordmark', 'Wordmark'], ['monogram', 'Monogram'], ['emblem', 'Emblem only'], ['roundel', 'Roundel'], ['pixel', 'Pixel crest'], ['geo', 'Abstract'], ['mascot', 'Mascot'], ['shirt', 'Jersey'], ['sunset', 'Retro sun'], ['flag', 'Flag'], ['patch', 'Patch'], ['cube', 'Cube'], ['mosaic', 'Mosaic'], ['streak', 'Speed'], ['crossed', 'Crossed']];
   const LOGO_FONTS = ['Heavy', 'Impact', 'Serif', 'Rounded', 'Wide', 'Typewriter', 'Classic', 'Clean', 'Gothic', 'Console', 'Garamond', 'Modern'];
   const LOGO_DECOS = ['None', 'Star', 'Three stars', 'Ribbon', 'Top bar'];
   const LOGO_C2 = ['#f8fafc', '#0c1224', '#facc15', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#3b82f6', '#0ea5e9', '#22c55e', '#94a3b8'];
