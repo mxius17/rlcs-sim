@@ -54,6 +54,19 @@
   const LATIN = ['Fortuna', 'Audax', 'Invicta', 'Veritas', 'Aurum', 'Ignis', 'Lux', 'Vox', 'Nox', 'Vortexa', 'Fidelis', 'Ferox', 'Gloria', 'Honos', 'Imperium', 'Legio', 'Magnus', 'Nexum', 'Omnia', 'Primus', 'Regnum', 'Semper', 'Tenax', 'Ultima', 'Vincit', 'Virtus', 'Aquila', 'Corvus', 'Lupus', 'Ursa'];
   const SIDES = ['Northside', 'Southside', 'Eastside', 'Westside', 'Uptown', 'Downtown', 'Midtown', 'Riverside', 'Harbourside', 'Hillside', 'Bayside', 'Lakeside', 'Seaside', 'Parkside', 'Eastend', 'Westend'];
   const SIDE_B = ['Rockets', 'Rollers', 'Boys', 'Kids', 'Crew', 'Collective', 'Ballers', 'Hustlers', 'Strikers', 'Club', 'Allstars', 'Legends'];
+  const WEATHER = ['Thunderhead', 'Northwind', 'Aftershock', 'Whiteout', 'Heatwave', 'Downpour', 'Blizzard', 'Tailwind', 'Crosswind', 'Hailstorm', 'Firestorm', 'Sandstorm', 'Undertow', 'Riptide Club', 'Squall', 'Cyclone', 'Gale Force', 'Flash Flood', 'Dust Devil', 'Black Ice', 'Frostbite', 'Sunburst', 'Monsoon Season', 'Lightning Rod', 'Polar Night', 'Midnight Sun', 'Aurora Borealis', 'Storm Front', 'Cold Front', 'Eye of the Storm'];
+  const MUSIC = ['Bassline', 'Crescendo', 'Off Beat', 'Backbeat', 'Headliners', 'Feedback', 'Amplified', 'Unplugged', 'Vinyl', 'Mixtape', 'B-Sides', 'Soundcheck', 'Bass Drop', 'Encore Club', 'Mosh Pit', 'Power Chord', 'Drumroll', 'Tempo Club', 'Falsetto', 'Reverb', 'Distortion', 'Synth Pop', 'Disco Inferno', 'Jukebox', 'Turntable', 'Headphones', 'Stage Dive', 'Afterparty', 'Night Shift Radio', 'Guitar Heroes'];
+  const TECH = ['Overclock', 'Bandwidth', 'Firewall', 'Mainframe', 'Kernel', 'Byte Force', 'Binary', 'Syntax', 'Debuggers', 'Root Access', 'Hotfix', 'Cloud Nine', 'Ctrl Alt Elite', 'Ping Zero', 'Packet Loss', 'Localhost', 'Null Pointer', 'Stack Overflow Club', 'Dark Mode', 'Hyperthread', 'Quantum Bit', 'Motherboard', 'Circuit Breakers', 'Voltage', 'Server Room', 'Neural Net', 'Algorithm', 'Patch Day', 'Zero Day', 'Blue Screen'];
+  const GEM = ['Garnet', 'Topaz', 'Opal', 'Ruby', 'Pearl', 'Titanium', 'Tungsten', 'Platinum', 'Diamond', 'Emerald', 'Amethyst', 'Quartz', 'Graphite', 'Carbon', 'Mercury', 'Chromium', 'Cobalt', 'Iridium', 'Zircon', 'Malachite'];
+  const CARDS = ['Checkmate', 'Royal Flush', 'Full House', 'Ace High', 'Pocket Aces', 'Endgame', 'Stalemate', 'Rook Squad', 'Knight Shift', 'Wild Cards', 'Joker Club', 'High Stakes', 'All In', 'Blackjack', 'Dead Heat', 'Jackpot', 'Snake Eyes', 'Double Down', 'Grandmasters', 'En Passant', 'Castling', 'Queen Side', 'King Side', 'Poker Face', 'Trump Card', 'House Edge', 'Lucky Seven', 'Last Chip', 'Bluff Masters', 'Card Sharks'];
+  const UNITS = ['Alpha Company', 'Delta Squadron', 'Red Battalion', 'Blue Brigade', 'Wolf Pack', 'Strike Force', 'Task Force', 'Night Patrol', 'Iron Regiment', 'Shadow Ops', 'Special Forces', 'Recon Squad', 'Air Cavalry', 'Storm Troop', 'Vanguard Unit', 'Ghost Platoon', 'Black Watch', 'Royal Guard', 'Home Guard', 'Night Watch', 'Ground Control', 'Mission Crew', 'Flight Club', 'Sky Patrol', 'Coast Guard'];
+  const ABSTRACT = ['Storm', 'Summer', 'Arrow', 'Hour', 'Dream', 'Signal', 'Frontier', 'Empire', 'Legacy', 'Rebellion', 'Paradise', 'Odyssey', 'Revolution', 'Requiem', 'Silence', 'Promise', 'Velocity', 'Theory', 'Instinct', 'Momentum', 'Protocol', 'Spirit', 'Gravity', 'Element', 'Machine', 'Kingdom', 'Republic', 'Motion', 'Pulse', 'Crown'];
+  const MISFITS = ['Lost Boys', 'Chosen Few', 'Usual Suspects', 'Happy Few', 'Dream Team', 'Underdogs', 'Misfits', 'Outsiders', 'Long Shots', 'Dark Horses', 'Black Sheep', 'Lone Wolves', 'Late Bloomers', 'Night Crawlers', 'Hard Hitters', 'Sleeper Agents', 'Rookie Mistakes', 'Wild Ones', 'Odd Squad', 'Bad News Bears', 'Rejects', 'Leftovers', 'Free Agents', 'Benchwarmers', 'Comeback Kids', 'Last Picks', 'Wildlings', 'Strays', 'Vagabonds', 'Runaways'];
+  const CLUB_PRE = ['Dynamo', 'Inter', 'Olympic', 'Racing', 'Atlético', 'Rapid', 'Athletic', 'Union', 'Sporting', 'Royal', 'Lokomotiv', 'Deportivo', 'Esporte', 'Fortuna', 'Victoria', 'Juventus', 'Concordia', 'Unión', 'Estrela', 'Vasco'];
+  // invented brand words: pronounceable syllables, e.g. "Zyntro", "Kavora", "Velix"
+  const SY_A = ['Ka', 'Ve', 'Zy', 'Qu', 'Xa', 'No', 'Ly', 'Ri', 'Ta', 'Vo', 'Sa', 'Ne', 'Mi', 'Ko', 'Za', 'Fy', 'Dra', 'Bre', 'Cy', 'Gro', 'Ky', 'Ae', 'Ori', 'Vy', 'Ju', 'Pha', 'Ze', 'Tri', 'Sky', 'Thra'];
+  const SY_B = ['ntro', 'vora', 'lix', 'rra', 'xen', 'vex', 'nyx', 'ros', 'mira', 'dex', 'lon', 'tari', 'veil', 'rix', 'zon', 'nova', 'ra', 'quin', 'lyn', 'vant', 'thos', 'rion', 'kai', 'zar', 'lune', 'vado', 'ryn', 'xis', 'mos', 'tek'];
+  const invented = () => { let w = pick(SY_A) + pick(SY_B); if (/(.)\1\1/i.test(w)) w = w.replace(/(.)\1\1/gi, '$1$1'); return w; };
   const SKIP = /^(the|of|team|fc|esports?|gaming|club|gg|rl|collective|squad|crew|society|united|athletic|syndicate|union|los|las|les|os|die|de|la|le|i|al|unit|pro|elite|clan|legion|guild|alliance|dynasty|empire|order|pack|five|academy|initiative|project|co|family|house|real|sporting|ac|las|gli|y|and)$/i;
 
   function tagOf(name) {
@@ -94,6 +107,16 @@
     [3, () => { const L = 'ABCDEFGHJKLMNPRSTVXZ'; return pick(L) + ri(2, 99) + ' ' + pick(['Esports', 'Gaming', 'Club', 'Squad']); }],
     [3, (r) => pick(['Club ', 'Club ', 'Team ', 'Union ']) + pick(BRAND)],
     [3, (r) => pick(CITY[r] || CITY.EU) + ' ' + pick(['Rush', 'Heat', 'Surge', 'Storm', 'Fury', 'Pulse', 'Blaze', 'Drift', 'Flash', 'Thunder', 'Velocity', 'Rising', 'Rebellion', 'Royals', 'Uprising', 'Overdrive'])],
+    [6, () => { const w = invented(), m = Math.random(); return m < 0.4 ? w + ' ' + pick(SUFFIX) : m < 0.5 ? w.toUpperCase() : m < 0.58 ? w.toLowerCase() : m < 0.66 ? 'Team ' + w : w; }],
+    [3, () => pick(WEATHER)],
+    [3, () => pick(MUSIC)],
+    [3, () => pick(TECH)],
+    [3, () => { const g = pick(GEM); return Math.random() < 0.5 ? g + ' ' + pick(SUFFIX) : g + ' ' + pick(NOUN); }],
+    [3, () => pick(CARDS)],
+    [3, () => pick(UNITS) + (Math.random() < 0.25 ? ' ' + ri(1, 12) : '')],
+    [4, () => pick(ADJ.filter((x) => !x.includes(' '))) + ' ' + pick(ABSTRACT)],
+    [3, () => (Math.random() < 0.5 ? 'The ' : '') + pick(MISFITS)],
+    [4, (r) => pick(CLUB_PRE) + ' ' + pick(CITY[r] || CITY.EU)],
     [2, (r) => { const one = (LOCAL[r] || LOCAL.EU).filter((x) => !x.includes(' ')); return pick(one) + ' ' + pick(NOUN); }],
   ];
   const TOTAL = STYLES.reduce((s, x) => s + x[0], 0);
