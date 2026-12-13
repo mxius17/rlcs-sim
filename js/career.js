@@ -569,8 +569,11 @@
     if (r < 0.8) return n.split('').reverse().join('').slice(0, ri(3, 6));
     return n;
   }
+  /** keep letters (accents too), digits and the few symbols real tags use: . _ - µ and single spaces */
+  const cleanTag = (n) => String(n).replace(/[^\p{L}\p{N}._\- µ]/gu, '').replace(/\s+/g, ' ').replace(/^[\s._-]+|[\s_-]+$/g, '');
   function styleCase(n) {
     const r = Math.random();
+    if (/[^\x00-\x7f]|[\s_-]|^xX|Xx$|[A-Z]{2,}$/.test(n) && r < 0.75) return n; // accents, spaces, joins, xXwrapsXx and roman numerals keep their look
     if (/[a-z][A-Z]/.test(n) && r < 0.5) return n; // keep camel case sometimes: IceFox, lilMango
     if (r < 0.45) return n.toLowerCase();
     if (r < 0.95 || n.length > 5) return cap(n.toLowerCase());
@@ -602,9 +605,9 @@
     const taken = new Set(Object.values(C.players).map((p) => p.name.toLowerCase()));
     const used = usedSet();
     for (let i = 0; i < 80; i++) {
-      let n = styleCase(rawTag(country, region)).replace(/[^A-Za-z0-9.]/g, '');
-      if (Math.random() < 0.06) n += '.';
-      if (n.length < 3 || n.length > 11) continue;
+      let n = cleanTag(styleCase(rawTag(country, region)));
+      if (Math.random() < 0.05 && !/[.\s_-]/.test(n)) n += '.';
+      if (n.length < 3 || n.length > 12) continue;
       const k = n.toLowerCase();
       if (taken.has(k) || (i < 60 && used.has(k))) continue; // a fresh name, also across this device's earlier careers
       rememberName(n);
@@ -2417,9 +2420,9 @@
   function libNameSet() { if (!libNames) { libNames = new Set(); api.libraryTeams().forEach((t) => t.players.forEach((p) => libNames.add(String(p.name).toLowerCase()))); } return libNames; }
   function previewName(country, region, avoid) {
     for (let i = 0; i < 80; i++) {
-      const n = styleCase(rawTag(country, region)).replace(/[^A-Za-z0-9.]/g, '');
+      const n = cleanTag(styleCase(rawTag(country, region)));
       const k = n.toLowerCase();
-      if (n.length < 3 || n.length > 11 || libNameSet().has(k) || avoid.has(k) || (i < 60 && usedSet().has(k))) continue;
+      if (n.length < 3 || n.length > 12 || libNameSet().has(k) || avoid.has(k) || (i < 60 && usedSet().has(k))) continue;
       return n;
     }
     return 'Rookie' + ri(100, 999);

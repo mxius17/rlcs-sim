@@ -60,6 +60,55 @@
     oce: W('aidan alex angus bailey blake brodie callum campbell corey declan ewan fletcher hamish hayden isaac jai jett jordan kai keegan kobe koby liam logan lucas mason max nate noah rhys tama tyson wiremu zac'),
     ssa: W('abdi ade amani ayo baraka bongani chidi dumisani emeka femi jabari juma kagiso kamau kayode kofi lebo mandla mpho mthunzi nkosi obinna oluwaseun sizwe sello simba tafara tau tshepo uche zuberi'),
   };
+  // surnames and local-language words per culture: "J.Rossi", "Kovač", "fuego7", "Kaze"
+  const SURNAME = {
+    fr: W('Martin Bernard Dubois Moreau Laurent Girard Roux Fournier Lambert Fontaine Rousseau Mercier Blanc Garnier Chevalier Faure Leroy Morel Perrin Lefèvre Boyer Gauthier Rivière Lemaire Dupont'),
+    es: W('García Fernández López Martín Sánchez Romero Navarro Torres Ruiz Moreno Jiménez Álvarez Castillo Ortega Delgado Vega Molina Herrera Rubio Iglesias Serrano Cortés Prieto Rey Soto'),
+    de: W('Müller Schmidt Schneider Fischer Weber Wagner Becker Hoffmann Schulz Koch Richter Klein Wolf Neumann Schwarz Braun Krüger Hartmann Lange Werner Vogel Jäger Frank Berger Busch'),
+    en: W('Smith Jones Taylor Brown Wilson Evans Thomas Walker Wright Robinson Thompson White Hughes Edwards Green Hall Wood Harris Clarke Turner Cooper Hill Ward Morgan Baker'),
+    nl: W('deJong Jansen deVries Bakker Visser Smit Meijer deBoer Mulder Bos Vos Peters Hendriks Dekker Brouwer deWit Dijkstra Kok Vermeulen'),
+    nordic: W('Hansen Johansen Olsen Larsen Andersen Nielsen Lindqvist Berg Holm Dahl Lund Nyström Ekström Virtanen Korhonen Mäkinen Lindgren Sandberg Strand Haugen'),
+    pl: W('Nowak Kowalski Wiśniewski Wójcik Kamiński Lewandowski Zieliński Szymański Woźniak Kozłowski Novák Dvořák Svoboda Horák Kovač Bondarenko Shevchenko Petrauskas'),
+    it: W('Rossi Russo Ferrari Esposito Bianchi Romano Colombo Ricci Marino Greco Bruno Gallo Conti DeLuca Costa Giordano Mancini Rizzo Lombardi Moretti'),
+    pt: W('Silva Santos Ferreira Pereira Oliveira Costa Rodrigues Martins Sousa Fernandes Gonçalves Gomes Lopes Marques Alves Almeida Ribeiro Pinto Carvalho Teixeira'),
+    us: W('Johnson Williams Miller Davis Anderson Jackson Martin Lee Harris Clark Lewis Young Allen King Scott Hill Adams Nelson Baker Carter Mitchell Roberts Turner Phillips Parker'),
+    mx: W('Hernández González Rodríguez Pérez Ramírez Flores Cruz Morales Reyes Gutiérrez Ortiz Chávez Ramos Mendoza Vargas Castro Medina Aguilar Herrera Guzmán'),
+    br: W('Souza Lima Barbosa Rocha Dias Nascimento Andrade Moura Freitas Cardoso Teixeira Araújo Correia Cavalcanti Monteiro Mendes Batista Campos Moreira Nunes'),
+    ar: W('González Rodríguez Gómez Fernández Díaz Martínez Pérez Romero Sosa Álvarez Torres Ruiz Benítez Acosta Medina Herrera Suárez Aguirre Pereyra Giménez'),
+    arab: W('AlHarbi AlQahtani AlOtaibi AlDosari AlShehri AlGhamdi AlZahrani AlMutairi AlAnazi AlShammari Haddad Khalil Nasser Mansour Saleh Hamdan Farouk Rahman Aziz Salem'),
+    maghreb: W('Benali Bouzid Haddad Mansouri Belkacem Amrani Cherif Brahimi Saidi Hamidi Boukhari Lahlou Tazi Bennani Ziani Rahmani Mekki Chaoui Fassi Alaoui'),
+    jp: W('Sato Suzuki Takahashi Tanaka Watanabe Ito Yamamoto Nakamura Kobayashi Kato Yoshida Yamada Sasaki Yamaguchi Matsumoto Inoue Kimura Hayashi Shimizu Mori'),
+    kr: W('Kim Lee Park Choi Jung Kang Cho Yoon Jang Lim Han Oh Seo Shin Kwon Hwang Ahn Song Yoo Hong'),
+    sea: W('Nguyen Tran Le Pham Hoang Santos Reyes Cruz Bautista Wong Tan Lim Ng Rahman Hassan Ibrahim Wijaya Saputra Siregar Chaiyaporn'),
+    cn: W('Wang Li Zhang Liu Chen Yang Huang Zhao Wu Zhou Xu Sun Ma Zhu Hu Guo He Lin Luo Gao'),
+    oce: W('Smith Brown Wilson Taylor Ngata Tuilagi Walker Kelly Murphy Ryan Campbell Stewart Thompson Henare Parata Tamihana Fale Vaifale Tupou Sopoaga'),
+    ssa: W('Dlamini Nkosi Ndlovu Mokoena Khumalo Mahlangu Okafor Adeyemi Mensah Boateng Otieno Kamau Mwangi Banda Phiri Moyo Sibanda Chikwanha Nyathi Osei'),
+  };
+  const LOCALW = {
+    fr: W('loup feu nuit ciel orage etoile renard lune soleil vent glace eclair rapide fou roi fleche ombre brume'),
+    es: W('fuego lobo noche cielo rayo estrella zorro luna sol viento hielo rapido loco rey flecha sombra trueno toro'),
+    de: W('blitz wolf nacht himmel sturm stern fuchs mond sonne wind eis schnell kaiser pfeil schatten donner adler'),
+    en: W('bloke mate gaffer chap legend banter cuppa brolly toff geezer'),
+    nl: W('bliksem wolf nacht storm ster vos maan zon wind ijs snel koning pijl schaduw donder'),
+    nordic: W('ulv natt himmel storm stjerne rev maane sol vind is lyn konge pil skygge torden bjorn falk'),
+    pl: W('wilk noc niebo burza gwiazda lis ksiezyc slonce wiatr lod szybki krol strzala cien grzmot orzel'),
+    it: W('lupo fuoco notte cielo fulmine stella volpe luna sole vento ghiaccio veloce re freccia ombra tuono'),
+    pt: W('lobo fogo noite ceu raio estrela raposa lua sol vento gelo rapido rei flecha sombra trovao'),
+    us: W('rodeo canyon bayou maverick hustle clutch rookie slugger buckeye'),
+    mx: W('fuego lobo jaguar chile tormenta rayo estrella guerrero aguila luna sol mole tequila azteca'),
+    br: W('fogo lobo onca raio estrela trovao jacare tucano samba ginga craque garoto molek boto saci'),
+    ar: W('fuego lobo gaucho pampa condor rayo tango mate trueno estrella'),
+    arab: W('nar dheeb layl samaa barq najm thaleb qamar shams reeh saqr asad fahd nimr malik sahm'),
+    maghreb: W('nar dib lil sma barq nejma shems rih sqer sbaa atlas sahara'),
+    jp: W('kaze hoshi tsuki yoru kitsune ryu raijin sora kumo yuki kage hono tora taka shin akai'),
+    kr: W('byeol baram dal bam horangi yong noeul haneul bul bit kkum nabi sori'),
+    sea: W('angin bintang bulan harimau naga api kilat langit apoy bituin hangin buwan'),
+    cn: W('feng long hu xing yue huo lei yun shan hai ying jin'),
+    oce: W('taniwha moana kiwi mana kea tui aroha rangi'),
+    ssa: W('simba moto upepo nyota mwezi jua radi tembo chui ubuntu shumba ndlovu'),
+  };
+  const SYMS = ['.µ', '.x', '.exe', '.gg', '.rl', '.tv', '.jpg', '.zip', '.io', '.dev', '.ex', '.pro'];
+  const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'IX', 'X'];
   const CULT_END = { jp: ['kun', 'chan', 'san', 'ji', 'ta'], kr: ['ie', 'ah', 'ssi'], br: ['inho', 'zinho', 'ao', 'ito'], mx: ['ito', 'cito', 'in'], ar: ['ito', 'cito'], es: ['ito', 'i', 'ete'], it: ['ino', 'etto', 'uzzo'], pt: ['inho', 'ao'], fr: ['ou', 'ot', 'ie'], de: ['i', 'chen'], nl: ['ie', 'tje'], nordic: ['e', 'i'], pl: ['ek', 'usz'], arab: ['o', 'oo', 'z'], maghreb: ['ou', 'i'], sea: ['ie', 'oy'], cn: ['zi', 'er'], oce: ['o', 'zza', 'y'], ssa: ['o', 'z'], us: ['y', 'ster'], en: ['y', 'o', 'zza'] };
   const SY1 = W('Ze Ka Vo Ry Ni Lu Ax Bre Ce Da Fi Jo Ky Mi No Py Sa Ty Va Xe Ko Ar El Gu Ha Ji Re Sk Tr Wy Zo Qa Ve Ri Ta Lo Ma Ne Ro Su Za Bo Co Di Fe Ga He Ki Le Mo Nu Po Ru Se Ti Vi Xa Yu Zu');
   const SY2 = W('r n l x z k v th sh dr mm ss nd rk lt st nt rv lv ck ph rr tt').concat(['']);
@@ -88,6 +137,33 @@
   function raw1(culture, firstNames, words) {
     const WL = words && words.length ? WORDS.concat(words) : WORDS;
     const FN = (firstNames || []).concat(FIRST[culture] || FIRST.en);
+    if (Math.random() < 0.12) { // very large combination styles
+      const SN = SURNAME[culture] || SURNAME.en, q = Math.random() * 100;
+      if (q < 30) { const a = pick(WL), b = pick(WL); return cap(a) + cap(b) + (Math.random() < 0.6 ? String(ri(1, 999)) : ''); }   // MangoRocket42
+      if (q < 55) return cap(pick(SY1) + pick(SY2) + pick(SY3)) + ' ' + pick(SN);                                          // Kavo Rossi
+      if (q < 75) return pick(WL) + '.' + pick(WL);                                                                         // nova.rocket
+      if (q < 90) return pick(L).toUpperCase() + pick(SN) + ri(1, 999);                                                    // JRossi42
+      return cap(pick(LOCALW[culture] || LOCALW.en)) + cap(pick(WL)) + (Math.random() < 0.5 ? String(ri(1, 99)) : '');     // FuegoWolf7
+    }
+    if (Math.random() < 0.38) { // the newer, more varied styles
+      const SN = SURNAME[culture] || SURNAME.en, LW = LOCALW[culture] || LOCALW.en, q = Math.random() * 100;
+      if (q < 10) return pick(SN);                                                                   // Rossi, Kovač
+      if (q < 18) return pick(L).toUpperCase() + (Math.random() < 0.5 ? '.' : '') + pick(SN);        // J.Rossi
+      if (q < 25) return cap(pick(FN)).slice(0, ri(3, 4)) + pick(SN);                                // LucRossi
+      if (q < 35) { const w = pick(LW); const r = Math.random(); return r < 0.4 ? cap(w) : r < 0.7 ? w + num() : w + pick(SUF); } // fuego7, Kaze
+      if (q < 43) return cap(pick(SHORT)) + ' ' + cap(pick(SHORT));                                 // Nova Fox
+      if (q < 48) return cap(clip(pick(FN))) + ' ' + cap(pick(SHORT));                               // Raph Wolf
+      if (q < 54) return pick(SHORT) + pick(['_', '-', '_', '.']) + pick(Math.random() < 0.5 ? SHORT : [num(), pick(SUF), pick(L) + pick(L)]); // nova_fx, ice-fox
+      if (q < 58) return 'xX' + pick(SHORT) + 'Xx';                                                  // xXnovaXx
+      if (q < 64) return String(ri(1, 99)) + pick(WL);                                               // 2fast, 7nova
+      if (q < 69) { const w = pick(WL); const d = w[0] + w.slice(1).replace(/[aeiou]/g, ''); return d.length >= 3 ? d : w; } // frst, dmnd
+      if (q < 76) return pick(WL) + pick(SYMS);                                                      // nova.exe, Nico.µ-style
+      if (q < 81) return cap(pick(WL)) + pick(ROMAN);                                                // NovaIII
+      if (q < 87) return cap(pick(SHORT)) + ri(1, 9) + cap(pick(SHORT));                            // Nova7Fox
+      if (q < 92) return pick(['Mr', 'Dr', 'Sir', 'Lil', 'Big', 'El', 'Le', 'Don', 'King', 'Saint']) + ' ' + cap(pick(Math.random() < 0.5 ? SHORT : SN)); // Mr Rossi, El Lobo
+      if (q < 96) return cap(pick(SN)).slice(0, ri(3, 5)) + num();                                    // Ross7
+      return pick(SY1) + pick(SY2) + pick(SY3) + ' ' + cap(pick(SHORT));                              // Kavo Wolf
+    }
     if (Math.random() < 0.3) { // big combination styles
       const q = Math.random() * 100;
       if (q < 30) return cap(pick(SHORT)) + cap(pick(SHORT)) + num();                                // IceFox7
@@ -136,6 +212,20 @@
     t += WL.length * 8; // leetspeak variants (a few per word)
     t += SY1.length * (1 + SUF.length);
     t += 26 * 26 * 26 * 110;
+    // newer styles: surnames, local words, spaces, joins, wraps, symbols, roman numerals
+    const SNall = Object.values(SURNAME).flat(), LWall = Object.values(LOCALW).flat(), ok12 = (n) => n >= 3 && n <= 12;
+    t += SNall.length * (1 + 26 * 2);
+    FN.forEach((f) => SNall.forEach((x) => { if (ok12(Math.min(4, f.length) + x.length)) t += 2; }));
+    t += LWall.length * (1 + SUF.length) + LWall.reduce((a, w) => a + nums(12 - w.length), 0);
+    SHORT.forEach((a) => SHORT.forEach((b) => { if (ok12(a.length + b.length + 1)) t += 1 + 4; if (ok12(a.length + b.length + 2)) t += 9; }));
+    t += SHORT.length * 4 + 99 * WL.length + WL.length * 2 + WL.length * (SYMS.length + ROMAN.length);
+    t += 10 * (SHORT.length + SNall.length) + SNall.length * 3 * 110 + SY1.length * SY2.length * SY3.length * SHORT.length;
+    // very large combinations
+    const l3 = (k) => (k <= 0 ? 0 : k === 1 ? 10 : k === 2 ? 100 : 1000);
+    WL.forEach((a) => WL.forEach((b) => { const r = 12 - a.length - b.length; if (r >= 0) t += 1 + (r >= 1 ? 9 : 0) + (r >= 2 ? 90 : 0) + (r >= 3 ? 900 : 0); if (ok12(a.length + b.length + 1)) t++; }));
+    let sylCount = 0; SY1.forEach((a) => SY2.forEach((b) => SY3.forEach((c) => { const n = a.length + b.length + c.length; SNall.forEach((x) => { if (ok12(n + 1 + x.length)) sylCount++; }); }))); t += sylCount;
+    SNall.forEach((x) => { const r = 11 - x.length; t += 26 * ((r >= 1 ? 9 : 0) + (r >= 2 ? 90 : 0) + (r >= 3 ? 900 : 0)); });
+    LWall.forEach((a) => WL.forEach((b) => { const r = 12 - a.length - b.length; if (r >= 0) t += 1 + (r >= 1 ? 9 : 0) + (r >= 2 ? 90 : 0); }));
     // big combination styles
     SHORT.forEach((a) => SHORT.forEach((b) => { t += nums(11 - a.length - b.length); }));
     WL.forEach((a) => WL.forEach((b) => ok(a.length + b.length) && t++));
