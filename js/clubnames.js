@@ -66,7 +66,8 @@
   // invented brand words: pronounceable syllables, e.g. "Zyntro", "Kavora", "Velix"
   const SY_A = ['Ka', 'Ve', 'Zy', 'Qu', 'Xa', 'No', 'Ly', 'Ri', 'Ta', 'Vo', 'Sa', 'Ne', 'Mi', 'Ko', 'Za', 'Fy', 'Dra', 'Bre', 'Cy', 'Gro', 'Ky', 'Ae', 'Ori', 'Vy', 'Ju', 'Pha', 'Ze', 'Tri', 'Sky', 'Thra'];
   const SY_B = ['ntro', 'vora', 'lix', 'rra', 'xen', 'vex', 'nyx', 'ros', 'mira', 'dex', 'lon', 'tari', 'veil', 'rix', 'zon', 'nova', 'ra', 'quin', 'lyn', 'vant', 'thos', 'rion', 'kai', 'zar', 'lune', 'vado', 'ryn', 'xis', 'mos', 'tek'];
-  const invented = () => { let w = pick(SY_A) + pick(SY_B); if (/(.)\1\1/i.test(w)) w = w.replace(/(.)\1\1/gi, '$1$1'); return w; };
+  const SY_M = ['ra', 've', 'li', 'no', 'ta', 'ri', 'xo', 'me', 'lu', 'ka', 'zi', 'do', 'sa', 'vi', 'ro', 'qua', 'te', 'ny', 'ba', 'fe'];
+  const invented = () => { let w = pick(SY_A) + (Math.random() < 0.5 ? pick(SY_M) : '') + pick(SY_B); if (/(.)\1\1/i.test(w)) w = w.replace(/(.)\1\1/gi, '$1$1'); return w; };
   const SKIP = /^(the|of|team|fc|esports?|gaming|club|gg|rl|collective|squad|crew|society|united|athletic|syndicate|union|los|las|les|os|die|de|la|le|i|al|unit|pro|elite|clan|legion|guild|alliance|dynasty|empire|order|pack|five|academy|initiative|project|co|family|house|real|sporting|ac|las|gli|y|and)$/i;
 
   function tagOf(name) {
@@ -117,15 +118,37 @@
     [4, () => pick(ADJ.filter((x) => !x.includes(' '))) + ' ' + pick(ABSTRACT)],
     [3, () => (Math.random() < 0.5 ? 'The ' : '') + pick(MISFITS)],
     [4, (r) => pick(CLUB_PRE) + ' ' + pick(CITY[r] || CITY.EU)],
+    [10, () => pick(ADJ) + ' ' + pick(NOUN) + ' ' + pick(SUFFIX)],
+    [6, () => pick(ADJ.filter((x) => !x.includes(' '))) + ' ' + (pick(COMP_A) + pick(COMP_B)).replace(/(.)\1\1/gi, '$1$1')],
+    [5, (r) => pick(CITY[r] || CITY.EU) + ' ' + (pick(COMP_A) + pick(COMP_B)).replace(/(.)\1\1/gi, '$1$1')],
+    [5, () => pick(BRAND) + ' ' + pick(NOUN)],
+    [3, (r) => pick(NOUN) + ' of ' + pick(CITY[r] || CITY.EU)],
+    [3, (r) => pick(CITY[r] || CITY.EU) + ' ' + pick(ADJ.filter((x) => !x.includes(' '))) + ' ' + pick(NOUN)],
     [2, (r) => { const one = (LOCAL[r] || LOCAL.EU).filter((x) => !x.includes(' ')); return pick(one) + ' ' + pick(NOUN); }],
   ];
   const TOTAL = STYLES.reduce((s, x) => s + x[0], 0);
+  /** How many different names the generator can make (every style's combinations, all regions; some overlap between styles). */
+  function size() {
+    const sum = (o) => Object.values(o).reduce((s, a) => s + a.length, 0);
+    const A = ADJ.length, A1 = ADJ.filter((x) => !x.includes(' ')).length, N = NOUN.length, S = SUFFIX.length, B = BRAND.length, CI = sum(CITY), LO = sum(LOCAL);
+    const LO1 = Object.values(LOCAL).reduce((s, a) => s + a.filter((x) => !x.includes(' ')).length, 0), COMP = COMP_A.length * COMP_B.length;
+    const INV = SY_A.length * SY_B.length * (1 + SY_M.length);
+    const parts = [
+      A * N, B * S, B, CI * N, CI * 6, LO + LO1 * S, COMP * (1 + S), GREEK.length * 8, NUMBERED.length, OF_A.length * OF_B.length, PUN.length, 21 * 21 * 21 * 3, LOWER.length, N,
+      MYTH.length * (1 + S), SPACE.length * (1 + S), MOTOR.length, GAMER.length, FUN.length, PAIR.length, LATIN.length * (1 + S), SIDES.length * SIDE_B.length, A1 * 4,
+      12, 20 * 98 * 4, 4 * B, CI * 16, INV * (S + 4), WEATHER.length, MUSIC.length, TECH.length, GEM.length * (S + N), CARDS.length, UNITS.length * 13, A1 * ABSTRACT.length,
+      MISFITS.length * 2, CLUB_PRE.length * CI,
+      A * N * S, A1 * COMP, CI * COMP, B * N, N * CI, CI * A1 * N, LO1 * N,
+    ];
+    return parts.reduce((s, x) => s + x, 0);
+  }
   function RLClubName(region) {
     let r = Math.random() * TOTAL;
     for (const [w, f] of STYLES) { if ((r -= w) <= 0) { const name = f(region).replace(/\s+/g, ' ').trim(); return { name, tag: tagOf(name) }; } }
     const name = pick(ADJ) + ' ' + pick(NOUN); return { name, tag: tagOf(name) };
   }
   RLClubName.tagOf = tagOf;
+  RLClubName.size = size;
   /** the word that makes a name distinctive ("vortex" in "Vortex Gaming", "lyon" in "FC Lyon"): a field shouldn't repeat it */
   RLClubName.core = (name) => { if (/^house of /i.test(name)) return 'house of'; if (/^\w+ of /i.test(name)) return String(name).toLowerCase().split(' ')[0] + ' of'; const w = String(name).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((x) => x && !SKIP.test(x)); return w.slice(0, 1).join(' ') || String(name).toLowerCase(); };
   /** a fresh name: not in \`taken\` (lower-case names) and, while possible, not sharing its core word with \`cores\` */
