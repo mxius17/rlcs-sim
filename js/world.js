@@ -49,10 +49,9 @@
   }
   function genTeam(w, region, level) {
     const { n, p } = allNames(w), lib = K ? new Set(K.libraryNames()) : new Set();
-    let name = '';
-    for (let k = 0; k < 80 && (!name || n.has(name.toLowerCase()) || lib.has(name.toLowerCase())); k++) name = pick(ADJ) + ' ' + pick(NOUN) + pick(SUFFIX);
-    const words = name.replace(/ (Esports|Gaming|RL|Club)$/, '').split(' ');
-    const tag = (words.map((x) => x[0]).join('') + (Math.random() < 0.4 ? words[words.length - 1][1] : '')).toUpperCase();
+    let name = '', tag = '';
+    if (global.RLClubName) { const taken = new Set([...n, ...lib]), cores = new Set([...n].map(global.RLClubName.core)); ({ name, tag } = global.RLClubName.unique(region, taken, cores)); }
+    else { for (let k = 0; k < 80 && (!name || n.has(name.toLowerCase()) || lib.has(name.toLowerCase())); k++) name = pick(ADJ) + ' ' + pick(NOUN) + pick(SUFFIX); tag = name.split(' ').map((x) => x[0]).join('').toUpperCase().slice(0, 4); }
     const t = { id: Math.random().toString(36).slice(2, 9), name, tag, color: hsl(ri(0, 359), ri(60, 85), ri(40, 56)), seed: ri(1, 9999), players: [] };
     t.players = [0, 1, 2, 3].map((i) => genPlayer(region, level + rnd(-3, 3) - (i === 3 ? 4 : 0), p));
     return t;

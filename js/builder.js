@@ -76,10 +76,10 @@
   function genTeam(b, i, n) {
     const taken = new Set((b.teams || []).map((t) => t.name.toLowerCase()));
     const lib = K ? new Set(K.libraryNames()) : new Set();
-    let name = '';
-    for (let k = 0; k < 60 && (!name || taken.has(name.toLowerCase()) || lib.has(name.toLowerCase())); k++) name = pick(ADJ) + ' ' + pick(NOUN);
-    const tag = name.split(' ').map((w) => w[0]).join('').toUpperCase() + (Math.random() < 0.4 ? name.split(' ')[1][1].toUpperCase() : '');
     const region = b.region === 'mixed' ? pick(Object.keys(REGIONS)) : b.region || 'EU';
+    let name = '', tag = '';
+    if (global.RLClubName) { const all = new Set([...taken, ...lib]), cores = new Set([...taken].map(global.RLClubName.core)); ({ name, tag } = global.RLClubName.unique(region, all, cores)); }
+    else { for (let k = 0; k < 60 && (!name || taken.has(name.toLowerCase()) || lib.has(name.toLowerCase())); k++) name = pick(ADJ) + ' ' + pick(NOUN); tag = name.split(' ').map((w) => w[0]).join('').toUpperCase(); }
     const t = { id: Math.random().toString(36).slice(2, 8), name, tag, color: hsl(Math.round((i * 360) / Math.max(1, n) + rnd(-12, 12) + 360) % 360, ri(62, 82), ri(42, 56)), region, seed: ri(1, 999), players: [] };
     t.players = genPlayers(b, t, teamLevel(b, i, n));
     return t;

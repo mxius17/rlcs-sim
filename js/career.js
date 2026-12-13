@@ -1564,9 +1564,10 @@
     const region = pick(REGIONS.filter((r) => r !== 'EU' || Math.random() < 0.6));
     const org = Math.random() < 0.5;
     for (let i = 0; i < 40; i++) {
-      const name = org ? pick(FOUND_A) + ' ' + pick(FOUND_B) : Math.random() < 0.35 ? pick(TEAM_PUN) : pick(TEAM_ADJ) + ' ' + pick(TEAM_NOUN);
-      if (nameTaken(name) || (C.gone || {})[orgNorm(name)]) continue;
-      const tag = name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 3);
+      const gen = global.RLClubName && Math.random() < 0.7 ? global.RLClubName(region) : null; // most new clubs use the varied name generator (js/clubnames.js)
+      const name = gen ? gen.name : org ? pick(FOUND_A) + ' ' + pick(FOUND_B) : Math.random() < 0.35 ? pick(TEAM_PUN) : pick(TEAM_ADJ) + ' ' + pick(TEAM_NOUN);
+      if (nameTaken(name) || (C.gone || {})[orgNorm(name)] || pastClubs().some((x) => orgNorm(x.name) === orgNorm(name))) continue;
+      const tag = gen ? gen.tag : name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 3);
       return { name, tag: tag.length < 2 ? name.slice(0, 3).toUpperCase() : tag, color: pick(FOUND_COL), region, tier: org && Math.random() < 0.5 ? 2 : 1, kind: 'found', org };
     }
     return null;
