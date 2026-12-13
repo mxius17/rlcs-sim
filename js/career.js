@@ -571,12 +571,14 @@
   }
   function styleCase(n) {
     const r = Math.random();
+    if (/[a-z][A-Z]/.test(n) && r < 0.5) return n; // keep camel case sometimes: IceFox, lilMango
     if (r < 0.45) return n.toLowerCase();
     if (r < 0.95 || n.length > 5) return cap(n.toLowerCase());
     return n.toUpperCase();
   }
   const shortWord = () => { let w; do { w = pick(TAG_WORDS); } while (w.length > 5); return w; };
   function rawTag(country, region) {
+    if (global.RLPlayerName) { const c = cultureOf(country, region); return global.RLPlayerName.raw(c, FIRST[c], TAG_WORDS); } // the big generator (js/playernames.js)
     const r = Math.random();
     if (r < 0.3) return cap(pick(TAG_WORDS)); // Frost
     if (r < 0.36) return cap(shortWord()) + cap(shortWord()); // short compounds: IceFox
