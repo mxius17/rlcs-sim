@@ -1510,9 +1510,13 @@
   });
   Object.assign(GEN_GLYPHS, GEN_MASCOTS);
   ['wolf', 'owl', 'bear', 'cat'].forEach((k) => { GEN_MASCOTS[k] = GEN_GLYPHS[k]; });
-  const GEN_FONTS = ['Arial Black, Arial, sans-serif', 'Impact, Haettenschweiler, sans-serif', 'Georgia, Times New Roman, serif', 'Trebuchet MS, Verdana, sans-serif', 'Verdana, Geneva, sans-serif', 'Courier New, Courier, monospace', 'Palatino Linotype, Book Antiqua, Palatino, serif', 'Tahoma, Geneva, sans-serif', 'Franklin Gothic Medium, Arial Narrow, sans-serif', 'Lucida Console, Monaco, monospace', 'Garamond, Baskerville, serif', 'Segoe UI, Helvetica, Arial, sans-serif'];
+  const GEN_FONTS = ['Arial Black, Arial, sans-serif', 'Impact, Haettenschweiler, sans-serif', 'Georgia, Times New Roman, serif', 'Trebuchet MS, Verdana, sans-serif', 'Verdana, Geneva, sans-serif', 'Courier New, Courier, monospace', 'Palatino Linotype, Book Antiqua, Palatino, serif', 'Tahoma, Geneva, sans-serif', 'Franklin Gothic Medium, Arial Narrow, sans-serif', 'Lucida Console, Monaco, monospace', 'Garamond, Baskerville, serif', 'Segoe UI, Helvetica, Arial, sans-serif',
+    'Times New Roman, Times, serif', 'Comic Sans MS, Comic Neue, cursive', 'Brush Script MT, Segoe Script, cursive', 'Copperplate, Copperplate Gothic Light, fantasy', 'Rockwell, Roboto Slab, Courier New, serif', 'Century Gothic, Futura, Avenir, sans-serif', 'Candara, Calibri, sans-serif', 'Constantia, Cambria, serif', 'Consolas, Menlo, monospace', 'Gill Sans, Gill Sans MT, Calibri, sans-serif', 'Optima, Candara, sans-serif', 'Didot, Bodoni MT, serif', 'American Typewriter, Courier, serif', 'Helvetica Neue, Helvetica, Arial, sans-serif', 'Arial Narrow, Roboto Condensed, sans-serif', 'Baskerville, Baskerville Old Face, serif', 'Lucida Sans, Lucida Grande, sans-serif', 'Papyrus, fantasy'];
   const GEN_STYLES = 20; // … 14 stripes · 15 hoops · 16 radial · 17 checks · 18 pinstripes · 19 outline
-  const GEN_ARCHES = ['badge', 'wordmark', 'monogram', 'emblem', 'roundel', 'pixel', 'geo', 'mascot', 'shirt', 'sunset', 'flag', 'patch', 'cube', 'mosaic', 'streak', 'crossed']; // 0 solid · 1 dark + rim · 2 white · 3 diagonal split · 4 gradient · 5 ring · 6 stripe · 7 band · 8 halves · 9 chevron · 10 quarters · 11 double rim · 12 sunburst · 13 dots
+  const GEN_ARCHES = ['badge', 'wordmark', 'monogram', 'emblem', 'roundel', 'pixel', 'geo', 'mascot', 'shirt', 'sunset', 'flag', 'patch', 'cube', 'mosaic', 'streak', 'crossed', 'tag', 'pixeltext', 'neon', 'gradtext', 'keycaps', 'stencil', 'appicon', 'vertical', 'twotone'];
+  // a 3×5 pixel font for the pixel-text logos (rows top to bottom)
+  const PIXFONT = { A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101', S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010', Z: '111001010100111',
+    0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110', 4: '101101111001001', 5: '111100110001110', 6: '011100110101010', 7: '111001010010010', 8: '010101010101010', 9: '010101011001110' }; // 0 solid · 1 dark + rim · 2 white · 3 diagonal split · 4 gradient · 5 ring · 6 stripe · 7 band · 8 halves · 9 chevron · 10 quarters · 11 double rim · 12 sunburst · 13 dots
   const GEN_DECOS = 5;   // 0 none · 1 star · 2 three stars · 3 ribbon · 4 top bar
   const GEN_SET = new Set();
   /** Rotate a hex colour's hue: the second colour of a generated logo. */
@@ -1534,7 +1538,7 @@
     const c2 = O && /^#[0-9a-f]{6}$/i.test(O.c2 || '') ? O.c2 : pk(logoC2(c), 'c2');
     const shape = GEN_SHAPES[O && GEN_SHAPES[O.shape] ? O.shape : pk(Object.keys(GEN_SHAPES), 's')];
     const style = O && O.style >= 0 && O.style < GEN_STYLES ? +O.style : Math.floor(h('v') * GEN_STYLES);
-    const arch = O ? (GEN_ARCHES.includes(O.arch) ? O.arch : 'badge') : (() => { const r = h('arch'); if (r < 0.3) return 'badge'; return GEN_ARCHES[1 + Math.floor(((r - 0.3) / 0.7) * (GEN_ARCHES.length - 1))]; })();
+    const arch = O ? (GEN_ARCHES.includes(O.arch) ? O.arch : 'badge') : (() => { const r = h('arch'); if (r < 0.22) return 'badge'; if (r < 0.34) return 'tag'; const rest = GEN_ARCHES.filter((a) => a !== 'badge' && a !== 'tag'); return rest[Math.floor(((r - 0.34) / 0.66) * rest.length)]; })();
     if (arch !== 'badge') return logoArch(arch, { name, tag, c, c2, light, lumOf, h, pk, O, shape, monoOnly });
     const darkBg = '#0c1224', bg = style === 1 || style === 5 || style === 19 ? darkBg : style === 2 ? (light ? darkBg : '#f8fafc') : c;
     let ink = style === 1 || style === 2 || style === 5 || style === 19 ? c : light ? darkBg : '#ffffff';
@@ -1653,6 +1657,44 @@
         `<g fill="${main}"><circle cx="16" cy="16" r="6"/><circle cx="32" cy="16" r="6"/><circle cx="48" cy="16" r="6"/><circle cx="16" cy="32" r="6"/><circle cx="48" cy="32" r="6"/><circle cx="16" cy="48" r="6"/><circle cx="32" cy="48" r="6"/><circle cx="48" cy="48" r="6"/></g><circle cx="32" cy="32" r="8" fill="${acc}"/>`,
       ];
       b = `<g transform="rotate(${v === 0 || v === 5 ? 0 : rot} 32 32)">${G[v]}</g>`;
+    } else if (arch === 'tag') { // just the tag, in a font: weight, spacing, case, slant and width vary
+      const wt = vpk([400, 600, 700, 800, 900, 900], 'tw'), ls = vpk([-1.5, -0.5, 0, 0, 1, 2.5], 'tl'), lower = vh('tc') < 0.18, sx = vpk([0.78, 0.9, 1, 1, 1.12, 1.25], 'tx');
+      const col = vpk([main, main, '#f8fafc', acc], 'tf'), outline = vh('to') < 0.12, shadow = !outline && vh('ts') < 0.2;
+      const txt = lower ? letters.toLowerCase() : letters, fs = (txt.length >= 4 ? 20 : txt.length === 3 ? 26 : 32) / Math.max(1, sx * 0.95);
+      const attrs = `font-weight="${wt}" letter-spacing="${ls}" ${outline ? `fill="none" stroke="${col}" stroke-width="1.6"` : `fill="${col}"`}`;
+      const one = (dx, dy, fill) => `<text x="${32 / sx + dx}" y="${32 + fs * 0.35 + dy}" text-anchor="middle" font-family="${font}" font-style="${italic}" font-size="${fs.toFixed(1)}" ${fill ? `font-weight="${wt}" letter-spacing="${ls}" fill="${fill}"` : attrs}>${esc2(txt)}</text>`;
+      b = `<g transform="scale(${sx} 1)">${shadow ? one(1.5 / sx, 1.5, acc === col ? darkBg : acc) : ''}${one(0, 0)}</g>`;
+    } else if (arch === 'pixeltext') { // the tag in a 3×5 pixel font
+      const tx = letters.slice(0, 4).split('').filter((ch) => PIXFONT[ch]); const n = Math.max(1, tx.length), cell = Math.min(7, 54 / (4 * n - 1)), w = cell * (4 * n - 1), x0 = 32 - w / 2, y0 = 32 - cell * 2.5;
+      let px = ''; tx.forEach((ch, i) => PIXFONT[ch].split('').forEach((bit, k) => { if (bit === '1') px += `<rect x="${(x0 + (i * 4 + (k % 3)) * cell).toFixed(2)}" y="${(y0 + Math.floor(k / 3) * cell).toFixed(2)}" width="${(cell - 0.4).toFixed(2)}" height="${(cell - 0.4).toFixed(2)}"/>`; }));
+      const framed = vh('pf') < 0.5;
+      b = (framed ? `<rect x="3" y="${(y0 - cell * 1.2).toFixed(1)}" width="58" height="${(cell * 7.4).toFixed(1)}" rx="3" fill="${darkBg}" stroke="${acc}" stroke-width="1.5"/>` : '') + `<g fill="${main}">${px}</g>`;
+    } else if (arch === 'neon') { // glowing neon outline lettering
+      const fs = letters.length >= 4 ? 19 : letters.length === 3 ? 24 : 30;
+      b = `<defs><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`
+        + (vh('nf') < 0.5 ? `<rect x="5" y="14" width="54" height="36" rx="8" fill="none" stroke="${acc}" stroke-width="1.4" filter="url(#glow)"/>` : '')
+        + `<g filter="url(#glow)">${T(letters, fs, 32, 32 + fs * 0.34, 'none', `stroke="${main}" stroke-width="1.8"`)}</g>`;
+    } else if (arch === 'gradtext') { // the tag filled with a two-colour gradient
+      const fs = letters.length >= 4 ? 20 : letters.length === 3 ? 26 : 32, ang = vpk([[0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 0, 1]], 'ga');
+      b = `<defs><linearGradient id="tg" x1="${ang[0]}" y1="${ang[1]}" x2="${ang[2]}" y2="${ang[3]}"><stop offset="0" stop-color="${main}"/><stop offset="1" stop-color="${acc}"/></linearGradient></defs>` + T(letters, fs, 32, 32 + fs * 0.35, 'url(#tg)');
+    } else if (arch === 'keycaps') { // one letter per tile, like keyboard keys
+      const tx = letters.slice(0, 4), n = tx.length, size = Math.min(16, 56 / n - 2), gap = 2, w = n * size + (n - 1) * gap, x0 = 32 - w / 2, round = vpk([1, 3, size / 2], 'kr');
+      b = tx.split('').map((ch, i) => { const x = x0 + i * (size + gap), fill = i % 2 && vh('ka') < 0.5 ? acc : main; return `<rect x="${x.toFixed(1)}" y="${(32 - size / 2 + 1.5).toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}" rx="${round}" fill="${darkBg}"/><rect x="${x.toFixed(1)}" y="${(32 - size / 2).toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}" rx="${round}" fill="${fill}"/>` + T(ch, size * 0.72, x + size / 2, 32 + size * 0.25, lumOf(fill) > 0.6 ? darkBg : '#fff'); }).join('');
+    } else if (arch === 'stencil') { // stencilled letters cut by gaps
+      const fs = letters.length >= 4 ? 22 : letters.length === 3 ? 27 : 34;
+      b = `<defs><mask id="stm"><rect width="64" height="64" fill="#fff"/><g fill="#000">${vh('sm') < 0.5 ? '<rect x="0" y="31" width="64" height="2.2"/>' : '<rect x="0" y="27" width="64" height="1.8"/><rect x="0" y="36" width="64" height="1.8"/>'}</g></mask></defs><g mask="url(#stm)">${T(letters, fs, 32, 32 + fs * 0.35, main)}</g>`;
+      if (vh('sb') < 0.45) b = `<rect x="4" y="12" width="56" height="40" fill="none" stroke="${acc}" stroke-width="2" stroke-dasharray="6 3"/>` + b;
+    } else if (arch === 'appicon') { // a rounded app tile with one letter or an emblem
+      const r = vpk([8, 12, 16, 32], 'ar'), useG = vh('ag') < 0.4;
+      b = `<rect x="4" y="4" width="56" height="56" rx="${r}" fill="${main}"/>` + (vh('ab') < 0.4 ? `<rect x="4" y="34" width="56" height="26" rx="${Math.min(r, 13)}" fill="${acc}" opacity=".35"/>` : '')
+        + (useG ? `<g fill="${lumOf(main) > 0.6 ? darkBg : '#fff'}" color="${lumOf(main) > 0.6 ? darkBg : '#fff'}" style="--bg:${main}" transform="translate(32 32) scale(.7) translate(-32 -32)">${GEN_GLYPHS[glyphKey]}</g>` : T(letters[0], 38, 32, 45, lumOf(main) > 0.6 ? darkBg : '#fff'));
+    } else if (arch === 'vertical') { // the tag stacked letter over letter beside a bar
+      const tx = letters.slice(0, 4), n = tx.length, fs = Math.min(16, 54 / n);
+      b = `<rect x="18" y="6" width="5" height="52" rx="2.5" fill="${acc}"/>` + tx.split('').map((ch, i) => T(ch, fs, 36, 32 - ((n - 1) * fs) / 2 + i * fs + fs * 0.35, main)).join('');
+    } else if (arch === 'twotone') { // letters in alternating colours, or a split colour fill
+      const fs = letters.length >= 4 ? 20 : letters.length === 3 ? 26 : 32, half = vh('tt') < 0.5;
+      if (half) b = `<defs><clipPath id="tp"><rect x="0" y="0" width="64" height="${32 + fs * 0.05}"/></clipPath><clipPath id="bt"><rect x="0" y="${32 + fs * 0.05}" width="64" height="40"/></clipPath></defs><g clip-path="url(#tp)">${T(letters, fs, 32, 32 + fs * 0.35, main)}</g><g clip-path="url(#bt)">${T(letters, fs, 32, 32 + fs * 0.35, acc)}</g>`;
+      else b = `<text x="32" y="${32 + fs * 0.35}" text-anchor="middle" font-family="${font}" font-weight="900" font-style="${italic}" font-size="${fs}">${letters.split('').map((ch, i) => `<tspan fill="${i % 2 ? acc : main}">${esc2(ch)}</tspan>`).join('')}</text>`;
     } else if (arch === 'shirt') { // a jersey with stripes and a number or tag
       const sv = O && O.v != null ? +O.v % 4 : Math.floor(vh('sv') * 4), num = String(1 + Math.floor(vh('sn') * 99));
       const SH = 'M20 6 L26 4 C28 8 36 8 38 4 L44 6 L58 16 L52 26 L46 22 V58 H18 V22 L12 26 L6 16 Z';
@@ -1705,7 +1747,8 @@
     const layouts = F * 2 * 2 /* tag: font, italic, bar */ + F * 2 /* one letter */ + G /* emblem */ + G * F * 2 /* emblem over tag */;
     const badge = S * GEN_STYLES * C2 * 2 /* inner rim */ * GEN_DECOS * layouts, M = Object.keys(GEN_MASCOTS).length;
     const others = { wordmark: 10 * F * 2 * C2, monogram: 3 * F * 2 * C2, emblem: G * 5 * C2, roundel: (G + 1) * F * C2 * 3, pixel: 32768 * S * C2, geo: 14 * 6 * C2, mascot: M * 2 * F * 2 * C2 * 3,
-      shirt: 4 * 99 * F * 2 * C2, sunset: 2 * F * 2 * C2, flag: 4 * C2, patch: 3 * (G + F * 2) * C2, cube: F * 2 * C2, mosaic: Math.pow(3, 16) * S * C2, streak: F * 2 * C2, crossed: G * G * C2 };
+      shirt: 4 * 99 * F * 2 * C2, sunset: 2 * F * 2 * C2, flag: 4 * C2, patch: 3 * (G + F * 2) * C2, cube: F * 2 * C2, mosaic: Math.pow(3, 16) * S * C2, streak: F * 2 * C2, crossed: G * G * C2,
+      tag: F * 2 * 6 * 6 * 2 * 6 * 4 * 3 /* font, slant, weight, spacing, case, width, colour, plain/outline/shadow */ * C2, pixeltext: 2 * C2, neon: 2 * F * 2 * C2, gradtext: 4 * F * 2 * C2, keycaps: 3 * 2 * F * 2 * C2, stencil: 4 * C2, appicon: 4 * 2 * (G + F * 2) * C2, vertical: F * 2 * C2, twotone: 2 * F * 2 * C2 };
     return { types: GEN_ARCHES.length, shapes: S, emblems: G, mascots: M, fonts: F, styles: GEN_STYLES, decos: GEN_DECOS, colours2: C2, badge, others, designs: badge + Object.values(others).reduce((a, x) => a + x, 0) };
   }
   const hasRealLogo = (o) => { const L = global.RL_LOGOS || {}; return !!((o.logoKey && L[o.logoKey] && !GEN_SET.has(o.logoKey)) || (L[o.name] && !GEN_SET.has(o.name))); };
@@ -2431,8 +2474,8 @@
       ${on ? `<div class="co-gen-list">${rows}</div><div class="co-gen-foot"><button class="btn sm" data-action="career-genroll" data-v="all">${global.RLIcon ? global.RLIcon('replay') : '↻'} New names for all</button>${err ? `<span class="co-bad" role="alert">${esc(err)}</span>` : ''}</div>` : ''}</div>`;
   }
   const LOGO_STYLES = ['Solid', 'Outline', 'Light', 'Split', 'Gradient', 'Ring', 'Stripe', 'Band', 'Halves', 'Chevron', 'Quarters', 'Double rim', 'Sunburst', 'Dots', 'Stripes', 'Hoops', 'Glow', 'Checks', 'Pinstripes', 'Thick rim'];
-  const LOGO_ARCH = [['badge', 'Badge'], ['wordmark', 'Wordmark'], ['monogram', 'Monogram'], ['emblem', 'Emblem only'], ['roundel', 'Roundel'], ['pixel', 'Pixel crest'], ['geo', 'Abstract'], ['mascot', 'Mascot'], ['shirt', 'Jersey'], ['sunset', 'Retro sun'], ['flag', 'Flag'], ['patch', 'Patch'], ['cube', 'Cube'], ['mosaic', 'Mosaic'], ['streak', 'Speed'], ['crossed', 'Crossed']];
-  const LOGO_FONTS = ['Heavy', 'Impact', 'Serif', 'Rounded', 'Wide', 'Typewriter', 'Classic', 'Clean', 'Gothic', 'Console', 'Garamond', 'Modern'];
+  const LOGO_ARCH = [['badge', 'Badge'], ['wordmark', 'Wordmark'], ['monogram', 'Monogram'], ['emblem', 'Emblem only'], ['roundel', 'Roundel'], ['pixel', 'Pixel crest'], ['geo', 'Abstract'], ['mascot', 'Mascot'], ['shirt', 'Jersey'], ['sunset', 'Retro sun'], ['flag', 'Flag'], ['patch', 'Patch'], ['cube', 'Cube'], ['mosaic', 'Mosaic'], ['streak', 'Speed'], ['crossed', 'Crossed'], ['tag', 'Plain tag'], ['pixeltext', 'Pixel text'], ['neon', 'Neon'], ['gradtext', 'Gradient text'], ['keycaps', 'Keycaps'], ['stencil', 'Stencil'], ['appicon', 'App icon'], ['vertical', 'Vertical'], ['twotone', 'Two-tone']];
+  const LOGO_FONTS = ['Heavy', 'Impact', 'Serif', 'Rounded', 'Wide', 'Typewriter', 'Classic', 'Clean', 'Gothic', 'Console', 'Garamond', 'Modern', 'Times', 'Comic', 'Script', 'Engraved', 'Slab', 'Geometric', 'Soft', 'Book', 'Code', 'Humanist', 'Optima', 'Fashion', 'Typed', 'Swiss', 'Narrow', 'Old style', 'Grotesk', 'Ancient'];
   const LOGO_DECOS = ['None', 'Star', 'Three stars', 'Ribbon', 'Top bar'];
   const LOGO_C2 = ['#f8fafc', '#0c1224', '#facc15', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#3b82f6', '#0ea5e9', '#22c55e', '#94a3b8'];
   const LOGO_DEFAULT = { shape: 'shield', style: 0, emblem: 'tag', c2: '#f8fafc', font: 0, italic: true, inner: false, bar: false, deco: 0, withTag: false, arch: 'badge', v: 0, vseed: 0 };
