@@ -375,7 +375,7 @@
     if (champ && C().teams[champ]) {
       const R = rec(), nm = C().teams[champ].name;
       const tr = R.titles[nm] = R.titles[nm] || { total: 0, worlds: 0, majors: 0, opens: 0, ewc: 0 };
-      tr.total++; if (kind === 'worlds') tr.worlds++; else if (kind === 'major') tr.majors++; else if (kind === 'ewc') tr.ewc++; else if (kind === 'kickoff') tr.ko = (tr.ko || 0) + 1; else tr.opens++;
+      tr.total++; if (kind === 'worlds') tr.worlds++; else if (kind === 'major') tr.majors++; else if (kind === 'ewc') tr.ewc++; else if (kind === 'kickoff') tr.ko = (tr.ko || 0) + 1; else if (kind === 'cup') tr.cups = (tr.cups || 0) + 1; else tr.opens++;
       const ps = C().teams[champ].roster.slice(0, 3).map((id) => C().players[id]).filter(Boolean);
       ps.forEach((p) => { const cr = careerOf(p); cr.t++; if (kind === 'major') cr.maj++; if (kind === 'worlds') cr.w++; });
       if (big) ps.forEach((p) => {

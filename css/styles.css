@@ -4999,7 +4999,7 @@ html.ev[data-view="career"] body::after { background: linear-gradient(90deg, tra
 .cal-fx.w { background: rgba(34,197,94,0.25); color: #bbf7d0; }
 .cal-fx.l { background: rgba(239,68,68,0.25); color: #fecaca; }
 .cal-fx.next { background: var(--vermilion); color: #fff; }
-.t-window { --tc: #22c55e; } .t-kickoff { --tc: #a855f7; } .t-open { --tc: #1f8bff; } .t-major { --tc: #d4a017; } .t-ewc { --tc: #14b8a6; } .t-worlds { --tc: #ef4444; } .t-side { --tc: #64748b; } .t-nation { --tc: #ec4899; } .t-review { --tc: #94a3b8; }
+.t-window { --tc: #22c55e; } .t-kickoff { --tc: #a855f7; } .t-open { --tc: #1f8bff; } .t-major { --tc: #d4a017; } .t-ewc { --tc: #14b8a6; } .t-worlds { --tc: #ef4444; } .t-side { --tc: #64748b; } .t-nation { --tc: #ec4899; } .t-review { --tc: #94a3b8; } .t-cup { --tc: #f97316; }
 .cal-ev { background: var(--tc); }
 .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; opacity: .85; }
 .cal-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--tc); margin-right: 5px; vertical-align: -1px; }
@@ -5487,3 +5487,12 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .wd-real { color: #fcd34d; }
 .wd-pick { display: grid; gap: 10px; } .wd-pick .bt-chip { width: 100%; text-align: left; }
 .wd-newbtns { justify-content: center; }
+/* off-season cups (career hub) */
+.cup-head { display: grid; gap: 3px; padding: 14px 16px; border-radius: 12px; margin-bottom: 10px; color: #fff; background: linear-gradient(120deg, color-mix(in srgb, var(--a) 70%, #000) 0%, var(--b) 85%); border: 1px solid color-mix(in srgb, var(--a) 60%, transparent); box-shadow: inset 4px 0 0 var(--c); }
+.cup-head small { font: 700 11px var(--font); text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
+.cup-head b { font: italic 800 24px var(--display); text-transform: uppercase; line-height: 1.05; }
+.cup-head span { font-size: 13px; opacity: .9; }
+.cup-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cup-chip { display: grid; padding: 6px 10px; border-radius: 9px; color: #fff; background: linear-gradient(120deg, color-mix(in srgb, var(--a) 55%, #000), var(--b)); border: 1px solid rgba(255,255,255,.12); }
+.cup-chip b { font-size: 13px; } .cup-chip small { font-size: 11px; opacity: .8; }
+.cup-more { margin-top: 8px; } .cup-more summary { cursor: pointer; font-size: 13px; opacity: .8; }
