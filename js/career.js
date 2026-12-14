@@ -746,7 +746,7 @@
   function worldCard() {
     const W = global.RLWorld; if (!W) return '';
     const w = worldId() && W.get(worldId());
-    if (w) return `<div class="cs-viewer cs-world on"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Custom world: ${esc(w.name)}</b><small>This career uses your own generated teams and players instead of the real RLCS rosters. Real organisations can still join and return along the way.</small></div><div class="cs-viewer-r"><button class="btn" data-action="nav" data-v="world">${global.RLIcon ? global.RLIcon('edit') : ''} Edit world</button><button class="btn" data-action="career-world-off">Use the real RLCS rosters</button></div></div>`;
+    if (w) return `<div class="cs-viewer cs-world on"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Custom world: ${esc(w.name)}</b><small>${w.real ? 'This career uses your own generated teams, with the real RLCS players dealt onto them (and generated players where they run out).' : 'This career uses your own generated teams and players instead of the real RLCS rosters.'} Real organisations can still join and return along the way.</small></div><div class="cs-viewer-r"><button class="btn" data-action="nav" data-v="world">${global.RLIcon ? global.RLIcon('edit') : ''} Edit world</button><button class="btn" data-action="career-world-off">Use the real RLCS rosters</button></div></div>`;
     const list = W.list.filter((x) => W.ready(W.get(x.id)));
     return `<div class="cs-viewer cs-world"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Play in a custom world</b><small>A whole scene of generated teams in every region, every team and player customisable. Build one, then start any kind of career in it.</small></div><div class="cs-viewer-r">${list.length ? `<div class="seg">${list.slice(0, 4).map((x) => `<button data-action="career-world-on" data-v="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : ''}<button class="btn" data-action="nav" data-v="world">${list.length ? 'Manage worlds' : 'Create a world'} ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
   }
@@ -770,7 +770,7 @@
       if (t.logoGen) { C.teams[cid].logoGen = true; C.teams[cid].logoSeed = t.logoSeed; }
       if (teamId && cid === 'c:' + teamId) C.teams[cid].budget = Math.round((C.teams[cid].budget * diff().start) / 1000) * 1000;
     });
-    if (wid) { C.world = wid; C.worldName = (global.RLWorld.get(wid) || {}).name || 'Custom world'; C.soloReal = true; C.talent0 = talentOf(lib); } // a custom world: no real 1v1 specialists, its own star level
+    if (wid) { C.world = wid; C.worldName = (global.RLWorld.get(wid) || {}).name || 'Custom world'; C.soloReal = !(global.RLWorld.isReal && global.RLWorld.isReal(wid)); C.talent0 = talentOf(lib); } // a custom world: its own star level; real 1v1 specialists only in a real-player world
     REGIONS.forEach((r) => { for (let i = 0; i < 6; i++) C.fa.push(makeRookie(r)); });
     seasonHosts(C.season);
     fixAcademy();

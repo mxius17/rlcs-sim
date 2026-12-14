@@ -2503,6 +2503,7 @@
   }
   if (window.RLWorld) {
     window.RLWorld.attach({ E, esc, badge, toast, openModal, closeModal, modalHead, render: () => render(), go,
+      realTeams: () => rankedTeams(HAS27 ? '2027' : '2026').filter((t) => !t.custom),
       libraryNames: () => allTeams().map((t) => String(t.name).toLowerCase()),
       confirm: (title, sub, btn, fn) => { openModal(`${modalHead(title, sub)}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" id="wdConfirm">${esc(btn)}</button></div>`, { size: 'sm' }); $('#wdConfirm').onclick = fn; },
       startCareer: (id) => { state.ui.cworld = id; state.ui.cmode = null; state.ui.cpick = null; go('career'); window.scrollTo({ top: 0 }); } });

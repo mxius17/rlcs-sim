@@ -5456,7 +5456,7 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 }
 
 /* ================= Custom worlds (js/world.js) ================= */
-.wd-globe { font-size: 26px; width: 34px; text-align: center; } .wd-big { font-size: 72px; line-height: 1; }
+.wd-globe { font-size: 26px; width: 34px; flex: none; text-align: center; } .wd-big { font-size: 72px; line-height: 1; }
 .wd-top { display: grid; gap: 10px; margin-bottom: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03); }
 .wd-name { display: grid; gap: 4px; font-size: 12.5px; max-width: 420px; }
 .wd-warn { margin: 0; font-size: 13px; }
@@ -5479,3 +5479,11 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 @media (max-width: 560px) { .ce-roster, .ce-grid { grid-template-columns: 1fr; } }
 .wd-n { display: grid; gap: 2px; min-width: 0; } .wd-n small { display: none; font-size: 11px; opacity: .65; } .wd-n input { width: 100%; }
 @media (max-width: 700px) { .wd-n small { display: block; } .wd-prow > small { grid-column: 1 / -1; } }
+.wd-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.wd-mode-l { font: 700 12px var(--font); text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.wd-mode .help { margin: 0; font-size: 13px; flex: 1 1 260px; }
+.wd-realn { justify-self: start; display: inline-block; margin-top: 3px; font: normal 700 10.5px var(--font); text-transform: uppercase; letter-spacing: .05em; padding: 1px 6px; border-radius: 6px; background: rgba(245,158,11,.18); color: #fcd34d; }
+.wd-realn.gen { background: rgba(148,163,184,.15); color: #cbd5e1; }
+.wd-real { color: #fcd34d; }
+.wd-pick { display: grid; gap: 10px; } .wd-pick .bt-chip { width: 100%; text-align: left; }
+.wd-newbtns { justify-content: center; }
