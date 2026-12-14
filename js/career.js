@@ -790,8 +790,8 @@
   function startAsOrg(org) {
     const L = ORG_LEVELS[org.level] || ORG_LEVELS.build;
     const o = Object.assign({}, org, { amb: L.amb, level: org.level in ORG_LEVELS ? org.level : 'build', user: true });
-    if (o.region !== org.home && org.home) o.prevRegion = org.home;
-    delete o.home;
+    if (o.region !== org.home && org.home && !o.sport) o.prevRegion = org.home; // a sports club far from home did not "play" there before
+    if (!o.sport) delete o.home;
     sceneAt = 'start';
     const cid = enterOrg(o);
     C.user = cid;
@@ -1389,6 +1389,13 @@
     ['Rex Regum Qeon', 'RRQ', '#f59e0b', 'APAC', 3], ['ONIC Esports', 'ONIC', '#facc15', 'APAC', 4], ['Orangutan', 'OG', '#f97316', 'APAC', 3], ['Global Esports', 'GE', '#ec4899', 'APAC', 3],
     ['Mindfreak', 'MF', '#22c55e', 'OCE', 3], ['Grayhound Gaming', 'GH', '#64748b', 'OCE', 3], ['Kanga Esports', 'KNG', '#f97316', 'OCE', 3], ['ATK', 'ATK', '#ef4444', 'SSA', 3],
   ];
+  /* Real sports clubs with no esports division (js/sportclubs.js, with their real logos): football clubs, NFL, MLB
+     and NHL teams. They enter like the big organisations, sometimes far from home (a club can pick any region). */
+  const SPORT = {};
+  const SPORT_LABEL = { football: 'Football club', 'american football': 'NFL team', baseball: 'MLB team', 'ice hockey': 'NHL team' };
+  const sportOf = (name) => SPORT[String(name).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')] || null;
+  (global.RL_SPORT_CLUBS || []).forEach(([name, tag, color, region, tier, sport]) => { SPORT[String(name).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')] = sport; BIG_ORGS.push([name, tag, color, region, tier]); });
+  const sportLabel = (s) => SPORT_LABEL[s] || 'Sports club';
   const FOUND_A = ['Nova', 'Apex', 'Polar', 'Ember', 'Vanta', 'Zenith', 'Arcadia', 'Solstice', 'Hyperion', 'Crimson', 'Obsidian', 'Aurora', 'Kinetic', 'Halcyon', 'Velocity', 'Monarch', 'Paragon', 'Lumen', 'Tempest', 'Nightfall', 'Ascend', 'Wildfire', 'Riptide', 'Northwind', 'Sable', 'Ironclad', 'Valor', 'Eclipse', 'Overdrive', 'Afterburn'];
   const FOUND_B = ['Esports', 'Esports', 'Gaming', 'Esports Club', 'Collective', 'Club', 'GG', 'Squad'];
   const FOUND_COL = ['#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#0ea5e9', '#6366f1', '#a855f7', '#ec4899', '#e5e7eb'];
@@ -1808,7 +1815,7 @@
   }
   const bigOrgs = () => BIG_ORGS.filter((o) => !nameTaken(o[0]) && !(C.gone || {})[orgNorm(o[0])]).map(([name, tag, color, region, tier]) => {
     const past = pastClubs().find((x) => orgNorm(x.name) === orgNorm(name)); // a former Rocket League org comes back, the rest are new to the game
-    return past ? { name, tag, color, region, tier, kind: 'return', lastLabel: past.lastLabel, logoKey: past.logoKey, old: past.old } : { name, tag, color, region, tier, kind: 'enter' };
+    return past ? { name, tag, color, region, tier, kind: 'return', lastLabel: past.lastLabel, logoKey: past.logoKey, old: past.old } : { name, tag, color, region, tier, kind: 'enter', sport: sportOf(name) || undefined };
   });
   /** Squad levels when you start a career as an organisation: how many proven players you buy, and from which band of the region. */
   const ORG_LEVELS = {
@@ -1827,13 +1834,13 @@
     orgPickW = wm;
     const in27 = {};
     if (!wm) (((global.RL_DATA27 || {}).teams) || []).forEach((t) => (in27[orgNorm(cleanName(t.name))] = 1));
-    const big = {}, fresh = [], past = [];
-    BIG_ORGS.forEach(([name, tag, color, region, tier]) => { const k = orgNorm(name); if (!big[k] && !in27[k]) big[k] = { name, tag, color, region, tier }; });
+    const big = {}, fresh = [], past = [], sport = [];
+    BIG_ORGS.forEach(([name, tag, color, region, tier]) => { const k = orgNorm(name); if (!big[k] && !in27[k]) big[k] = { name, tag, color, region, tier, sport: sportOf(name) || undefined }; });
     const seen = {};
     pastClubs().forEach((x) => { const k = orgNorm(x.name), b = big[k]; seen[k] = 1; past.push(Object.assign({}, x, b ? { name: b.name, tag: b.tag, color: b.color, tier: Math.max(b.tier, x.tier) } : {}, { kind: 'return' })); });
-    Object.keys(big).forEach((k) => { if (!seen[k]) fresh.push(Object.assign({ kind: 'enter' }, big[k])); });
+    Object.keys(big).forEach((k) => { if (!seen[k]) (big[k].sport ? sport : fresh).push(Object.assign({ kind: 'enter' }, big[k])); });
     const byTier = (a, b) => b.tier - a.tier || a.name.localeCompare(b.name);
-    return (orgPickCache = { fresh: fresh.sort(byTier), past: past.sort((a, b) => b.tier - a.tier || String(b.last).localeCompare(String(a.last)) || a.name.localeCompare(b.name)) });
+    return (orgPickCache = { fresh: fresh.sort(byTier), sport: sport.sort(byTier), past: past.sort((a, b) => b.tier - a.tier || String(b.last).localeCompare(String(a.last)) || a.name.localeCompare(b.name)) });
   }
   const TEAM_ADJ = ['Midnight', 'Lucky', 'Turbo', 'Salty', 'Sleepy', 'Flying', 'Golden', 'Silent', 'Rapid', 'Cosmic', 'Frozen', 'Wild', 'Mighty', 'Rusty', 'Neon', 'Lazy', 'Stellar', 'Raging', 'Hidden', 'Spicy'];
   const TEAM_NOUN = ['Owls', 'Turtles', 'Bandits', 'Rockets', 'Pandas', 'Geckos', 'Comets', 'Ravens', 'Foxes', 'Hornets', 'Llamas', 'Wizards', 'Penguins', 'Sharks', 'Ducks', 'Cobras', 'Yetis', 'Otters', 'Badgers', 'Moose'];
@@ -1870,12 +1877,15 @@
     const ranked = regionTeams(region).filter((cid) => !busy(cid)).sort((a, b) => ovr(b) - ovr(a));
     // which rosters can be bought: small teams for most, an upper-half or top roster for the ambitious (never a partner-level org)
     const targets = amb === 'super' ? ranked.filter((cid) => (C.teams[cid].tier || 1) <= 3).slice(0, 4) : amb === 'strong' ? ranked.slice(4, 22).filter((cid) => (C.teams[cid].tier || 1) <= 3).slice(0, 6) : ranked.filter((cid) => (C.teams[cid].tier || 1) <= 2).slice(0, 8);
-    const lead = o.kind === 'return' ? 'return to Rocket League' : o.kind === 'enter' ? 'enter Rocket League' : null;
+    const spo = o.sport || (o.kind === 'enter' && sportOf(o.name));
+    const lead = o.kind === 'return' ? 'return to Rocket League' : o.kind === 'enter' ? (spo ? `(${sportLabel(spo).toLowerCase()}) open an esports division and enter Rocket League` : 'enter Rocket League') : null;
+    const farHome = spo && o.home && o.home !== region ? `, far from their ${esc(api.regions[o.home])} home` : '';
     if (C.gone) delete C.gone[orgNorm(o.name)];
     const logoGen = o.logoGen != null ? o.logoGen : wantsGenLogo(o);
     registerLogo({ name: o.name, color: o.color, tag: o.tag, kind: o.kind, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt });
     const tier = Math.max(o.tier, amb === 'super' ? 3 : amb === 'strong' ? 2 : 1);
-    const base = { type: 'join', kind: o.kind, org: o.org, prevRegion: o.prevRegion, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt, region, back: o.lastLabel || null, amb };
+    const sp = o.sport || (o.kind === 'enter' && sportOf(o.name)) || undefined, away = sp && o.home && o.home !== region ? o.home : undefined;
+    const base = { type: 'join', kind: o.kind, org: o.org, sport: sp, away, prevRegion: o.prevRegion, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt, region, back: o.lastLabel || null, amb };
     // the regional rating bar for signings: top 4% of starters for a super team, top 15% for a strong one
     const bar = (q) => { const r = ranked.flatMap((x) => C.teams[x].roster.slice(0, 3).map((id) => C.players[id] && C.players[id].rating)).filter(Boolean).sort((a, b) => b - a); return r[Math.floor(r.length * q)] || 80; };
     const signings = [];
@@ -1899,18 +1909,18 @@
     if (!o.level && o.tier >= 3 && targets.length && Math.random() < (amb === 'build' ? 0.55 : 0.45)) {
       const cid = pick(targets), t = C.teams[cid], was = t.name;
       t.formerly = (t.formerly || []).concat(was);
-      Object.assign(t, { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, tier: Math.max(tier, t.tier || 1), sceneSeason: C.season, sceneKind: o.kind });
+      Object.assign(t, { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, logoGen, sport: spo || undefined, tier: Math.max(tier, t.tier || 1), sceneSeason: C.season, sceneKind: o.kind });
       t.budget = Math.max(t.budget || 0, startBudget(t.tier, ovr(cid)));
       if (amb === 'super') { makeRoom(cid, 1); sign(cid, 1, bar(0.04)); aiFill(cid); }
       bump();
       const ros = rosterOf(cid), rating = ovrTxt(cid);
       sceneLog(Object.assign(base, { cid, via: 'acquire', from: was, roster: ros, ovr: rating, rank: rankOf(cid), signings }));
-      news('scene', `<b>${esc(o.name)}</b> ${lead || 'arrive'} in ${esc(api.regions[region])}${o.prevRegion ? ` (they used to play in ${esc(api.regions[o.prevRegion])})` : ''} by acquiring the roster of <b>${esc(was)}</b> (${ros.map(esc).join(', ')})${signings.length ? ` and add ${signedHTML()}` : ''}.${verdictOf(cid)}`);
+      news('scene', `<b>${esc(o.name)}</b> ${lead || 'arrive'} in ${esc(api.regions[region])}${farHome}${o.prevRegion ? ` (they used to play in ${esc(api.regions[o.prevRegion])})` : ''} by acquiring the roster of <b>${esc(was)}</b> (${ros.map(esc).join(', ')})${signings.length ? ` and add ${signedHTML()}` : ''}.${verdictOf(cid)}`);
       return cid;
     }
     let cid = o.cid && !C.teams[o.cid] ? o.cid : 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season, n = 2;
     while (C.teams[cid]) cid = 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season + '-' + n++;
-    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt, roster: [], tier, budget: startBudget(tier, amb === 'super' ? 90 : amb === 'strong' ? 82 : 72), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
+    C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt, sport: spo || undefined, roster: [], tier, budget: startBudget(tier, amb === 'super' ? 90 : amb === 'strong' ? 82 : 72), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
     C.points[cid] = { s1: 0, s2: 0, season: 0 };
     const back = [];
     // returning clubs first call their old players, if they are free
@@ -1929,7 +1939,7 @@
     const verdict = verdictOf(cid);
     const buys = signings.length ? `, signing ${signedHTML()}` : '';
     if (o.kind === 'found') news('scene', (o.org ? `A new organisation is founded in ${esc(api.regions[region])}: <b>${esc(o.name)}</b>` : `A new team forms in ${esc(api.regions[region])}: <b>${esc(o.name)}</b>`) + `${buys}. Roster: ${rosTxt}${verdict}`);
-    else news('scene', `<b>${esc(o.name)}</b> ${lead}${o.lastLabel ? ` (last seen in ${esc(o.lastLabel)}${o.prevRegion ? ' in ' + esc(api.regions[o.prevRegion]) : ''})` : ''}${o.prevRegion ? `, this time in <b>${esc(api.regions[region])}</b>,` : ''} with a new ${esc(region)} roster${back.length ? `, bringing back ${back.map(esc).join(' and ')}` : ''}${buys}. Roster: ${rosTxt}${verdict}`);
+    else news('scene', `<b>${esc(o.name)}</b> ${lead}${o.lastLabel ? ` (last seen in ${esc(o.lastLabel)}${o.prevRegion ? ' in ' + esc(api.regions[o.prevRegion]) : ''})` : ''}${o.prevRegion ? `, this time in <b>${esc(api.regions[region])}</b>,` : ''}${farHome ? ` in <b>${esc(api.regions[region])}</b>${farHome},` : ''} with a new ${esc(region)} roster${back.length ? `, bringing back ${back.map(esc).join(' and ')}` : ''}${buys}. Roster: ${rosTxt}${verdict}`);
     return cid;
   }
   /** A club leaves Rocket League: its players become free agents and the club may come back in a later season (or never). */
@@ -1970,16 +1980,25 @@
     const go = (o) => { o = newHome(o); if (o && !done.includes(o.name)) { done.push(o.name); enterOrg(o); } };
     const fav = (list) => { const orgs = list.filter(isOrgName); return orgs.length && Math.random() < 0.75 ? pick(orgs) : list.length ? pick(list) : null; }; // real organisations come back more often than one-off mixes
     const ret = (recent) => { const R = returningOrgs(), r = Math.random(); const order = recent ? [R.r26, R.old, R.gone] : r < 0.35 ? [R.gone, R.r26, R.old] : r < 0.65 ? [R.r26, R.old, R.gone] : [R.old, R.r26, R.gone]; const g = order.find((x) => x.length); return g ? fav(g) : null; };
-    const big = () => { const b = bigOrgs(); return b.length ? pick(b) : null; };
-    if (at === 'start') { go(ret(false)); if (Math.random() < 0.6) go(ret(false)); return; }
+    const big = () => { const b = bigOrgs().filter((o) => !o.sport); return b.length ? pick(b) : null; };
+    // a sports club enters: usually at home, but 40% of the time somewhere else (the bigger the market, the likelier)
+    const sportClub = () => {
+      const b = bigOrgs().filter((o) => o.sport); if (!b.length) return null;
+      const o = pick(b); if (Math.random() >= 0.4) return o;
+      const w = { EU: 3, NA: 3, SAM: 2, MENA: 2.5, OCE: 1, APAC: 1.2, SSA: 1 }, opts = REGIONS.filter((r) => r !== o.region);
+      let x = Math.random() * opts.reduce((a, r) => a + (w[r] || 1), 0); const to = opts.find((r) => (x -= w[r] || 1) < 0) || opts[0];
+      return Object.assign({}, o, { region: to, home: o.region });
+    };
+    if (at === 'start') { go(ret(false)); if (Math.random() < 0.6) go(ret(false)); if (Math.random() < 0.3) go(sportClub()); return; }
     if (at === 'mid') {
       if (C.season === 2027) { go(ret(true)); if (Math.random() < 0.5) go(ret(false)); } // 2026 clubs come back during the first season
-      else if (Math.random() < 0.5) { const r = Math.random(); go(r < 0.45 ? ret(false) : r < 0.7 ? big() : foundedOrg()); }
+      else if (Math.random() < 0.5) { const r = Math.random(); go(r < 0.4 ? ret(false) : r < 0.6 ? big() : r < 0.75 ? sportClub() : foundedOrg()); }
       return;
     }
     if (Math.random() < 0.75) go(ret(false));
     if (Math.random() < 0.35) go(ret(false));
     if (Math.random() < 0.45) go(big());
+    if (Math.random() < 0.5) go(sportClub());
     go(foundedOrg());
     if (Math.random() < 0.4) go(foundedOrg());
   }
@@ -1990,7 +2009,7 @@
     const old = document.querySelector('.scov'); if (old) old.remove();
     const ins = list.filter((e) => e.type === 'join'), outs = list.filter((e) => e.type === 'leave'), moves = list.filter((e) => e.type === 'move');
     const how = (e) => e.type === 'move' ? `${e.from} → ${e.region} · ${e.why === 'plan' ? 'moved on purpose with two new ' + e.region + ' starters' : 'two of their starters are now ' + e.region + ' players'}` : e.type === 'leave' ? (e.why === 'exit' ? 'Pulled out of Rocket League' : 'Disbanded') + (e.roster && e.roster.length ? ' · ' + e.roster.join(', ') + ' are free agents' : '')
-      : (e.kind === 'return' ? 'Back' + (e.back ? ' · last seen in ' + e.back + (e.prevRegion ? ' (' + e.prevRegion + ')' : '') : '') + (e.prevRegion ? ' · new region' : '') : e.kind === 'enter' ? 'New to Rocket League' : e.org ? 'Newly founded organisation' : 'New team') + (e.via === 'acquire' ? ' · bought the roster of ' + e.from : '') + (e.signings && e.signings.length ? ' · signed ' + e.signings.map((x) => x.name).join(', ') : '') + (e.ovr ? ' · OVR ' + e.ovr + (e.rank ? ' (#' + e.rank + ' in ' + e.region + ')' : '') : '');
+      : (e.kind === 'return' ? 'Back' + (e.back ? ' · last seen in ' + e.back + (e.prevRegion ? ' (' + e.prevRegion + ')' : '') : '') + (e.prevRegion ? ' · new region' : '') : e.kind === 'enter' ? (e.sport ? sportLabel(e.sport) + ', new to Rocket League' + (e.away ? ' · far from home (' + e.away + ')' : '') : 'New to Rocket League') : e.org ? 'Newly founded organisation' : 'New team') + (e.via === 'acquire' ? ' · bought the roster of ' + e.from : '') + (e.signings && e.signings.length ? ' · signed ' + e.signings.map((x) => x.name).join(', ') : '') + (e.ovr ? ' · OVR ' + e.ovr + (e.rank ? ' (#' + e.rank + ' in ' + e.region + ')' : '') : '');
     const tag = (e) => e.type === 'move' ? (e.why === 'plan' ? 'Relocated' : '2/3 rule') : e.type === 'join' && e.rank && e.rank <= 3 ? 'Contender' : e.type === 'leave' ? (e.why === 'exit' ? 'Out' : 'Disbanded') : e.at === 'mid' ? 'Mid-season ' + e.season : e.at === 'start' ? 'Back for ' + e.season : e.kind === 'found' && !e.org ? 'New team' : { return: 'Returning', enter: 'Joins RL', found: 'Founded' }[e.kind];
     const card = (e, i) => `<div class="sc-card ${e.type} k-${esc(e.kind || e.why)}${e.rank && e.rank <= 3 ? ' k-super' : ''}" style="--c:${esc(e.color || '#64748b')};--i:${i}">${api.badge({ name: e.name, tag: e.tag, color: e.color, logoKey: e.logoKey })}<div class="sc-t"><b>${esc(e.name)}</b><small>${e.type === 'move' ? '' : esc(e.region) + ' · '}${esc(how(e))}</small>${e.type === 'join' && e.roster && e.roster.length ? `<span class="sc-ros">${e.roster.map(esc).join(' · ')}</span>` : ''}</div><span class="sc-tag">${esc(tag(e))}</span></div>`;
     const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2398,7 +2417,7 @@
     return `<div class="cs-viewer cs-orgcard"><span class="vw-eye" aria-hidden="true">${global.RLIcon ? global.RLIcon('star') : '★'}</span><div class="cs-viewer-t"><b>Start as an organisation</b><small>Bring an organisation into Rocket League (${n.fresh.length} that have never had a team, or one of ${n.past.length} former clubs) or create your own club. Choose the region and how strong your first squad is.</small></div><div class="cs-viewer-r"><button class="btn" data-action="career-orgmode">Choose an organisation ${global.RLIcon ? global.RLIcon('right') : ''}</button><button class="btn" data-action="career-orgmode" data-v="own">Create your own club ${global.RLIcon ? global.RLIcon('edit') : ''}</button></div></div>`;
   }
   function orgList() {
-    const ui = api.state.ui, C2 = orgChoices(), tab = ui.corgTab === 'past' ? 'past' : 'fresh', q = orgNorm(ui.corgQ || '');
+    const ui = api.state.ui, C2 = orgChoices(), tab = ui.corgTab === 'past' || ui.corgTab === 'sport' ? ui.corgTab : 'fresh', q = orgNorm(ui.corgQ || '');
     return C2[tab].filter((o) => !q || orgNorm(o.name).includes(q) || String(o.tag).toLowerCase().includes((ui.corgQ || '').toLowerCase()));
   }
   const OWN_COLS = ['#f43f5e', '#f97316', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#0ea5e9', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#e5e7eb', '#64748b', '#111827'];
@@ -2506,13 +2525,13 @@
   }
   function pickedOrg() { const ui = api.state.ui; if (ui.corgTab === 'own') return ownOrg(); const l = orgList(); return l.find((o) => o.name === ui.corgPick) || l[0] || null; }
   function renderOrgStart(app) {
-    const ui = api.state.ui, C2 = orgChoices(), tab = ui.corgTab === 'past' || ui.corgTab === 'own' ? ui.corgTab : 'fresh';
+    const ui = api.state.ui, C2 = orgChoices(), tab = ui.corgTab === 'past' || ui.corgTab === 'own' || ui.corgTab === 'sport' ? ui.corgTab : 'fresh';
     const list = tab === 'own' ? [] : orgList(), o = pickedOrg();
     const logo = (x) => { const lg = { name: x.name, tag: x.tag, color: x.color, logoKey: x.logoKey, kind: x.kind }; lg.logoGen = wantsGenLogo(lg); registerLogo(lg); return lg; };
-    const listHTML = list.slice(0, 160).map((x) => `<button class="cs-item ${o && x.name === o.name ? 'on' : ''}" data-action="career-orgpick" data-v="${esc(x.name)}">${api.badge(logo(x), 'sm')}<span><b>${esc(x.name)}</b><small>${esc(x.region)} · ${esc(tierName(x.tier))}${x.lastLabel ? ' · ' + esc(x.lastLabel) : ''}</small></span></button>`).join('') || '<p class="muted">No organisations match.</p>';
+    const listHTML = list.slice(0, 160).map((x) => `<button class="cs-item ${o && x.name === o.name ? 'on' : ''}" data-action="career-orgpick" data-v="${esc(x.name)}">${api.badge(logo(x), 'sm')}<span><b>${esc(x.name)}</b><small>${x.sport ? esc(sportLabel(x.sport)) + ' · home ' : ''}${esc(x.region)} · ${esc(tierName(x.tier))}${x.lastLabel ? ' · ' + esc(x.lastLabel) : ''}</small></span></button>`).join('') || '<p class="muted">No organisations match.</p>';
     const head = `<div class="cs-title"><button class="btn sm" data-action="career-orgmode" data-v="club"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Existing clubs</button><button class="btn sm" data-action="nav" data-v="home">Main menu</button><h1>Start as an organisation</h1><span class="muted">RLCS 2027</span></div>`;
     const browse = `<div class="cs-browse co-browse">
-        <div class="cs-filters"><div class="seg" role="tablist">${[['fresh', 'New to Rocket League', C2.fresh.length], ['past', 'Former RL clubs', C2.past.length], ['own', 'Create your own', '']].map(([k, l, n]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'active' : ''}" data-action="career-orgtab" data-v="${k}">${l} <small>${n}</small></button>`).join('')}</div>
+        <div class="cs-filters"><div class="seg" role="tablist">${[['fresh', 'New to Rocket League', C2.fresh.length], ['sport', 'Sports clubs', C2.sport.length], ['past', 'Former RL clubs', C2.past.length], ['own', 'Create your own', '']].map(([k, l, n]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'active' : ''}" data-action="career-orgtab" data-v="${k}">${l} <small>${n}</small></button>`).join('')}</div>
           ${tab === 'own' ? '' : `<div class="search"><input class="input" id="orgQ" placeholder="Search organisations" value="${esc(ui.corgQ || '')}" aria-label="Search organisations" /></div>`}</div>
         ${tab === 'own' ? '<p class="muted co-ownnote">Design your club above: name, tag, colours, logo and how big the organisation is.</p>' : `<div class="cs-list co-list">${listHTML}</div>`}</div>`;
     if (!o) { app.innerHTML = `<div class="cs">${head}${browse}</div>`; bindOrgQ(app); return; }
@@ -2525,7 +2544,7 @@
     const ownGen = (api.state.ui.cown || {}).players === 'gen' ? genSquad(reg) : null;
     const story = o.own ? (o.taken ? `<b class="co-bad">That name belongs to an existing organisation. Pick another one.</b>` : `${esc(o.name || 'Your club')} is a brand-new organisation, founded for the 2027 season in ${esc(api.regions[reg])}. ${esc(tierName(o.tier))} backing: ${o.tier >= 4 ? 'big money from day one' : o.tier >= 3 ? 'a solid budget' : 'every dollar counts'}.`)
       : o.kind === 'enter'
-      ? `${esc(o.name)} have never fielded a Rocket League team. You run their first ${esc(api.regions[reg])} roster.`
+      ? (o.sport ? `${esc(o.name)} (${esc(sportLabel(o.sport).toLowerCase())}) have no esports division yet. You build it and run their first Rocket League roster in ${esc(api.regions[reg])}${reg !== o.region ? `, far from their ${esc(api.regions[o.region])} home` : ''}.` : `${esc(o.name)} have never fielded a Rocket League team. You run their first ${esc(api.regions[reg])} roster.`)
       : `${esc(o.name)} were last seen in ${esc(o.lastLabel || 'Rocket League')}${o.region ? ` in ${esc(api.regions[o.region])}` : ''}. ${moved ? `This time they come back in <b>${esc(api.regions[reg])}</b>.` : 'They come back with a new roster.'}${(o.old || []).length ? ` Old players: ${o.old.slice(0, 4).map(esc).join(', ')}.` : ''}`;
     const exp = [['Regional success', L.reg], ['International success', L.int], ['Financial', tier]];
     const stepReg = (n) => `<div class="co-step"><h3><i>${n}</i> Region</h3><div class="seg co-reg" role="radiogroup" aria-label="Starting region">${REGIONS.map((k) => `<button role="radio" aria-checked="${k === reg}" class="${k === reg ? 'active' : ''}" data-action="career-orgreg" data-v="${k}" title="${esc(api.regions[k])}">${k}${k === o.region && !o.own ? ' <small>home</small>' : ''}</button>`).join('')}</div><small class="muted">${esc(api.regions[reg])}${moved && !o.own ? ` · they used to play in ${esc(o.region)}` : ''}</small></div>`;
@@ -4218,7 +4237,7 @@
         const oreg = REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region;
         const ogen = (ui.cown || {}).players === 'gen' ? genSquad(oreg).map((g) => ({ name: cleanGenName(g.name), country: g.country, age: g.age })) : null;
         if (ogen && genIssues(ogen).some(Boolean)) { api.toast(genIssues(ogen).find(Boolean)); return true; }
-        newCareer(null, ui.cdiff || 'normal', null, { gen: ogen, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: o.tier, kind: o.kind, lastLabel: o.lastLabel, old: o.old, home: o.region, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; }
+        newCareer(null, ui.cdiff || 'normal', null, { gen: ogen, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: o.tier, kind: o.kind, sport: o.sport, lastLabel: o.lastLabel, old: o.old, home: o.region, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; }
       case 'career-quit':
         api.openModal(`${api.modalHead('End this career?', 'Your save for this career will be deleted. This cannot be undone.')}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" data-action="career-quit-confirm">End career</button></div>`, { size: 'sm' });
         return true;
