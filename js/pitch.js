@@ -191,7 +191,7 @@
   }
   /** The first point on the ball's path a car can get to in time (pros read the bounce and meet it early). */
   /** A pro's fast aerial (jump, hold, double jump, boost): ~1000 uu up in about a second. */
-  function climbTime(z) { const h = Math.max(0, z - 100); return 0.12 + (-580 + Math.sqrt(580 * 580 + 1400 * h)) / 700; }
+  function climbTime(z) { const h = Math.max(0, z - 100); return 1.15 * (0.12 + (-580 + Math.sqrt(580 * 580 + 1400 * h)) / 700); } // replays: take-off to 800 uu in ~1.2-1.4 s
   function intercept(k, path) {
     const reach = Math.max(k.v, 1300) * 0.4 + 900 + Math.min(1, k.boost / 30) * 700; // average speed over the run (pros arrive at 1.8-2.3k), with and without boost
     for (const [t, x, y, z] of path) {
@@ -210,7 +210,7 @@
     return clamp(Math.max(len(tx - b.x, ty - b.y) / sp, 0.3 + Math.max(0, tz - b.z) / 2600), 0.3, 1.9);
   }
   /** Keep free-play balls under ~1300 uu: RLCS play is mostly low and mid-height. */
-  function capLift(b) { const vmax = Math.sqrt(Math.max(0, 2 * G * (1450 - b.z))); if (b.vz > vmax) b.vz = vmax; } // RLCS play lives in the air: free balls go up to ~1750 uu
+  function capLift(b) { const vmax = Math.sqrt(Math.max(0, 2 * G * (1700 - b.z))); if (b.vz > vmax) b.vz = vmax; } // RLCS play lives in the air: free balls go up to ~1750 uu // replays: the ball is above the crossbar ~37% of live play
 
   /* ================= director: stage the engine's events ================= */
   Pitch.prototype.direct = function (t, game, h) {
@@ -374,7 +374,7 @@
       }
     }
     if ((c.phase === 'pass' || c.phase === 'rebound') && t >= c.tShot) { c.phase = 'shoot'; this.flight = null; }
-    const lined = (k) => { if (!k || k.dead > 0) return false; const dx = b.x - k.x, dy = b.y - k.y, dz = b.z - (k.z + 20), dd = Math.hypot(dx, dy, dz); if (dd > TOUCH + 15) return false; const [tx, ty] = norm(c.target[0] - b.x, c.target[1] - b.y); return (dx * tx + dy * ty) / Math.max(1, Math.hypot(dx, dy)) > 0.35; }; // on the ball and behind it
+    const lined = (k) => { if (!k || k.dead > 0) return false; const dx = b.x - k.x, dy = b.y - k.y, dz = b.z - (k.z + 20), dd = Math.hypot(dx, dy, dz); if (dd > TOUCH + 15) return false; const [tx, ty] = norm(c.target[0] - b.x, c.target[1] - b.y); return (dx * tx + dy * ty) / Math.max(1, Math.hypot(dx, dy)) > 0.8; }; // on the ball and lined up behind it (replays: ~15 deg off the contact line)
     if (c.phase === 'shoot' && (c.kind === 'airdribble' || (lined(c.shooter) && (!c.mate || this.near(c.mate))) || t >= this.shotDeadline(c))) {
       // a struck shot never crawls: at least ~65 km/h (it simply arrives a touch early if the ball is already close)
       { const sd = d3(b, c.target); launch(b, c.target[0], c.target[1], c.target[2], Math.max(sd / 6000, clamp(sd / 1800, 0.12, Math.max(0.12, c.e.t - t)))); } // 65–215 km/h
@@ -459,8 +459,10 @@
       this.hurry(c.mate, b.x - vx * 170 - vy * 140, b.y - vy * 170 + vx * 140, null, Math.max(0.1, (c.phase === 'shoot' ? this.shotDeadline(c) : c.tShot) - t), h, 100, true);
     }
     if (c.phase === 'shoot' && c.kind !== 'airdribble') {
-      const [ux, uy] = norm(c.target[0] - b.x, c.target[1] - b.y);
-      this.hurry(c.shooter, b.x - ux * 170, b.y - uy * 170, b.z > 220 ? b.z - 80 : null, Math.max(0.1, this.shotDeadline(c) - t), h, 100, true);
+      // line up behind the ball on the shot line and drive through it at speed (a real shot is a fast car meeting the ball)
+      const [ux, uy] = norm(c.target[0] - b.x, c.target[1] - b.y), sh = c.shooter;
+      const behind = sh ? (b.x - sh.x) * ux + (b.y - sh.y) * uy : 0, off = behind > 260 ? 170 : 420;
+      if (this.hurry(sh, b.x - ux * off, b.y - uy * off, b.z > 220 ? b.z - 80 : null, Math.max(0.1, this.shotDeadline(c) - t), h, 60, true) && sh) sh.v = Math.max(sh.v, 1700);
     }
     const sv = c.saver;
     if (sv && !sv.dead && c.e.type === 'save') {
@@ -1007,21 +1009,26 @@
   /** A touch obeys the contact: the ball leaves within ~55 degrees of the line from the car through the ball
       (RL pushes the ball away from where the car meets it), never back over the car. Speed is kept. */
   Pitch.prototype.touch = function (k, tg) {
-    const b = this.ball, cx = b.x - k.x, cy = b.y - k.y, cz = (b.z - (k.z + 20)) * 0.6;
+    const b = this.ball, cx = b.x - k.x, cy = b.y - k.y, cz = b.z - (k.z + 10); // the car meets the ball below its centre, so it leaves rising
     this.touchRaw(k, tg);
     if (this.kickT < 3) return;
     const cd = Math.hypot(cx, cy, cz), sp = Math.hypot(b.vx, b.vy, b.vz);
     if (cd < 1 || sp < 1) return;
     const nx = cx / cd, ny = cy / cd, nz = cz / cd, ux = b.vx / sp, uy = b.vy / sp, uz = b.vz / sp;
-    const cosA = nx * ux + ny * uy + nz * uz, MAX = 55 * Math.PI / 180;
-    if (cosA >= Math.cos(MAX)) return;
-    // rotate the outgoing direction toward the contact normal until it sits on the cone's edge
-    let px = ux - nx * cosA, py = uy - ny * cosA, pz = uz - nz * cosA; const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
-    const c = Math.cos(MAX), si = Math.sin(MAX);
-    let ox = nx * c + px * si, oy = ny * c + py * si, oz = nz * c + pz * si;
+    // measured on real replays: the ball leaves close to the contact line (median 14 deg, 90% within 43 deg) at about
+    // 1.25x the car's speed (90% under 1.7x). The intended direction is bent most of the way onto that line.
+    const cosA = clamp(nx * ux + ny * uy + nz * uz, -1, 1), ang = Math.acos(cosA), MAX = 42 * Math.PI / 180;
+    const want = Math.min(ang * 0.22, MAX);
+    let ox = ux, oy = uy, oz = uz;
+    if (ang > 1e-3) {
+      let px = ux - nx * cosA, py = uy - ny * cosA, pz = uz - nz * cosA; const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
+      const c = Math.cos(want), si = Math.sin(want);
+      ox = nx * c + px * si; oy = ny * c + py * si; oz = nz * c + pz * si;
+    }
     if (b.z < BR + 30 && oz < 0) oz = Math.abs(oz) * 0.3; // off the floor it can't go down
     const ol = Math.hypot(ox, oy, oz) || 1;
-    const sp2 = sp * (0.8 + 0.2 * Math.max(0, cosA)); // a glancing touch carries less pace
+    const carSp = Math.hypot(k.avx != null ? k.avx : Math.cos(k.hd) * k.v, k.avy != null ? k.avy : Math.sin(k.hd) * k.v, k.vz || 0);
+    const sp2 = clamp(sp * (0.8 + 0.2 * Math.max(0, Math.cos(ang))), 500, Math.max(900, carSp * 1.7 + 200)); // a glancing touch carries less pace; no rocket touches
     b.vx = (ox / ol) * sp2; b.vy = (oy / ol) * sp2; b.vz = (oz / ol) * sp2;
   };
   Pitch.prototype.touchRaw = function (k, tg) {
@@ -1055,8 +1062,8 @@
       }
       const keeperIn = this.cars.some((q) => q.s === -s && !(q.dead > 0) && Math.hypot(q.x - s * L, q.y) < 1800); // free play never fires at an open net it cannot score (the match engine owns the goals): it sets up instead
       if (depth > L / 5 && ra < 0.85) { tx = s * (L - BR); ty = rnd(-1600, 1600); tz = ra < 0.4 && keeperIn ? rnd(BR + 40, GH + 250) : rnd(GH + 120, 1300); T = rnd(0.45, 0.8); } // aerial shot: driven down at the goal mouth or up at the backboard / corner
-      else if (depth > -L / 3) { const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0]; tx = mate ? clamp(mate.x + s * 1500, -L + 600, L - 600) : s * L * 0.6; ty = mate ? clamp(mate.y * 0.6, -3000, 3000) : rnd(-2500, 2500); tz = Math.random() < 0.6 ? rnd(BR + 20, 400) : rnd(450, 1000); T = rnd(0.9, 1.4); } // aerial pass: mostly knocked down into space, sometimes kept up for a teammate
-      else { tx = s * rnd(L * 0.1, L * 0.7); ty = rnd(-3400, 3400); tz = rnd(250, 1100); T = rnd(1.1, 1.6); } // aerial clear
+      else if (depth > -L / 3) { const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0]; tx = mate ? clamp(mate.x + s * 1500, -L + 600, L - 600) : s * L * 0.6; ty = mate ? clamp(mate.y * 0.6, -3000, 3000) : rnd(-2500, 2500); tz = Math.random() < 0.35 ? rnd(BR + 20, 400) : rnd(500, 1300); T = rnd(0.9, 1.4); } // aerial pass: mostly knocked down into space, sometimes kept up for a teammate
+      else { tx = s * rnd(L * 0.1, L * 0.7); ty = rnd(-3400, 3400); tz = rnd(450, 1450); T = rnd(1.1, 1.6); } // aerial clear
       launch(b, tx, ty, tz, proT(b, k, tx, ty, tz)); capLift(b);
       if (!k.flip && Math.random() < 0.55) { k.flip = { kind: this.flipKind(k, b), t: 0, dur: 0.75, side: this.flipSide(k, b), hd0: k.hd }; this.burst(b.x, b.y, '#ffffff', 8); } // flip into it
       k.cd = 0.7; k.rotT = rnd(1.6, 2.8); k.dribbles = 0; this.lastTouch = k;
@@ -1066,7 +1073,7 @@
     }
     if (depth < -L / 3) {
       // own third: clear it high toward the opponent's corner
-      tx = s * rnd(L * 0.25, L * 0.85); ty = sgn(b.y || rnd(-1, 1)) * rnd(2200, 3600); tz = r < 0.55 ? rnd(140, 420) : rnd(450, 1300); T = rnd(1.2, 1.8); // mostly low, hard clears along the floor/side wall
+      tx = s * rnd(L * 0.25, L * 0.85); ty = sgn(b.y || rnd(-1, 1)) * rnd(2200, 3600); tz = r < 0.4 ? rnd(140, 420) : rnd(500, 1450); T = rnd(1.2, 1.8); // mostly low, hard clears along the floor/side wall
     } else if (depth < L / 3) {
       if (k.dribbles >= 2 && b.z < 260 && Math.random() < 0.55) {
         // flick off the dribble toward goal
@@ -1085,7 +1092,7 @@
       if (r < 0.8) {
         // pass into space ahead of a teammate
         const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0];
-        tx = mate ? clamp(mate.x + s * 1400, -L + 600, L - 600) : s * L * 0.5; ty = mate ? clamp(mate.y * 0.7, -3000, 3000) : rnd(-2500, 2500); tz = r < 0.55 ? rnd(110, 380) : rnd(400, 1100); T = rnd(1, 1.6); // ground passes, some up for an aerial
+        tx = mate ? clamp(mate.x + s * 1400, -L + 600, L - 600) : s * L * 0.5; ty = mate ? clamp(mate.y * 0.7, -3000, 3000) : rnd(-2500, 2500); tz = r < 0.4 ? rnd(110, 380) : rnd(450, 1250); T = rnd(1, 1.6); // ground passes, some up for an aerial
       } else { tx = s * rnd(L * 0.5, L * 0.9); ty = sgn(rnd(-1, 1)) * rnd(1500, 3600); tz = rnd(150, 900); T = rnd(1.1, 1.8); }
     } else {
       if (Math.abs(b.y) > 2300 && depth > L - 2400 && r < 0.3) {
