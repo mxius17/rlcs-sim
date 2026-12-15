@@ -64,7 +64,8 @@
     }
     return best;
   }
-  const AIR_YAW_RATE = 2.2; // air control turns far slower than tyres (torque 400 against damping 50, capped at 5.5 rad/s overall)
+  const AIR_YAW_RATE = 2.2;
+  const ROLL_RATE = 4.5; // air roll, rad/s (RL caps any spin at 5.5) // air control turns far slower than tyres (torque 400 against damping 50, capped at 5.5 rad/s overall)
 
   function Pitch(canvas, teamA, teamB) {
     this.attach(canvas);
@@ -297,8 +298,8 @@
       if (k && !k.dead && !k.pinned) {
         const [ux, uy] = norm(b.vx || c.s, b.vy);
         const wallRide = c.ceil && u < 0.38; // ceiling shot: ride up the wall under the ball
-        const gx = b.x - ux * 150, gy = wallRide ? c.a0[1] - sgn(c.a0[1]) * 60 : b.y - uy * 150, gz = Math.max(17, b.z - (wallRide ? 140 : 105));
-        const gd = Math.hypot(gx - k.x, gy - k.y, gz - k.z), mx = 3400 * h;
+        const gx = b.x - ux * 85, gy = wallRide ? c.a0[1] - sgn(c.a0[1]) * 60 : b.y - uy * 85, gz = Math.max(17, b.z - (wallRide ? 160 : BR + 62)); // ball on the nose/roof
+        const gd = Math.hypot(gx - k.x, gy - k.y, gz - k.z), mx = 2300 * h;
         const f = gd > mx ? mx / gd : 1;
         k.x += (gx - k.x) * f; k.y += (gy - k.y) * f; k.z += (gz - k.z) * f; k.vz = 0; k.air = true; k.wall = false;
         k.hd = Math.atan2(uy, ux); k.v = len(b.vx, b.vy); k.boosting = true; k.boost = Math.max(0, k.boost - 20 / 90); k.pinned = true; k.flip = null;
@@ -309,6 +310,7 @@
           k.rollDir = 0; k.roll = onCeil ? Math.PI : u >= 0.55 ? Math.PI * Math.max(0, 1 - (u - 0.55) / 0.12) : 0;
           if (u >= 0.55 && !c.didCeil) { c.didCeil = true; k.hasFlip = true; this.fx.push({ k: 'txt', car: k, text: 'CEILING', life: 0, max: 1, delay: 0 }); }
         }
+        if (!c.reset && !c.ceil) { k.rollDir = 0; k.roll = 0.55 * Math.sin(u * Math.PI * 3.2); } // air dribble: small air-roll touches to steer the ball
         if (c.reset) {
           // flip reset: roll wheels-up into the ball, all four wheels touch it, roll back upright holding the flip
           const ru = c.resetU, w = u < ru - 0.18 ? 0 : u < ru ? (u - (ru - 0.18)) / 0.18 : u < ru + 0.14 ? 1 - (u - ru) / 0.14 : 0;
@@ -335,7 +337,8 @@
         const nx = c.up[0] + (ex - c.up[0]) * q, ny = c.up[1] + (ey - c.up[1]) * q, nz = c.up[2] + (ez - c.up[2]) * (q * (2 - q));
         k.hd = Math.atan2(ny - k.y, nx - k.x) || k.hd;
         // follow the take-off path, but never faster than a boosting car can fly
-        const md = Math.hypot(nx - k.x, ny - k.y, nz - k.z), mx = 3400 * h, f = md > mx ? mx / md : 1;
+        const md = Math.hypot(nx - k.x, ny - k.y, nz - k.z), mx = 2300 * h, f = md > mx ? mx / md : 1;
+        k.roll = (k.roll || 0) + (k.rollDir || 1) * ROLL_RATE * 0.7 * h; // air roll on the way up
         k.x += (nx - k.x) * f; k.y += (ny - k.y) * f; k.z += (nz - k.z) * f;
         k.vz = 0; k.air = true; k.wall = false; k.flip = null; k.boosting = true; k.boost = Math.max(0, k.boost - 25 / 90); k.v = 1400; k.pinned = true;
       }
@@ -388,7 +391,7 @@
   };
 
   /** Get a car to (x, y[, z]) within tLeft seconds. If its own driving won't make it, it is flown there on
-   *  a hard boost (visibly, never more than 3400 uu/s): cars move continuously and never jump across the pitch. */
+   *  a hard boost (visibly, never faster than a car can go: 2300 uu/s): cars move continuously and never jump across the pitch. */
   Pitch.prototype.hurry = function (k, x, y, z, tLeft, h, slack, force) {
     if (!k || k.dead > 0 || k.pinned) return false; // one move per step
     const dx = x - k.x, dy = y - k.y, dz = z == null ? 0 : z - k.z, d = Math.hypot(dx, dy, dz);
@@ -396,7 +399,7 @@
     const need = d / Math.max(0.08, tLeft);
     const facing = Math.abs(wrap(Math.atan2(dy, dx) - k.hd)) < 0.5;
     if (!force && need < 1100 && (facing || tLeft > 1.2)) return false; // its own driving gets there
-    const sp = clamp(Math.max(need * 1.05, k.v), 1400, 3400), step = Math.min(d, sp * h);
+    const sp = clamp(Math.max(need * 1.05, k.v), 1400, 2300), step = Math.min(d, sp * h); // never faster than a car can go
     k.x += (dx / d) * step; k.y += (dy / d) * step; k.z = Math.max(17, k.z + (dz / d) * step);
     k.hd = wrap(k.hd + clamp(wrap(Math.atan2(dy, dx) - k.hd), -9 * h, 9 * h));
     k.v = sp; k.boosting = k.boost > 0; k.boost = Math.max(0, k.boost - 33.3 * h); k.pinned = true; k.flip = null;
@@ -455,7 +458,7 @@
   Pitch.prototype.takeoff = function (k) {
     k.jumpT = 0.16; k.roll = 0;
     const r = Math.random();
-    k.rollDir = r < 0.4 ? 0 : (r < 0.7 ? 1 : -1) * rnd(0.6, 1.1);
+    k.rollDir = r < 0.1 ? 0 : (r < 0.55 ? 1 : -1) * rnd(0.55, 1); // pros air roll (directional) on nearly every aerial
     k.tornado = !k.pinned && k.vz > 600 && Math.random() < 0.008; k.spin = 0;
     this.fx.push({ k: 'ring', x: k.x, y: k.y, z: 0, color: 'rgba(255,255,255,0.45)', r: 300, life: 0, max: 0.4, delay: 0 });
     if (k.vz > 700 || k.pinned) k.dj = 0.14;
@@ -479,6 +482,7 @@
     const dur = kind === 'half' ? 0.85 : kind === 'speed' ? 0.75 : kind === 'wave' ? 0.28 : 0.95; // RL: a full flip rotation takes ~1 s (max 5.5 rad/s)
     if (kind === 'wave') this.fx.push({ k: 'ring', x: k.x, y: k.y, z: 0, color: 'rgba(255,255,255,0.5)', r: 260, life: 0, max: 0.35, delay: 0 });
     k.flip = { kind, t: 0, dur, side: side || (Math.random() < 0.5 ? -1 : 1), hd0: k.hd };
+    if (kind !== 'wave' && k.z <= 18) { k.vz = Math.max(k.vz || 0, 340); k.z = 18.5; k.air = true; } // a real dodge: jump, then flip (lands ~1 s later)
     k.flipCd = kind === 'half' ? 1.2 : kind === 'wave' ? 0.05 : 1.6;
     if (kind === 'half') { k.hd = wrap(k.hd + Math.PI); k.v = 350; }
     else k.v = Math.min(2300, k.v + (kind === 'speed' ? 600 : kind === 'side' ? 380 : kind === 'wave' ? 480 : 500));
@@ -804,7 +808,7 @@
       if (up && !k.flip && !k.wall) {
         const r0 = k.roll || 0;
         if (k.z < 280 && k.vz < 0 && !k.pinned) k.roll = r0 + (Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI - r0) * Math.min(1, 7 * h); // straighten up to land
-        else k.roll = r0 + (k.rollDir || 0) * 5.5 * h;
+        else k.roll = r0 + (k.rollDir || 0) * ROLL_RATE * h;
       }
       if (k.pinned) { k.pinned = false; k.avx = k.avy = null; return; } // flown by the director (air dribble)
       this.drive(k, tg, h);
@@ -843,7 +847,7 @@
         } else if (A.t > A.T) k.nose = null;
         // final approach: the small corrections a pro makes in the last moments so the touch is clean
         const cdx = b.x - k.x, cdy = b.y - k.y, cdz = b.z - (k.z + 40), cd3 = Math.hypot(cdx, cdy, cdz);
-        if (A.t > 0.2 && cd3 < 850 && cd3 > 60 && !this.flight) { const mv = Math.min(cd3 - 50, 1300 * h); k.x += (cdx / cd3) * mv; k.y += (cdy / cd3) * mv; k.z += (cdz / cd3) * mv; }
+        if (A.t > 0.2 && cd3 < 850 && cd3 > 140 && !this.flight) { const mv = Math.min(cd3 - 130, 1300 * h); k.x += (cdx / cd3) * mv; k.y += (cdy / cd3) * mv; k.z += (cdz / cd3) * mv; }
         if (A.t > A.T + 0.6 || (k.z <= 17.5 && A.t > 0.3)) { k.aer = null; k.nose = null; }
       }
       // gravity

@@ -489,6 +489,7 @@
     this.buildArena(th);
     this.buildPads();
     this.buildBall();
+    this.loadBallModel();
     this.buildCars();
     this.parts = new Particles(T); sc.add(this.parts.pts);
     // expanding rings on the floor (touches, takeoffs, goal blasts)
@@ -630,6 +631,25 @@
     this.trail = [];
   };
 
+  /** The ball model and texture you sent (models/ball), sized to the ball; the plain sphere stays until it loads. */
+  View3D.prototype.loadBallModel = function () {
+    const T = this.T; if (!T.GLTFLoader) return;
+    try {
+      new T.GLTFLoader().load('models/ball/ball.json', (gltf) => {
+        if (this.disposed) return;
+        try {
+          const m = gltf.scene, box = new T.Box3().setFromObject(m), sz = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
+          const r = Math.max(sz.x, sz.y, sz.z) / 2, k = (BR * SC * BALL_VIS) / r;
+          const tex = new T.TextureLoader().load('models/ball/ball_d.webp'); tex.flipY = false; tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.encoding = T.sRGBEncoding; tex.anisotropy = 4; // the model's UVs sit one tile up (v 1..2)
+          const main = new T.MeshStandardMaterial({ map: tex, metalness: 0.3, roughness: 0.42, emissive: 0x1fd6a8, emissiveIntensity: 0 });
+          const glow = new T.MeshBasicMaterial({ color: 0x29f0c0 });
+          m.traverse((o) => { if (o.isMesh) { o.material = o.material && o.material.name === 'Mat.4' ? glow : main; o.castShadow = true; } });
+          const g = new T.Group(); g.add(m); m.position.set(-ctr.x, -ctr.y, -ctr.z); g.scale.setScalar(k);
+          this.ballMesh.material.visible = false; this.ballMesh.add(g); this.ballMat = main;
+        } catch (e) { /* keep the sphere */ }
+      });
+    } catch (e) { /* keep the sphere */ }
+  };
   View3D.prototype.buildCars = function () {
     const T = this.T;
     const teams = this.pitch.teams || [];
@@ -887,6 +907,7 @@
       this.ballPop = Math.max(0, (this.ballPop || 0) - dt * 4);
       bm.scale.setScalar(1 + this.ballPop * 0.12);
       bm.material.emissiveIntensity = 0.18 + this.ballPop * 1.2;
+      if (this.ballMat) this.ballMat.emissiveIntensity = this.ballPop * 0.22; // the panel lights flash on a hit
       const hgt = (b.z - BR) / 1500; this.ballMark.scale.setScalar(1.1 + hgt * 1.6); this.ballMark.material.opacity = clamp(0.32 - hgt * 0.18, 0.08, 0.32);
       // speed trail: points left behind a fast ball
       const sp = Math.hypot(b.vx, b.vy, b.vz);
@@ -902,13 +923,17 @@
       if (cv.blob) { cv.blob.visible = !dead; if (!dead) { cv.blob.position.set(k.x * SC, 0.05, k.y * SC); cv.blob.rotation.z = -k.hd; cv.blob.material.opacity = 0.55 * clamp(1 - ((k.z || 17) - 17) / 650, 0.12, 1); } }
       if (dead) return;
       const fl = k.flip, fp = fl ? clamp(fl.t / fl.dur, 0, 1) : 0;
-      const hop = fl ? Math.sin(Math.PI * fp) * (fl.kind === 'half' || fl.kind === 'back' ? 70 : fl.kind === 'wave' ? 14 : 55) : 0;
+      const hop = fl && (k.z || 17) <= 18.6 ? Math.sin(Math.PI * fp) * (fl.kind === 'wave' ? 14 : 30) : 0; // dodges now really jump; only ground moves (wavedash) get a visual hop
       // wall rides: the car turns onto the side wall
       const onWall = k.wall && Math.abs(k.y) > W - 400;
       cv.wallBlend = damp(cv.wallBlend, onWall ? 1 : 0, 10, dt);
       const wy = sgn(k.y);
       const px = k.x, py = lerp(k.y, wy * (W - 17 * CAR_VIS), cv.wallBlend), pz = k.z + hop + 17 * (CAR_VIS - 1);
       cv.root.position.set(px * SC, pz * SC, py * SC);
+      if (bm.visible) { // a car is never drawn inside the ball (ball radius + about half a car)
+        const dx = cv.root.position.x - bm.position.x, dy = cv.root.position.y - bm.position.y, dz = cv.root.position.z - bm.position.z, dd = Math.hypot(dx, dy, dz), mn = (BR * BALL_VIS + 34 * CAR_VIS) * SC;
+        if (dd < mn && dd > 1e-4) { const f = (mn - dd) / dd; cv.root.position.x += dx * f; cv.root.position.y = Math.max(cv.root.position.y + dy * f, (17 * CAR_VIS) * SC * 0.6); cv.root.position.z += dz * f; }
+      }
       // heading and body rotation
       let yaw = k.hd, pitchA = 0, rollA = 0, axis = null, axAng = 0;
       if (fl) {
