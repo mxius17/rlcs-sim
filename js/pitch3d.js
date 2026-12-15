@@ -17,7 +17,7 @@
   const L = 5120, W = 4096, GW = 893, GH = 642, GD = 880, C = 1152, BR = 93, CEIL = 2044;
   const SC = 0.01;
   const VW = 1100, VH = 820;
-  const CAR_VIS = 1.55, BALL_VIS = 1.2; // cars and ball a little larger than life so they read on a broadcast shot
+  const CAR_VIS = 1.4, BALL_VIS = 1.15; // cars and ball a little larger than life so they read on a broadcast shot
   const BLUE = '#1f8bff', ORANGE = '#f2542d';
   const REPLAY_PRE = 3.1, REPLAY_POST = 0.45; // seconds of play before / after the goal in a replay
 
@@ -136,7 +136,7 @@
         for (let x = rnd(0, 6); x < w; x += rnd(7, 11)) {
           if (Math.random() < 0.12) continue; // empty seat
           const c = Math.random() < 0.45 ? cols[Math.floor(Math.random() * cols.length)] : ['#2a3142', '#3a4152', '#1c2232', '#4a4a55'][Math.floor(Math.random() * 4)];
-          g.globalAlpha = rnd(0.3, 0.6); g.fillStyle = c; g.fillRect(x, r * 16 + 8, 6, 7);
+          g.globalAlpha = rnd(0.18, 0.38); g.fillStyle = c; g.fillRect(x, r * 16 + 8, 7, 7);
           g.fillStyle = '#c8a98c'; g.globalAlpha = rnd(0.25, 0.5); g.fillRect(x + 1.5, r * 16 + 4, 3, 3);
         }
       }
@@ -159,64 +159,214 @@
 
   /* ================= car model ================= */
   /** An Octane-like car built in uu (forward +x, up +y, right +z), wheels on y = 0. */
-  /* three body styles (all on the same hitbox-sized footprint): an Octane-like all-rounder, a long low coupe and a boxy hatch */
-  const STYLES = [
-    { name: 'octane', chassis: [[-58, 9], [-60, 24], [-55, 34], [-36, 37], [-4, 36], [22, 31], [48, 25], [60, 18], [60, 10], [50, 8], [-50, 8]], cd: 74, cabin: [[-36, 35], [-27, 53], [-2, 55], [20, 34]], cw: 56, roofY: 57, roofX: -14, wing: [-55, 46, 78], wheels: [[34, 13], [-34, 15]], front: 61, back: -61, light: 19, tail: 28 },
-    { name: 'coupe', chassis: [[-64, 9], [-66, 22], [-62, 30], [-30, 33], [10, 32], [40, 27], [64, 19], [66, 11], [56, 8], [-56, 8]], cd: 78, cabin: [[-30, 31], [-18, 45], [6, 46], [26, 31]], cw: 54, roofY: 48, roofX: -6, wing: [-63, 34, 80], wheels: [[38, 12], [-38, 14]], front: 67, back: -67, light: 17, tail: 24 },
-    { name: 'hatch', chassis: [[-58, 9], [-59, 30], [-50, 36], [40, 34], [58, 28], [60, 12], [52, 8], [-50, 8]], cd: 76, cabin: [[-52, 35], [-48, 58], [10, 60], [30, 35]], cw: 62, roofY: 62, roofX: -20, wing: [-50, 63, 64], wheels: [[34, 14], [-34, 15]], front: 61, back: -60, light: 20, tail: 27 },
+  /* ================= cars ================= */
+  /* Car classes at Rocket League's real sizes (hitbox length/width/height, hitbox offset, wheel radii and positions, from
+     RocketSim, MIT, github.com/ZealanL/RocketSim). Units are uu; x forward, y up, z right; the car's origin sits 17 uu
+     above the floor (its rest height). Each class gets an original body design at those proportions. "pick" is how
+     often a player gets it, roughly like RLCS (Octane-hitbox cars dominate, then Dominus, Hybrid, Breakout, Merc). */
+  const CLASSES = {
+    octane: { hb: [120.507, 86.6994, 38.6591], off: [13.8757, 20.755], fw: [51.25, 25.9, 12.5], bw: [-33.75, 29.5, 15] },
+    dominus: { hb: [130.427, 85.7799, 33.8], off: [9, 15.75], fw: [50.3, 31.1, 12], bw: [-34.75, 33, 13.5] },
+    hybrid: { hb: [129.519, 84.6879, 36.6591], off: [13.8757, 20.755], fw: [51.25, 25.9, 12.5], bw: [-34, 29.5, 15] },
+    breakout: { hb: [133.992, 83.021, 32.8], off: [12.5, 11.75], fw: [51.5, 26.67, 13.5], bw: [-35.75, 35, 15] },
+    merc: { hb: [123.22, 79.2103, 44.1591], off: [11.3757, 21.505], fw: [51.25, 25.9, 15], bw: [-33.75, 29.5, 15] },
+  };
+  /* body designs: loft stations [x, half width, bottom, top, squareness] for the body and the cabin (glass), plus extras */
+  const DESIGNS = [
+    { id: 'octane', cls: 'octane', pick: 46,
+      body: [[-47, 34, 15, 41, 3], [-43, 41, 13, 46, 3.2], [-25, 43, 12, 46, 3.2], [8, 43, 12, 44, 3.2], [38, 42, 12, 38, 3], [58, 38, 13, 31, 2.8], [70, 31, 14, 25, 2.5], [75, 22, 16, 21, 2.2]],
+      cabin: [[-37, 29, 44, 47, 3], [-28, 32, 45, 59, 3], [-2, 32, 45, 60, 3], [17, 30, 42, 47, 2.8], [26, 25, 39, 40, 2.4]],
+      wing: { x: -44, y: 50, w: 70, d: 9, h: 2.5 }, nozzles: [[-47, 28, -9], [-47, 28, 9]] },
+    { id: 'fennec', cls: 'octane', pick: 28,
+      body: [[-47, 41, 13, 47, 7], [-42, 43, 12, 48, 7], [20, 43, 12, 45, 7], [56, 42, 12, 40, 6], [71, 40, 13, 35, 6], [75, 37, 15, 31, 5]],
+      cabin: [[-42, 36, 46, 47, 7], [-37, 38, 46, 61, 7], [10, 38, 45, 61, 7], [28, 35, 40, 45, 6]],
+      wing: { x: -44, y: 62, w: 66, d: 7, h: 2 }, nozzles: [[-47, 26, 0]] },
+    { id: 'dominus', cls: 'dominus', pick: 12,
+      body: [[-57, 38, 11, 34, 3.4], [-50, 42, 10, 38, 3.4], [-10, 43, 9, 36, 3.4], [32, 42, 9, 32, 3.2], [60, 39, 10, 25, 2.8], [74, 33, 12, 19, 2.4]],
+      cabin: [[-42, 30, 35, 37, 3], [-32, 32, 36, 49, 3], [-2, 31, 35, 50, 3], [16, 28, 32, 35, 2.6]],
+      wing: { x: -53, y: 44, w: 80, d: 11, h: 3 }, nozzles: [[-57, 24, -14], [-57, 24, 14]] },
+    { id: 'hybrid', cls: 'hybrid', pick: 6,
+      body: [[-51, 37, 13, 41, 3.2], [-43, 41, 12, 45, 3.2], [0, 42, 11, 42, 3.2], [40, 40, 11, 35, 3], [66, 35, 12, 26, 2.6], [78, 26, 14, 20, 2.2]],
+      cabin: [[-36, 30, 41, 44, 3], [-26, 32, 42, 57, 3], [4, 31, 41, 57, 3], [22, 27, 37, 40, 2.6]],
+      wing: { x: -48, y: 50, w: 74, d: 9, h: 2.5 }, nozzles: [[-51, 27, -10], [-51, 27, 10]] },
+    { id: 'breakout', cls: 'breakout', pick: 5,
+      body: [[-55, 39, 12, 38, 3.2], [-46, 42, 11, 41, 3.2], [-10, 41, 10, 37, 3.2], [30, 37, 10, 29, 3], [60, 30, 11, 21, 2.6], [79, 18, 12, 14, 2.2]],
+      cabin: [[-36, 27, 36, 38, 3], [-24, 29, 36, 47, 3], [4, 27, 33, 43, 3], [20, 21, 29, 31, 2.6]],
+      wing: { x: -52, y: 47, w: 78, d: 12, h: 3 }, nozzles: [[-55, 24, -12], [-55, 24, 12]] },
+    { id: 'merc', cls: 'merc', pick: 3,
+      body: [[-50, 36, 14, 52, 7], [-43, 39, 13, 56, 7], [40, 39, 13, 52, 7], [64, 37, 14, 42, 6], [73, 34, 16, 34, 5]],
+      cabin: [[-39, 33, 54, 55, 7], [-32, 35, 54, 63, 7], [22, 35, 52, 63, 7], [38, 32, 46, 50, 6]],
+      wing: null, nozzles: [[-50, 30, -12], [-50, 30, 12]] },
   ];
+  const PICK_TOTAL = DESIGNS.reduce((s, d) => s + d.pick, 0);
   function nameHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function buildCar(T, bodyHex, accentHex, style) {
-    const St = STYLES[style || 0] || STYLES[0];
+  /** the design a player drives (fixed by their name, weighted like RLCS car usage) */
+  function designFor(name) { let r = nameHash(String(name || '')) % PICK_TOTAL; for (const d of DESIGNS) { r -= d.pick; if (r < 0) return d; } return DESIGNS[0]; }
+  /** A smooth body through cross-sections (superellipses) at each station; closed at both ends. */
+  function loftGeo(T, st, seg) {
+    seg = seg || 20;
+    const pos = [], idx = [];
+    st.forEach(([x, hw, yb, yt, n]) => {
+      const yc = (yb + yt) / 2, hh = Math.max(0.5, (yt - yb) / 2), e = 2 / n;
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        pos.push(x, yc + hh * Math.sign(s) * Math.pow(Math.abs(s), e), hw * Math.sign(c) * Math.pow(Math.abs(c), e));
+      }
+    });
+    for (let k = 0; k < st.length - 1; k++) for (let i = 0; i < seg; i++) {
+      const a = k * seg + i, b = k * seg + ((i + 1) % seg), c = (k + 1) * seg + i, d = (k + 1) * seg + ((i + 1) % seg);
+      idx.push(a, c, b, b, c, d);
+    }
+    // end caps (fans from each end's centre)
+    [[0, true], [st.length - 1, false]].forEach(([k, first]) => {
+      const [x, , yb, yt] = st[k], ci = pos.length / 3; pos.push(x, (yb + yt) / 2, 0);
+      for (let i = 0; i < seg; i++) { const a = k * seg + i, b = k * seg + ((i + 1) % seg); if (first) idx.push(ci, b, a); else idx.push(ci, a, b); }
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  /** A car built from its design and class: body, glass cabin, team-colour accents, wing, lights, wheels, boost. */
+  function buildCar(T, bodyHex, accentHex, D) {
+    D = D || DESIGNS[0];
+    const K = CLASSES[D.cls];
     const g = new T.Group();
-    const body = new T.MeshStandardMaterial({ color: bodyHex, metalness: 0.45, roughness: 0.32 });
-    const dark = new T.MeshStandardMaterial({ color: 0x0c111d, metalness: 0.3, roughness: 0.6 });
-    const glass = new T.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.9, roughness: 0.12 });
-    const accent = new T.MeshStandardMaterial({ color: accentHex, metalness: 0.3, roughness: 0.4, emissive: accentHex, emissiveIntensity: 0.25 });
-    const extrude = (pts, depth, mat, bevel) => {
-      const sh = new T.Shape(); pts.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
-      const geo = new T.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, steps: 1, curveSegments: 4 });
-      geo.translate(0, 0, -depth / 2);
-      const m = new T.Mesh(geo, mat); m.castShadow = true; return m;
-    };
-    // chassis: low nose, high tail (side profile)
-    g.add(extrude(St.chassis, St.cd, body, 4));
-    // cabin with the dark glass
-    g.add(extrude(St.cabin, St.cw, glass, 3));
-    // roof stripe and spoiler in the team's own colour
-    const stripe = new T.Mesh(new T.BoxGeometry(30, 2, 12), accent); stripe.position.set(St.roofX, St.roofY, 0); g.add(stripe);
-    const wing = new T.Mesh(new T.BoxGeometry(12, 3, St.wing[2]), accent); wing.position.set(St.wing[0], St.wing[1], 0); wing.castShadow = true; g.add(wing);
-    [-26, 26].forEach((z) => { const post = new T.Mesh(new T.BoxGeometry(4, Math.max(4, St.wing[1] - 37), 3), dark); post.position.set(St.wing[0] + 2, (St.wing[1] + 34) / 2, z); g.add(post); });
-    // side skirts and front splitter
-    [-40, 40].forEach((z) => { const sk = new T.Mesh(new T.BoxGeometry(70, 6, 3), accent); sk.position.set(0, 13, z); g.add(sk); });
-    const split = new T.Mesh(new T.BoxGeometry(8, 3, 70), dark); split.position.set(St.front - 3, 9, 0); g.add(split);
-    // headlights and tail lights
-    const hl = new T.MeshBasicMaterial({ color: 0xffffff });
-    [-24, 24].forEach((z) => { const l = new T.Mesh(new T.BoxGeometry(3, 4, 10), hl); l.position.set(St.front, St.light, z); g.add(l); });
-    const tl = new T.MeshBasicMaterial({ color: 0xff3344 });
-    [-26, 26].forEach((z) => { const l = new T.Mesh(new T.BoxGeometry(3, 4, 12), tl); l.position.set(St.back, St.tail, z); g.add(l); });
-    // wheels: front radius 13, rear 15 (the Octane's are 12.5 and 15)
-    const tyre = new T.MeshStandardMaterial({ color: 0x0a0c12, metalness: 0.1, roughness: 0.85 });
-    const rim = new T.MeshStandardMaterial({ color: 0xc8d0dc, metalness: 0.8, roughness: 0.3, emissive: accentHex, emissiveIntensity: 0.12 });
+    const body = new T.MeshStandardMaterial({ color: bodyHex, metalness: 0.25, roughness: 0.32, envMapIntensity: 1 });
+    const dark = new T.MeshStandardMaterial({ color: 0x0c111d, metalness: 0.4, roughness: 0.55 });
+    const glass = new T.MeshStandardMaterial({ color: 0x0d1628, metalness: 0.95, roughness: 0.08, emissive: 0x0a1a33, emissiveIntensity: 0.4 });
+    const accent = new T.MeshStandardMaterial({ color: accentHex, metalness: 0.35, roughness: 0.35, emissive: accentHex, emissiveIntensity: 0.3 });
+    const mesh = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = true; return m; };
+    g.add(mesh(loftGeo(T, D.body, 24), body));
+    // cabin: dark glass all round, under a roof in the body colour (windows read as a band, like a real car)
+    g.add(mesh(loftGeo(T, D.cabin.map(([x, hw, yb, yt, n]) => [x, hw, yb, yt - Math.min(4, (yt - yb) * 0.3), n]), 20), glass));
+    const rf = D.cabin.slice(1, -1).map(([x, hw, yb, yt, n]) => [x, hw - 1.5, yt - 5, yt, n + 1]);
+    if (rf.length >= 2) { const f = D.cabin[0], l = D.cabin[D.cabin.length - 1]; rf.unshift([f[0] + 4, f[1] - 3, f[3] - 2, f[3], f[4] + 1]); rf.push([l[0] - 4, l[1] - 3, l[3] - 2, l[3], l[4] + 1]); g.add(mesh(loftGeo(T, rf, 20), body)); }
+    // underbody (dark) so the car reads from low cameras
+    const ub = D.body.map(([x, hw, yb]) => [x, hw - 3, yb - 1, yb + 4, 4]); g.add(mesh(loftGeo(T, ub, 12), dark));
+    // team-colour stripes: one over the roof and hood, one along each side
+    const top = D.body.reduce((m, s) => Math.max(m, s[3]), 0), cabTop = D.cabin.reduce((m, s) => Math.max(m, s[3]), 0);
+    const roof = mesh(new T.BoxGeometry(34, 1.6, 9), accent); roof.position.set((D.cabin[1][0] + D.cabin[2][0]) / 2, cabTop + 0.4, 0); g.add(roof);
+    const hoodS = D.body.filter((s) => s[0] > D.cabin[D.cabin.length - 1][0]);
+    if (hoodS.length >= 2) { const a = hoodS[0], b = hoodS[hoodS.length - 1]; const hs = mesh(new T.BoxGeometry(Math.max(8, b[0] - a[0]), 1.2, 8), accent); hs.position.set((a[0] + b[0]) / 2, (a[3] + b[3]) / 2 + 0.5, 0); hs.rotation.z = -Math.atan2(a[3] - b[3], b[0] - a[0]); g.add(hs); }
+    const mid = D.body[Math.floor(D.body.length / 2)];
+    [-1, 1].forEach((sd) => { const sk = mesh(new T.BoxGeometry(K.hb[0] * 0.62, 3.5, 1.5), accent); sk.position.set(K.off[0] - 6, (mid[2] + mid[3]) / 2 - 2, sd * (mid[1] + 0.4)); g.add(sk); });
+    // wing
+    if (D.wing) {
+      const W = D.wing, wing = mesh(new T.BoxGeometry(W.d, W.h, W.w), accent); wing.position.set(W.x, W.y, 0); g.add(wing);
+      [-1, 1].forEach((sd) => { const post = mesh(new T.BoxGeometry(3, Math.max(3, W.y - top + 4), 2.5), dark); post.position.set(W.x + 1, W.y - Math.max(3, W.y - top + 4) / 2, sd * W.w * 0.32); g.add(post); });
+      [-1, 1].forEach((sd) => { const fin = mesh(new T.BoxGeometry(W.d + 2, 7, 1.2), body); fin.position.set(W.x, W.y + 1, sd * W.w / 2); g.add(fin); });
+    }
+    // lights
+    const nose = D.body[D.body.length - 1], tail = D.body[0];
+    const hl = new T.MeshBasicMaterial({ color: 0xf4f8ff });
+    [-1, 1].forEach((sd) => { const l = new T.Mesh(new T.BoxGeometry(2, 3, Math.max(5, nose[1] * 0.35)), hl); l.position.set(nose[0] - 3, (nose[2] + nose[3]) / 2 + 2, sd * nose[1] * 0.55); g.add(l); });
+    const tl = new T.MeshBasicMaterial({ color: 0xff2b3d });
+    [-1, 1].forEach((sd) => { const l = new T.Mesh(new T.BoxGeometry(2, 3.5, tail[1] * 0.5), tl); l.position.set(tail[0] - 0.5, tail[3] - 6, sd * tail[1] * 0.55); g.add(l); });
+    // wheels (real radii and positions); tyres sit a little proud of the body like the real cars
+    const tyre = new T.MeshStandardMaterial({ color: 0x0b0d12, metalness: 0.05, roughness: 0.9 });
+    const rimM = new T.MeshStandardMaterial({ color: 0xd3d9e3, metalness: 0.85, roughness: 0.25, emissive: accentHex, emissiveIntensity: 0.15 });
     const wheels = [];
-    St.wheels.forEach(([x, r], wi) => [-41, 41].forEach((z) => {
-      const holder = new T.Group(); holder.position.set(x, r, z); // steers (front wheels)
-      const wg = new T.Group(); // spins
-      const t = new T.Mesh(new T.CylinderGeometry(r, r, 12, 18), tyre); t.rotation.x = Math.PI / 2; t.castShadow = true; wg.add(t);
-      const rm = new T.Mesh(new T.CylinderGeometry(r * 0.6, r * 0.6, 12.6, 6), rim); rm.rotation.x = Math.PI / 2; wg.add(rm);
-      holder.add(wg); g.add(holder); wheels.push({ g: wg, holder, r, front: wi === 0 });
+    [[K.fw, true], [K.bw, false]].forEach(([wv, front]) => [-1, 1].forEach((sd) => {
+      const [x, zOff, r] = wv, wd = front ? 11 : 13;
+      const holder = new T.Group(); holder.position.set(x, r, sd * (zOff + 9));
+      const wg = new T.Group();
+      const t = new T.Mesh(new T.CylinderGeometry(r, r, wd, 22), tyre); t.rotation.x = Math.PI / 2; t.castShadow = true; wg.add(t);
+      const hub = new T.Mesh(new T.CylinderGeometry(r * 0.62, r * 0.62, wd + 0.6, 18), rimM); hub.rotation.x = Math.PI / 2; wg.add(hub);
+      for (let k = 0; k < 5; k++) { const sp = new T.Mesh(new T.BoxGeometry(r * 1.05, 1.8, 1.2), dark); sp.position.z = sd * (wd / 2 + 0.4); sp.rotation.z = (k * Math.PI * 2) / 5; wg.add(sp); }
+      holder.add(wg); g.add(holder); wheels.push({ g: wg, holder, r, front });
     }));
-    // boost: nozzle and flame (two additive cones), aimed backwards
-    const noz = new T.Mesh(new T.CylinderGeometry(7, 9, 8, 12), dark); noz.rotation.z = Math.PI / 2; noz.position.set(St.back - 1, 24, 0); g.add(noz);
-    const flame = new T.Group(); flame.position.set(St.back - 5, 24, 0);
-    const outer = new T.Mesh(new T.ConeGeometry(10, 70, 14, 1, true), new T.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
-    const inner = new T.Mesh(new T.ConeGeometry(5, 40, 12, 1, true), new T.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
-    [outer, inner].forEach((m, i) => { m.rotation.z = Math.PI / 2; m.position.x = -(i ? 20 : 35); flame.add(m); });
+    // boost nozzle(s) and flame
+    const flame = new T.Group();
+    const outerM = new T.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const innerM = new T.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    let outer = null, inner = null;
+    D.nozzles.forEach(([x, y, z]) => {
+      const noz = new T.Mesh(new T.CylinderGeometry(5.5, 7, 7, 14), dark); noz.rotation.z = Math.PI / 2; noz.position.set(x - 1, y, z); g.add(noz);
+      const o = new T.Mesh(new T.ConeGeometry(8, 64, 14, 1, true), outerM), i2 = new T.Mesh(new T.ConeGeometry(4, 36, 12, 1, true), innerM);
+      [o, i2].forEach((m, j) => { m.rotation.z = Math.PI / 2; m.position.set(x - 4 - (j ? 18 : 32), y, z); flame.add(m); });
+      outer = outer || o; inner = inner || i2;
+    });
     flame.visible = false; g.add(flame);
-    // flip-reset glow: four wheel lights
     const resetMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
     const resets = wheels.map((w) => { const s = new T.Mesh(new T.SphereGeometry(w.r * 0.75, 10, 8), resetMat); s.position.copy(w.holder.position); s.visible = false; g.add(s); return s; });
-    return { model: g, wheels, flame, outer, inner, resets, body };
+    const back = Math.min(...D.nozzles.map((n) => n[0]));
+    return { model: g, wheels, flame, outer, inner, resets, body, back, design: D.id };
+  }
+
+  /* ================= the Fennec model (models/fennec: converted from the FBX you supplied) =================
+     Every car uses it once it has loaded (the procedural car shows until then, or if it cannot load). The paint is in
+     the side's colour (blue / orange); rims, chassis and tyres keep their textures. Sized to the Octane hitbox length. */
+  const FENNEC = { base: 'models/fennec/', state: 'idle', scene: null, waiters: [], mats: {}, tex: null, fit: null };
+  function loadFennec(T, done) {
+    if (FENNEC.state === 'ready') { done(); return; }
+    FENNEC.waiters.push(done);
+    if (FENNEC.state !== 'idle') return;
+    if (!T.GLTFLoader) { FENNEC.state = 'failed'; return; }
+    FENNEC.state = 'loading';
+    try {
+      new T.GLTFLoader().load(FENNEC.base + 'fennec.glb', (gltf) => {
+        try {
+          const sc = gltf.scene; sc.updateMatrixWorld(true);
+          const box = new T.Box3().setFromObject(sc), size = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
+          const s = 118 / size.x; // the Fennec is an Octane-hitbox car: ~118 uu long
+          FENNEC.fit = { s, x: 13.88 - ctr.x * s, y: -box.min.y * s, z: -ctr.z * s, len: size.x * s, hgt: size.y * s, wid: size.z * s };
+          const tl = new T.TextureLoader(), tx = (f, srgb) => { const t = tl.load(FENNEC.base + f); t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; };
+          FENNEC.tex = { rim: tx('rim_d.webp', true), rimN: tx('rim_n.webp'), chassis: tx('chassis_d.webp', true), chassisN: tx('chassis_n.webp'), treadN: tx('tread_n.webp'), shadow: tx('shadow.webp') };
+          FENNEC.tex.shadow.flipY = true;
+          FENNEC.scene = sc; FENNEC.state = 'ready';
+          FENNEC.waiters.splice(0).forEach((f) => { try { f(); } catch (e) { /* a view may be gone */ } });
+        } catch (e) { FENNEC.state = 'failed'; }
+      }, undefined, () => { FENNEC.state = 'failed'; });
+    } catch (e) { FENNEC.state = 'failed'; }
+  }
+  /** materials for one side: paint and body trim in the side's colour, the rest from the model's textures */
+  function fennecMats(T, side) {
+    if (FENNEC.mats[side]) return FENNEC.mats[side];
+    const col = new T.Color(side === 'A' ? BLUE : ORANGE), tx = FENNEC.tex;
+    const trim = col.clone().multiplyScalar(0.32);
+    return (FENNEC.mats[side] = {
+      'Paint': new T.MeshStandardMaterial({ color: col, metalness: 0.35, roughness: 0.3 }),
+      'Fennec - Body': new T.MeshStandardMaterial({ color: trim, metalness: 0.45, roughness: 0.4 }),
+      'Fennec Chassis': new T.MeshStandardMaterial({ map: tx.chassis, normalMap: tx.chassisN, metalness: 0.35, roughness: 0.6 }),
+      'Alpha Rim': new T.MeshStandardMaterial({ map: tx.rim, normalMap: tx.rimN, metalness: 0.85, roughness: 0.28 }),
+      'Dieci Tread': new T.MeshStandardMaterial({ color: 0x15171c, normalMap: tx.treadN, metalness: 0.05, roughness: 0.88 }),
+      'Headlights': new T.MeshBasicMaterial({ color: 0xf6f9ff }),
+      'Window': new T.MeshStandardMaterial({ color: 0x0b1422, metalness: 0.95, roughness: 0.08, emissive: 0x081426, emissiveIntensity: 0.35 }),
+    });
+  }
+  /** a Fennec for one car, in uu (forward +x, wheels on y = 0): the model, its wheels (spin + steer) and their centres */
+  function makeFennec(T, side) {
+    const F = FENNEC.fit, m = fennecMats(T, side);
+    const car = FENNEC.scene.clone(true);
+    car.traverse((o) => { if (o.isMesh) { const nm = o.material && o.material.name; o.material = m[nm] || m.Paint; o.castShadow = true; } });
+    car.updateMatrixWorld(true);
+    const wheels = [];
+    car.traverse((o) => { if (/^Alpha - (FR|FL|BR|BL)/.test(o.name || '')) wheels.push(o); });
+    const wrapG = new T.Group();
+    wrapG.scale.setScalar(F.s); wrapG.position.set(F.x, F.y, F.z); wrapG.add(car);
+    const out = wheels.map((w) => {
+      const box = new T.Box3().setFromObject(w), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
+      const steer = new T.Group(); steer.position.copy(c); car.add(steer);
+      const spin = new T.Group(); steer.add(spin);
+      car.updateMatrixWorld(true); spin.attach(w);
+      return { g: spin, holder: steer, r: (sz.y / 2) * F.s, front: /F[RL]/.test(w.name), centre: new T.Vector3(c.x * F.s + F.x, c.y * F.s + F.y, c.z * F.s + F.z) };
+    });
+    return { group: wrapG, wheels: out };
+  }
+  /** swap a car view's procedural body for the Fennec (keeps the flame, reset lights and team accents logic) */
+  function fitFennec(T, cv, sceneRef) {
+    const car = cv.car, model = car.model;
+    const f = makeFennec(T, cv.k.side);
+    model.children.slice().forEach((ch) => { if (ch !== car.flame && !car.resets.includes(ch)) ch.visible = false; });
+    model.add(f.group);
+    car.wheels = f.wheels;
+    car.resets.forEach((r, i) => { const w = f.wheels[i]; if (w) r.position.copy(w.centre); });
+    car.fennec = true;
+    // soft ground shadow from the model's own texture, flat on the floor under the car
+    if (FENNEC.tex && FENNEC.tex.shadow && !cv.blob) {
+      const F = FENNEC.fit, bl = new T.Mesh(new T.PlaneGeometry(F.len * 1.25 * SC * CAR_VIS, F.wid * 1.5 * SC * CAR_VIS), new T.MeshBasicMaterial({ color: 0x000000, alphaMap: FENNEC.tex.shadow, transparent: true, opacity: 0.55, depthWrite: false }));
+      bl.rotation.x = -Math.PI / 2; bl.renderOrder = 1; sceneRef.add(bl); cv.blob = bl;
+    }
   }
 
   /* ================= particles (one additive point cloud) ================= */
@@ -293,12 +443,34 @@
     this.tmp = new T.Vector3(); this.tmp2 = new T.Vector3(); this.q = new T.Quaternion(); this.e = new T.Euler();
     this.clock = 0; this.real = 0; this.snaps = []; this.replay = null; this.goalInfo = null; this.focus = null; this.focusT = 0; this.shake = 0;
     this.build();
+    this.setupPost();
     this.resize();
     View3D.last = this; // the live view (for debugging from the console)
     this.intro = { start: null }; // a flyover during the first countdown of each game
   }
   View3D.supported = supported;
 
+  /** Bloom (three.js UnrealBloomPass) plus a final pass that does the tone mapping and sRGB output. */
+  View3D.prototype.setupPost = function () {
+    const T = this.T;
+    this.composer = null;
+    if (!T.EffectComposer || !T.UnrealBloomPass || !T.RenderPass || !T.ShaderPass) return;
+    try {
+      const c = new T.EffectComposer(this.renderer);
+      c.addPass(new T.RenderPass(this.scene, this.camera));
+      this.bloom = new T.UnrealBloomPass(new T.Vector2(VW, 600), 0.55, 0.45, 0.82);
+      c.addPass(this.bloom);
+      const out = new T.ShaderPass({
+        uniforms: { tDiffuse: { value: null }, exposure: { value: 1.05 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D tDiffuse; uniform float exposure; varying vec2 vUv;'
+          + 'vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }'
+          + 'void main(){ vec4 t = texture2D(tDiffuse, vUv); gl_FragColor = vec4(srgb(clamp(t.rgb, 0.0, 1.0)), 1.0); }', // three r128 materials tone-map already; this pass only does sRGB
+      });
+      c.addPass(out);
+      this.composer = c; this.qual.bloom = true;
+    } catch (e) { this.composer = null; }
+  };
   View3D.prototype.build = function () {
     const T = this.T, sc = this.scene, th = this.pitch.theme || null;
     sc.background = new T.Color(0x04060c);
@@ -340,15 +512,48 @@
     const out = new T.Mesh(new T.PlaneGeometry(420, 340), new T.MeshStandardMaterial({ color: 0x070a12, roughness: 1 }));
     out.rotation.x = -Math.PI / 2; out.position.y = -0.05; sc.add(out);
     // glass walls, with an opening for each goal mouth
-    const wallMat = new T.MeshStandardMaterial({ color: 0xa9c2ec, transparent: true, opacity: 0.07, roughness: 0.1, metalness: 0.2, side: T.DoubleSide, depthWrite: false });
+    const wallMat = new T.MeshStandardMaterial({ color: 0xa9c2ec, transparent: true, opacity: 0.07, roughness: 0.1, metalness: 0.2, side: T.FrontSide, depthWrite: false });
+    // a hexagon panel pattern glowing faintly on the walls, blue on the blue half and orange on the orange half
+    const hexTex = canvasTex(T, 256, 222, (g, w, h) => {
+      g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 3;
+      const r = 64, dx = r * 1.5, dy = r * Math.sqrt(3) / 2;
+      for (let col = -1; col < 4; col++) for (let row = -1; row < 4; row++) {
+        const cx = col * dx, cy = row * 2 * dy + (col % 2 ? dy : 0);
+        g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; if (i) g.lineTo(px, py); else g.moveTo(px, py); } g.closePath(); g.stroke();
+      }
+    }, { repeat: [1, 1] });
+    const hexMat = (col) => new T.MeshBasicMaterial({ map: hexTex, color: hexNum(col), transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false, side: T.FrontSide });
+    const hexA = hexMat(BLUE), hexB = hexMat(ORANGE);
     const panel = (x1, y1, x2, y2, z1, z2) => {
+      // face the inside of the arena: wind the quad so its normal points toward the centre
+      const nx = -(y2 - y1), ny = x2 - x1;
+      if (nx * -(x1 + x2) + ny * -(y1 + y2) < 0) { [x1, x2] = [x2, x1]; [y1, y2] = [y2, y1]; }
       const geo = new T.BufferGeometry();
       const v = [x1, z1, y1, x2, z1, y2, x2, z2, y2, x1, z1, y1, x2, z2, y2, x1, z2, y1].map((n) => n * SC);
-      geo.setAttribute('position', new T.Float32BufferAttribute(v, 3)); geo.computeVertexNormals();
+      const L2 = Math.hypot(x2 - x1, y2 - y1) / 700, h1 = z1 / 700, h2 = z2 / 700; // one hex tile every ~700 uu
+      geo.setAttribute('position', new T.Float32BufferAttribute(v, 3));
+      geo.setAttribute('uv', new T.Float32BufferAttribute([0, h1, L2, h1, L2, h2, 0, h1, L2, h2, 0, h2], 2));
+      geo.computeVertexNormals();
       sc.add(new T.Mesh(geo, wallMat));
+      sc.add(new T.Mesh(geo, (x1 + x2) / 2 < 0 ? hexA : hexB));
+    };
+    // the curved ramp between the floor and the walls (quarter pipes), all around the field
+    const R = 320, rampMat = new T.MeshStandardMaterial({ color: 0x1c3d25, roughness: 0.9, metalness: 0, side: T.FrontSide });
+    const ramp = (x1, y1, x2, y2) => {
+      let nx = -(y2 - y1), ny = x2 - x1; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+      if (nx * -(x1 + x2) + ny * -(y1 + y2) < 0) { nx = -nx; ny = -ny; } // point into the field
+      const N = 8, pos = [], idx = [];
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI / 2, d = R * (1 - Math.sin(a)), z = R * (1 - Math.cos(a));
+        [[x1, y1], [x2, y2]].forEach(([x, y]) => pos.push((x + nx * d) * SC, z * SC, (y + ny * d) * SC));
+        if (i) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+      }
+      let geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      if (geo.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } geo.setIndex(idx); geo.computeVertexNormals(); } // face up and into the field
+      const m = new T.Mesh(geo, rampMat); m.receiveShadow = true; sc.add(m);
     };
     [-1, 1].forEach((s) => {
-      panel(-L + C, s * W, L - C, s * W, 0, CEIL); // side walls
+      panel(-L + C, s * W, 0, s * W, 0, CEIL); panel(0, s * W, L - C, s * W, 0, CEIL); // side walls (two halves)
       [-1, 1].forEach((e) => panel(e * (L - C), s * W, e * L, s * (W - C), 0, CEIL)); // corners
       panel(s * L, W - C, s * L, GW, 0, CEIL); panel(s * L, -GW, s * L, -W + C, 0, CEIL); panel(s * L, GW, s * L, -GW, GH, CEIL); // back walls
     });
@@ -359,7 +564,8 @@
       m.position.set(((x1 + x2) / 2) * SC, z * SC, ((y1 + y2) / 2) * SC); m.rotation.y = -Math.atan2(dy, dx); sc.add(m);
     };
     const seam = [[-L + C, -W, 0, -W], [0, -W, L - C, -W], [L - C, -W, L, -W + C], [L, -W + C, L, -GW], [L, GW, L, W - C], [L, W - C, L - C, W], [L - C, W, 0, W], [0, W, -L + C, W], [-L + C, W, -L, W - C], [-L, W - C, -L, GW], [-L, -GW, -L, -W + C], [-L, -W + C, -L + C, -W]];
-    seam.forEach(([x1, y1, x2, y2]) => { const col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, 18, 28, col, 0.95); strip(x1, y1, x2, y2, CEIL, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); });
+    seam.forEach(([x1, y1, x2, y2]) => ramp(x1, y1, x2, y2));
+    seam.forEach(([x1, y1, x2, y2]) => { const col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, R, 26, col, 0.95); strip(x1, y1, x2, y2, CEIL, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); });
     // goals: frame, glowing mouth, nets
     [[-1, BLUE], [1, ORANGE]].forEach(([s, col]) => {
       const c = hexNum(col);
@@ -376,7 +582,8 @@
       strip(s * L, -GW, s * L, GW, GH + 30, 20, col, 1);
     });
     // stands: tiers of crowd behind the walls on all four sides, and the LED boards in front of them
-    const crowd = new T.MeshStandardMaterial({ map: crowdTexture(T, th), color: 0x7c8596, roughness: 1, side: T.DoubleSide });
+    const crowdTx = crowdTexture(T, th); crowdTx.anisotropy = 1;
+    const crowd = new T.MeshStandardMaterial({ map: crowdTx, color: 0x6c7486, roughness: 1, side: T.DoubleSide });
     const boards = new T.MeshBasicMaterial({ map: boardTexture(T, th, th && th.name ? th.name : 'Rocket League Championship Series') });
     const stand = (cx, cz, len, rotY, dist) => {
       const g = new T.Group(); g.position.set(cx, 0, cz); g.rotation.y = rotY;
@@ -426,12 +633,13 @@
   View3D.prototype.buildCars = function () {
     const T = this.T;
     const teams = this.pitch.teams || [];
+    loadFennec(T, () => { if (this.disposed) return; this.carViews.forEach((cv) => { try { fitFennec(T, cv, this.scene); } catch (e) { /* keep the procedural car */ } }); });
     this.carViews = this.pitch.cars.map((k) => {
       const team = teams[k.side === 'A' ? 0 : 1] || {};
       const bodyHex = hexNum(k.side === 'A' ? BLUE : ORANGE);
       let acc = team.color ? hexNum(team.color) : 0xffffff;
       if (Math.abs(acc - bodyHex) < 0x101010) acc = 0xffffff;
-      const car = buildCar(T, bodyHex, acc, nameHash(String(k.name || '')) % STYLES.length); // each player keeps their own car
+      const car = buildCar(T, bodyHex, acc, DESIGNS[1]); // the Fennec-style body until the Fennec model has loaded
       const root = new T.Group(), yaw = new T.Group(), tilt = new T.Group();
       car.model.scale.setScalar(SC * CAR_VIS);
       car.model.position.y = -17 * SC * CAR_VIS; // pivot at the hitbox centre (17 uu above the floor)
@@ -469,6 +677,7 @@
     if (!force && w === this.w && h === this.h && dpr === this.dpr) return;
     this.w = w; this.h = h; this.dpr = dpr; this.vh = Math.round(VW / asp); // the 2D layer is drawn 1100 wide and as tall as the shape needs
     this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false);
+    if (this.composer) { this.composer.setPixelRatio(dpr); this.composer.setSize(w, h); }
     this.canvas.style.height = h + 'px';
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     const hd = Math.min(2, global.devicePixelRatio || 1);
@@ -484,7 +693,8 @@
     Q.checked = now;
     const fps = 1000 / Q.ft;
     if (fps < 32) {
-      if (Q.dprCap > 1.01) Q.dprCap = Math.max(1, Q.dprCap - 0.5);
+      if (Q.bloom) Q.bloom = false;
+      else if (Q.dprCap > 1.01) Q.dprCap = Math.max(1, Q.dprCap - 0.5);
       else if (Q.shadows) this.setShadows(false);
       else if (Q.dprCap > 0.66) Q.dprCap = Math.max(0.66, Q.dprCap - 0.17);
       Q.parts = Math.max(0.35, Q.parts - 0.25);
@@ -493,6 +703,7 @@
       if (Q.dprCap < 1) Q.dprCap = Math.min(1, Q.dprCap + 0.17);
       else if (!Q.shadows && !Q.noShadows) this.setShadows(true);
       else if (Q.dprCap < Q.maxDpr) Q.dprCap = Math.min(Q.maxDpr, Q.dprCap + 0.5);
+      else if (this.composer && !Q.bloom) Q.bloom = true;
       Q.parts = Math.min(1, Q.parts + 0.25);
     }
   };
@@ -501,6 +712,7 @@
     this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
   };
   View3D.prototype.dispose = function () {
+    this.disposed = true;
     this.unmount();
     if (this.io) this.io.disconnect();
     try { this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); }); } catch (e) { /* best effort */ }
@@ -533,7 +745,7 @@
     return {
       t: this.clock, hidden: !!P.hidden,
       ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz },
-      cars: P.cars.map((k) => ({ x: k.x, y: k.y, z: k.z, hd: k.hd, v: k.v, vz: k.vz || 0, boosting: k.boosting, dead: k.dead, wall: k.wall, roll: k.roll || 0, spin: k.spin || 0, tornado: k.tornado, jumpT: k.jumpT || 0, landT: k.landT || 0, hasFlip: k.hasFlip, boost: k.boost, flip: k.flip ? { kind: k.flip.kind, t: k.flip.t, dur: k.flip.dur, side: k.flip.side, hd0: k.flip.hd0 } : null })),
+      cars: P.cars.map((k) => ({ x: k.x, y: k.y, z: k.z, hd: k.hd, v: k.v, vz: k.vz || 0, boosting: k.boosting, dead: k.dead, wall: k.wall, roll: k.roll || 0, spin: k.spin || 0, tornado: k.tornado, jumpT: k.jumpT || 0, landT: k.landT || 0, hasFlip: k.hasFlip, boost: k.boost, nose: k.nose, flip: k.flip ? { kind: k.flip.kind, t: k.flip.t, dur: k.flip.dur, side: k.flip.side, hd0: k.flip.hd0 } : null })),
     };
   };
   /** The state at buffer time t (interpolated between snapshots). */
@@ -619,7 +831,7 @@
     this.direct(state, dt);
     if (!this.visible || this.lost) return; // scrolled away (or the GPU dropped us): keep the logic, skip the drawing
     this.adapt();
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer && this.qual.bloom) this.composer.render(); else this.renderer.render(this.scene, this.camera);
     this.drawHud(state, countdown, dt);
   };
 
@@ -659,7 +871,7 @@
       const lift = Math.max(0, BR * (BALL_VIS - 1)); // the bigger ball should still sit on the floor
       bm.position.set(b.x * SC, (b.z + lift * clamp(1 - (b.z - BR) / 400, 0, 1)) * SC, b.y * SC);
       const vh = Math.hypot(b.vx, b.vy);
-      if (vh > 1) { this.tmp.set(b.vy, 0, -b.vx).normalize(); this.q.setFromAxisAngle(this.tmp, (vh * dt * (S.live ? 1 : this.replay ? this.replay.rate : 1)) / (BR * BALL_VIS)); bm.quaternion.premultiply(this.q); }
+      if (vh > 1) { this.tmp.set(b.vy, 0, -b.vx).normalize(); this.q.setFromAxisAngle(this.tmp, Math.min(6, vh / (BR * BALL_VIS)) * dt * (S.live ? 1 : this.replay ? this.replay.rate : 1)); bm.quaternion.premultiply(this.q); } // rolling, but never faster than RL's 6 rad/s
       this.ballMark.position.set(b.x * SC, 0.04, b.y * SC);
       // a hit: the ball's velocity jumps → sparks, a quick swell and a pop of light
       const pv = this.prevBallV;
@@ -687,6 +899,7 @@
       if (dead && !cv.wasDead && S.live) this.demoBoom(cv);
       cv.wasDead = dead;
       cv.root.visible = !dead;
+      if (cv.blob) { cv.blob.visible = !dead; if (!dead) { cv.blob.position.set(k.x * SC, 0.05, k.y * SC); cv.blob.rotation.z = -k.hd; cv.blob.material.opacity = 0.55 * clamp(1 - ((k.z || 17) - 17) / 650, 0.12, 1); } }
       if (dead) return;
       const fl = k.flip, fp = fl ? clamp(fl.t / fl.dur, 0, 1) : 0;
       const hop = fl ? Math.sin(Math.PI * fp) * (fl.kind === 'half' || fl.kind === 'back' ? 70 : fl.kind === 'wave' ? 14 : 55) : 0;
@@ -711,7 +924,7 @@
       } else if (k.z > 22 && !k.wall) {
         rollA = k.roll || 0;
         if (k.tornado) yaw += k.spin || 0;
-        pitchA = clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.9, 1.1) * (k.boosting ? 1 : 0.6); // nose along the flight path
+        pitchA = k.nose != null ? k.nose : clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.9, 1.1) * (k.boosting ? 1 : 0.6); // aerials: the nose points where the boost pushes
       }
       if (cv.wallBlend > 0.01) rollA += -wy * sgn(Math.cos(k.hd)) * (Math.PI / 2) * cv.wallBlend; // wheels against the wall
       // body lean: roll out of turns, dip under braking, a little suspension bob on the ground
@@ -740,7 +953,7 @@
       if (boosting) { const f = rnd(0.8, 1.2); car.flame.scale.set(f * (k.v > 2200 ? 1.35 : 1), rnd(0.9, 1.1), rnd(0.9, 1.1)); }
       if (dt > 0) {
         const fwx = Math.cos(yaw), fwz = Math.sin(yaw);
-        const bx = cv.root.position.x - fwx * 0.9 * CAR_VIS, bz = cv.root.position.z - fwz * 0.9 * CAR_VIS, by = cv.root.position.y + 0.1;
+        const bk = (-(car.back || -50) + 6) * SC * CAR_VIS, bx = cv.root.position.x - fwx * bk, bz = cv.root.position.z - fwz * bk, by = cv.root.position.y + 0.1;
         if (boosting) for (let j = 0; j < 2; j++) this.parts.add(bx + rnd(-0.12, 0.12), by + rnd(-0.1, 0.12), bz + rnd(-0.12, 0.12), -fwx * rnd(5, 9) + rnd(-1, 1), rnd(-0.5, 1.2), -fwz * rnd(5, 9) + rnd(-1, 1), j ? [1, 0.55, 0.15, 0.85] : [1, 0.9, 0.6, 0.9], rnd(0.45, 0.75), rnd(0.25, 0.45), { s1: 0.08, drag: 2.5 });
         if (k.v > 2200) this.parts.add(bx, by + 0.15, bz, -fwx * 2, 0, -fwz * 2, [0.85, 0.95, 1, 0.5], 0.35, 0.45, { s1: 0.05, drag: 0.5 });
         if (k.slide && k.z < 30 && Math.random() < 0.6) this.parts.add(bx, 0.15, bz, rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), [0.75, 0.8, 0.7, 0.25], 0.8, 0.6, { s1: 1.6, drag: 2 });
@@ -944,6 +1157,7 @@
   };
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
+  View3D.buildCar = buildCar; View3D.DESIGNS = DESIGNS; // for the car preview
   View3D.CAMS = [['auto', 'Auto'], ['broadcast', 'Broadcast'], ['ballcam', 'Ball cam'], ['overhead', 'Overhead']];
   global.RLPitch3D = View3D;
 })(window);
