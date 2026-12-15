@@ -1,0 +1,880 @@
+/* RL Esports Simulator — 3D broadcast view of a live match (three.js, js/vendor/three.min.js).
+ *
+ * It draws the same simulation as the 2D top-down pitch (js/pitch.js): the cars, ball, boost pads and effects come
+ * from that Pitch object, so both views always show the same play. This file only adds the look:
+ *   - a Rocket League-style arena at the game's real size (10240 x 8192 uu field, cut corners, 2044 uu ceiling,
+ *     goals 1786 wide / 642 high / 880 deep), with turf, lines, glass walls, team-coloured light strips and stands
+ *   - Octane-shaped cars in team colours (with the team's own colour as an accent), turning wheels, boost flames,
+ *     supersonic streaks, flips, air rolls, wall rides and demolitions
+ *   - the ball with its panel texture, spin and speed trail; boost pads that go dark while they respawn
+ *   - cameras: an automatic broadcast director, a side-on broadcast camera, ball cam behind the player on the ball,
+ *     and a high tactical camera; goal replays in slow motion from a chase and a goal-line camera
+ *   - a 2D layer on top for player names, boost meters, the kickoff countdown and the replay banner
+ * Coordinates: the simulation uses unreal units with z up; three.js uses y up. 1 uu = 0.01 three.js units.
+ */
+(function (global) {
+  'use strict';
+  const L = 5120, W = 4096, GW = 893, GH = 642, GD = 880, C = 1152, BR = 93, CEIL = 2044;
+  const SC = 0.01;
+  const VW = 1100, VH = 820;
+  const CAR_VIS = 1.55, BALL_VIS = 1.2; // cars and ball a little larger than life so they read on a broadcast shot
+  const BLUE = '#1f8bff', ORANGE = '#f2542d';
+  const REPLAY_PRE = 3.1, REPLAY_POST = 0.45; // seconds of play before / after the goal in a replay
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+  const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+  const lerpAng = (a, b, t) => a + wrap(b - a) * t;
+  const ease = (q) => q * q * (3 - 2 * q);
+  const sgn = (v) => (v < 0 ? -1 : 1);
+
+  /** '#rrggbb', '#rgb', 'rgb(...)' or 'rgba(...)' → [r, g, b, a] in 0..1 */
+  function parseColor(s) {
+    if (Array.isArray(s)) return s;
+    s = String(s || '#ffffff').trim();
+    let m = s.match(/^#([0-9a-f]{3})$/i);
+    if (m) { const h = m[1]; return [parseInt(h[0] + h[0], 16) / 255, parseInt(h[1] + h[1], 16) / 255, parseInt(h[2] + h[2], 16) / 255, 1]; }
+    m = s.match(/^#([0-9a-f]{6})$/i);
+    if (m) { const n = parseInt(m[1], 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1]; }
+    m = s.match(/rgba?\(([^)]+)\)/i);
+    if (m) { const p = m[1].split(',').map((x) => parseFloat(x)); return [p[0] / 255, p[1] / 255, p[2] / 255, p[3] == null ? 1 : p[3]]; }
+    return [1, 1, 1, 1];
+  }
+  const hexNum = (s) => { const c = parseColor(s); return (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255); };
+
+  let support = null;
+  /** Can this browser draw the 3D view? (WebGL and three.js both available) */
+  function supported() {
+    if (support != null) return support;
+    try {
+      const c = document.createElement('canvas');
+      support = !!(global.THREE && (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch (e) { support = false; }
+    return support;
+  }
+
+  /* ================= textures (drawn once on canvases) ================= */
+  function canvasTex(T, w, h, draw, opt) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    draw(cv.getContext('2d'), w, h);
+    const tx = new T.CanvasTexture(cv);
+    tx.encoding = T.sRGBEncoding;
+    tx.anisotropy = 4;
+    if (opt && opt.repeat) { tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(opt.repeat[0], opt.repeat[1]); }
+    return tx;
+  }
+  /** The turf: mowing stripes, team-tinted halves, white lines, goal boxes, centre circle (in the event's colours). */
+  function turfTexture(T, theme) {
+    const FL = L + GD;
+    return canvasTex(T, 2048, Math.round((2048 * W) / FL), (g, w, h) => {
+      const X = (x) => ((x + FL) / (2 * FL)) * w, Y = (y) => ((y + W) / (2 * W)) * h, S = w / (2 * FL);
+      g.fillStyle = '#2b6a34'; g.fillRect(0, 0, w, h);
+      for (let k = -6; k < 6; k++) { g.fillStyle = k % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)'; g.fillRect(X(k * 853), 0, 853 * S, h); }
+      // team ends: a blue glow at the blue goal (team A defends -x), orange at the other
+      const tint = g.createLinearGradient(X(-L), 0, X(L), 0);
+      tint.addColorStop(0, 'rgba(31,139,255,0.26)'); tint.addColorStop(0.22, 'rgba(31,139,255,0.0)'); tint.addColorStop(0.78, 'rgba(242,84,45,0.0)'); tint.addColorStop(1, 'rgba(242,84,45,0.26)');
+      g.fillStyle = tint; g.fillRect(0, 0, w, h);
+      // goal floors
+      g.fillStyle = 'rgba(31,139,255,0.55)'; g.fillRect(X(-L - GD), Y(-GW), GD * S, 2 * GW * S);
+      g.fillStyle = 'rgba(242,84,45,0.55)'; g.fillRect(X(L), Y(-GW), GD * S, 2 * GW * S);
+      // a little grain so it reads as turf up close
+      for (let i = 0; i < 26000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      g.strokeStyle = 'rgba(255,255,255,0.78)'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(X(0), Y(-W)); g.lineTo(X(0), Y(W)); g.stroke();
+      g.beginPath(); g.arc(X(0), Y(0), 1000 * S, 0, Math.PI * 2); g.stroke();
+      if (theme) { g.strokeStyle = theme.c || theme.a; g.lineWidth = 9; g.beginPath(); g.arc(X(0), Y(0), 1000 * S - 12, 0, Math.PI * 2); g.stroke(); }
+      g.lineWidth = 5;
+      [-1, 1].forEach((s) => {
+        g.strokeStyle = s < 0 ? 'rgba(120,190,255,0.85)' : 'rgba(255,160,120,0.85)';
+        g.beginPath(); g.moveTo(X(s * L), Y(-1800)); g.lineTo(X(s * (L - 1300)), Y(-1800)); g.lineTo(X(s * (L - 1300)), Y(1800)); g.lineTo(X(s * L), Y(1800)); g.stroke();
+        g.beginPath(); g.arc(X(s * (L - 1300)), Y(0), 380 * S, s < 0 ? -Math.PI / 2 : Math.PI / 2, s < 0 ? Math.PI / 2 : Math.PI * 1.5); g.stroke();
+      });
+      // centre spot and the event / league mark in the circle
+      g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(X(0), Y(0), 7, 0, Math.PI * 2); g.fill();
+      g.save(); g.translate(X(0), Y(0)); g.rotate(-Math.PI / 2);
+      g.font = '900 italic 110px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = theme ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.14)'; g.fillText(theme && theme.short ? theme.short : 'RLCS', 0, 0);
+      g.restore();
+    });
+  }
+  /** Ball: silver panels with dark seams and a lit equator band, like Rocket League's ball. */
+  function ballTexture(T) {
+    return canvasTex(T, 1024, 512, (g, w, h) => {
+      const bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#d9dee8'); bg.addColorStop(0.5, '#eef1f6'); bg.addColorStop(1, '#c9cfda');
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      // hexagon panels
+      const r = 34, dx = r * Math.sqrt(3), dy = r * 1.5;
+      g.strokeStyle = 'rgba(40,48,66,0.55)'; g.lineWidth = 3;
+      for (let row = -1; row * dy < h + r; row++) for (let col = -1; col * dx < w + dx; col++) {
+        const cx = col * dx + (row % 2 ? dx / 2 : 0), cy = row * dy;
+        g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; if (i) g.lineTo(px, py); else g.moveTo(px, py); } g.closePath(); g.stroke();
+        if ((row * 7 + col * 3) % 5 === 0) { g.fillStyle = 'rgba(120,130,150,0.25)'; g.fill(); }
+      }
+      g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(0, h / 2 - 7, w, 14);
+      g.fillStyle = 'rgba(80,190,255,0.55)'; g.fillRect(0, h / 2 - 3, w, 6);
+    });
+  }
+  /** Goal net: a fine grid. */
+  function netTexture(T, col) {
+    return canvasTex(T, 256, 256, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.strokeStyle = col; g.lineWidth = 3;
+      for (let i = 0; i <= w; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+    }, { repeat: [6, 3] });
+  }
+  /** Crowd in the stands: dark rows speckled with shirts and phone lights. */
+  function crowdTexture(T, theme) {
+    const cols = ['#1f8bff', '#f2542d', '#e2e8f0', '#facc15', '#22c55e', '#a855f7'].concat(theme ? [theme.a, theme.c || theme.a] : []);
+    return canvasTex(T, 1024, 256, (g, w, h) => {
+      g.fillStyle = '#080b14'; g.fillRect(0, 0, w, h);
+      // rows of seats, then people: a head and shoulders each, mostly dark clothes with team colours here and there
+      for (let r = 0; r < 16; r++) {
+        g.fillStyle = r % 2 ? '#0c111d' : '#090d17'; g.fillRect(0, r * 16, w, 16);
+        for (let x = rnd(0, 6); x < w; x += rnd(7, 11)) {
+          if (Math.random() < 0.12) continue; // empty seat
+          const c = Math.random() < 0.45 ? cols[Math.floor(Math.random() * cols.length)] : ['#2a3142', '#3a4152', '#1c2232', '#4a4a55'][Math.floor(Math.random() * 4)];
+          g.globalAlpha = rnd(0.45, 0.85); g.fillStyle = c; g.fillRect(x, r * 16 + 8, 6, 7);
+          g.fillStyle = '#c8a98c'; g.globalAlpha = rnd(0.25, 0.5); g.fillRect(x + 1.5, r * 16 + 4, 3, 3);
+        }
+      }
+      g.globalAlpha = 1;
+      for (let i = 0; i < 70; i++) { g.fillStyle = '#ffffff'; g.globalAlpha = rnd(0.5, 1); g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } // phone lights
+      g.globalAlpha = 1;
+    }, { repeat: [5, 1] });
+  }
+  /** LED boards around the field: the event or league name on its colours. */
+  function boardTexture(T, theme, label) {
+    const a = theme ? theme.a : '#1f5bff', b = theme ? theme.b : '#0b1226', c = theme ? theme.c || '#ffffff' : '#ffffff';
+    return canvasTex(T, 1024, 64, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, b); gr.addColorStop(0.5, a); gr.addColorStop(1, b);
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.font = '900 italic 40px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = c;
+      const txt = String(label || 'ROCKET LEAGUE CHAMPIONSHIP SERIES').toUpperCase();
+      for (let x = 10; x < w; x += g.measureText(txt).width + 60) g.fillText(txt, x, h / 2 + 2);
+    }, { repeat: [10, 1] });
+  }
+
+  /* ================= car model ================= */
+  /** An Octane-like car built in uu (forward +x, up +y, right +z), wheels on y = 0. */
+  /* three body styles (all on the same hitbox-sized footprint): an Octane-like all-rounder, a long low coupe and a boxy hatch */
+  const STYLES = [
+    { name: 'octane', chassis: [[-58, 9], [-60, 24], [-55, 34], [-36, 37], [-4, 36], [22, 31], [48, 25], [60, 18], [60, 10], [50, 8], [-50, 8]], cd: 74, cabin: [[-36, 35], [-27, 53], [-2, 55], [20, 34]], cw: 56, roofY: 57, roofX: -14, wing: [-55, 46, 78], wheels: [[34, 13], [-34, 15]], front: 61, back: -61, light: 19, tail: 28 },
+    { name: 'coupe', chassis: [[-64, 9], [-66, 22], [-62, 30], [-30, 33], [10, 32], [40, 27], [64, 19], [66, 11], [56, 8], [-56, 8]], cd: 78, cabin: [[-30, 31], [-18, 45], [6, 46], [26, 31]], cw: 54, roofY: 48, roofX: -6, wing: [-63, 34, 80], wheels: [[38, 12], [-38, 14]], front: 67, back: -67, light: 17, tail: 24 },
+    { name: 'hatch', chassis: [[-58, 9], [-59, 30], [-50, 36], [40, 34], [58, 28], [60, 12], [52, 8], [-50, 8]], cd: 76, cabin: [[-52, 35], [-48, 58], [10, 60], [30, 35]], cw: 62, roofY: 62, roofX: -20, wing: [-50, 63, 64], wheels: [[34, 14], [-34, 15]], front: 61, back: -60, light: 20, tail: 27 },
+  ];
+  function nameHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function buildCar(T, bodyHex, accentHex, style) {
+    const St = STYLES[style || 0] || STYLES[0];
+    const g = new T.Group();
+    const body = new T.MeshStandardMaterial({ color: bodyHex, metalness: 0.45, roughness: 0.32 });
+    const dark = new T.MeshStandardMaterial({ color: 0x0c111d, metalness: 0.3, roughness: 0.6 });
+    const glass = new T.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.9, roughness: 0.12 });
+    const accent = new T.MeshStandardMaterial({ color: accentHex, metalness: 0.3, roughness: 0.4, emissive: accentHex, emissiveIntensity: 0.25 });
+    const extrude = (pts, depth, mat, bevel) => {
+      const sh = new T.Shape(); pts.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+      const geo = new T.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, steps: 1, curveSegments: 4 });
+      geo.translate(0, 0, -depth / 2);
+      const m = new T.Mesh(geo, mat); m.castShadow = true; return m;
+    };
+    // chassis: low nose, high tail (side profile)
+    g.add(extrude(St.chassis, St.cd, body, 4));
+    // cabin with the dark glass
+    g.add(extrude(St.cabin, St.cw, glass, 3));
+    // roof stripe and spoiler in the team's own colour
+    const stripe = new T.Mesh(new T.BoxGeometry(30, 2, 12), accent); stripe.position.set(St.roofX, St.roofY, 0); g.add(stripe);
+    const wing = new T.Mesh(new T.BoxGeometry(12, 3, St.wing[2]), accent); wing.position.set(St.wing[0], St.wing[1], 0); wing.castShadow = true; g.add(wing);
+    [-26, 26].forEach((z) => { const post = new T.Mesh(new T.BoxGeometry(4, Math.max(4, St.wing[1] - 37), 3), dark); post.position.set(St.wing[0] + 2, (St.wing[1] + 34) / 2, z); g.add(post); });
+    // side skirts and front splitter
+    [-40, 40].forEach((z) => { const sk = new T.Mesh(new T.BoxGeometry(70, 6, 3), accent); sk.position.set(0, 13, z); g.add(sk); });
+    const split = new T.Mesh(new T.BoxGeometry(8, 3, 70), dark); split.position.set(St.front - 3, 9, 0); g.add(split);
+    // headlights and tail lights
+    const hl = new T.MeshBasicMaterial({ color: 0xffffff });
+    [-24, 24].forEach((z) => { const l = new T.Mesh(new T.BoxGeometry(3, 4, 10), hl); l.position.set(St.front, St.light, z); g.add(l); });
+    const tl = new T.MeshBasicMaterial({ color: 0xff3344 });
+    [-26, 26].forEach((z) => { const l = new T.Mesh(new T.BoxGeometry(3, 4, 12), tl); l.position.set(St.back, St.tail, z); g.add(l); });
+    // wheels: front radius 13, rear 15 (the Octane's are 12.5 and 15)
+    const tyre = new T.MeshStandardMaterial({ color: 0x0a0c12, metalness: 0.1, roughness: 0.85 });
+    const rim = new T.MeshStandardMaterial({ color: 0xc8d0dc, metalness: 0.8, roughness: 0.3, emissive: accentHex, emissiveIntensity: 0.12 });
+    const wheels = [];
+    St.wheels.forEach(([x, r], wi) => [-41, 41].forEach((z) => {
+      const holder = new T.Group(); holder.position.set(x, r, z); // steers (front wheels)
+      const wg = new T.Group(); // spins
+      const t = new T.Mesh(new T.CylinderGeometry(r, r, 12, 18), tyre); t.rotation.x = Math.PI / 2; t.castShadow = true; wg.add(t);
+      const rm = new T.Mesh(new T.CylinderGeometry(r * 0.6, r * 0.6, 12.6, 6), rim); rm.rotation.x = Math.PI / 2; wg.add(rm);
+      holder.add(wg); g.add(holder); wheels.push({ g: wg, holder, r, front: wi === 0 });
+    }));
+    // boost: nozzle and flame (two additive cones), aimed backwards
+    const noz = new T.Mesh(new T.CylinderGeometry(7, 9, 8, 12), dark); noz.rotation.z = Math.PI / 2; noz.position.set(St.back - 1, 24, 0); g.add(noz);
+    const flame = new T.Group(); flame.position.set(St.back - 5, 24, 0);
+    const outer = new T.Mesh(new T.ConeGeometry(10, 70, 14, 1, true), new T.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    const inner = new T.Mesh(new T.ConeGeometry(5, 40, 12, 1, true), new T.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    [outer, inner].forEach((m, i) => { m.rotation.z = Math.PI / 2; m.position.x = -(i ? 20 : 35); flame.add(m); });
+    flame.visible = false; g.add(flame);
+    // flip-reset glow: four wheel lights
+    const resetMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
+    const resets = wheels.map((w) => { const s = new T.Mesh(new T.SphereGeometry(w.r * 0.75, 10, 8), resetMat); s.position.copy(w.holder.position); s.visible = false; g.add(s); return s; });
+    return { model: g, wheels, flame, outer, inner, resets, body };
+  }
+
+  /* ================= particles (one additive point cloud) ================= */
+  const PMAX = 3500;
+  function Particles(T) {
+    this.n = 0;
+    this.pos = new Float32Array(PMAX * 3); this.col = new Float32Array(PMAX * 4); this.size = new Float32Array(PMAX);
+    this.p = []; // live particles
+    const geo = new T.BufferGeometry();
+    this.aPos = new T.BufferAttribute(this.pos, 3); this.aCol = new T.BufferAttribute(this.col, 4); this.aSize = new T.BufferAttribute(this.size, 1);
+    [this.aPos, this.aCol, this.aSize].forEach((a) => a.setUsage(T.DynamicDrawUsage));
+    geo.setAttribute('position', this.aPos); geo.setAttribute('rgba', this.aCol); geo.setAttribute('size', this.aSize);
+    geo.setDrawRange(0, 0);
+    this.mat = new T.ShaderMaterial({
+      uniforms: { uScale: { value: 400 } },
+      vertexShader: 'attribute float size; attribute vec4 rgba; varying vec4 vC; uniform float uScale; void main(){ vC = rgba; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(size * uScale / -mv.z, 1.0, 160.0); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec4 vC; void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); if (d > 0.5) discard; float a = vC.a * smoothstep(0.5, 0.0, d); gl_FragColor = vec4(vC.rgb, a); }',
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    });
+    this.pts = new T.Points(geo, this.mat); this.pts.frustumCulled = false;
+    this.geo = geo;
+  }
+  /** add one particle; x/y/z in three units, velocities per second */
+  Particles.prototype.add = function (x, y, z, vx, vy, vz, rgba, size, life, opt) {
+    if (this.p.length >= PMAX) this.p.shift();
+    this.p.push({ x, y, z, vx, vy, vz, c: rgba, s: size, s1: opt && opt.s1 != null ? opt.s1 : size * 0.2, life: 0, max: life, gr: opt && opt.gr != null ? opt.gr : 0, drag: opt && opt.drag != null ? opt.drag : 1.5 });
+  };
+  Particles.prototype.step = function (dt) {
+    const out = [];
+    let n = 0;
+    for (const q of this.p) {
+      q.life += dt; if (q.life >= q.max) continue;
+      const dr = Math.max(0, 1 - q.drag * dt);
+      q.vx *= dr; q.vz *= dr; q.vy = q.vy * dr - q.gr * dt;
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      if (q.y < 0.02) { q.y = 0.02; q.vy = Math.abs(q.vy) * 0.3; }
+      out.push(q);
+      const f = q.life / q.max, a = q.c[3] * (f < 0.15 ? f / 0.15 : 1 - (f - 0.15) / 0.85);
+      this.pos[n * 3] = q.x; this.pos[n * 3 + 1] = q.y; this.pos[n * 3 + 2] = q.z;
+      this.col[n * 4] = q.c[0]; this.col[n * 4 + 1] = q.c[1]; this.col[n * 4 + 2] = q.c[2]; this.col[n * 4 + 3] = Math.max(0, a);
+      this.size[n] = lerp(q.s, q.s1, f);
+      n++;
+    }
+    this.p = out; this.n = n;
+    this.geo.setDrawRange(0, n);
+    this.aPos.needsUpdate = this.aCol.needsUpdate = this.aSize.needsUpdate = true;
+  };
+
+  /* ================= the view ================= */
+  function View3D(pitch, opts) {
+    const T = global.THREE;
+    if (!T) throw new Error('three.js missing');
+    this.T = T; this.pitch = pitch; this.opts = opts || {};
+    this.cam = { mode: this.opts.cam || 'auto', replays: this.opts.replays !== false };
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'pitch3d';
+    this.canvas.setAttribute('aria-label', '3D broadcast view of the match');
+    this.renderer = new T.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.outputEncoding = T.sRGBEncoding;
+    this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.hud = document.createElement('canvas'); this.hud.className = 'pitch3d-hud';
+    this.hctx = this.hud.getContext('2d');
+    this.scene = new T.Scene();
+    this.camera = new T.PerspectiveCamera(40, VW / VH, 0.3, 700);
+    this.camPos = new T.Vector3(0, 30, 95); this.camLook = new T.Vector3(0, 0, 0); this.fov = 40;
+    this.tmp = new T.Vector3(); this.tmp2 = new T.Vector3(); this.q = new T.Quaternion(); this.e = new T.Euler();
+    this.clock = 0; this.real = 0; this.snaps = []; this.replay = null; this.goalInfo = null; this.focus = null; this.focusT = 0; this.shake = 0;
+    this.build();
+    this.resize();
+    View3D.last = this; // the live view (for debugging from the console)
+    this.intro = { start: null }; // a flyover during the first countdown of each game
+  }
+  View3D.supported = supported;
+
+  View3D.prototype.build = function () {
+    const T = this.T, sc = this.scene, th = this.pitch.theme || null;
+    sc.background = new T.Color(0x04060c);
+    sc.fog = new T.Fog(0x04060c, 150, 420);
+    // light: a high key light (shadows fall right under the cars and ball), sky fill, team glow at each end
+    sc.add(new T.HemisphereLight(0xcfe0ff, 0x1a2230, 0.75));
+    const key = new T.DirectionalLight(0xffffff, 1.15);
+    key.position.set(8, 90, 18); key.target.position.set(0, 0, 0);
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -62, right: 62, top: 46, bottom: -46, near: 10, far: 160 });
+    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
+    sc.add(key); sc.add(key.target);
+    [[-1, BLUE], [1, ORANGE]].forEach(([s, col]) => { const pl = new T.PointLight(hexNum(col), 0.9, 70, 2); pl.position.set(s * (L - 300) * SC, 8, 0); sc.add(pl); });
+    if (th) { const tl = new T.PointLight(hexNum(th.a), 0.6, 120, 2); tl.position.set(0, 18, 0); sc.add(tl); }
+    this.flash = new T.PointLight(0xffffff, 0, 60, 2); sc.add(this.flash); this.flashT = 0; // goal explosions
+    this.buildArena(th);
+    this.buildPads();
+    this.buildBall();
+    this.buildCars();
+    this.parts = new Particles(T); sc.add(this.parts.pts);
+    // expanding rings on the floor (touches, takeoffs, goal blasts)
+    this.rings = [];
+    const rg = new T.RingGeometry(0.94, 1, 56); rg.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 28; i++) { const m = new T.Mesh(rg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); m.visible = false; sc.add(m); this.rings.push({ m, life: 0, max: 1, r: 1, delay: 0, on: false }); }
+  };
+
+  View3D.prototype.buildArena = function (th) {
+    const T = this.T, sc = this.scene;
+    // floor: field outline with the goal boxes, turf texture mapped from field coordinates
+    const pts = [[-L + C, -W], [L - C, -W], [L, -W + C], [L, -GW], [L + GD, -GW], [L + GD, GW], [L, GW], [L, W - C], [L - C, W], [-L + C, W], [-L, W - C], [-L, GW], [-L - GD, GW], [-L - GD, -GW], [-L, -GW], [-L, -W + C]];
+    const shape = new T.Shape(); pts.forEach(([x, y], i) => (i ? shape.lineTo(x * SC, -y * SC) : shape.moveTo(x * SC, -y * SC)));
+    const fg = new T.ShapeGeometry(shape); fg.rotateX(-Math.PI / 2);
+    const pa = fg.attributes.position, uv = fg.attributes.uv, FL = (L + GD) * SC;
+    for (let i = 0; i < pa.count; i++) uv.setXY(i, (pa.getX(i) + FL) / (2 * FL), 1 - (pa.getZ(i) + W * SC) / (2 * W * SC));
+    uv.needsUpdate = true;
+    const floor = new T.Mesh(fg, new T.MeshStandardMaterial({ map: turfTexture(T, th), roughness: 0.92, metalness: 0 }));
+    floor.receiveShadow = true; sc.add(floor);
+    // the ground outside the arena
+    const out = new T.Mesh(new T.PlaneGeometry(420, 340), new T.MeshStandardMaterial({ color: 0x070a12, roughness: 1 }));
+    out.rotation.x = -Math.PI / 2; out.position.y = -0.05; sc.add(out);
+    // glass walls, with an opening for each goal mouth
+    const wallMat = new T.MeshStandardMaterial({ color: 0xa9c2ec, transparent: true, opacity: 0.07, roughness: 0.1, metalness: 0.2, side: T.DoubleSide, depthWrite: false });
+    const panel = (x1, y1, x2, y2, z1, z2) => {
+      const geo = new T.BufferGeometry();
+      const v = [x1, z1, y1, x2, z1, y2, x2, z2, y2, x1, z1, y1, x2, z2, y2, x1, z2, y1].map((n) => n * SC);
+      geo.setAttribute('position', new T.Float32BufferAttribute(v, 3)); geo.computeVertexNormals();
+      sc.add(new T.Mesh(geo, wallMat));
+    };
+    [-1, 1].forEach((s) => {
+      panel(-L + C, s * W, L - C, s * W, 0, CEIL); // side walls
+      [-1, 1].forEach((e) => panel(e * (L - C), s * W, e * L, s * (W - C), 0, CEIL)); // corners
+      panel(s * L, W - C, s * L, GW, 0, CEIL); panel(s * L, -GW, s * L, -W + C, 0, CEIL); panel(s * L, GW, s * L, -GW, GH, CEIL); // back walls
+    });
+    // light strips: along the floor seam (blue half / orange half) and the top of the walls
+    const strip = (x1, y1, x2, y2, z, h, col, op) => {
+      const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+      const m = new T.Mesh(new T.BoxGeometry(l * SC, h * SC, 0.12), new T.MeshBasicMaterial({ color: hexNum(col), transparent: true, opacity: op == null ? 0.9 : op }));
+      m.position.set(((x1 + x2) / 2) * SC, z * SC, ((y1 + y2) / 2) * SC); m.rotation.y = -Math.atan2(dy, dx); sc.add(m);
+    };
+    const seam = [[-L + C, -W, 0, -W], [0, -W, L - C, -W], [L - C, -W, L, -W + C], [L, -W + C, L, -GW], [L, GW, L, W - C], [L, W - C, L - C, W], [L - C, W, 0, W], [0, W, -L + C, W], [-L + C, W, -L, W - C], [-L, W - C, -L, GW], [-L, -GW, -L, -W + C], [-L, -W + C, -L + C, -W]];
+    seam.forEach(([x1, y1, x2, y2]) => { const col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, 18, 28, col, 0.95); strip(x1, y1, x2, y2, CEIL, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); });
+    // goals: frame, glowing mouth, nets
+    [[-1, BLUE], [1, ORANGE]].forEach(([s, col]) => {
+      const c = hexNum(col);
+      const frame = new T.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.6, roughness: 0.25, emissive: c, emissiveIntensity: 0.35 });
+      [-1, 1].forEach((e) => { const post = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, GH * SC, 12), frame); post.position.set(s * L * SC, (GH / 2) * SC, e * GW * SC); post.castShadow = true; sc.add(post); });
+      const bar = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 2 * GW * SC, 12), frame); bar.rotation.x = Math.PI / 2; bar.position.set(s * L * SC, GH * SC, 0); sc.add(bar);
+      const net = new T.MeshBasicMaterial({ map: netTexture(T, col === BLUE ? 'rgba(140,200,255,0.55)' : 'rgba(255,180,150,0.55)'), transparent: true, side: T.DoubleSide, depthWrite: false });
+      const back = new T.Mesh(new T.PlaneGeometry(2 * GW * SC, GH * SC), net); back.rotation.y = Math.PI / 2; back.position.set(s * (L + GD) * SC, (GH / 2) * SC, 0); sc.add(back);
+      const roof = new T.Mesh(new T.PlaneGeometry(GD * SC, 2 * GW * SC), net); roof.rotation.x = Math.PI / 2; roof.position.set(s * (L + GD / 2) * SC, GH * SC, 0); sc.add(roof);
+      [-1, 1].forEach((e) => { const side = new T.Mesh(new T.PlaneGeometry(GD * SC, GH * SC), net); side.position.set(s * (L + GD / 2) * SC, (GH / 2) * SC, e * GW * SC); sc.add(side); });
+      const glow = new T.Mesh(new T.PlaneGeometry(2 * GW * SC, GH * SC), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.08, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+      glow.rotation.y = Math.PI / 2; glow.position.set(s * (L + 2) * SC, (GH / 2) * SC, 0); sc.add(glow);
+      this['goalGlow' + (s < 0 ? 'A' : 'B')] = glow;
+      strip(s * L, -GW, s * L, GW, GH + 30, 20, col, 1);
+    });
+    // stands: tiers of crowd behind the walls on all four sides, and the LED boards in front of them
+    const crowd = new T.MeshStandardMaterial({ map: crowdTexture(T, th), color: 0x9aa3b5, roughness: 1, side: T.DoubleSide });
+    const boards = new T.MeshBasicMaterial({ map: boardTexture(T, th, th && th.name ? th.name : 'Rocket League Championship Series') });
+    const stand = (cx, cz, len, rotY, dist) => {
+      const g = new T.Group(); g.position.set(cx, 0, cz); g.rotation.y = rotY;
+      const tiers = new T.Mesh(new T.PlaneGeometry(len, 60), crowd); tiers.position.set(0, 26, dist + 22); tiers.rotation.x = 0.72; g.add(tiers);
+      const board = new T.Mesh(new T.PlaneGeometry(len, 2.4), boards); board.position.set(0, 1.4, dist); board.rotation.y = Math.PI; g.add(board);
+      sc.add(g);
+    };
+    stand(0, 0, 130, Math.PI, W * SC + 6); // far side only: the broadcast cameras sit on the near side
+    stand(0, 0, 100, -Math.PI / 2, (L + GD) * SC + 8); stand(0, 0, 100, Math.PI / 2, (L + GD) * SC + 8);
+    // roof rig: light bars over the field
+    const rig = new T.MeshBasicMaterial({ color: 0xdbe6ff });
+    for (let i = -2; i <= 2; i++) { const bar = new T.Mesh(new T.BoxGeometry(70, 0.3, 0.8), rig); bar.position.set(0, 46, i * 14); sc.add(bar); }
+  };
+
+  View3D.prototype.buildPads = function () {
+    const T = this.T;
+    this.padMeshes = this.pitch.pads.map((p) => {
+      const g = new T.Group(); g.position.set(p.x * SC, 0, p.y * SC);
+      const baseMat = new T.MeshStandardMaterial({ color: 0x1a2030, metalness: 0.5, roughness: 0.5 });
+      const base = new T.Mesh(new T.CylinderGeometry(p.big ? 1.25 : 0.8, p.big ? 1.4 : 0.9, 0.12, 20), baseMat); base.position.y = 0.06; base.receiveShadow = true; g.add(base);
+      let orb = null;
+      if (p.big) {
+        orb = new T.Mesh(new T.SphereGeometry(0.5, 18, 14), new T.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a10, emissiveIntensity: 1.6, roughness: 0.4 }));
+        orb.position.y = 1.0; g.add(orb);
+        const halo = new T.Mesh(new T.SphereGeometry(0.85, 16, 12), new T.MeshBasicMaterial({ color: 0xff7a20, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false }));
+        orb.add(halo);
+      }
+      const disc = new T.Mesh(new T.RingGeometry(p.big ? 0.75 : 0.32, p.big ? 1.1 : 0.62, 24), new T.MeshBasicMaterial({ color: p.big ? 0xff7a20 : 0xffb347, transparent: true, opacity: 0.8, depthWrite: false }));
+      disc.rotation.x = -Math.PI / 2; disc.position.y = 0.13; g.add(disc);
+      this.scene.add(g);
+      return { p, g, orb, disc };
+    });
+  };
+
+  View3D.prototype.buildBall = function () {
+    const T = this.T;
+    const m = new T.Mesh(new T.SphereGeometry(BR * SC * BALL_VIS, 40, 28), new T.MeshStandardMaterial({ map: ballTexture(T), metalness: 0.35, roughness: 0.38, emissive: 0x3a4a66, emissiveIntensity: 0.18 }));
+    m.castShadow = true;
+    this.scene.add(m);
+    this.ballMesh = m;
+    // under-ball marker: a soft ring on the floor so the ball's height reads in any camera
+    const mk = new T.Mesh(new T.RingGeometry(0.75, 1, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false }));
+    mk.rotation.x = -Math.PI / 2; this.scene.add(mk); this.ballMark = mk;
+    this.trail = [];
+  };
+
+  View3D.prototype.buildCars = function () {
+    const T = this.T;
+    const teams = this.pitch.teams || [];
+    this.carViews = this.pitch.cars.map((k) => {
+      const team = teams[k.side === 'A' ? 0 : 1] || {};
+      const bodyHex = hexNum(k.side === 'A' ? BLUE : ORANGE);
+      let acc = team.color ? hexNum(team.color) : 0xffffff;
+      if (Math.abs(acc - bodyHex) < 0x101010) acc = 0xffffff;
+      const car = buildCar(T, bodyHex, acc, nameHash(String(k.name || '')) % STYLES.length); // each player keeps their own car
+      const root = new T.Group(), yaw = new T.Group(), tilt = new T.Group();
+      car.model.scale.setScalar(SC * CAR_VIS);
+      car.model.position.y = -17 * SC * CAR_VIS; // pivot at the hitbox centre (17 uu above the floor)
+      tilt.add(car.model); yaw.add(tilt); root.add(yaw);
+      this.scene.add(root);
+      return { k, root, yaw, tilt, car, spin: 0, lastX: k.x, lastY: k.y, wasDead: false, wallBlend: 0 };
+    });
+  };
+
+  /* ---------- mounting into the page ---------- */
+  View3D.prototype.mount = function (wrap) {
+    if (!wrap) return;
+    this.wrap = wrap;
+    const ref = wrap.querySelector('.pitch-overlay');
+    if (this.canvas.parentNode !== wrap) wrap.insertBefore(this.canvas, ref || null);
+    if (this.hud.parentNode !== wrap) wrap.insertBefore(this.hud, ref || null);
+    wrap.classList.add('is-3d');
+    this.resize();
+  };
+  View3D.prototype.unmount = function () {
+    if (this.wrap) this.wrap.classList.remove('is-3d');
+    [this.canvas, this.hud].forEach((c) => c.parentNode && c.parentNode.removeChild(c));
+    this.wrap = null;
+  };
+  View3D.prototype.resize = function () {
+    const w = Math.max(320, (this.wrap && this.wrap.clientWidth) || VW), h = Math.round((w * VH) / VW);
+    if (w === this.w && h === this.h) return;
+    this.w = w; this.h = h;
+    const dpr = Math.min(2, global.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false);
+    this.hud.width = VW * dpr; this.hud.height = VH * dpr; this.hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.parts.mat.uniforms.uScale.value = (h * dpr) / (2 * Math.tan((this.fov * Math.PI) / 360));
+  };
+  View3D.prototype.dispose = function () {
+    this.unmount();
+    try { this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); }); } catch (e) { /* best effort */ }
+    try { this.renderer.dispose(); this.renderer.forceContextLoss(); } catch (e) { /* ignore */ }
+  };
+  View3D.prototype.setCam = function (mode) { this.cam.mode = mode; this.focus = null; };
+  View3D.prototype.setReplays = function (on) { this.cam.replays = !!on; if (!on) this.replay = null; };
+
+  /* ---------- goals and replays ---------- */
+  /** How much longer the app should hold play after a goal for the replay (ms), by playback speed. */
+  View3D.prototype.replayMs = function (speed) {
+    if (!this.cam.replays || speed > 4) return 0;
+    return Math.round(((REPLAY_PRE + REPLAY_POST) / this.replayRate(speed)) * 1000 + 500);
+  };
+  View3D.prototype.replayRate = function (speed) { return 0.62 * Math.sqrt(Math.max(1, speed || 1)); };
+  /** The app tells us a goal happened (the event, with scorer and assist). */
+  View3D.prototype.onGoal = function (e, speed) {
+    this.goalInfo = { e, side: e.side, at: performance.now() / 1000, speed: speed || 1, boom: null };
+    this.shake = 0.6;
+  };
+  View3D.prototype.replaying = function () { return !!this.replay; };
+  /** Should the app hold the kickoff? (a goal replay is still to come or running) */
+  View3D.prototype.holdPlay = function () { const G = this.goalInfo; return !!(G && !G.done && this.cam.replays && G.speed <= 4 && this.wrap); };
+  View3D.prototype.skipReplay = function () { this.replay = null; if (this.goalInfo) this.goalInfo.done = true; };
+  /** A new game or kickoff: forget the replay buffer. */
+  View3D.prototype.reset = function () { this.snaps = []; this.replay = null; this.goalInfo = null; this.trail = []; this.focus = null; this.intro = { start: null }; };
+
+  View3D.prototype.snapshot = function () {
+    const P = this.pitch, b = P.ball;
+    return {
+      t: this.clock, hidden: !!P.hidden,
+      ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz },
+      cars: P.cars.map((k) => ({ x: k.x, y: k.y, z: k.z, hd: k.hd, v: k.v, vz: k.vz || 0, boosting: k.boosting, dead: k.dead, wall: k.wall, roll: k.roll || 0, spin: k.spin || 0, tornado: k.tornado, jumpT: k.jumpT || 0, landT: k.landT || 0, hasFlip: k.hasFlip, boost: k.boost, flip: k.flip ? { kind: k.flip.kind, t: k.flip.t, dur: k.flip.dur, side: k.flip.side, hd0: k.flip.hd0 } : null })),
+    };
+  };
+  /** The state at buffer time t (interpolated between snapshots). */
+  View3D.prototype.sampleAt = function (t) {
+    const S = this.snaps;
+    if (!S.length) return null;
+    let i = 1; while (i < S.length && S[i].t < t) i++;
+    if (i >= S.length) return S[S.length - 1];
+    const a = S[i - 1], c = S[i], f = clamp((t - a.t) / Math.max(1e-6, c.t - a.t), 0, 1);
+    const mix = (p, q) => lerp(p, q, f);
+    return {
+      t, hidden: f < 0.5 ? a.hidden : c.hidden,
+      ball: { x: mix(a.ball.x, c.ball.x), y: mix(a.ball.y, c.ball.y), z: mix(a.ball.z, c.ball.z), vx: c.ball.vx, vy: c.ball.vy, vz: c.ball.vz },
+      cars: a.cars.map((p, j) => { const q = c.cars[j]; return Object.assign({}, f < 0.5 ? p : q, { x: mix(p.x, q.x), y: mix(p.y, q.y), z: mix(p.z, q.z), hd: lerpAng(p.hd, q.hd, f), roll: mix(p.roll, q.roll), spin: mix(p.spin, q.spin), flip: p.flip && q.flip && p.flip.kind === q.flip.kind ? Object.assign({}, q.flip, { t: mix(p.flip.t, q.flip.t) }) : (f < 0.5 ? p.flip : q.flip) }); }),
+    };
+  };
+
+  /* ---------- effects from the simulation ---------- */
+  View3D.prototype.ring = function (x, y, z, col, r, max, delay) {
+    const R = this.rings.find((q) => !q.on) || this.rings.reduce((p, q) => (q.life / q.max > p.life / p.max ? q : p));
+    const c = parseColor(col);
+    Object.assign(R, { on: true, life: 0, max: max || 0.7, r: Math.max(0.5, r * SC), delay: delay || 0, x: x * SC, y: Math.max(0.05, z * SC), z: y * SC, a: c[3] });
+    R.m.material.color.setRGB(c[0], c[1], c[2]);
+  };
+  /** Take the 2D pitch's effect queue (bursts, rings, labels) and play it in 3D. */
+  View3D.prototype.pullFx = function () {
+    const P = this.pitch;
+    if (!P.fx || !P.fx.length) return;
+    P.fx.forEach((f) => {
+      if (f.k === 'p') {
+        const c = parseColor(f.color), z = f.z || 0;
+        this.parts.add(f.x * SC, Math.max(0.2, z * SC + 0.3), f.y * SC, f.vx * SC * 0.8, rnd(2, 9), f.vy * SC * 0.8, [c[0], c[1], c[2], 0.95], rnd(0.35, 0.7), f.max || 0.8, { gr: 14, drag: 2.2 });
+      } else if (f.k === 'ring') this.ring(f.x, f.y, f.z || 0, f.color, f.r, f.max, f.delay);
+      else if (f.k === 'txt') (this.texts = this.texts || []).push({ car: f.car, text: f.text, life: 0, max: f.max || 1.2 });
+      else if (f.k === 'wh') { const cv = this.carViews.find((v) => v.k === f.car); if (cv) cv.wheelFlash = 0.55; }
+    });
+    P.fx = [];
+  };
+
+  /* ---------- per frame ---------- */
+  /** dtReal: seconds since the last frame; countdown: '3', '2', '1', 'GO!' or null; simDt: game seconds simulated this frame */
+  View3D.prototype.render = function (dtReal, countdown, simDt) {
+    const dt = clamp(dtReal || 0, 0, 0.1);
+    this.real = performance.now() / 1000; // goal and replay timing follow the wall clock (frames can be slow)
+    this.resize();
+    const P = this.pitch;
+    // record the replay buffer (game time) while play is live
+    const sd = Math.max(0, simDt || 0);
+    if (!this.replay) {
+      this.clock += sd;
+      const last = this.snaps[this.snaps.length - 1];
+      if (sd > 0 && (!last || this.clock - last.t >= 1 / 60)) { this.snaps.push(this.snapshot()); while (this.snaps.length && this.snaps[0].t < this.clock - 7) this.snaps.shift(); }
+    }
+    // goal timeline: hold on the explosion, then the replay
+    const G = this.goalInfo;
+    if (G && !G.done) {
+      if (!G.boom && P.hidden) { G.boom = this.real; G.clock = this.clock; this.goalBoom(G); }
+      if (G.boom && !this.replay && this.cam.replays && G.speed <= 4 && this.real - G.boom > 1.25 && this.snaps.length > 10) {
+        const from = Math.max(this.snaps[0].t, G.clock - REPLAY_PRE), to = Math.min(this.clock, G.clock + REPLAY_POST);
+        this.replay = { t: from, from, to, start: this.real, rate: this.replayRate(G.speed), side: G.side, e: G.e, boomed: false };
+        this.trail = [];
+      }
+      if (!G.boom && this.real - G.at > 4) G.done = true; // the ball never exploded on screen
+      if (G.boom && !this.replay && this.real - G.boom > 1.5 && this.snaps.length <= 10) G.done = true; // nothing recorded to replay
+      if (G.boom && !this.replay && (this.real - G.boom > 14 || (!P.hidden && this.real - G.boom > 0.5) || (!(this.cam.replays && G.speed <= 4) && this.real - G.boom > 2.6))) G.done = true; // kickoff reset, or no replay to show
+    }
+    let state = null;
+    if (this.replay) {
+      const R = this.replay;
+      R.t = R.from + (this.real - R.start) * R.rate;
+      if (R.t >= R.to) { this.replay = null; if (G) G.done = true; this.trail = []; }
+      else state = this.sampleAt(R.t);
+      if (state && state.hidden && !R.boomed) { R.boomed = true; this.boomAt(state.ball, R.side); this.flash.color.setHex(hexNum(R.side === 'A' ? BLUE : ORANGE)); this.flash.position.set(state.ball.x * SC, 4, state.ball.y * SC); this.flashT = 1; }
+    }
+    if (!state) state = { live: true, hidden: P.hidden, ball: P.ball, cars: P.cars };
+    this.pullFx();
+    this.applyState(state, dt);
+    this.parts.step(dt);
+    this.stepRings(dt);
+    this.flashT = Math.max(0, this.flashT - dt * 0.9); this.flash.intensity = this.flashT * this.flashT * 6;
+    this.countdown = countdown;
+    this.direct(state, dt);
+    this.renderer.render(this.scene, this.camera);
+    this.drawHud(state, countdown, dt);
+  };
+
+  /** The goal explosion in the net (team colours, sparks, rings and a camera kick). */
+  View3D.prototype.goalBoom = function (G) {
+    // the burst itself arrives through the simulation's effects (explode); here: a flash of light in the scorer's colour
+    this.shake = Math.max(this.shake, 0.7);
+    const b = this.pitch.ball, col = hexNum(G.side === 'A' ? BLUE : ORANGE);
+    this.flash.color.setHex(col); this.flash.position.set(b.x * SC, 4, b.y * SC); this.flashT = 1;
+  };
+  View3D.prototype.boomAt = function (b, side) {
+    const col = parseColor(side === 'A' ? BLUE : ORANGE);
+    for (let i = 0; i < 110; i++) { const a = rnd(0, Math.PI * 2), u = rnd(-0.2, 1), v = rnd(8, 34); this.parts.add(b.x * SC, Math.max(0.6, b.z * SC), b.y * SC, Math.cos(a) * v * Math.sqrt(1 - u * u), u * v + 4, Math.sin(a) * v * Math.sqrt(1 - u * u), i % 4 ? [col[0], col[1], col[2], 1] : [1, 1, 1, 1], rnd(0.5, 1.1), rnd(0.6, 1.4), { gr: 9, drag: 1.6 }); }
+    for (let i = 0; i < 3; i++) this.ring(b.x, b.y, 0, side === 'A' ? BLUE : ORANGE, 1800 + i * 1000, 0.8, i * 0.1);
+    this.shake = Math.max(this.shake, 0.6);
+  };
+
+  View3D.prototype.stepRings = function (dt) {
+    this.rings.forEach((R) => {
+      if (!R.on) return;
+      if (R.delay > 0) { R.delay -= dt; R.m.visible = false; return; }
+      R.life += dt; const p = R.life / R.max;
+      if (p >= 1) { R.on = false; R.m.visible = false; return; }
+      R.m.visible = true; R.m.position.set(R.x, R.y, R.z);
+      const s = R.r * (0.15 + 0.85 * (1 - Math.pow(1 - p, 2))); R.m.scale.set(s, 1, s);
+      R.m.material.opacity = (1 - p) * 0.6 * (R.a == null ? 1 : R.a);
+    });
+  };
+
+  /** Put cars, ball and pads where the state says, and animate wheels, flames, flips and trails. */
+  View3D.prototype.applyState = function (S, dt) {
+    const T = this.T;
+    // ball
+    const b = S.ball, bm = this.ballMesh, vis = !S.hidden;
+    bm.visible = vis; this.ballMark.visible = vis;
+    if (vis) {
+      const lift = Math.max(0, BR * (BALL_VIS - 1)); // the bigger ball should still sit on the floor
+      bm.position.set(b.x * SC, (b.z + lift * clamp(1 - (b.z - BR) / 400, 0, 1)) * SC, b.y * SC);
+      const vh = Math.hypot(b.vx, b.vy);
+      if (vh > 1) { this.tmp.set(b.vy, 0, -b.vx).normalize(); this.q.setFromAxisAngle(this.tmp, (vh * dt * (S.live ? 1 : this.replay ? this.replay.rate : 1)) / (BR * BALL_VIS)); bm.quaternion.premultiply(this.q); }
+      this.ballMark.position.set(b.x * SC, 0.04, b.y * SC);
+      // a hit: the ball's velocity jumps → sparks, a quick swell and a pop of light
+      const pv = this.prevBallV;
+      if (pv && dt > 0 && !S.hidden) {
+        const jump = Math.hypot(b.vx - pv[0], b.vy - pv[1], b.vz - pv[2]);
+        if (jump > 900) {
+          const n = Math.min(26, 6 + jump / 150);
+          for (let i = 0; i < n; i++) this.parts.add(bm.position.x, bm.position.y, bm.position.z, rnd(-9, 9), rnd(-2, 9), rnd(-9, 9), jump > 2500 ? [1, 0.85, 0.5, 1] : [0.85, 0.93, 1, 0.9], rnd(0.18, 0.35), rnd(0.25, 0.5), { gr: 10, drag: 3 });
+          this.ballPop = Math.min(1, jump / 3000);
+        }
+      }
+      this.prevBallV = [b.vx, b.vy, b.vz];
+      this.ballPop = Math.max(0, (this.ballPop || 0) - dt * 4);
+      bm.scale.setScalar(1 + this.ballPop * 0.12);
+      bm.material.emissiveIntensity = 0.18 + this.ballPop * 1.2;
+      const hgt = (b.z - BR) / 1500; this.ballMark.scale.setScalar(1.1 + hgt * 1.6); this.ballMark.material.opacity = clamp(0.32 - hgt * 0.18, 0.08, 0.32);
+      // speed trail: points left behind a fast ball
+      const sp = Math.hypot(b.vx, b.vy, b.vz);
+      if (sp > 2000 && dt > 0) { const c = sp > 3500 ? [1, 0.85, 0.55, 0.55] : [0.8, 0.9, 1, 0.4]; for (let i = 0; i < 2; i++) this.parts.add(bm.position.x + rnd(-0.2, 0.2), bm.position.y + rnd(-0.2, 0.2), bm.position.z + rnd(-0.2, 0.2), 0, 0, 0, c, BR * SC * BALL_VIS * 1.5, 0.35, { s1: 0.1, drag: 0 }); }
+    }
+    // cars
+    this.carViews.forEach((cv, i) => {
+      const k = S.cars[i] || cv.k, car = cv.car;
+      const dead = k.dead > 0;
+      if (dead && !cv.wasDead && S.live) this.demoBoom(cv);
+      cv.wasDead = dead;
+      cv.root.visible = !dead;
+      if (dead) return;
+      const fl = k.flip, fp = fl ? clamp(fl.t / fl.dur, 0, 1) : 0;
+      const hop = fl ? Math.sin(Math.PI * fp) * (fl.kind === 'half' || fl.kind === 'back' ? 70 : fl.kind === 'wave' ? 14 : 55) : 0;
+      // wall rides: the car turns onto the side wall
+      const onWall = k.wall && Math.abs(k.y) > W - 400;
+      cv.wallBlend = damp(cv.wallBlend, onWall ? 1 : 0, 10, dt);
+      const wy = sgn(k.y);
+      const px = k.x, py = lerp(k.y, wy * (W - 17 * CAR_VIS), cv.wallBlend), pz = k.z + hop + 17 * (CAR_VIS - 1);
+      cv.root.position.set(px * SC, pz * SC, py * SC);
+      // heading and body rotation
+      let yaw = k.hd, pitchA = 0, rollA = 0, axis = null, axAng = 0;
+      if (fl) {
+        const q = Math.min(1, fp * 1.12);
+        if (fl.kind === 'front') pitchA = -2 * Math.PI * ease(q);
+        else if (fl.kind === 'back') pitchA = 2 * Math.PI * ease(q);
+        else if (fl.kind === 'side') rollA = 2 * Math.PI * ease(q) * fl.side;
+        else if (fl.kind === 'diag' || fl.kind === 'speed') { axis = this.tmp2.set(fl.side * 0.75, 0, 1).normalize(); axAng = -2 * Math.PI * ease(q) * (fl.kind === 'speed' ? 0.85 : 1); }
+        else if (fl.kind === 'wave') pitchA = -0.35 * Math.sin(Math.PI * fp);
+        else if (fl.kind === 'spin') { yaw += 4 * Math.PI * fp; rollA = 2 * Math.PI * fp; }
+        else if (fl.kind === 'r180') { const qq = fp < 0.45 ? fp / 0.45 : fp > 0.7 ? 1 - (fp - 0.7) / 0.3 : 1; yaw += Math.PI * ease(qq); rollA = fp > 0.4 && fp < 0.75 ? 2 * Math.PI * (fp - 0.4) / 0.35 : 0; }
+        else if (fl.kind === 'half') { const qq = Math.min(1, fp / 0.65); yaw = fl.hd0 + Math.PI * ease(qq); pitchA = Math.PI * Math.sin(Math.PI * Math.min(1, fp / 0.5)) * 0.55; }
+      } else if (k.z > 22 && !k.wall) {
+        rollA = k.roll || 0;
+        if (k.tornado) yaw += k.spin || 0;
+        pitchA = clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.9, 1.1) * (k.boosting ? 1 : 0.6); // nose along the flight path
+      }
+      if (cv.wallBlend > 0.01) rollA += -wy * sgn(Math.cos(k.hd)) * (Math.PI / 2) * cv.wallBlend; // wheels against the wall
+      // body lean: roll out of turns, dip under braking, a little suspension bob on the ground
+      const ground = !fl && k.z <= 22 && cv.wallBlend < 0.05;
+      const yr = dt > 0 && cv.lastHd != null ? wrap(k.hd - cv.lastHd) / dt : 0; cv.lastHd = k.hd;
+      const dv = dt > 0 && cv.lastV != null ? (k.v - cv.lastV) / dt : 0; cv.lastV = k.v;
+      cv.lean = damp(cv.lean || 0, ground ? clamp(-yr * (k.v || 0) * 0.00005, -0.12, 0.12) : 0, 8, dt);
+      cv.dip = damp(cv.dip || 0, ground ? clamp(-dv * 0.00004, -0.06, 0.06) : 0, 6, dt);
+      if (ground) { rollA += cv.lean; pitchA += cv.dip; cv.root.position.y += Math.sin(this.real * 17 + i) * 0.006 * clamp((k.v || 0) / 1400, 0, 1); }
+      cv.yaw.rotation.y = -yaw;
+      this.e.set(rollA, 0, pitchA, 'XZY'); cv.tilt.quaternion.setFromEuler(this.e);
+      if (axis) { this.q.setFromAxisAngle(axis, axAng); cv.tilt.quaternion.multiply(this.q); }
+      // squash and stretch on takeoff / landing
+      let sx = 1, sy = 1;
+      if (k.jumpT > 0) { sx = 1.06; sy = 0.92; }
+      if (k.landT > 0) { const q = k.landT / 0.18; sx = 1 + 0.05 * q; sy = 1 - 0.1 * q; }
+      cv.tilt.scale.set(sx, sy, 1);
+      // wheels turn with the distance travelled
+      const moved = Math.hypot(k.x - cv.lastX, k.y - cv.lastY); cv.lastX = k.x; cv.lastY = k.y;
+      if (moved < 600) cv.spin -= moved / 14;
+      cv.steer = damp(cv.steer || 0, ground ? clamp(-yr * 0.16, -0.45, 0.45) : 0, 12, dt);
+      car.wheels.forEach((w) => { w.g.rotation.z = cv.spin * (13 / w.r); if (w.front) w.holder.rotation.y = cv.steer; });
+      // boost flame (flickers), supersonic streak
+      const boosting = !!k.boosting;
+      car.flame.visible = boosting;
+      if (boosting) { const f = rnd(0.8, 1.2); car.flame.scale.set(f * (k.v > 2200 ? 1.35 : 1), rnd(0.9, 1.1), rnd(0.9, 1.1)); }
+      if (dt > 0) {
+        const fwx = Math.cos(yaw), fwz = Math.sin(yaw);
+        const bx = cv.root.position.x - fwx * 0.9 * CAR_VIS, bz = cv.root.position.z - fwz * 0.9 * CAR_VIS, by = cv.root.position.y + 0.1;
+        if (boosting) for (let j = 0; j < 2; j++) this.parts.add(bx + rnd(-0.12, 0.12), by + rnd(-0.1, 0.12), bz + rnd(-0.12, 0.12), -fwx * rnd(5, 9) + rnd(-1, 1), rnd(-0.5, 1.2), -fwz * rnd(5, 9) + rnd(-1, 1), j ? [1, 0.55, 0.15, 0.85] : [1, 0.9, 0.6, 0.9], rnd(0.45, 0.75), rnd(0.25, 0.45), { s1: 0.08, drag: 2.5 });
+        if (k.v > 2200) this.parts.add(bx, by + 0.15, bz, -fwx * 2, 0, -fwz * 2, [0.85, 0.95, 1, 0.5], 0.35, 0.45, { s1: 0.05, drag: 0.5 });
+        if (k.slide && k.z < 30 && Math.random() < 0.6) this.parts.add(bx, 0.15, bz, rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), [0.75, 0.8, 0.7, 0.25], 0.8, 0.6, { s1: 1.6, drag: 2 });
+      }
+      // flip reset: the four wheel lights stay on while the car holds its flip
+      cv.wheelFlash = Math.max(0, (cv.wheelFlash || 0) - dt);
+      const lit = k.hasFlip || cv.wheelFlash > 0;
+      car.resets.forEach((r) => { r.visible = lit; r.material.opacity = k.hasFlip ? 0.55 + 0.4 * Math.sin(this.real * 14) : cv.wheelFlash / 0.55; });
+    });
+    // boost pads: lit when ready, dark while respawning; big orbs bob and spin
+    this.padMeshes.forEach((pm) => {
+      const on = pm.p.t <= 0;
+      if (pm.orb) { pm.orb.visible = on; pm.orb.position.y = 1.0 + Math.sin(this.real * 2 + pm.p.x) * 0.12; }
+      pm.disc.material.opacity = on ? (pm.p.big ? 0.8 : 0.55) : 0.1;
+    });
+    // goal mouths pulse after a goal
+    const G = this.goalInfo, pulse = G && G.boom && !G.done ? 0.25 + 0.2 * Math.sin(this.real * 10) : 0.08;
+    if (this.goalGlowA) this.goalGlowA.material.opacity = G && G.side === 'B' ? pulse : 0.08;
+    if (this.goalGlowB) this.goalGlowB.material.opacity = G && G.side === 'A' ? pulse : 0.08;
+  };
+
+  View3D.prototype.demoBoom = function (cv) {
+    const p = cv.root.position, col = parseColor(cv.k.side === 'A' ? BLUE : ORANGE);
+    for (let i = 0; i < 70; i++) { const a = rnd(0, Math.PI * 2), u = rnd(-0.1, 1), v = rnd(4, 18); this.parts.add(p.x, p.y + 0.4, p.z, Math.cos(a) * v * Math.sqrt(1 - u * u), u * v + 3, Math.sin(a) * v * Math.sqrt(1 - u * u), i % 3 === 0 ? [1, 0.9, 0.6, 1] : [col[0], col[1], col[2], 1], rnd(0.5, 1), rnd(0.5, 1.1), { gr: 12, drag: 1.8 }); }
+    for (let i = 0; i < 18; i++) this.parts.add(p.x + rnd(-0.6, 0.6), p.y + rnd(0, 0.8), p.z + rnd(-0.6, 0.6), rnd(-1, 1), rnd(1, 3), rnd(-1, 1), [0.45, 0.45, 0.5, 0.35], 1.6, rnd(1, 1.8), { s1: 3.5, drag: 1 });
+    this.ring(cv.k.x, cv.k.y, 0, '#ffffff', 900, 0.6);
+    this.shake = Math.max(this.shake, 0.25);
+  };
+
+  /* ---------- cameras ---------- */
+  View3D.prototype.direct = function (S, dt) {
+    const b = S.ball, bx = b.x * SC, by = b.y * SC, bz = b.z * SC;
+    let pos = this.tmp.set(0, 0, 0), look = this.tmp2.set(0, 0, 0), fov = 40, kPos = 2.4, kLook = 4;
+    // flyover during the first countdown of a game: from high behind the blue goal round to the broadcast position
+    const I = this.intro;
+    if (I && !I.done && !this.replay && this.cam.mode === 'auto') {
+      if (this.countdown && I.start == null) I.start = this.real;
+      if (I.start != null) {
+        const p = clamp((this.real - I.start) / 2.6, 0, 1), q = ease(p), a = lerp(-Math.PI * 0.95, -Math.PI * 0.5, q);
+        const R = lerp(95, 62, q);
+        this.camPos.set(Math.cos(a) * R * 0.95, lerp(42, 24, q), -Math.sin(a) * R + lerp(0, 10, q));
+        this.camLook.set(0, lerp(4, 1, q), 0);
+        this.fov = lerp(50, 40, q);
+        this.lastMode = 'intro';
+        if (p >= 1 || !this.countdown) { I.done = true; this.lastMode = 'broadcast'; } // hand over smoothly to the broadcast camera
+        this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
+        if (Math.abs(this.camera.fov - this.fov) > 0.01) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
+        return;
+      }
+    }
+    const mode = this.replay ? 'replay' : this.cam.mode === 'auto' ? 'broadcast' : this.cam.mode;
+    const G = this.goalInfo;
+    if (mode === 'replay') {
+      const R = this.replay, p = (R.t - R.from) / Math.max(0.1, R.to - R.from), s = R.side === 'A' ? 1 : -1;
+      if (p < 0.55) {
+        // chase cam behind the ball, toward the goal it is going into
+        const sp = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / sp, dy = b.vy / sp;
+        pos.set(bx - dx * 9 - s * 3, Math.max(2.5, bz + 3.2), by - dy * 9);
+        look.set(bx + s * 6, Math.max(0.8, bz * 0.8), by);
+        fov = 52; kPos = 5; kLook = 8;
+      } else {
+        // goal-line camera inside the net, looking back out at the shot
+        pos.set(s * (L + GD - 120) * SC, 3.2, (by > 0 ? -1 : 1) * 2.5);
+        look.set(bx, Math.max(0.8, bz), by);
+        fov = 58; kPos = 30; kLook = 9;
+      }
+    } else if (mode === 'ballcam') {
+      // behind the player on the ball (the last to touch it, or the closest), looking at the ball
+      const P = this.pitch;
+      if (!this.focus || this.real - this.focusT > 2.5 || this.focus.dead > 0) {
+        const near = P.cars.filter((k) => !(k.dead > 0)).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
+        const pickK = P.lastTouch && !(P.lastTouch.dead > 0) && Math.hypot(P.lastTouch.x - b.x, P.lastTouch.y - b.y) < 2600 ? P.lastTouch : near;
+        if (pickK !== this.focus) { this.focus = pickK; this.focusT = this.real; }
+      }
+      const k = this.focus;
+      if (k) {
+        const kx = k.x * SC, ky = k.y * SC, kz = k.z * SC;
+        let dx = bx - kx, dy = by - ky; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+        pos.set(kx - dx * 6.2, kz + 2.3, ky - dy * 6.2);
+        pos.x = clamp(pos.x, -(L + GD) * SC + 1, (L + GD) * SC - 1); pos.z = clamp(pos.z, -W * SC + 1, W * SC - 1);
+        look.set(bx, Math.max(0.6, bz * 0.85), by);
+        fov = 62; kPos = 6; kLook = 10;
+      }
+    } else if (mode === 'overhead') {
+      pos.set(bx * 0.55, 66, by * 0.35 + 30);
+      look.set(bx * 0.7, 0, by * 0.55);
+      fov = 44; kPos = 2; kLook = 3;
+    } else {
+      // broadcast: high on the near side, sliding with the ball, zooming in on chances near goal
+      const att = Math.abs(bx) / (L * SC); // 0 at centre, 1 at the back wall
+      const close = clamp((att - 0.55) / 0.45, 0, 1) * (this.cam.mode === 'auto' ? 1 : 0.6);
+      const dist = lerp(70, 54, close), hgt = lerp(27, 20, close);
+      pos.set(bx * 0.82, hgt + bz * 0.25, W * SC + dist - 40 + by * 0.35);
+      look.set(bx * 0.93, Math.max(1, bz * 0.45 + 1), by * 0.6);
+      fov = lerp(40, 36, close);
+      if (this.cam.mode === 'auto' && G && G.boom && !G.done && !this.replay) { // celebration: push in on the goal that was scored
+        const s = G.side === 'A' ? 1 : -1;
+        pos.set(s * (L - 1900) * SC, 15, 34); look.set(s * L * SC, 2, 0); fov = 46; kPos = 1.6;
+      }
+    }
+    // smooth the move (cuts in the replay snap)
+    const cut = this.lastMode !== mode;
+    this.lastMode = mode;
+    if (cut) { this.camPos.copy(pos); this.camLook.copy(look); this.fov = fov; }
+    else {
+      this.camPos.set(damp(this.camPos.x, pos.x, kPos, dt), damp(this.camPos.y, pos.y, kPos, dt), damp(this.camPos.z, pos.z, kPos, dt));
+      this.camLook.set(damp(this.camLook.x, look.x, kLook, dt), damp(this.camLook.y, look.y, kLook, dt), damp(this.camLook.z, look.z, kLook, dt));
+      this.fov = damp(this.fov, fov, 2.5, dt);
+    }
+    // shake from goals and demos (the simulation's own shake too)
+    const P = this.pitch;
+    if (P.shake > 0) { this.shake = Math.max(this.shake, P.shake); P.shake = 0; }
+    this.shake = Math.max(0, this.shake - dt);
+    const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const m = reduce ? 0 : this.shake * this.shake * 1.6;
+    this.camera.position.set(this.camPos.x + rnd(-m, m), this.camPos.y + rnd(-m, m), this.camPos.z + rnd(-m, m));
+    this.camera.lookAt(this.camLook);
+    if (Math.abs(this.camera.fov - this.fov) > 0.01) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); this.parts.mat.uniforms.uScale.value = (this.h * Math.min(2, global.devicePixelRatio || 1)) / (2 * Math.tan((this.fov * Math.PI) / 360)); }
+  };
+
+  /* ---------- the 2D layer: names, boost, labels, countdown, replay banner ---------- */
+  View3D.prototype.screenOf = function (x, y, z) {
+    const v = this.tmp.set(x, y, z).project(this.camera);
+    if (v.z > 1 || v.z < -1) return null;
+    return [((v.x + 1) / 2) * VW, ((1 - v.y) / 2) * VH];
+  };
+  View3D.prototype.drawHud = function (S, countdown, dt) {
+    const g = this.hctx;
+    g.clearRect(0, 0, VW, VH);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    // player names over the cars
+    this.carViews.forEach((cv, i) => {
+      const k = S.cars[i] || cv.k;
+      if (k.dead > 0 || !cv.root.visible) return;
+      const p = cv.root.position, s = this.screenOf(p.x, p.y + 1.4, p.z);
+      if (!s) return;
+      const name = cv.k.name.length > 14 ? cv.k.name.slice(0, 13) + '…' : cv.k.name;
+      g.font = '700 12px Inter, system-ui, sans-serif';
+      const w = g.measureText(name).width + 14, x = clamp(s[0], w / 2 + 4, VW - w / 2 - 4), y = clamp(s[1], 18, VH - 70);
+      g.fillStyle = 'rgba(8,12,24,0.72)'; rr(g, x - w / 2, y - 15, w, 19, 6); g.fill();
+      g.fillStyle = cv.k.side === 'A' ? BLUE : ORANGE; g.fillRect(x - w / 2 + 3, y + 1, (w - 6) * clamp((k.boost == null ? cv.k.boost : k.boost) / 100, 0, 1), 2.5);
+      g.fillStyle = '#fff'; g.fillText(name, x, y - 1);
+    });
+    // floating labels (flip resets and the like)
+    this.texts = (this.texts || []).filter((t) => {
+      t.life += dt; const p = t.life / t.max; if (p >= 1) return false;
+      const cv = this.carViews.find((v) => v.k === t.car); if (!cv) return false;
+      const pp = cv.root.position, s = this.screenOf(pp.x, pp.y + 2.2, pp.z); if (!s) return true;
+      g.globalAlpha = p < 0.75 ? 1 : (1 - p) * 4;
+      g.font = '800 italic 15px "Inter Tight", Inter, sans-serif';
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillText(t.text, s[0] + 1, s[1] - p * 14 + 1); g.fillStyle = '#ffffff'; g.fillText(t.text, s[0], s[1] - p * 14);
+      g.globalAlpha = 1;
+      return true;
+    });
+    // boost meters along the bottom (shared with the 2D view)
+    if (this.pitch.drawHud) this.pitch.drawHud(g);
+    // replay banner
+    if (this.replay) {
+      const R = this.replay, e = R.e || {}, col = R.side === 'A' ? BLUE : ORANGE;
+      g.save();
+      const line = [e.scorer ? e.scorer : '', e.assist ? 'assist ' + e.assist : '', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join(' · ');
+      g.font = '700 13px Inter, system-ui, sans-serif';
+      const lw = line ? g.measureText(line).width + 22 : 0, total = 104 + (line ? lw + 6 : 0), x0 = VW / 2 - total / 2;
+      g.fillStyle = col; rr(g, x0, 16, 104, 30, 6); g.fill();
+      g.font = '900 italic 18px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('REPLAY', x0 + 52, 38);
+      if (line) { g.font = '700 13px Inter, system-ui, sans-serif'; g.fillStyle = 'rgba(8,12,24,0.8)'; rr(g, x0 + 110, 16, lw, 30, 6); g.fill(); g.fillStyle = '#fff'; g.fillText(line, x0 + 110 + lw / 2, 36); }
+      g.font = '600 11px Inter, system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.7)'; g.textAlign = 'center'; g.fillText('Click the pitch to skip', VW / 2, 62);
+      // letterbox bars for the slow-motion look
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, VW, 8); g.fillRect(0, VH - 52, VW, 8);
+      g.restore();
+    }
+    if (countdown) {
+      g.font = '900 italic 96px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillText(countdown, VW / 2 + 3, VH / 2 - 37);
+      g.fillStyle = '#ffffff'; g.fillText(countdown, VW / 2, VH / 2 - 40);
+      g.textBaseline = 'alphabetic';
+    }
+  };
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+  View3D.CAMS = [['auto', 'Auto'], ['broadcast', 'Broadcast'], ['ballcam', 'Ball cam'], ['overhead', 'Overhead']];
+  global.RLPitch3D = View3D;
+})(window);

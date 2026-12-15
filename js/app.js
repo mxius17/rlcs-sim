@@ -23,7 +23,7 @@
   });
   let state = {
     view: 'setup', setup: defaultSetup(), customTeams: [], teamEdits: {}, T: null,
-    settings: { theme: 'system', speed: 2, mode: 'extended' },
+    settings: { theme: 'system', speed: 2, mode: 'extended', view: '3d', cam: 'auto', replays: true },
     ui: { stageTab: null, filter: '', hideGroups: false, drawTab: 'groups', swapSel: null, browseRegion: 'all', browseQuery: '' },
   };
   let live = null; // live playback state (not persisted)
@@ -994,7 +994,8 @@
       ${isLive ? `
         <div class="live-bar"><span class="clock" id="clock">5:00</span><span class="mono muted" id="gameScore" style="font-size:13px"></span></div>
         <div class="commentary" id="commentary">Kick-off!</div>
-        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''}"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div></div>
+        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div></div>
+        ${mode === 'commentary' ? '' : viewBar()}
         <div class="live-bar">
           <button class="btn sm" data-action="live-pause">${live.playing ? 'Pause' : 'Resume'}</button>
           <div class="seg" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="${live.speed === s ? 'active' : ''}" data-action="live-speed" data-v="${s}">${s}×</button>`).join('')}</div>
@@ -1012,6 +1013,17 @@
         <div class="live-bar"><button class="btn primary" data-action="play-live" data-id="${esc(m.id)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Play this series</button><button class="btn" data-action="sim-one" data-id="${esc(m.id)}">Quick sim</button></div>`}
     </section>`;
   }
+  /** 2D / 3D switch, camera and replays for the live viewer. */
+  function viewBar() {
+    const has3d = !!(window.RLPitch3D && window.RLPitch3D.supported());
+    if (!has3d) return '';
+    const v3 = state.settings.view !== '2d';
+    const cams = window.RLPitch3D.CAMS;
+    return `<div class="live-bar view-bar"><div class="seg" aria-label="View"><button class="${v3 ? '' : 'active'}" data-action="live-view" data-v="2d">2D</button><button class="${v3 ? 'active' : ''}" data-action="live-view" data-v="3d">3D</button></div>
+      ${v3 ? `<div class="seg" aria-label="Camera">${cams.map(([k, l]) => `<button class="${(state.settings.cam || 'auto') === k ? 'active' : ''}" data-action="live-cam" data-v="${k}">${l}</button>`).join('')}</div>
+      <button class="btn sm ${state.settings.replays !== false ? 'on' : ''}" data-action="live-replays" aria-pressed="${state.settings.replays !== false}">Goal replays: ${state.settings.replays !== false ? 'on' : 'off'}</button>` : ''}</div>`;
+  }
+  const use3d = () => state.settings.view !== '2d' && !!(window.RLPitch3D && window.RLPitch3D.supported()) && !(live && live.no3d);
   function nextMatchButton(T) {
     const r = E.readyMatches(T);
     if (!r.length) return T.champion ? `<button class="btn primary" data-action="show-champion"><svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg> View champion</button>` : '';
@@ -1035,14 +1047,21 @@
     T.featured = mid;
     render();
   }
-  function stopLive() { if (live && live.raf) cancelAnimationFrame(live.raf); live = null; }
+  function stopLive() { if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
 
   function mountLive() {
     if (!live) return;
     const cv = $('#pitch');
     const mm = state.T.matches[live.mid];
-    if (!live.pitch) { live.pitch = new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); }
+    if (!live.pitch) { live.pitch = new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); if (live.pitch.theme && state.T.title) live.pitch.theme = Object.assign({}, live.pitch.theme, { short: (state.T.title.match(/RLCS|EWC|Worlds|Major|Open|Cup|Coupe|Copa|Pokal|Feer|Kick-Off/i) || [''])[0].toUpperCase() || undefined }); }
     else live.pitch.attach(cv);
+    // the 3D broadcast view draws the same simulation (one WebGL view per series, moved into the new page on re-render)
+    const wrap = $('#pitchWrap');
+    if (use3d() && wrap && state.settings.mode !== 'commentary') {
+      if (!live.view) { try { live.view = new window.RLPitch3D(live.pitch, { cam: state.settings.cam, replays: state.settings.replays !== false }); } catch (e) { live.no3d = true; live.view = null; } }
+      if (live.view) live.view.mount(wrap);
+    } else if (live.view) live.view.unmount();
+    if (wrap && !wrap.dataset.skip) { wrap.dataset.skip = '1'; wrap.addEventListener('click', () => { if (live && live.view && live.view.replaying()) { live.view.skipReplay(); const now = performance.now(); live.kickAt = Math.min(live.kickAt, now + 150); live.pauseUntil = Math.min(live.pauseUntil, live.kickAt + 2200 / Math.sqrt(live.speed)); } }); }
     live.last = performance.now();
     renderFeed();
     if (live.raf) cancelAnimationFrame(live.raf);
@@ -1095,6 +1114,8 @@
     if (!g) return;
     const endT = g.ot ? 300 + g.otTime : 300;
     const t0 = live.t;
+    // 3D goal replays: the kickoff waits until the replay has played (the countdown keeps its length)
+    if (live.needKick && live.view && use3d() && state.settings.mode !== 'commentary' && live.view.holdPlay() && now + 60 >= live.kickAt) { const cd = Math.max(900, live.pauseUntil - live.kickAt); live.kickAt = now + 60; live.pauseUntil = live.kickAt + cd; }
     if (live.needKick && now >= live.kickAt) { live.needKick = false; if (live.pitch) live.pitch.kickoff(); live.cdStart = now; live.cdEnd = live.pauseUntil; }
     if (live.playing && now > live.pauseUntil) {
       let rate = live.speed; // 1x = real time (a game lasts 5:00)
@@ -1117,6 +1138,7 @@
           live.kickAt = now + 2000 / Math.sqrt(live.speed);
           live.needKick = true;
           if (live.pitch) live.pitch.goal(e.side);
+          if (live.view) live.view.onGoal(e, live.speed);
         }
         renderFeed();
         refreshLiveStats();
@@ -1137,6 +1159,7 @@
     if (live.pitch) {
       const frozen = !live.playing || now < live.pauseUntil;
       const gdt = live.t - t0;
+      const simDt = frozen ? (live.playing ? dt * 0.6 : 0) : Math.max(0, gdt);
       if (frozen) live.pitch.update(live.t, live.playing ? dt * 0.6 : 0, g, true);
       else if (gdt > 0) live.pitch.update(live.t, gdt, g, false);
       let cd = null;
@@ -1144,7 +1167,10 @@
         if (now < live.cdEnd) cd = String(3 - Math.min(2, Math.floor(((now - live.cdStart) / Math.max(1, live.cdEnd - live.cdStart)) * 3)));
         else if (now < live.cdEnd + 450) cd = 'GO!';
       }
-      if (state.settings.mode !== 'commentary') live.pitch.render(live.playing ? dt : 0, cd);
+      if (state.settings.mode !== 'commentary') {
+        if (live.view && use3d()) live.view.render(live.playing ? dt : 0, cd, simDt);
+        else live.pitch.render(live.playing ? dt : 0, cd);
+      }
     }
     // clock
     const ck = $('#clock');
@@ -1162,6 +1188,7 @@
     if (g.ga > g.gb) live.sa++; else live.sb++;
     live.gi++; live.t = 0; live.ei = 0; live.otAnnounced = false; live.needKick = false;
     if (live.pitch) live.pitch.newGame();
+    if (live.view) live.view.reset();
     if (live.gi >= live.res.games.length) { finishLive(); return; }
     live.pauseUntil = performance.now() + 2600 / Math.sqrt(live.speed);
     live.cdStart = performance.now() + 500 / Math.sqrt(live.speed); live.cdEnd = live.pauseUntil;
@@ -1369,7 +1396,7 @@
   const SHORTCUTS = [
     ['Anywhere', [['Ctrl + K', 'Jump to a team, event or page'], ['?', 'Show this help'], ['/', 'Search this page'], ['M', 'Sound effects on / off'], ['Alt + H', 'Main menu'], ['Esc', 'Close a pop-up']]],
     ['Main menu', [['← →', 'Move between sections and tiles'], ['⏎', 'Open'], ['Esc', 'Back a level'], ['/', 'Search competitions']]],
-    ['Live series', [['F', 'Fullscreen'], ['Space', 'Pause / resume'], ['1 – ' + SPEEDS.length, 'Playback speed'], ['[ ]', 'Slower / faster'], ['N', 'Skip this game'], ['R', 'Reveal the result']]],
+    ['Live series', [['F', 'Fullscreen'], ['Space', 'Pause / resume'], ['1 – ' + SPEEDS.length, 'Playback speed'], ['[ ]', 'Slower / faster'], ['N', 'Skip this game'], ['R', 'Reveal the result'], ['V', '2D / 3D view'], ['C', 'Next camera (3D)']]],
     ['Intros & ceremonies', [['Space / → / ⏎', 'Next'], ['Esc', 'Skip'], ['F', 'Fullscreen']]],
     ['Career', [['N', 'Next step (simulate / close window)'], ['Q E', 'Previous / next tab'], ['1 – 6', 'Hub tiles']]],
   ];
@@ -2279,6 +2306,9 @@
       case 'sim-all': simAll(); break;
       case 'live-pause': if (live) { live.playing = !live.playing; el.textContent = live.playing ? 'Pause' : 'Resume'; } break;
       case 'live-speed': if (live) { live.speed = +v; state.settings.speed = +v; save(); el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === el)); } break;
+      case 'live-view': state.settings.view = v === '2d' ? '2d' : '3d'; save(); if (live) { live.no3d = false; } render(); break;
+      case 'live-cam': state.settings.cam = v; save(); if (live && live.view) live.view.setCam(v); el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === el)); break;
+      case 'live-replays': state.settings.replays = state.settings.replays === false; save(); if (live && live.view) live.view.setReplays(state.settings.replays); el.classList.toggle('on', state.settings.replays); el.setAttribute('aria-pressed', String(state.settings.replays)); el.textContent = 'Goal replays: ' + (state.settings.replays ? 'on' : 'off'); break;
       case 'live-skip-game': if (live) { const g = live.res.games[live.gi]; live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
       case 'live-reveal': if (live) finishLive(); break;
       case 'view-mode': state.settings.mode = v; save(); render(); break;
@@ -2404,6 +2434,8 @@
           else if (ev.key === '[' || ev.key === ']') { const i = SPEEDS.indexOf(live.speed), j = Math.max(0, Math.min(SPEEDS.length - 1, i + (ev.key === ']' ? 1 : -1))); if (j !== i) b = q('live-speed', SPEEDS[j]); }
           else if (ev.key === 'n' || ev.key === 'N') b = q('live-skip-game');
           else if (ev.key === 'r' || ev.key === 'R') b = q('live-reveal');
+          else if (ev.key === 'v' || ev.key === 'V') b = q('live-view', state.settings.view === '2d' ? '3d' : '2d');
+          else if ((ev.key === 'c' || ev.key === 'C') && window.RLPitch3D) { const cams = window.RLPitch3D.CAMS.map((x) => x[0]), i = cams.indexOf(state.settings.cam || 'auto'); b = q('live-cam', cams[(i + 1) % cams.length]); }
           if (b) { ev.preventDefault(); b.click(); return; }
         }
       }
