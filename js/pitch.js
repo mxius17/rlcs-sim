@@ -658,7 +658,7 @@
     const err = wrap(Math.atan2(dy, dx) - k.hd);
     let want = 1410;
     const canBoost = tg && tg.boost && k.boost > 0;
-    if (canBoost) want = 2300;
+    if (canBoost) want = tg.role === 1 || tg.carry || tg.arriveBy ? 2300 : 2120; // rotations feather boost just under supersonic, like pros
     if (!tg) want = 0;
     if (d < 700 && !(tg && tg.carry)) want = Math.min(want, d * 1.8 + (tg && tg.role === 1 ? 600 : 0));
     if (tg && tg.carry) want = Math.min(want, len(this.ball.vx, this.ball.vy) + 250);
@@ -681,7 +681,7 @@
     k.slide = slide && !fl;
     if (airborne) { // no throttle in the air (only 67 uu/s² of air throttle); aerial boost is handled in stepCars
       if (!k.aer) k.boosting = false;
-      k.v = Math.min(2300, k.v + (tg ? 66.7 * h : 0));
+      k.v = Math.min(Math.sqrt(Math.max(0, 2300 * 2300 - k.vz * k.vz)), k.v + (tg ? 66.7 * h : 0)); // total speed (with the climb) never above 2300
       k.x += Math.cos(k.hd) * k.v * h; k.y += Math.sin(k.hd) * k.v * h;
       k.x = clamp(k.x, -L + 80, L - 80); k.y = clamp(k.y, -W + 80, W - 80);
       const m2 = Math.abs(k.x) + Math.abs(k.y);
@@ -763,7 +763,8 @@
           const need = (2 * (dz - k.vz * tr)) / (tr * tr) + G; // vertical acceleration that puts the car at the ball's height in time
           const sn = clamp(need / BOOST_AIR, -0.25, 0.97);
           k.nose = Math.asin(sn);
-          k.vz += BOOST_AIR * sn * h; k.v = Math.min(2300, k.v + BOOST_AIR * Math.cos(k.nose) * h);
+          k.vz += BOOST_AIR * sn * h; k.v += BOOST_AIR * Math.cos(k.nose) * h;
+          const tot = Math.hypot(k.v, k.vz); if (tot > 2300) { k.v *= 2300 / tot; k.vz *= 2300 / tot; } // RL caps the car's total speed at 2300 uu/s
           k.boosting = true; k.boost = Math.max(0, k.boost - BOOST_USE * h);
         } else if (A.t > A.T) k.nose = null;
         if (A.t > A.T + 0.6 || (k.z <= 17.5 && A.t > 0.3)) { k.aer = null; k.nose = null; }
