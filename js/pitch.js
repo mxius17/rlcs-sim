@@ -137,7 +137,7 @@
     b.vx = (x - b.x) / T; b.vy = (y - b.y) / T; b.vz = (z - b.z + 0.5 * G * T * T) / T;
   }
   /** Keep free-play balls under ~1300 uu: RLCS play is mostly low and mid-height. */
-  function capLift(b) { const vmax = Math.sqrt(Math.max(0, 2 * G * (1300 - b.z))); if (b.vz > vmax) b.vz = vmax; }
+  function capLift(b) { const vmax = Math.sqrt(Math.max(0, 2 * G * (1750 - b.z))); if (b.vz > vmax) b.vz = vmax; } // RLCS play lives in the air: free balls go up to ~1750 uu
 
   /* ================= director: stage the engine's events ================= */
   Pitch.prototype.direct = function (t, game, h) {
@@ -198,7 +198,7 @@
       if (c.hood && carrier && !carrier.dead && len(carrier.x - b.x, carrier.y - b.y) < 360) {
         // ball balanced on the hood: it rides at roof height until the flick
         b.z += (175 - b.z) * 0.12; b.vz = 0; c.onHood = true;
-      } else if (b.z > BR + 5) b.vz -= 200 * k; // settle it down
+      } else if (b.z <= BR + 6 && Math.random() < 0.6) b.vz = rnd(380, 620); // pop dribble: the carrier keeps it bouncing
       if (c.airDrib && t >= c.tLift && t < c.tShot) {
         c.phase = 'air'; c.a0 = [b.x, b.y, Math.max(b.z, BR)]; c.aT0 = t; c.taps = 0;
         const k0 = c.shooter; if (k0 && !k0.dead) { k0.flip = null; this.ring(b.x, b.y, 'rgba(255,255,255,0.6)', 300); }
@@ -464,23 +464,23 @@
     else target = [s * (L - BR), sgn(rnd(-1, 1)) * rnd(GW + 120, GW + 900), rnd(BR, 500)]; // wide of the post
     // how the shot is made
     // rare mechanics: a ceiling shot is a long wall-to-ceiling air play
-    const ceiling = Math.random() < 0.1;
-    const airDur = ceiling ? rnd(2.3, 2.9) : rnd(1.1, 2.0);
+    const ceiling = Math.random() < 0.16;
+    const airDur = ceiling ? rnd(2.3, 2.9) : rnd(1.3, 2.4);
     let kind;
     const r = Math.random();
-    if ((!passer || (!e.assist && Math.random() < 0.5)) && avail > airDur + 1.2 && Math.random() < (e.type === 'goal' ? 0.3 : 0.22)) { kind = 'airdribble'; passer = null; }
-    else if (passer) kind = r < 0.015 && avail > 2.5 ? 'teampinch' : r < 0.42 ? 'redirect' : 'pass';
-    else kind = r < 0.2 ? 'pinch' : r < 0.36 ? 'doubletap' : r < 0.5 ? 'chip' : 'power';
+    if ((!passer || (!e.assist && Math.random() < 0.5)) && avail > airDur + 1.2 && Math.random() < (e.type === 'goal' ? 0.45 : 0.35)) { kind = 'airdribble'; passer = null; }
+    else if (passer) kind = r < 0.015 && avail > 2.5 ? 'teampinch' : r < 0.68 ? 'redirect' : 'pass';
+    else kind = r < 0.14 ? 'pinch' : r < 0.4 ? 'doubletap' : r < 0.5 ? 'chip' : 'power';
     const wing = sgn(b.y || rnd(-1, 1));
     let spot = [s * rnd(L - 3000, L - 1300), rnd(-1500, 1500)], spotZ = BR;
     let kuxir = false, mate = null;
     if (kind === 'teampinch') { mate = passer; passer = null; kind = 'pass'; v = rnd(5200, 6000); spot = [s * rnd(L - 3200, L - 1800), rnd(-1500, 1500)]; } // two teammates hit it at once
     if (kind === 'pinch') { kuxir = Math.random() < 0.15; spot = [s * rnd(L - 2700, L - 1300), wing * (W - BR - 20)]; spotZ = kuxir ? rnd(250, 450) : rnd(BR, 260); v = kuxir ? rnd(5400, 6000) : rnd(4400, 5600); }
-    else if (kind === 'doubletap') { spot = [s * rnd(L - 1500, L - 950), rnd(-650, 650)]; spotZ = rnd(380, 820); v = clamp(v, 2600, 4600); }
-    else if (kind === 'redirect') { spot = [s * rnd(L - 2200, L - 1000), rnd(-1200, 1200)]; spotZ = rnd(320, 1000); v = clamp(v * 1.1, 2700, 5200); }
+    else if (kind === 'doubletap') { spot = [s * rnd(L - 1500, L - 950), rnd(-650, 650)]; spotZ = rnd(450, 1000); v = clamp(v, 2600, 4600); }
+    else if (kind === 'redirect') { spot = [s * rnd(L - 2200, L - 1000), rnd(-1200, 1200)]; spotZ = rnd(420, 1250); v = clamp(v * 1.1, 2700, 5200); }
     else if (kind === 'chip') { spot = [s * rnd(L - 3700, L - 2500), rnd(-1800, 1800)]; v = rnd(1500, 2100); if (e.type !== 'shot') target[2] = Math.max(target[2], rnd(380, GH - 120)); }
-    else if (kind === 'airdribble') spotZ = rnd(450, 1050);
-    else if (kind === 'power' && Math.random() < 0.3) spotZ = rnd(220, 480); // half-volley off a bounce
+    else if (kind === 'airdribble') spotZ = rnd(500, 1250);
+    else if (kind === 'power' && Math.random() < 0.55) spotZ = rnd(260, 900); // half-volley or aerial shot
     const defSide = e.side === 'A' ? 'B' : 'A';
     const saver = e.type === 'save' ? alive(this.carFor(defSide, e.saver), defSide) : null;
     let shooterV = shooter; // the car that is shown taking the shot
@@ -536,10 +536,10 @@
     const hood = (kind === 'power' || kind === 'chip') && tShot - t > 1.6 && Math.random() < 0.35;
     const isCeil = kind === 'airdribble' && ceiling;
     if (isCeil) { wall = true; carryTo = [s * clamp(spot[0] * s - 2200, -L + 1500, L - 2600), wing * (W - 260)]; }
-    const reset = kind === 'airdribble' && !isCeil && airDur > 1.3 && Math.random() < 0.18;
+    const reset = kind === 'airdribble' && !isCeil && airDur > 1.3 && Math.random() < 0.3;
     // flick off a hood dribble: mostly a plain flick, now and then a musty / 180 / breezi
     const fr = Math.random();
-    const flick = hood ? (fr < 0.08 ? 'musty' : fr < 0.14 ? 'r180' : fr < 0.21 ? 'breezi' : null) : null;
+    const flick = hood ? (fr < 0.12 ? 'musty' : fr < 0.22 ? 'r180' : fr < 0.32 ? 'breezi' : null) : null;
     if (mate && mate.dead > 0) mate = null;
     this.cur = { e, s, kind, spot, spotZ, target, shooter: shooterV, passer, saver, tShot, tPass, tBB, bb, carryTo, phase: tShot - t < 0.25 ? 'shoot' : 'carry', hood, airDrib: kind === 'airdribble', airDur, wall, tLift: tShot - airDur, reset, resetU: rnd(0.4, 0.6), ceil: isCeil, flick, kuxir, mate };
   };
@@ -594,7 +594,7 @@
           else { const tx = clamp(b.x - s * 3200, -L + 1300, L - 1300), ty = far * 2600; out.set(k, { x: tx, y: ty, boost: k.boost > 30 && len(tx - k.x, ty - k.y) > 2000, role: 4 }); }
           return;
         }
-        if (k.boost < 22) {
+        if (k.boost < 38) {
           const pads = this.pads.filter((p) => p.big && p.t <= 0 && s * (p.x - k.x) < 800);
           if (pads.length) { const p = pads.sort((p1, p2) => len(p1.x - k.x, p1.y - k.y) - len(p2.x - k.x, p2.y - k.y))[0]; out.set(k, { x: p.x, y: p.y, boost: false, role: 5 }); return; }
         }
@@ -735,7 +735,7 @@
       // airborne body language: takeoff (jump + second jump), air roll, landing on the wheels
       const up = k.z > 22;
       if (up && !k.wasUp && !k.wall) this.takeoff(k);
-      if (!up && k.wasUp) { if (!k.wall) k.landT = 0.18; k.roll = 0; k.hasFlip = false; }
+      if (!up && k.wasUp) { if (!k.wall) k.landT = 0.18; k.roll = 0; k.hasFlip = false; k.airTouches = 0; }
       k.wasUp = up;
       k.jumpT = Math.max(0, (k.jumpT || 0) - h); k.landT = Math.max(0, (k.landT || 0) - h);
       if (k.dj > 0) { k.dj -= h; if (k.dj <= 0) this.fx.push({ k: 'ring', x: k.x, y: k.y, z: k.z, color: 'rgba(255,255,255,0.6)', r: 240, life: 0, max: 0.35, delay: 0 }); }
@@ -749,7 +749,7 @@
       this.drive(k, tg, h);
       const role1 = tg && tg.role === 1;
       // wall rides: the first man follows a ball up the side wall
-      const onWall = role1 && !k.flip && Math.abs(k.y) > W - 300 && Math.abs(b.y) > W - 900 && sgn(b.y) === sgn(k.y) && b.z > 260 && !this.flight;
+      const onWall = (role1 || (tg && tg.role === 2)) && !k.flip && !k.aer && Math.abs(k.y) > W - 420 && Math.abs(b.y) > W - 1300 && sgn(b.y) === sgn(k.y) && b.z > 220 && !this.flight;
       if (onWall) { k.wall = true; k.air = false; k.vz = 0; k.z += (Math.min(b.z - 40, 1700) - k.z) * Math.min(1, 2.5 * h); k.z = Math.max(17, k.z); }
       else if (k.wall) { k.wall = false; if (k.z > 30) { k.air = true; k.vz = -100; } }
       // aerials: jump (impulse + 0.2 s hold), second jump, then boost along the nose toward where the ball will be
@@ -780,12 +780,14 @@
       }
       const hd = len(b.x - k.x, b.y - k.y);
       k.airCd = Math.max(0, (k.airCd || 0) - h);
-      if (role1 && !this.flight && !k.aer && b.z > 170 && b.z < 1500 && b.vz < 450 && hd < 1200 && k.z < 40 && k.airCd <= 0 && k.cd <= 0) {
+      const follow = tg && (tg.role === 2 || (tg.role === 3 && b.z > 900)) && b.z > 340 && hd < 2400 && Math.random() < h * 9; // support players follow up in the air
+      if (k.wall && !k.aer && b.z > 420 && hd < 1100 && k.airCd <= 0 && k.boost > 15) { k.wall = false; k.air = true; k.aer = { t: 0, T: clamp(hd / 1400, 0.35, 1), tz: Math.min(CEIL - 150, b.z + b.vz * 0.4), dj: true, boost: true }; k.airCd = rnd(0.6, 1.4); this.fx.push({ k: 'ring', x: k.x, y: k.y, z: k.z, color: 'rgba(255,255,255,0.55)', r: 260, life: 0, max: 0.35, delay: 0 }); if (Math.random() < 0.35) this.fx.push({ k: 'txt', car: k, text: 'WALL AERIAL', life: 0, max: 1.1, delay: 0 }); } // jump off the wall into an aerial
+      if ((role1 || follow) && (!this.flight || !this.isActor(k)) && !k.aer && b.z > 150 && b.z < 1750 && b.vz < 650 && hd < 2300 && k.z < 40 && k.airCd <= 0 && k.cd <= 0) {
         // go up for it: a jump touch for a bouncing ball, a full aerial (two jumps and boost) for a high one
-        const tUp = clamp(hd / Math.max(900, k.v), 0.3, 1.4);
+        const tUp = clamp(hd / Math.max(900, k.v), 0.3, 1.7);
         const tz = Math.max(120, Math.min(CEIL - 150, b.z + b.vz * tUp - 0.5 * G * tUp * tUp));
         const high = tz > 380;
-        if (!high || k.boost > 18) { k.aer = { t: 0, T: tUp, tz, dj: tz > 300, boost: high }; k.airCd = rnd(1.4, 3.2); }
+        if (!high || k.boost > 12) { k.aer = { t: 0, T: tUp, tz, dj: tz > 300, boost: high }; k.airCd = rnd(0.5, 1.4); }
       }
     });
     // spacing: cars bump rather than overlap
@@ -826,9 +828,32 @@
       this.lastTouch = k;
       return;
     }
+    if (k.z > 140) {
+      // a touch made in the air
+      k.airTouches = (k.airTouches || 0) + 1;
+      const ra = Math.random();
+      if (k.aer && k.boost > 12 && k.airTouches < 5 && ra < 0.45 && depth < L - 1300) {
+        // air dribble: nudge it ahead and up, keep flying under it
+        const sp = Math.max(1100, k.v + 180), [ux, uy] = norm(Math.cos(k.hd) + s * 0.45, Math.sin(k.hd));
+        b.vx = ux * sp; b.vy = uy * sp; b.vz = rnd(220, 420);
+        k.aer.T = k.aer.t + rnd(0.45, 0.75); k.aer.tz = b.z + 110; k.aer.boost = true;
+        k.cd = 0.28; this.lastTouch = k; this.ring(b.x, b.y, 'rgba(255,255,255,0.4)', 160);
+        if (k.airTouches === 2) this.fx.push({ k: 'txt', car: k, text: 'AIR DRIBBLE', life: 0, max: 1.2, delay: 0 });
+        return;
+      }
+      if (depth > L / 5 && ra < 0.85) { tx = s * (L - BR); ty = rnd(-1600, 1600); tz = rnd(GH + 120, 1500); T = rnd(0.45, 0.8); } // aerial shot at the backboard / corner
+      else if (depth > -L / 3) { const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0]; tx = mate ? clamp(mate.x + s * 1500, -L + 600, L - 600) : s * L * 0.6; ty = mate ? clamp(mate.y * 0.6, -3000, 3000) : rnd(-2500, 2500); tz = rnd(550, 1400); T = rnd(0.9, 1.4); } // aerial pass into space
+      else { tx = s * rnd(L * 0.1, L * 0.7); ty = rnd(-3400, 3400); tz = rnd(700, 1600); T = rnd(1.1, 1.6); } // aerial clear
+      launch(b, tx, ty, tz, T); capLift(b);
+      if (!k.flip && Math.random() < 0.55) { k.flip = { kind: this.flipKind(k, b), t: 0, dur: 0.75, side: this.flipSide(k, b), hd0: k.hd }; this.burst(b.x, b.y, '#ffffff', 8); } // flip into it
+      k.cd = 0.7; k.rotT = rnd(1.6, 2.8); k.dribbles = 0; this.lastTouch = k;
+      if (k.aer) { k.aer.T = k.aer.t + rnd(0.25, 0.5); k.aer.tz = k.z + rnd(60, 220); k.aer.boost = k.boost > 15; } // keep flying a moment (follow-up / recovery)
+      this.ring(b.x, b.y, 'rgba(255,255,255,0.5)', 260);
+      return;
+    }
     if (depth < -L / 3) {
       // own third: clear it high toward the opponent's corner
-      tx = s * rnd(L * 0.25, L * 0.85); ty = sgn(b.y || rnd(-1, 1)) * rnd(2200, 3600); tz = rnd(150, 700); T = rnd(1.2, 1.8);
+      tx = s * rnd(L * 0.25, L * 0.85); ty = sgn(b.y || rnd(-1, 1)) * rnd(2200, 3600); tz = rnd(450, 1450); T = rnd(1.2, 1.8);
     } else if (depth < L / 3) {
       if (k.dribbles >= 2 && b.z < 260 && Math.random() < 0.55) {
         // flick off the dribble toward goal
@@ -837,7 +862,7 @@
         this.burst(b.x, b.y, 'rgba(255,255,255,0.7)', 6);
         return;
       }
-      if (r < 0.45 && k.dribbles < 3 && b.z < 200) {
+      if (r < 0.16 && k.dribbles < 3 && b.z < 200) {
         // dribble: soft touch ahead, stay on it
         const [ux, uy] = norm(Math.cos(k.hd) + s * 0.3, Math.sin(k.hd));
         b.vx = ux * (carSp + 250); b.vy = uy * (carSp + 250); b.vz = rnd(0, 250);
@@ -847,8 +872,8 @@
       if (r < 0.8) {
         // pass into space ahead of a teammate
         const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0];
-        tx = mate ? clamp(mate.x + s * 1400, -L + 600, L - 600) : s * L * 0.5; ty = mate ? clamp(mate.y * 0.7, -3000, 3000) : rnd(-2500, 2500); tz = rnd(BR, 450); T = rnd(1, 1.6);
-      } else { tx = s * rnd(L * 0.5, L * 0.9); ty = sgn(rnd(-1, 1)) * rnd(1500, 3600); tz = rnd(BR, 700); T = rnd(1.1, 1.8); }
+        tx = mate ? clamp(mate.x + s * 1400, -L + 600, L - 600) : s * L * 0.5; ty = mate ? clamp(mate.y * 0.7, -3000, 3000) : rnd(-2500, 2500); tz = rnd(350, 1200); T = rnd(1, 1.6); // passes go up for an aerial
+      } else { tx = s * rnd(L * 0.5, L * 0.9); ty = sgn(rnd(-1, 1)) * rnd(1500, 3600); tz = rnd(350, 1300); T = rnd(1.1, 1.8); }
     } else {
       if (Math.abs(b.y) > 2300 && depth > L - 2400 && r < 0.3) {
         // pinched against the corner/side wall: it shoots out across the face of goal
@@ -857,11 +882,12 @@
         this.burst(b.x, b.y, '#ffffff', 14); this.ring(b.x, b.y, '#ffffff', 600);
         return;
       }
-      if (r < 0.5) { tx = s * rnd(L - 2200, L - 1200); ty = rnd(-1000, 1000); tz = rnd(250, 950); T = rnd(0.9, 1.4); } // centre
+      if (r < 0.5) { tx = s * rnd(L - 2200, L - 1200); ty = rnd(-1000, 1000); tz = rnd(450, 1350); T = rnd(0.9, 1.4); } // centre into the air
       else if (r < 0.8) { tx = s * (L - BR); ty = rnd(-GW, GW); tz = rnd(GH + 200, GH + 700); T = rnd(0.7, 1.1); } // backboard read
-      else { tx = s * rnd(L * 0.4, L * 0.75); ty = sgn(b.y || 1) * rnd(2600, 3600); tz = rnd(BR, 400); T = rnd(0.8, 1.3); } // reset to the corner
+      else { tx = s * rnd(L * 0.4, L * 0.75); ty = sgn(b.y || 1) * rnd(2600, 3600); tz = rnd(250, 900); T = rnd(0.8, 1.3); } // reset to the corner, off the wall
     }
     launch(b, tx, ty, tz, T);
+    b.vz = Math.max(b.vz, rnd(250, 600)); // hits pop the ball up: RLCS play lives in the air
     capLift(b);
     const spd = len(b.vx, b.vy);
     if (spd > 4200) { b.vx *= 4200 / spd; b.vy *= 4200 / spd; }
