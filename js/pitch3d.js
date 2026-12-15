@@ -927,6 +927,12 @@
         pitchA = k.nose != null ? k.nose : clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.9, 1.1) * (k.boosting ? 1 : 0.6); // aerials: the nose points where the boost pushes
       }
       if (cv.wallBlend > 0.01) rollA += -wy * sgn(Math.cos(k.hd)) * (Math.PI / 2) * cv.wallBlend; // wheels against the wall
+      // the curved ramp at the foot of the walls: near a wall a car on the ground rides up the curve and leans with it
+      if (cv.wallBlend < 0.05 && k.z < 60 && !fl) {
+        const RR = 320, dS = W - Math.abs(k.y), dB = L - Math.abs(k.x);
+        if (dS < RR) { const a = Math.asin(clamp((RR - dS) / RR, 0, 1)); cv.root.position.y += (RR - Math.sqrt(Math.max(0, RR * RR - (RR - dS) * (RR - dS)))) * SC; rollA += -wy * sgn(Math.cos(k.hd)) * a; }
+        if (dB < RR && Math.abs(k.y) > GW) { const a = Math.asin(clamp((RR - dB) / RR, 0, 1)), sx = sgn(k.x); cv.root.position.y += (RR - Math.sqrt(Math.max(0, RR * RR - (RR - dB) * (RR - dB)))) * SC; pitchA += sx * Math.cos(k.hd) * a; }
+      }
       // body lean: roll out of turns, dip under braking, a little suspension bob on the ground
       const ground = !fl && k.z <= 22 && cv.wallBlend < 0.05;
       const yr = dt > 0 && cv.lastHd != null ? wrap(k.hd - cv.lastHd) / dt : 0; cv.lastHd = k.hd;
