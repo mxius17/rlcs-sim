@@ -222,7 +222,7 @@
   /* ================= particles (one additive point cloud) ================= */
   const PMAX = 3500;
   function Particles(T) {
-    this.n = 0;
+    this.n = 0; this.density = 1;
     this.pos = new Float32Array(PMAX * 3); this.col = new Float32Array(PMAX * 4); this.size = new Float32Array(PMAX);
     this.p = []; // live particles
     const geo = new T.BufferGeometry();
@@ -241,6 +241,7 @@
   }
   /** add one particle; x/y/z in three units, velocities per second */
   Particles.prototype.add = function (x, y, z, vx, vy, vz, rgba, size, life, opt) {
+    if (this.density < 1 && Math.random() > this.density) return; // lower quality: fewer particles
     if (this.p.length >= PMAX) this.p.shift();
     this.p.push({ x, y, z, vx, vy, vz, c: rgba, s: size, s1: opt && opt.s1 != null ? opt.s1 : size * 0.2, life: 0, max: life, gr: opt && opt.gr != null ? opt.gr : 0, drag: opt && opt.drag != null ? opt.drag : 1.5 });
   };
@@ -277,7 +278,13 @@
     this.renderer = new T.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputEncoding = T.sRGBEncoding;
     this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.05;
-    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    // quality: phones and small screens start lighter; adapt() moves it with the measured frame rate
+    const small = Math.min(global.innerWidth || 1200, global.innerHeight || 900) < 600 || (global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+    this.qual = { maxDpr: small ? 1.5 : 2, dprCap: small ? 1.5 : 2, shadows: true, parts: small ? 0.7 : 1, checked: 0, raised: 0, small };
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = small ? T.PCFShadowMap : T.PCFSoftShadowMap;
+    this.visible = true;
+    this.canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); this.lost = true; }, false);
+    if (global.IntersectionObserver) { this.io = new IntersectionObserver((es) => es.forEach((e) => (this.visible = e.isIntersecting)), { threshold: 0.02 }); this.io.observe(this.canvas); }
     this.hud = document.createElement('canvas'); this.hud.className = 'pitch3d-hud';
     this.hctx = this.hud.getContext('2d');
     this.scene = new T.Scene();
@@ -300,7 +307,7 @@
     sc.add(new T.HemisphereLight(0xcfe0ff, 0x1a2230, 0.75));
     const key = new T.DirectionalLight(0xffffff, 1.15);
     key.position.set(8, 90, 18); key.target.position.set(0, 0, 0);
-    key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    key.castShadow = true; key.shadow.mapSize.set(this.qual.small ? 1024 : 2048, this.qual.small ? 1024 : 2048);
     Object.assign(key.shadow.camera, { left: -62, right: 62, top: 46, bottom: -46, near: 10, far: 160 });
     key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
     sc.add(key); sc.add(key.target);
@@ -449,17 +456,53 @@
     [this.canvas, this.hud].forEach((c) => c.parentNode && c.parentNode.removeChild(c));
     this.wrap = null;
   };
-  View3D.prototype.resize = function () {
-    const w = Math.max(320, (this.wrap && this.wrap.clientWidth) || VW), h = Math.round((w * VH) / VW);
-    if (w === this.w && h === this.h) return;
-    this.w = w; this.h = h;
-    const dpr = Math.min(2, global.devicePixelRatio || 1);
+  /** The view's shape follows the space it has: full screen fills the screen, wide pages get a 16:9 broadcast frame,
+      tablets 16:10 and phones a taller 4:3 so the field is not a thin strip. */
+  View3D.prototype.aspectFor = function (w) {
+    const fs = this.wrap && (document.fullscreenElement === this.wrap || document.webkitFullscreenElement === this.wrap);
+    if (fs) return Math.max(0.6, this.wrap.clientWidth / Math.max(1, this.wrap.clientHeight));
+    return w >= 900 ? 16 / 9 : w >= 560 ? 16 / 10 : 4 / 3;
+  };
+  View3D.prototype.resize = function (force) {
+    const w = Math.max(280, (this.wrap && this.wrap.clientWidth) || VW), asp = this.aspectFor(w), h = Math.round(w / asp);
+    const dpr = Math.min(this.qual.dprCap, global.devicePixelRatio || 1);
+    if (!force && w === this.w && h === this.h && dpr === this.dpr) return;
+    this.w = w; this.h = h; this.dpr = dpr; this.vh = Math.round(VW / asp); // the 2D layer is drawn 1100 wide and as tall as the shape needs
     this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false);
-    this.hud.width = VW * dpr; this.hud.height = VH * dpr; this.hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.canvas.style.height = h + 'px';
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    const hd = Math.min(2, global.devicePixelRatio || 1);
+    this.hud.width = VW * hd; this.hud.height = this.vh * hd; this.hctx.setTransform(hd, 0, 0, hd, 0, 0);
     this.parts.mat.uniforms.uScale.value = (h * dpr) / (2 * Math.tan((this.fov * Math.PI) / 360));
+  };
+  /** Keep the frame rate up: watch how long frames take and lower (or raise again) resolution, shadows and particles. */
+  View3D.prototype.adapt = function () {
+    const now = performance.now(), Q = this.qual;
+    if (this.lastFrame) { const ft = Math.min(250, now - this.lastFrame); Q.ft = Q.ft ? Q.ft * 0.95 + ft * 0.05 : ft; }
+    this.lastFrame = now;
+    if (!Q.ft || now - Q.checked < 2500) return;
+    Q.checked = now;
+    const fps = 1000 / Q.ft;
+    if (fps < 32) {
+      if (Q.dprCap > 1.01) Q.dprCap = Math.max(1, Q.dprCap - 0.5);
+      else if (Q.shadows) this.setShadows(false);
+      else if (Q.dprCap > 0.66) Q.dprCap = Math.max(0.66, Q.dprCap - 0.17);
+      Q.parts = Math.max(0.35, Q.parts - 0.25);
+    } else if (fps > 56 && now - Q.raised > 6000) {
+      Q.raised = now;
+      if (Q.dprCap < 1) Q.dprCap = Math.min(1, Q.dprCap + 0.17);
+      else if (!Q.shadows && !Q.noShadows) this.setShadows(true);
+      else if (Q.dprCap < Q.maxDpr) Q.dprCap = Math.min(Q.maxDpr, Q.dprCap + 0.5);
+      Q.parts = Math.min(1, Q.parts + 0.25);
+    }
+  };
+  View3D.prototype.setShadows = function (on) {
+    this.qual.shadows = on; this.renderer.shadowMap.enabled = on;
+    this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
   };
   View3D.prototype.dispose = function () {
     this.unmount();
+    if (this.io) this.io.disconnect();
     try { this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); }); } catch (e) { /* best effort */ }
     try { this.renderer.dispose(); this.renderer.forceContextLoss(); } catch (e) { /* ignore */ }
   };
@@ -568,11 +611,14 @@
     if (!state) state = { live: true, hidden: P.hidden, ball: P.ball, cars: P.cars };
     this.pullFx();
     this.applyState(state, dt);
+    this.parts.density = this.qual.parts;
     this.parts.step(dt);
     this.stepRings(dt);
     this.flashT = Math.max(0, this.flashT - dt * 0.9); this.flash.intensity = this.flashT * this.flashT * 6;
     this.countdown = countdown;
     this.direct(state, dt);
+    if (!this.visible || this.lost) return; // scrolled away (or the GPU dropped us): keep the logic, skip the drawing
+    this.adapt();
     this.renderer.render(this.scene, this.camera);
     this.drawHud(state, countdown, dt);
   };
@@ -786,10 +832,18 @@
       // broadcast: high on the near side, sliding with the ball, zooming in on chances near goal
       const att = Math.abs(bx) / (L * SC); // 0 at centre, 1 at the back wall
       const close = clamp((att - 0.55) / 0.45, 0, 1) * (this.cam.mode === 'auto' ? 1 : 0.6);
-      const dist = lerp(70, 54, close), hgt = lerp(27, 20, close);
+      if ((this.camera.aspect || 1.7) < 0.95 && !(this.cam.mode === 'auto' && G && G.boom && !G.done)) {
+        // portrait (a phone held upright, full screen): look down the length of the field from behind the blue goal
+        pos.set(-(L + GD) * SC - 20 + bx * 0.55, 46 + bz * 0.2, by * 0.35);
+        look.set(bx * 0.75 + 8, 0, by * 0.55);
+        fov = 62;
+      } else {
+      const nar = clamp(1.7 / (this.camera.aspect || 1.7), 1, 1.35); // narrow screens: step back so the field still fits
+      const dist = lerp(70, 54, close) * nar, hgt = lerp(27, 20, close) * (0.85 + 0.15 * nar);
       pos.set(bx * 0.82, hgt + bz * 0.25, W * SC + dist - 40 + by * 0.35);
       look.set(bx * 0.93, Math.max(1, bz * 0.45 + 1), by * 0.6);
       fov = lerp(40, 36, close);
+      }
       if (this.cam.mode === 'auto' && G && G.boom && !G.done && !this.replay) { // celebration: push in on the goal that was scored
         const s = G.side === 'A' ? 1 : -1;
         pos.set(s * (L - 1900) * SC, 15, 34); look.set(s * L * SC, 2, 0); fov = 46; kPos = 1.6;
@@ -819,10 +873,11 @@
   View3D.prototype.screenOf = function (x, y, z) {
     const v = this.tmp.set(x, y, z).project(this.camera);
     if (v.z > 1 || v.z < -1) return null;
-    return [((v.x + 1) / 2) * VW, ((1 - v.y) / 2) * VH];
+    return [((v.x + 1) / 2) * VW, ((1 - v.y) / 2) * this.vh];
   };
   View3D.prototype.drawHud = function (S, countdown, dt) {
     const g = this.hctx;
+    const VH = this.vh || 820; // this frame's 2D layer height
     g.clearRect(0, 0, VW, VH);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     const K = clamp(760 / (this.w || VW), 1, 2.4); // bigger text on small screens (the layer is drawn at 1100 px wide)
@@ -851,7 +906,20 @@
       return true;
     });
     // boost meters along the bottom (shared with the 2D view)
-    if (this.pitch.drawHud && K < 1.5) this.pitch.drawHud(g); // on phones the names carry the boost bars instead
+    if (this.pitch.drawHud && K < 1.5) { g.save(); g.translate(0, VH - 820); this.pitch.drawHud(g); g.restore(); } // on phones the names carry the boost bars instead
+    // full screen: the score and clock (the page's scoreboard is hidden behind the full-screen pitch)
+    const I = this.info;
+    if (I && this.wrap && (document.fullscreenElement === this.wrap || document.webkitFullscreenElement === this.wrap)) {
+      g.save(); g.translate(VW / 2, 0); g.scale(K, K); g.translate(-VW / 2, 0);
+      const bw = 300, x0 = VW / 2 - bw / 2;
+      g.fillStyle = 'rgba(8,12,24,0.82)'; rr(g, x0, 12, bw, 40, 8); g.fill();
+      g.fillStyle = BLUE; rr(g, x0, 12, 108, 40, 8); g.fill(); g.fillStyle = ORANGE; rr(g, x0 + bw - 108, 12, 108, 40, 8); g.fill();
+      g.font = '800 15px Inter, system-ui, sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center';
+      g.fillText(String(I.A || '').slice(0, 10), x0 + 54, 37); g.fillText(String(I.B || '').slice(0, 10), x0 + bw - 54, 37);
+      g.font = '900 20px "Inter Tight", Inter, sans-serif'; g.fillText(I.sa + ' - ' + I.sb, VW / 2, 34);
+      g.font = '700 11px Inter, system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText(I.clock || '', VW / 2, 48);
+      g.restore();
+    }
     // replay banner
     if (this.replay) {
       const R = this.replay, e = R.e || {}, col = R.side === 'A' ? BLUE : ORANGE;

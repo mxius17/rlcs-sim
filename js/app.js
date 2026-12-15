@@ -832,7 +832,7 @@
           <button class="btn sm orange" data-action="sim-all" ${ready.length && !isLive ? '' : 'disabled'}>Simulate all</button>
         </div>
       </div>
-      <div class="bento">
+      <div class="bento${isLive ? ' is-live' : ''}">
         <div class="stack col-stats c-3">
           ${statsTile(T, fm)}
           ${T.managed ? tacticsTile(T) : ''}
@@ -1021,9 +1021,20 @@
     const cams = window.RLPitch3D.CAMS;
     return `<div class="live-bar view-bar"><div class="seg" aria-label="View"><button class="${v3 ? '' : 'active'}" data-action="live-view" data-v="2d">2D</button><button class="${v3 ? 'active' : ''}" data-action="live-view" data-v="3d">3D</button></div>
       ${v3 ? `<div class="seg" aria-label="Camera">${cams.map(([k, l]) => `<button class="${(state.settings.cam || 'auto') === k ? 'active' : ''}" data-action="live-cam" data-v="${k}">${l}</button>`).join('')}</div>
-      <button class="btn sm ${state.settings.replays !== false ? 'on' : ''}" data-action="live-replays" aria-pressed="${state.settings.replays !== false}">Goal replays: ${state.settings.replays !== false ? 'on' : 'off'}</button>` : ''}</div>`;
+      <button class="btn sm ${state.settings.replays !== false ? 'on' : ''}" data-action="live-replays" aria-pressed="${state.settings.replays !== false}">Goal replays: ${state.settings.replays !== false ? 'on' : 'off'}</button>` : ''}
+      <button class="btn sm" data-action="live-fullscreen" title="Full screen (F)">⛶ Full screen</button></div>`;
   }
   const use3d = () => state.settings.view !== '2d' && !!(window.RLPitch3D && window.RLPitch3D.supported()) && !(live && live.no3d);
+  /** The live pitch on its own in full screen (the 3D view then fills the screen and draws the score itself). */
+  function pitchFullscreen() {
+    const w = document.getElementById('pitchWrap');
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (w && w.requestFullscreen) w.requestFullscreen();
+      else if (w && w.webkitRequestFullscreen) w.webkitRequestFullscreen();
+      else document.documentElement.requestFullscreen();
+    } catch (e) { toast('Full screen is not available here.'); }
+  }
   function nextMatchButton(T) {
     const r = E.readyMatches(T);
     if (!r.length) return T.champion ? `<button class="btn primary" data-action="show-champion"><svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg> View champion</button>` : '';
@@ -1089,7 +1100,7 @@
       const S = (side, n) => ps[side + n];
       if (e.type === 'goal') { const s = S(e.side, e.scorer); if (s) { s.g++; s.sh++; s.score += 120; } if (e.assist) { const a = S(e.side, e.assist); if (a) { a.a++; a.score += 50; } } }
       if (e.type === 'save') { const o = e.side === 'A' ? 'B' : 'A'; const s = S(e.side, e.shooter); if (s) { s.sh++; s.score += 20; } const v = S(o, e.saver); if (v) { v.sv++; v.score += 50; } }
-      if (e.type === 'miss') { const s = S(e.side, e.shooter); if (s) { s.sh++; s.score += 20; } }
+      if (e.type === 'miss' && e.blocked) { const s = S(e.side, e.shooter); if (s) { s.sh++; s.score += 20; } } // wide shots are not shots in RL stats
       if (e.type === 'demo') { const s = S(e.side, e.who); if (s) { s.dm++; s.score += 15; } }
     });
     const last = evs.filter((e) => e.type === 'goal').pop();
@@ -1101,7 +1112,7 @@
     switch (e.type) {
       case 'goal': return `GOAL! ${e.scorer} scores for ${tn(e.side)}${e.assist ? ', assisted by ' + e.assist : ''} — ${e.speed} km/h${e.ot ? '. It ends in overtime!' : '.'}`;
       case 'save': return e.epic ? `EPIC SAVE! ${e.saver} robs ${e.shooter}!` : `${e.saver} saves ${e.shooter}'s shot.`;
-      case 'miss': return `${e.shooter} (${tn(e.side)}) fires wide.`;
+      case 'miss': return e.blocked ? `${e.shooter} (${tn(e.side)}) is on target, but it's blocked and cleared.` : `${e.shooter} (${tn(e.side)}) fires wide.`;
       case 'demo': return `${e.who} demolishes ${e.victim}!`;
     }
     return '';
@@ -1168,7 +1179,8 @@
         else if (now < live.cdEnd + 450) cd = 'GO!';
       }
       if (state.settings.mode !== 'commentary') {
-        if (live.view && use3d()) live.view.render(live.playing ? dt : 0, cd, simDt);
+        if (live.view && live.view.lost) { live.no3d = true; try { live.view.dispose(); } catch (e) { /* ignore */ } live.view = null; toast('3D view stopped (graphics reset): showing the 2D pitch.'); render(); return; }
+        if (live.view && use3d()) { const pg = partialGame(g, live.t); live.view.info = { A: A.tag || A.name, B: B.tag || B.name, sa: pg.ga, sb: pg.gb, clock: live.t > 300 ? fmtClock(live.t - 300, true) : fmtClock(300 - live.t) }; live.view.render(live.playing ? dt : 0, cd, simDt); }
         else live.pitch.render(live.playing ? dt : 0, cd);
       }
     }
@@ -2309,6 +2321,7 @@
       case 'live-view': state.settings.view = v === '2d' ? '2d' : '3d'; save(); if (live) { live.no3d = false; } render(); break;
       case 'live-cam': state.settings.cam = v; save(); if (live && live.view) live.view.setCam(v); el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === el)); break;
       case 'live-replays': state.settings.replays = state.settings.replays === false; save(); if (live && live.view) live.view.setReplays(state.settings.replays); el.classList.toggle('on', state.settings.replays); el.setAttribute('aria-pressed', String(state.settings.replays)); el.textContent = 'Goal replays: ' + (state.settings.replays ? 'on' : 'off'); break;
+      case 'live-fullscreen': pitchFullscreen(); break;
       case 'live-skip-game': if (live) { const g = live.res.games[live.gi]; live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
       case 'live-reveal': if (live) finishLive(); break;
       case 'view-mode': state.settings.mode = v; save(); render(); break;
@@ -2415,6 +2428,7 @@
     // F: fullscreen for the live viewer and the ceremonies / intros
     if ((ev.key === 'f' || ev.key === 'F') && !typing && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (document.querySelector('.cut, .side-cer') || (live && document.getElementById('matchCentre')))) {
       ev.preventDefault();
+      if (live && document.getElementById('pitchWrap') && !document.querySelector('.cut, .side-cer')) { pitchFullscreen(); return; }
       try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) { toast('Fullscreen is not available here.'); }
       return;
     }

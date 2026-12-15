@@ -5506,3 +5506,16 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .pitch-wrap canvas.pitch3d-hud { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; pointer-events: none; }
 .view-bar { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .view-bar .btn.on { border-color: color-mix(in srgb, var(--azure, #1f8bff) 60%, transparent); }
+/* the live pitch in full screen (F or the Full screen button) */
+.pitch-wrap:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+.pitch-wrap:fullscreen canvas.pitch3d { width: 100% !important; height: 100% !important; aspect-ratio: auto; }
+.pitch-wrap:fullscreen #pitch { width: auto; height: 100%; max-width: 100%; }
+.pitch-wrap:-webkit-full-screen { width: 100vw; height: 100vh; background: #000; }
+.pitch-wrap.is-3d canvas.pitch3d { aspect-ratio: auto; }
+@media (max-width: 560px) { .view-bar .seg button { padding-left: 9px; padding-right: 9px; } .view-bar .btn.sm { padding-left: 10px; padding-right: 10px; } }
+/* a live series on a wide screen: the pitch gets three quarters of the width, standings move underneath */
+@media (min-width: 1181px) {
+  .bento.is-live .col-match { grid-column: span 9; order: -1; }
+  .bento.is-live .col-stats { grid-column: span 3; order: 0; }
+  .bento.is-live .col-info { grid-column: span 12; order: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; align-items: start; }
+}

@@ -52,7 +52,13 @@
     standard: { name: 'Standard', k: 0.055, chaos: 0.05 },
     chaos: { name: 'Pure chaos', k: 0.018, chaos: 0.25 },
   };
-  const GOAL_LEVELS = { tight: { name: 'Tight games', g: 2.2 }, normal: { name: 'Normal', g: 3.1 }, fest: { name: 'Goal fest', g: 4.6 } };
+  /* Goal levels. "Normal" is calibrated on real RLCS play: 485 games of the RLCS 2027 Kick-Off (main event and the
+     NA, SAM and MENA regionals, game scores from Liquipedia) average 3.89 goals a game (1.95 per team), 32% of games
+     end in a shutout and 55% are decided by one goal; the most common scores are 2-1, 1-0, 3-2, 3-1 and 2-0. */
+  const GOAL_LEVELS = { tight: { name: 'Tight games', g: 2.7 }, normal: { name: 'Normal (RLCS)', g: 3.68 }, fest: { name: 'Goal fest', g: 5.2 } };
+  /* Per-team RLCS averages used for the rest of the box score (shots count only on target, as in Rocket League):
+     ~29% shooting, ~4.1 saves, ~0.66 assists per goal, ~1.9 demos a game. */
+  const RLCS = { assist: 0.66, onTarget: 2.1, onTargetPerGoal: 1.35, saveShare: 0.87, wide: 2.2, demos: 1.9, goalKmh: 97, goalKmhSd: 22 };
   const PLAYSTYLES = {
     balanced: { name: 'Balanced', atk: 1, def: 1, str: 0, desc: 'No adjustments. Trust the rotation.' },
     aggressive: { name: 'Aggressive', atk: 1.18, def: 1.12, str: 0, desc: 'Push up, more shots for both sides.' },
@@ -68,6 +74,7 @@
   const pow2ceil = (n) => { let p = 1; while (p < n) p *= 2; return p; };
   const isPow2 = (n) => n > 0 && (n & (n - 1)) === 0;
   const groupLetter = (i) => (i < 26 ? String.fromCharCode(65 + i) : 'G' + (i + 1));
+  function gauss() { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   function poisson(lambda) { const L = Math.exp(-lambda); let k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; }
 
   /** Standard seeded bracket order, e.g. 8 -> [1,8,4,5,2,7,3,6] */
@@ -697,10 +704,10 @@
       const team = side === 'A' ? A : B, list = side === 'A' ? pa : pb;
       const scorer = weighted(team, list, 3);
       let assist = null;
-      if (rnd() < 0.62) { const others = list.filter((x) => x !== scorer); assist = others[Math.floor(rnd() * others.length)]; }
+      if (rnd() < RLCS.assist) { const others = list.filter((x) => x !== scorer); assist = others[Math.floor(rnd() * others.length)]; }
       scorer.g++; scorer.sh++; scorer.score += 100 + 20; if (assist) { assist.a++; assist.score += 50; }
       if (side === 'A') ga++; else gb++;
-      events.push({ t: time, type: 'goal', side, scorer: scorer.name, assist: assist && assist.name, ot: !!ot, score: [ga, gb], speed: Math.round(70 + rnd() * 75) });
+      events.push({ t: time, type: 'goal', side, scorer: scorer.name, assist: assist && assist.name, ot: !!ot, score: [ga, gb], speed: Math.round(clamp(RLCS.goalKmh + RLCS.goalKmhSd * gauss(), 42, 165)) });
     };
     if (!otOnly) {
       const na = poisson(lamA), nb = poisson(lamB);
@@ -708,22 +715,24 @@
       for (let i = 0; i < na; i++) times.push(['A', rnd() * 298 + 1]);
       for (let i = 0; i < nb; i++) times.push(['B', rnd() * 298 + 1]);
       times.sort((x, y) => x[1] - y[1]).forEach(([s, t]) => addGoal(s, t));
-      // non-goal shots and saves
-      const extraShots = (lam, side) => poisson(lam * 2.6 + 3);
+      // shots on target that do not go in (mostly saved, some blocked or cleared off the line), plus shots that go wide
+      // (wide shots are not "shots" in Rocket League's stats, so they only feed the commentary)
       const sides = [['A', lamA, pa, pb, A, B], ['B', lamB, pb, pa, B, A]];
       sides.forEach(([side, lam, list, olist, team, oteam]) => {
-        const n = extraShots(lam, side);
+        const n = poisson(lam * RLCS.onTargetPerGoal + RLCS.onTarget);
         for (let i = 0; i < n; i++) {
           const shooter = weighted(team, list, 2);
           shooter.sh++; shooter.score += 20;
           const t = rnd() * 299;
-          if (rnd() < 0.58) {
+          if (rnd() < RLCS.saveShare) {
             const saver = weighted(oteam, olist, 2);
             saver.sv++; saver.score += 50;
             events.push({ t, type: 'save', side, shooter: shooter.name, saver: saver.name, epic: rnd() < 0.12 });
-          } else events.push({ t, type: 'miss', side, shooter: shooter.name });
+          } else events.push({ t, type: 'miss', side, shooter: shooter.name, blocked: true });
         }
-        const ps = side === 'A' ? psA : psB, demos = poisson(1.7 * (ps.demo || (ps === PLAYSTYLES.demo ? 2 : 1)));
+        const wide = poisson(RLCS.wide);
+        for (let i = 0; i < wide; i++) events.push({ t: rnd() * 299, type: 'miss', side, shooter: weighted(team, list, 1).name });
+        const ps = side === 'A' ? psA : psB, demos = poisson(RLCS.demos * (ps.demo || (ps === PLAYSTYLES.demo ? 2 : 1)));
         for (let i = 0; i < demos; i++) {
           const who = list[Math.floor(rnd() * list.length)]; const vic = olist[Math.floor(rnd() * olist.length)];
           who.dm++; who.score += 15;
