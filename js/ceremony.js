@@ -185,6 +185,7 @@
   }
 
   /* ---------- goal of the tournament: replay on the pitch ---------- */
+  const styleName = (e) => (e && e.style && global.RLPitch && global.RLPitch.STYLES && global.RLPitch.STYLES[e.style] ? global.RLPitch.STYLES[e.style].label : '');
   async function goalScene(stage, g, L, wait, S) {
     const e = g.event;
     stage.innerHTML = `<div class="cer-scene cer-goal-title sc-goal">
@@ -192,7 +193,7 @@
         <span class="si-kicker">${esc(L.goal || 'Goal of the tournament')}</span>
         <h2>${esc(e.scorer)}</h2>
         <p>${esc(g.A.name)} vs ${esc(g.B.name)} · ${esc(g.label)}</p>
-        <div class="cer-chips"><span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}</div>
+        <div class="cer-chips">${styleName(e) ? `<span class="hot">${esc(styleName(e))}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}</div>
       </div>`;
     await wait(2600);
     if (S.dead) return;
@@ -204,11 +205,15 @@
           <span class="cer-board"><b style="--c:#1f8bff">${esc(g.A.tag || g.A.name)}</b><em>${before[0]}</em><span>–</span><em>${before[1]}</em><b style="--c:#f2542d">${esc(g.B.tag || g.B.name)}</b></span>
           <span class="cer-rp-clock">${esc(g.clock)}</span></div>
         <div class="cer-pitch ${e.side === 'A' ? 'to-r' : 'to-l'}"><canvas width="1100" height="820" aria-label="Replay of the goal on a top-down pitch"></canvas><span class="cer-slow">Slow motion</span></div>
-        <div class="cer-rp-cap"><b>${esc(e.scorer)}</b> <span>${esc(atk.name)} · ${e.speed} km/h${e.assist ? ' · assist ' + esc(e.assist) : ''}</span></div>
+        <div class="cer-rp-cap"><b>${esc(e.scorer)}</b> <span>${styleName(e) ? esc(styleName(e)) + ' · ' : ''}${esc(atk.name)} · ${e.speed} km/h${e.assist ? ' · assist ' + esc(e.assist) : ''}</span></div>
       </div>`;
     const cv = stage.querySelector('canvas'), wrap = stage.querySelector('.cer-pitch');
     let pitch;
     try { pitch = new global.RLPitch(cv, g.A, g.B); pitch.theme = g.theme || null; pitch.newGame(); } catch (err) { return; }
+    // the replay in the 3D broadcast view (the 2D top-down pitch is the fallback without WebGL)
+    let view = null;
+    if (global.RLPitch3D) { try { view = new global.RLPitch3D(pitch, { cam: 'auto', replays: false }); view.mount(wrap); view.info = { A: g.A.tag || g.A.name, B: g.B.tag || g.B.name, sa: before[0], sb: before[1], clock: g.clock }; } catch (err) { view = null; } }
+    const draw = (dt, cd, simDt) => { if (view && !view.lost) view.render(dt, cd, simDt); else pitch.render(dt, cd); };
     const GT = 8.8; // the goal lands 8.8 s after kickoff: enough for the director to build it up
     const game = { events: [Object.assign({}, e, { t: GT, ot: false })], ot: false };
     let t = 0, last = performance.now(), fired = 0;
@@ -218,7 +223,7 @@
       const frame = (now) => {
         if (S.dead) return res();
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
-        if (now - startedAt < 900) { pitch.render(dt, now - startedAt < 450 ? '3' : 'GO!'); S.raf = requestAnimationFrame(frame); return; }
+        if (now - startedAt < 900) { draw(dt, now - startedAt < 450 ? '3' : 'GO!', 0); S.raf = requestAnimationFrame(frame); return; }
         const slow = !fired && GT - t < 1.4;
         wrap.classList.toggle('slow', slow);
         if (GT - t < 3.2) wrap.classList.add('zoom');
@@ -226,8 +231,8 @@
         const t0 = t; t += dt * rate;
         try {
           pitch.update(t, t - t0, game, false);
-          if (!fired && t >= GT) { fired = now; pitch.goal(e.side); stage.querySelector('.cer-replay').classList.add('scored'); const em = stage.querySelectorAll('.cer-board em'); em[0].textContent = e.score[0]; em[1].textContent = e.score[1]; }
-          pitch.render(dt, null);
+          if (!fired && t >= GT) { fired = now; pitch.goal(e.side); if (view) { try { view.onGoal(e, 1); view.info.sa = e.score[0]; view.info.sb = e.score[1]; } catch (err) { /* keep going */ } } stage.querySelector('.cer-replay').classList.add('scored'); const em = stage.querySelectorAll('.cer-board em'); em[0].textContent = e.score[0]; em[1].textContent = e.score[1]; }
+          draw(dt, null, t - t0);
         } catch (err) { return res(); }
         if (fired && now - fired > 3200) return res();
         if (now - startedAt > 26000) return res(); // safety net
@@ -237,6 +242,7 @@
     });
     S.advance = null;
     if (S.raf) cancelAnimationFrame(S.raf);
+    if (view) { try { view.dispose(); } catch (err) { /* ignore */ } }
   }
 
 

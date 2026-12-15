@@ -5519,3 +5519,8 @@ select.ct-in { cursor: pointer; max-width: 100%; }
   .bento.is-live .col-stats { grid-column: span 3; order: 0; }
   .bento.is-live .col-info { grid-column: span 12; order: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; align-items: start; }
 }
+
+/* goal of the tournament in the 3D view: the WebGL canvas fills the replay frame, the 2D pitch is the fallback */
+.cer-pitch.is-3d canvas:not([class]) { display: none; }
+.cer-pitch canvas.pitch3d { position: relative; inset: auto; width: 100%; max-width: 100%; max-height: 100%; transform: none !important; }
+.cer-pitch canvas.pitch3d-hud { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; transform: none !important; pointer-events: none; }

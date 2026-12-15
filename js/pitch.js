@@ -42,6 +42,39 @@
     const out = Math.hypot(dx, dy, dz);
     return out > 0 ? out - RB : -RB + Math.max(Math.abs(fx) - HX, Math.abs(sx) - HY, Math.abs(ux) - HZ) * 0; // inside the box: deep overlap
   }
+  /** Goal styles: how the shot is staged (kind / variant / flags) and its on-screen name. */
+  const STYLES = {
+    power: { kind: 'power', label: 'Power shot' }, halfvolley: { kind: 'power', label: 'Half-volley' },
+    bounce: { kind: 'power', hood: true, flick: null, label: 'Bounce dribble' }, flick: { kind: 'power', hood: true, flick: null, label: '45° flick' },
+    musty: { kind: 'power', hood: true, flick: 'musty', label: 'Musty flick' }, r180: { kind: 'power', hood: true, flick: 'r180', label: '180 flick' },
+    breezi: { kind: 'power', hood: true, flick: 'breezi', label: 'Breezi flick' },
+    wallshot: { kind: 'power', variant: 'wallshot', label: 'Wall shot' }, longrange: { kind: 'power', variant: 'longrange', label: 'Long-range rocket' },
+    aerial: { kind: 'power', variant: 'aerial', label: 'Aerial shot' }, airroll: { kind: 'power', variant: 'airroll', label: 'Air roll shot' },
+    doublejump: { kind: 'power', variant: 'doublejump', label: 'Double-jump touch' }, speedflip: { kind: 'power', variant: 'speedflip', label: 'Speed-flip shot' },
+    chip: { kind: 'chip', label: 'Chip' }, pinch: { kind: 'pinch', label: 'Pinch' }, cornerpinch: { kind: 'pinch', variant: 'cornerpinch', label: 'Corner pinch' },
+    kuxir: { kind: 'pinch', kuxir: true, label: 'Kuxir pinch' }, doubletap: { kind: 'doubletap', label: 'Double tap' },
+    redirect: { kind: 'redirect', pass: true, label: 'Redirect' }, aerialredirect: { kind: 'redirect', pass: true, label: 'Aerial redirect' },
+    onetimer: { kind: 'pass', pass: true, label: 'One-timer' }, teampinch: { kind: 'teampinch', pass: true, label: 'Team pinch' },
+    airdribble: { kind: 'airdribble', label: 'Air dribble' }, flipreset: { kind: 'airdribble', reset: true, label: 'Flip reset' },
+    ceiling: { kind: 'airdribble', ceiling: true, label: 'Ceiling shot' }, kickoff: { kind: 'power', label: 'Kickoff goal' },
+  };
+  function styleOf(c, b, P) {
+    if (c.flick && c.onHood) return c.flick;
+    if (c.mate) return 'teampinch';
+    if (c.kuxir) return 'kuxir';
+    if (c.ceil) return 'ceiling';
+    if (c.kind === 'airdribble') return c.didReset ? 'flipreset' : 'airdribble';
+    if (c.variant) return c.variant;
+    if (c.kind === 'pinch') return 'pinch';
+    if (c.kind === 'doubletap') return 'doubletap';
+    if (c.kind === 'chip') return 'chip';
+    if (c.kind === 'redirect' && c.passed) return c.spotZ > 250 ? 'aerialredirect' : 'redirect';
+    if (c.kind === 'pass' && c.passed) return 'onetimer';
+    if ((c.kind === 'redirect' || c.kind === 'pass') && b.z > 300) return b.z > 600 ? 'aerial' : 'doublejump'; // the pass never came: named by how it was actually hit
+    if (P && P.kickT < 6 && c.e && c.e.type === 'goal') return 'kickoff';
+    if (c.hood) return c.onHood ? 'flick' : 'bounce';
+    return c.spotZ > 200 ? 'halfvolley' : 'power';
+  }
   const TOUCH = 195; // contact distance: ball radius + half a car, as drawn (cars and ball are shown a little larger than life)
   const VW = 1100, VH = 820;
   const S = Math.min((VW - 40) / (2 * (L + GD)), (VH - 96) / (2 * W));
@@ -158,7 +191,7 @@
       if (frozen) { this.coast(h); continue; }
       this.kickT += h;
       const before = this.cars.map((c) => [c.x, c.y, c.z, c.hd]);
-      if (this.pendingGoal) { this.pendingT += h; if (this.inGoal || this.pendingT > 1.5) this.explode(this.pendingGoal); }
+      if (this.pendingGoal) { this.pendingT += h; if (this.inGoal || this.pendingT > (this.cur && this.cur.e.type === 'goal' && this.cur.phase !== 'flight' ? 3.2 : 1.5)) this.explode(this.pendingGoal); }
       this.direct(tt, game, h);
       this.stepCars(h, tt);
       this.limitMotion(before, h);
@@ -321,6 +354,12 @@
         // ball balanced on the hood: it rides at roof height until the flick
         b.z += (carrier.z + 122 - b.z) * 0.12; b.vz = 0; c.onHood = true; // resting on the roof as drawn
       } else if (onBall && b.z <= BR + 6 && Math.random() < 0.6) b.vz = rnd(380, 620); // pop dribble: the carrier keeps it bouncing
+      // a solo aerial / double-jump / half-volley finish: the carrier pops it up off the dribble (a real touch) so it is
+      // at shooting height when the shot is due, then goes up after it
+      if (!c.passer && !c.airDrib && c.spotZ > 300 && !c.popUp && onBall && b.z < 260) {
+        const vz0 = Math.sqrt(2 * G * Math.max(0, c.spotZ - b.z)), tUpB = vz0 / G;
+        if (t >= c.tShot - tUpB) { b.vz = vz0; c.popUp = true; this.lastTouch = carrier; this.ring(b.x, b.y, 'rgba(255,255,255,0.5)', 200); }
+      }
       const liftReady = c.shooter && contactGap(c.shooter, b) < 12;
       if (c.airDrib && t >= c.tLift && t < c.tShot && liftReady) {
         c.phase = 'air'; c.a0 = [b.x, b.y, Math.max(b.z, BR)]; c.aT0 = t; c.taps = 0; c.glue = 1; // in contact already: it rides the car from the first step
@@ -347,7 +386,7 @@
           // centre / pass into the shooting spot
           launch(b, c.spot[0], c.spot[1], c.spotZ, Math.max(0.45, c.tShot - t));
           this.strike(hitter, b);
-          c.phase = 'pass'; this.flight = c;
+          c.phase = 'pass'; this.flight = c; c.passed = true;
         } else {
           c.phase = 'shoot';
         }
@@ -430,7 +469,8 @@
           k.rollDir = 0; k.roll = Math.PI * (w * w * (3 - 2 * w));
           if (u >= ru && !c.didReset) { c.didReset = true; this.flipReset(k); }
         }
-        if (!c.ceil) {
+        if (!c.ceil && contactGap(k, b) > 60) { c.phase = 'shoot'; c.lostAir = true; } // safety: never carry a ball the car isn't on
+        else if (!c.ceil) {
           // the car carries the ball: it rides on the roof/nose (contact as drawn), popping up a little on each tap,
           // and moves exactly with the car (in RL the car pushes the ball, so it can never outrun it)
           const nz = k.nose || 0, cn = Math.cos(nz), sn = Math.sin(nz), ch = Math.cos(k.hd), sh = Math.sin(k.hd);
@@ -458,7 +498,7 @@
         if (!c.up) c.up = [k.x, k.y, k.z];
         const q = clamp(1 - rem / tUp, 0, 1);
         const [ux, uy] = norm(c.target[0] - c.spot[0], c.target[1] - c.spot[1]);
-        const ex = c.spot[0] - ux * 170, ey = c.spot[1] - uy * 170, ez = Math.max(17, c.spotZ - 90);
+        const ex = c.spot[0] - ux * 195, ey = c.spot[1] - uy * 195, ez = Math.max(17, c.spotZ - 35); // drawn car meets the ball (box contact)
         const nx = c.up[0] + (ex - c.up[0]) * q, ny = c.up[1] + (ey - c.up[1]) * q, nz = c.up[2] + (ez - c.up[2]) * (q * (2 - q));
         k.hd = Math.atan2(ny - k.y, nx - k.x) || k.hd;
         // follow the take-off path, but never faster than a boosting car can fly
@@ -469,14 +509,22 @@
       }
     }
     if ((c.phase === 'pass' || c.phase === 'rebound') && t >= c.tShot) { c.phase = 'shoot'; this.flight = null; }
-    const lined = (k) => { if (!k || k.dead > 0) return false; const dx = b.x - k.x, dy = b.y - k.y; if (contactGap(k, b) > 18) return false; const [tx, ty] = norm(c.target[0] - b.x, c.target[1] - b.y); return (dx * tx + dy * ty) / Math.max(1, Math.hypot(dx, dy)) > 0.8; }; // on the ball and lined up behind it (replays: ~15 deg off the contact line)
+    const lined = (k) => { if (!k || k.dead > 0) return false; const dx = b.x - k.x, dy = b.y - k.y; if (contactGap(k, b) > 22) return false; const [tx, ty] = norm(c.target[0] - b.x, c.target[1] - b.y); return (dx * tx + dy * ty) / Math.max(1, Math.hypot(dx, dy)) > 0.55; }; // on the ball and lined up behind it (replays: ~15 deg off the contact line)
     if (c.phase === 'shoot' && !(c.kind === 'airdribble' && !c.lostAir && c.aT0 != null && !c.ceil) && t >= this.shotDeadline(c)) {
       // past the deadline with nobody on the ball: a save/miss is simply not played (the ball carries on); a goal gets a
       // little extra time for real contact (the goal waits for the ball to cross) - never a ghost hit
       const anyOn = this.cars.some((m) => !(m.dead > 0) && contactGap(m, b) < 25);
       if (!anyOn && !lined(c.shooter)) {
         if (c.e.type !== 'goal') { this.cur = null; this.flight = null; return; }
-        if (t < this.shotDeadline(c) + 1.1) c.wait = true; else c.wait = false;
+        if (t < this.shotDeadline(c) + 2.6) c.wait = true; else c.wait = false;
+        if (c.wait) {
+          // whoever of that side gets to the ball first takes the shot: the nearest teammate goes for it too
+          const [wx, wy] = norm(c.target[0] - b.x, c.target[1] - b.y);
+          const helpers = this.cars.filter((m) => m.side === c.e.side && !(m.dead > 0) && m !== c.shooter).sort((p1, p2) => Math.hypot(p1.x - b.x, p1.y - b.y) - Math.hypot(p2.x - b.x, p2.y - b.y));
+          if (helpers[0]) this.hurry(helpers[0], b.x - wx * 185, b.y - wy * 185, b.z > 220 ? b.z - 30 : null, 0.3, h, 15, true);
+          const on = this.cars.find((m) => m.side === c.e.side && !(m.dead > 0) && lined(m));
+          if (on) { c.shooter = on; c.wait = false; }
+        }
       } else c.wait = false;
     }
     if (c.phase === 'shoot' && !c.wait && ((c.kind === 'airdribble' && !c.lostAir && c.aT0 != null && !c.ceil) || (lined(c.shooter) && (!c.mate || this.near(c.mate))) || t >= this.shotDeadline(c))) {
@@ -513,8 +561,11 @@
       const kmhNow = Math.round(Math.hypot(b.vx, b.vy, b.vz) * 0.036);
       const fl0 = c.flick && c.onHood ? { musty: 'Musty flick', r180: '180 flick', breezi: 'Breezi flick' }[c.flick] : null;
       const openNet = c.e.type === 'goal' && !this.cars.some((q) => q.side !== c.e.side && !(q.dead > 0) && Math.hypot(q.x - c.s * L, q.y) < 1700 && c.s * q.x > c.s * b.x - 200);
-      const special = fl0 || (c.mate ? 'Team pinch' : c.kuxir ? 'Kuxir pinch' : c.ceil ? 'Ceiling shot' : openNet ? 'Open net' : null);
-      const label = special || { pinch: 'Pinch', doubletap: 'Double tap', redirect: c.spotZ > 250 ? 'Aerial redirect' : 'Redirect', pass: 'One-timer', chip: 'Chip', airdribble: c.didReset ? 'Flip reset' : 'Air dribble', power: c.spotZ > 200 ? 'Half-volley' : 'Power shot' }[c.kind] || 'Shot';
+      const styleKey = styleOf(c, b, this);
+      const label = STYLES[styleKey] ? STYLES[styleKey].label : 'Shot';
+      if (c.e && c.e.type === 'goal' && !c.e.style) c.e.style = styleKey; // the goal remembers how it was scored (replays, goal of the tournament)
+      if (openNet && c.e.type === 'goal') c.e.openNet = true;
+      if (c.variant === 'speedflip' && sk && sk.flip) sk.flip.kind = 'speed';
       if (c.kind === 'pinch') { this.burst(b.x, b.y, '#ffffff', 22); this.ring(b.x, b.y, '#ffffff', 900); this.shake = Math.max(this.shake || 0, 0.18); }
       if (c.kind === 'redirect' || c.kind === 'doubletap') this.burst(b.x, b.y, c.e.side === 'A' ? BLUE : ORANGE, 10);
       this.fx.push({ k: 'txt', x: b.x, y: b.y, z: b.z, text: label.toUpperCase() + ' · ' + kmhNow + ' KM/H', life: 0, max: 1.6, delay: 0 });
@@ -549,6 +600,7 @@
     if (!force && need < 1100 && (facing || tLeft > 1.2)) return false; // its own driving gets there
     const sp = clamp(Math.max(need * 1.05, k.v), 1400, 2300), step = Math.min(d, sp * h); // never faster than a car can go
     k.x += (dx / d) * step; k.y += (dy / d) * step; k.z = Math.max(17, k.z + (dz / d) * step);
+    if (z == null && k.z > 17 && !k.wall) { k.hz = Math.min((k.hz || 0) + G * h, 1400); k.z = Math.max(17, k.z - k.hz * h); if (k.z <= 17) k.hz = 0; } else k.hz = 0; // no height asked: it comes down under gravity (never hovers)
     k.hd = wrap(k.hd + clamp(wrap(Math.atan2(dy, dx) - k.hd), -9 * h, 9 * h));
     k.v = sp; k.boosting = k.boost > 0; k.boost = Math.max(0, k.boost - 33.3 * h); k.pinned = true; k.flip = null;
     if (k.z > 22) { k.air = true; k.vz = 0; }
@@ -576,8 +628,12 @@
     if (c.phase === 'shoot' && (c.kind !== 'airdribble' || c.ceil || c.lostAir)) {
       // line up behind the ball on the shot line and drive through it at speed (a real shot is a fast car meeting the ball)
       const [ux, uy] = norm(c.target[0] - b.x, c.target[1] - b.y), sh = c.shooter;
-      const behind = sh ? (b.x - sh.x) * ux + (b.y - sh.y) * uy : 0, off = behind > 260 ? 170 : 420;
-      if (this.hurry(sh, b.x - ux * off, b.y - uy * off, b.z > 220 ? b.z - 80 : null, Math.max(0.1, this.shotDeadline(c) - t), h, 60, true) && sh) sh.v = Math.max(sh.v, 1700);
+      const behind = sh ? (b.x - sh.x) * ux + (b.y - sh.y) * uy : 0; if (behind > 250) c.linedUp = true; else if (behind < 60) c.linedUp = false; const off = c.linedUp ? 185 : 420; // lined up behind it: the drawn nose onto the ball (hysteresis: no back-and-forth)
+      if (this.hurry(sh, b.x - ux * off, b.y - uy * off, b.z > 220 ? b.z - 30 : null, Math.max(0.1, this.shotDeadline(c) - t), h, 15, true) && sh) {
+        sh.v = Math.max(sh.v, 1700);
+        if (c.variant === 'airroll' && sh.z > 60) { sh.rollDir = sh.rollDir || (Math.random() < 0.5 ? 1 : -1); sh.roll = (sh.roll || 0) + sh.rollDir * ROLL_RATE * h; } // directional air roll into the shot
+        if (c.variant === 'wallshot' && Math.abs(sh.y) > W - 900 && sh.z > 40) { sh.wall = true; sh.air = false; } // takes it off the side wall
+      }
     }
     const sv = c.saver;
     if (sv && !sv.dead && c.e.type === 'save') {
@@ -738,23 +794,39 @@
     else target = [s * (L - BR), sgn(rnd(-1, 1)) * rnd(GW + 120, GW + 900), rnd(BR, 500)]; // wide of the post
     // how the shot is made
     // rare mechanics: a ceiling shot is a long wall-to-ceiling air play
-    const ceiling = Math.random() < 0.16;
+    // a goal that already has a style (watched before, or picked for the goal of the tournament) is played that way
+    const ST = e.style ? STYLES[e.style] : null;
+    if (ST && ST.pass && !passer) passer = mates.filter((k) => k.dead <= 0)[0] || null;
+    if (ST && !ST.pass && ST.kind !== 'teampinch') passer = null;
+    const ceiling = ST ? !!ST.ceiling : Math.random() < 0.16;
     const airDur = ceiling ? rnd(3.1, 3.7) : rnd(1.3, 2.4); // a real ceiling shot takes ~3-3.5 s
-    let kind;
+    let kind, variant = ST ? ST.variant || null : null;
     const r = Math.random();
-    if ((!passer || (!e.assist && Math.random() < 0.5)) && avail > airDur + 1.2 && Math.random() < (e.type === 'goal' ? 0.45 : 0.35)) { kind = 'airdribble'; passer = null; }
-    else if (passer) kind = r < 0.015 && avail > 2.5 ? 'teampinch' : r < 0.68 ? 'redirect' : 'pass';
-    else kind = r < 0.14 ? 'pinch' : r < 0.4 ? 'doubletap' : r < 0.5 ? 'chip' : 'power';
+    if (ST) kind = ST.kind;
+    else if ((!passer || (!e.assist && Math.random() < 0.5)) && avail > airDur + 1.2 && Math.random() < (e.type === 'goal' ? 0.4 : 0.3)) { kind = 'airdribble'; passer = null; }
+    else if (passer) kind = r < 0.03 && avail > 2.5 ? 'teampinch' : r < 0.66 ? 'redirect' : 'pass';
+    else {
+      // solo finishes: pinches, double taps, chips and a wide range of struck shots
+      kind = r < 0.11 ? 'pinch' : r < 0.29 ? 'doubletap' : r < 0.36 ? 'chip' : 'power';
+      if (kind === 'pinch' && Math.random() < 0.35) variant = 'cornerpinch';
+      if (kind === 'power') { const r2 = Math.random(); variant = r2 < 0.14 ? 'wallshot' : r2 < 0.26 ? 'longrange' : r2 < 0.40 ? 'aerial' : r2 < 0.48 ? 'airroll' : r2 < 0.57 ? 'doublejump' : r2 < 0.66 ? 'speedflip' : null; }
+    }
     const wing = sgn(b.y || rnd(-1, 1));
     let spot = [s * rnd(L - 3000, L - 1300), rnd(-1500, 1500)], spotZ = BR;
     let kuxir = false, mate = null;
     if (kind === 'teampinch') { mate = passer; passer = null; kind = 'pass'; v = rnd(5200, 6000); spot = [s * rnd(L - 3200, L - 1800), rnd(-1500, 1500)]; } // two teammates hit it at once
-    if (kind === 'pinch') { kuxir = Math.random() < 0.15; spot = [s * rnd(L - 2700, L - 1300), wing * (W - BR - 20)]; spotZ = kuxir ? rnd(250, 450) : rnd(BR, 260); v = kuxir ? rnd(5400, 6000) : rnd(4400, 5600); }
+    if (kind === 'pinch') { kuxir = ST ? !!ST.kuxir : Math.random() < 0.15; spot = [s * rnd(L - 2700, L - 1300), wing * (W - BR - 20)]; spotZ = kuxir ? rnd(250, 450) : rnd(BR, 260); v = kuxir ? rnd(5400, 6000) : rnd(4400, 5600); }
     else if (kind === 'doubletap') { spot = [s * rnd(L - 1500, L - 950), rnd(-650, 650)]; spotZ = rnd(450, 1000); v = clamp(v, 2600, 4600); }
     else if (kind === 'redirect') { spot = [s * rnd(L - 2200, L - 1000), rnd(-1200, 1200)]; spotZ = rnd(420, 1250); v = clamp(v * 1.1, 2700, 5200); }
     else if (kind === 'chip') { spot = [s * rnd(L - 3700, L - 2500), rnd(-1800, 1800)]; v = rnd(1500, 2100); if (e.type !== 'shot') target[2] = Math.max(target[2], rnd(380, GH - 120)); }
     else if (kind === 'airdribble') spotZ = rnd(500, 1250);
-    else if (kind === 'power' && Math.random() < 0.55) spotZ = rnd(260, 900); // half-volley or aerial shot
+    else if (kind === 'power' && !variant && (ST ? ST.variant === undefined && e.style === 'halfvolley' : Math.random() < 0.45)) spotZ = rnd(260, 560); // half-volley
+    if (variant === 'wallshot') { spot = [s * rnd(L - 2700, L - 1300), wing * (W - 320)]; spotZ = rnd(380, 820); }
+    else if (variant === 'longrange') { spot = [s * rnd(-800, 1300), rnd(-2000, 2000)]; spotZ = Math.random() < 0.5 ? BR : rnd(200, 420); v = rnd(4800, 5900); }
+    else if (variant === 'aerial' || variant === 'airroll') { spot = [s * rnd(L - 2600, L - 1100), rnd(-1300, 1300)]; spotZ = rnd(620, 1200); }
+    else if (variant === 'doublejump') spotZ = rnd(380, 560);
+    else if (variant === 'speedflip') { spotZ = BR; v = Math.max(v, 4300); }
+    else if (variant === 'cornerpinch') { spot = [s * rnd(L - 1400, L - 800), wing * (W - BR - 20)]; spotZ = rnd(BR, 220); v = rnd(4600, 5800); }
     const defSide = e.side === 'A' ? 'B' : 'A';
     const saver = e.type === 'save' ? alive(this.carFor(defSide, e.saver), defSide) : null;
     let shooterV = shooter; // the car that is shown taking the shot
@@ -807,15 +879,15 @@
       tFirst = build();
       if (passer && tTo(passer, b.x, b.y) > tFirst + 0.3) passer = null, kind = 'power', build();
     }
-    const hood = (kind === 'power' || kind === 'chip') && tShot - t > 1.6 && Math.random() < 0.35;
+    const hood = (kind === 'power' || kind === 'chip') && !variant && tShot - t > 1.6 && (ST ? !!ST.hood : Math.random() < 0.35);
     const isCeil = kind === 'airdribble' && ceiling; // played by real contact: see ceilingPlay
     if (isCeil) { wall = true; carryTo = [s * clamp(spot[0] * s - 2200, -L + 1500, L - 2600), wing * (W - 260)]; }
-    const reset = kind === 'airdribble' && !isCeil && airDur > 1.3 && Math.random() < 0.3;
+    const reset = kind === 'airdribble' && !isCeil && airDur > 1.3 && (ST ? !!ST.reset : Math.random() < 0.3);
     // flick off a hood dribble: mostly a plain flick, now and then a musty / 180 / breezi
     const fr = Math.random();
-    const flick = hood ? (fr < 0.12 ? 'musty' : fr < 0.22 ? 'r180' : fr < 0.32 ? 'breezi' : null) : null;
+    const flick = hood ? (ST && ST.flick !== undefined ? ST.flick : fr < 0.12 ? 'musty' : fr < 0.22 ? 'r180' : fr < 0.32 ? 'breezi' : null) : null;
     if (mate && mate.dead > 0) mate = null;
-    this.cur = { e, s, kind, spot, spotZ, target, shooter: shooterV, passer, saver, tShot, tPass, tBB, bb, carryTo, phase: tShot - t < 0.25 ? 'shoot' : 'carry', hood, airDrib: kind === 'airdribble', airDur, wall, tLift: tShot - airDur, reset, resetU: rnd(0.4, 0.6), ceil: isCeil, flick, kuxir, mate };
+    this.cur = { e, s, kind, variant, spot, spotZ, target, shooter: shooterV, passer, saver, tShot, tPass, tBB, bb, carryTo, phase: tShot - t < 0.25 ? 'shoot' : 'carry', hood, airDrib: kind === 'airdribble', airDur, wall, tLift: tShot - airDur, reset, resetU: rnd(0.4, 0.6), ceil: isCeil, flick, kuxir, mate };
   };
 
   /* ================= free play: where each car wants to be ================= */
@@ -1665,5 +1737,6 @@
   Pitch.VW = VW; Pitch.VH = VH;
   global.RLPitch = Pitch;
   global.RLPitch.contactGap = contactGap;
+  global.RLPitch.STYLES = STYLES;
   global.RLPitch.wallBlendOf = wallBlendOf;
 })(window);
