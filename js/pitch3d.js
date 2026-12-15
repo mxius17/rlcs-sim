@@ -296,6 +296,26 @@
   /* ================= the Fennec model (models/fennec: converted from the FBX you supplied) =================
      Every car uses it once it has loaded (the procedural car shows until then, or if it cannot load). The paint is in
      the side's colour (blue / orange); rims, chassis and tyres keep their textures. Sized to the Octane hitbox length. */
+  /** Load one of our glTF JSON models without any data: fetches (the hosted page's security policy blocks them):
+      read the JSON, decode its single embedded buffer here, drop the embedded images (we use our own materials and
+      textures), and hand the loader an in-memory GLB. */
+  function loadModel(T, url, onLoad, onError) {
+    const fail = (e) => { try { onError && onError(e); } catch (x) { /* ignore */ } };
+    fetch(url).then((r) => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }).then((j) => {
+      const uri = j.buffers && j.buffers[0] && j.buffers[0].uri;
+      const bin = uri ? Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), (c) => c.charCodeAt(0)) : new Uint8Array(0);
+      if (j.buffers && j.buffers[0]) delete j.buffers[0].uri;
+      delete j.images; delete j.textures; delete j.samplers;
+      (j.materials || []).forEach((m) => { const pb = m.pbrMetallicRoughness; if (pb) { delete pb.baseColorTexture; delete pb.metallicRoughnessTexture; } delete m.normalTexture; delete m.occlusionTexture; delete m.emissiveTexture; });
+      const js = new TextEncoder().encode(JSON.stringify(j));
+      const jl = (js.length + 3) & ~3, bl = (bin.length + 3) & ~3, total = 12 + 8 + jl + 8 + bl;
+      const glb = new ArrayBuffer(total), dv = new DataView(glb), u8 = new Uint8Array(glb);
+      dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+      dv.setUint32(12, jl, true); dv.setUint32(16, 0x4e4f534a, true); u8.fill(0x20, 20, 20 + jl); u8.set(js, 20);
+      dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004e4942, true); u8.set(bin, 28 + jl);
+      new T.GLTFLoader().parse(glb, url.replace(/[^/]*$/, ''), onLoad, fail);
+    }).catch(fail);
+  }
   const FENNEC = { base: 'models/fennec/', state: 'idle', scene: null, waiters: [], mats: {}, tex: null, fit: null };
   function loadFennec(T, done) {
     if (FENNEC.state === 'ready') { done(); return; }
@@ -304,7 +324,7 @@
     if (!T.GLTFLoader) { FENNEC.state = 'failed'; return; }
     FENNEC.state = 'loading';
     try {
-      new T.GLTFLoader().load(FENNEC.base + 'fennec.json', (gltf) => {
+      loadModel(T, FENNEC.base + 'fennec.json', (gltf) => {
         try {
           const sc = gltf.scene; sc.updateMatrixWorld(true);
           const box = new T.Box3().setFromObject(sc), size = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
@@ -316,7 +336,7 @@
           FENNEC.scene = sc; FENNEC.state = 'ready';
           FENNEC.waiters.splice(0).forEach((f) => { try { f(); } catch (e) { /* a view may be gone */ } });
         } catch (e) { FENNEC.state = 'failed'; }
-      }, undefined, () => { FENNEC.state = 'failed'; });
+      }, (e) => { FENNEC.state = 'failed'; if (global.console) console.warn('Fennec model did not load', e); });
     } catch (e) { FENNEC.state = 'failed'; }
   }
   /** materials for one side: paint and body trim in the side's colour, the rest from the model's textures */
@@ -635,7 +655,7 @@
   View3D.prototype.loadBallModel = function () {
     const T = this.T; if (!T.GLTFLoader) return;
     try {
-      new T.GLTFLoader().load('models/ball/ball.json', (gltf) => {
+      loadModel(T, 'models/ball/ball.json', (gltf) => {
         if (this.disposed) return;
         try {
           const m = gltf.scene, box = new T.Box3().setFromObject(m), sz = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
