@@ -304,7 +304,7 @@
     if (!T.GLTFLoader) { FENNEC.state = 'failed'; return; }
     FENNEC.state = 'loading';
     try {
-      new T.GLTFLoader().load(FENNEC.base + 'fennec.glb', (gltf) => {
+      new T.GLTFLoader().load(FENNEC.base + 'fennec.json', (gltf) => {
         try {
           const sc = gltf.scene; sc.updateMatrixWorld(true);
           const box = new T.Box3().setFromObject(sc), size = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
