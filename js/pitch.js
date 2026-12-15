@@ -767,7 +767,11 @@
         if (k === sup) {
           // second man: ready for the next touch, goal-side of the ball and across from the challenger
           const sx = depth > 0 ? b.x - s * 1900 : b.x - s * 2300;
-          const tx = clamp(sx, -L + 1100, L - 1500), ty = clamp(-b.y * 0.45 + (f.y - b.y) * -0.3, -2600, 2600);
+          const tx = clamp(sx, -L + 1100, L - 1500);
+          // on offense the support holds the far-side wall (wide for the pass and the wall play, as top teams do);
+          // in our half it tucks in between the ball and the net
+          const far2 = -sgn(b.y || f.y || 1), wide = clamp((depth + 600) / 1800, 0, 1);
+          const tIn = -b.y * 0.45 + (f.y - b.y) * -0.3, ty = clamp(tIn + (far2 * (W - 260) - tIn) * wide, -(W - 260), W - 260);
           out.set(k, { x: tx, y: ty, boost: k.boost > 15 && len(tx - k.x, ty - k.y) > 650, role: 2 });
         } else {
           // last man: in the net when the ball is in our end, otherwise deep between the ball and the net
@@ -943,11 +947,12 @@
       // heading for a point on that side, rides up onto it and cruises there; it climbs and comes back down smoothly
       const alongWall = Math.abs(Math.cos(k.hd)) > 0.6 && k.v > 700;
       const tgSide = tg && Math.abs(tg.y) > W - 1700 && sgn(tg.y) === sgn(k.y) && Math.abs(tg.x - k.x) > 900;
-      const cruise = !onWall && !k.flip && !k.aer && !k.air && Math.abs(k.y) > W - 650 && alongWall && (tgSide || (tg && tg.role === 4) || k.wallKeep > 0) && !tg?.carry;
+      const holdWall = tg && tg.role === 2 && Math.abs(tg.y) > W - 600 && sgn(tg.y) === sgn(k.y) && k.v > 250; // the support holding the far-side wall
+      const cruise = !onWall && !k.flip && !k.aer && !k.air && Math.abs(k.y) > W - 650 && ((alongWall && (tgSide || (tg && tg.role === 4) || k.wallKeep > 0)) || holdWall) && !tg?.carry;
       if (cruise && !k.wall) k.wallKeep = rnd(0.8, 2.2); // stays up for a while once it has gone up
       k.wallKeep = Math.max(0, (k.wallKeep || 0) - h); k.fromWall = Math.max(0, (k.fromWall || 0) - h);
       if (onWall) { k.wall = true; k.air = false; k.vz = 0; const zt = Math.min(b.z - 40, 1700); k.z += clamp((zt - k.z) * 2.5 * h, -1100 * h, 1300 * h); k.z = Math.max(17, k.z); k.y += sgn(k.y) * Math.min(800 * h, Math.max(0, W - 300 - Math.abs(k.y))); }
-      else if (cruise) { k.wall = true; k.air = false; k.vz = 0; const zt = clamp(180 + (k.v - 800) * 0.35 + 120 * Math.sin(k.i * 1.7 + k.x * 0.001), 150, 720); k.z += clamp((zt - k.z) * 2 * h, -900 * h, 900 * h); k.y += sgn(k.y) * Math.min(700 * h, Math.max(0, W - 300 - Math.abs(k.y))); } // glides onto the wall
+      else if (cruise) { k.wall = true; k.air = false; k.vz = 0; const zt = clamp((holdWall && k.v < 900 ? 260 : 180 + (k.v - 800) * 0.35) + 120 * Math.sin(k.i * 1.7 + k.x * 0.001), 150, 720); k.z += clamp((zt - k.z) * 2 * h, -900 * h, 900 * h); k.y += sgn(k.y) * Math.min(700 * h, Math.max(0, W - 300 - Math.abs(k.y))); } // glides onto the wall
       else if (k.wall) {
         // off the wall: drive down it (never just fall off), unless it is high and leaving for the ball
         k.z -= Math.min(1000 * h, k.z - 17);
@@ -1038,7 +1043,8 @@
       const hd = len(b.x - k.x, b.y - k.y);
       k.airCd = Math.max(0, (k.airCd || 0) - h);
       const follow = tg && (tg.role === 2 || (tg.role === 3 && b.z > 900)) && b.z > 340 && hd < (b.z > 800 ? 2600 : 1400) && b.vz < 400 && Math.random() < h * (b.z > 800 ? 10 : 5); // support players follow up on balls close by
-      if (k.wall && !k.aer && b.z > 420 && hd < 1600 && k.airCd <= 0 && k.boost > 15) { k.wall = false; k.air = true; k.fromWall = 2; k.aer = { t: 0, T: clamp(hd / 1400, 0.35, 1), tz: Math.min(CEIL - 150, b.z + b.vz * 0.4), dj: true, boost: true }; k.airCd = rnd(0.6, 1.4); this.fx.push({ k: 'ring', x: k.x, y: k.y, z: k.z, color: 'rgba(255,255,255,0.55)', r: 260, life: 0, max: 0.35, delay: 0 }); if (Math.random() < 0.35) this.fx.push({ k: 'txt', car: k, text: 'WALL AERIAL', life: 0, max: 1.1, delay: 0 }); } // jump off the wall into an aerial
+      const towardMe = b.vy * sgn(k.y) > 250 && b.z > 380; // a centre or pass coming across toward this wall
+      if (k.wall && !k.aer && b.z > 420 && (hd < 1600 || (towardMe && hd < 2800 && tg && (tg.role === 1 || tg.role === 2))) && k.airCd <= 0 && k.boost > 15) { k.wall = false; k.air = true; k.fromWall = 2; k.aer = { t: 0, T: clamp(hd / 1400, 0.35, 1), tz: Math.min(CEIL - 150, b.z + b.vz * 0.4), dj: true, boost: true }; k.airCd = rnd(0.6, 1.4); this.fx.push({ k: 'ring', x: k.x, y: k.y, z: k.z, color: 'rgba(255,255,255,0.55)', r: 260, life: 0, max: 0.35, delay: 0 }); if (Math.random() < 0.35) this.fx.push({ k: 'txt', car: k, text: 'WALL AERIAL', life: 0, max: 1.1, delay: 0 }); } // jump off the wall into an aerial
       if ((role1 || follow) && (!this.flight || !this.isActor(k)) && !(this.cur && this.cur.phase !== 'flight' && !this.isActor(k)) && !k.aer && b.z > 150 && b.z < 1900 && b.vz < 800 && hd < (b.z > 700 ? 3400 : 2600) && k.z < 40 && k.airCd <= 0 && k.cd <= 0) {
         // go up for it: a jump touch for a bouncing ball, a full aerial (two jumps and boost) for a high one
         const ic = role1 && k.icpt && k.icpt.t < 1.8 && k.icpt.z > 150 ? k.icpt : null;
@@ -1160,7 +1166,8 @@
       if (r < 0.8) {
         // pass into space ahead of a teammate
         const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0];
-        tx = mate ? clamp(mate.x + s * 1400, -L + 600, L - 600) : s * L * 0.5; ty = mate ? clamp(mate.y * 0.7, -3000, 3000) : rnd(-2500, 2500); tz = r < 0.4 ? rnd(110, 380) : rnd(450, 1250); T = rnd(1, 1.6); // ground passes, some up for an aerial
+        tx = mate ? clamp(mate.x + s * 1400, -L + 600, L - 600) : s * L * 0.5; ty = mate ? clamp(mate.y * 0.7, -3000, 3000) : rnd(-2500, 2500); tz = r < 0.4 ? rnd(110, 380) : rnd(450, 1250); T = rnd(1, 1.6); // ground passes
+        if (mate && mate.wall && Math.random() < 0.6) { tx = clamp(mate.x + s * 700, -L + 600, L - 600); ty = clamp(mate.y * 0.82, -(W - 500), W - 500); tz = rnd(550, 1150); } // up to the teammate holding the wall: they meet it off the wall, some up for an aerial
       } else { tx = s * rnd(L * 0.5, L * 0.9); ty = sgn(rnd(-1, 1)) * rnd(1500, 3600); tz = rnd(150, 900); T = rnd(1.1, 1.8); }
     } else {
       if (Math.abs(b.y) > 2300 && depth > L - 2400 && r < 0.3) {
