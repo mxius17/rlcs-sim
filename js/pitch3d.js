@@ -136,7 +136,7 @@
         for (let x = rnd(0, 6); x < w; x += rnd(7, 11)) {
           if (Math.random() < 0.12) continue; // empty seat
           const c = Math.random() < 0.45 ? cols[Math.floor(Math.random() * cols.length)] : ['#2a3142', '#3a4152', '#1c2232', '#4a4a55'][Math.floor(Math.random() * 4)];
-          g.globalAlpha = rnd(0.45, 0.85); g.fillStyle = c; g.fillRect(x, r * 16 + 8, 6, 7);
+          g.globalAlpha = rnd(0.3, 0.6); g.fillStyle = c; g.fillRect(x, r * 16 + 8, 6, 7);
           g.fillStyle = '#c8a98c'; g.globalAlpha = rnd(0.25, 0.5); g.fillRect(x + 1.5, r * 16 + 4, 3, 3);
         }
       }
@@ -369,7 +369,7 @@
       strip(s * L, -GW, s * L, GW, GH + 30, 20, col, 1);
     });
     // stands: tiers of crowd behind the walls on all four sides, and the LED boards in front of them
-    const crowd = new T.MeshStandardMaterial({ map: crowdTexture(T, th), color: 0x9aa3b5, roughness: 1, side: T.DoubleSide });
+    const crowd = new T.MeshStandardMaterial({ map: crowdTexture(T, th), color: 0x7c8596, roughness: 1, side: T.DoubleSide });
     const boards = new T.MeshBasicMaterial({ map: boardTexture(T, th, th && th.name ? th.name : 'Rocket League Championship Series') });
     const stand = (cx, cz, len, rotY, dist) => {
       const g = new T.Group(); g.position.set(cx, 0, cz); g.rotation.y = rotY;
@@ -825,6 +825,7 @@
     const g = this.hctx;
     g.clearRect(0, 0, VW, VH);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    const K = clamp(760 / (this.w || VW), 1, 2.4); // bigger text on small screens (the layer is drawn at 1100 px wide)
     // player names over the cars
     this.carViews.forEach((cv, i) => {
       const k = S.cars[i] || cv.k;
@@ -832,11 +833,11 @@
       const p = cv.root.position, s = this.screenOf(p.x, p.y + 1.4, p.z);
       if (!s) return;
       const name = cv.k.name.length > 14 ? cv.k.name.slice(0, 13) + '…' : cv.k.name;
-      g.font = '700 12px Inter, system-ui, sans-serif';
-      const w = g.measureText(name).width + 14, x = clamp(s[0], w / 2 + 4, VW - w / 2 - 4), y = clamp(s[1], 18, VH - 70);
-      g.fillStyle = 'rgba(8,12,24,0.72)'; rr(g, x - w / 2, y - 15, w, 19, 6); g.fill();
-      g.fillStyle = cv.k.side === 'A' ? BLUE : ORANGE; g.fillRect(x - w / 2 + 3, y + 1, (w - 6) * clamp((k.boost == null ? cv.k.boost : k.boost) / 100, 0, 1), 2.5);
-      g.fillStyle = '#fff'; g.fillText(name, x, y - 1);
+      g.font = `700 ${Math.round(12 * K)}px Inter, system-ui, sans-serif`;
+      const w = g.measureText(name).width + 14 * K, x = clamp(s[0], w / 2 + 4, VW - w / 2 - 4), y = clamp(s[1], 18 * K, VH - 70);
+      g.fillStyle = 'rgba(8,12,24,0.72)'; rr(g, x - w / 2, y - 15 * K, w, 19 * K, 6 * K); g.fill();
+      g.fillStyle = cv.k.side === 'A' ? BLUE : ORANGE; g.fillRect(x - w / 2 + 3 * K, y + K, (w - 6 * K) * clamp((k.boost == null ? cv.k.boost : k.boost) / 100, 0, 1), 2.5 * K);
+      g.fillStyle = '#fff'; g.fillText(name, x, y - K);
     });
     // floating labels (flip resets and the like)
     this.texts = (this.texts || []).filter((t) => {
@@ -850,11 +851,11 @@
       return true;
     });
     // boost meters along the bottom (shared with the 2D view)
-    if (this.pitch.drawHud) this.pitch.drawHud(g);
+    if (this.pitch.drawHud && K < 1.5) this.pitch.drawHud(g); // on phones the names carry the boost bars instead
     // replay banner
     if (this.replay) {
       const R = this.replay, e = R.e || {}, col = R.side === 'A' ? BLUE : ORANGE;
-      g.save();
+      g.save(); g.translate(VW / 2, 0); g.scale(K, K); g.translate(-VW / 2, 0);
       const line = [e.scorer ? e.scorer : '', e.assist ? 'assist ' + e.assist : '', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join(' · ');
       g.font = '700 13px Inter, system-ui, sans-serif';
       const lw = line ? g.measureText(line).width + 22 : 0, total = 104 + (line ? lw + 6 : 0), x0 = VW / 2 - total / 2;
