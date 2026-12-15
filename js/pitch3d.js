@@ -946,8 +946,9 @@
       const fl = k.flip, fp = fl ? clamp(fl.t / fl.dur, 0, 1) : 0;
       const hop = fl && (k.z || 17) <= 18.6 ? Math.sin(Math.PI * fp) * (fl.kind === 'wave' ? 14 : 30) : 0; // dodges now really jump; only ground moves (wavedash) get a visual hop
       // wall rides: the car turns onto the side wall
-      const onWall = k.wall && Math.abs(k.y) > W - 900; // the sim glides a car onto the wall from up to ~800 uu out
-      cv.wallBlend = damp(cv.wallBlend, onWall ? 1 : 0, 10, dt);
+      // turned onto the wall as the sim has it (same blend as its contact test), eased a little for the eye
+      const wTarget = global.RLPitch && global.RLPitch.wallBlendOf ? global.RLPitch.wallBlendOf(k) : (k.wall && Math.abs(k.y) > W - 900 ? 1 : 0);
+      cv.wallBlend = damp(cv.wallBlend, wTarget, 18, dt);
       const wy = sgn(k.y);
       const px = k.x, py = lerp(k.y, wy * (W - 17 * CAR_VIS), cv.wallBlend), pz = k.z + hop + 17 * (CAR_VIS - 1);
       cv.root.position.set(px * SC, pz * SC, py * SC);

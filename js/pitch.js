@@ -19,15 +19,23 @@
       hitbox 118 x 84 x 36 at 1.4x, its centre 14 uu ahead of the car's origin; the ball's 93 uu radius at 1.15x). The car is
       turned by its heading and nose pitch, and rolled onto the wall when it rides one. <= 0 means they touch. */
   const CV = 1.4, BV = 1.15, HX = 59 * CV, HY = 42 * CV, HZ = 18 * CV, OFFX = 13.9 * CV, RB = 93 * BV;
+  /** How far a car has turned onto the side wall (0 floor .. 1 on the wall), from how close it is to it. */
+  function wallBlendOf(k) { return k.wall ? clamp((Math.abs(k.y) - (4096 - 900)) / 500, 0, 1) : 0; }
   function contactGap(k, b) {
     const bz = b.z + 93 * (BV - 1) * clamp(1 - (b.z - 93) / 400, 0, 1);
-    let cy = k.y; const cz = k.z + 17 * (CV - 1);
-    const onW = k.wall && Math.abs(k.y) > 4096 - 900;
-    if (onW) cy = Math.sign(k.y) * (4096 - 17 * CV);
-    let rx = b.x - k.x, ry = b.y - cy, rz = bz - cz;
+    // on the wall: the car turns onto it gradually as it nears it (the same blend the 3D view and the ball carry use)
+    const wb = wallBlendOf(k), wy = Math.sign(k.y) || 1;
+    const cy = k.y + (wy * (4096 - 17 * CV) - k.y) * wb, cz = k.z + 17 * (CV - 1);
+    const rx = b.x - k.x, ry = b.y - cy, rz = bz - cz;
     const ch = Math.cos(k.hd), sh = Math.sin(k.hd);
-    let fx = rx * ch + ry * sh, sx = -rx * sh + ry * ch, ux = rz; // car frame: forward, side, up
-    if (onW) { const wy = Math.sign(k.y); const up = -ry * wy; const side = rz; ux = up; sx = side; } // on the wall its roof faces the field
+    let fx = rx * ch + ry * sh, sx, ux; // car frame: forward, side, up
+    if (wb > 0) {
+      let uy = -wy * wb, uz = 1 - wb; const ul = Math.hypot(uy, uz) || 1; uy /= ul; uz /= ul; // roof tilts toward the field
+      const fx0 = ch, fy0 = sh; // forward (in the floor plane; on the wall the car runs along it)
+      const sx0 = fy0 * uz, sy0 = -fx0 * uz, sz0 = fx0 * uy; // side = forward x up
+      ux = ry * uy + rz * uz; sx = rx * sx0 + ry * sy0 + rz * sz0;
+    } else { sx = -rx * sh + ry * ch; ux = rz; }
+    if (wb > 0) { /* wall frame done */ }
     else if (k.nose != null && k.z > 30) { const cp = Math.cos(k.nose), sp = Math.sin(k.nose); const f2 = fx * cp + ux * sp, u2 = -fx * sp + ux * cp; fx = f2; ux = u2; }
     fx -= OFFX;
     const dx = Math.max(0, Math.abs(fx) - HX), dy = Math.max(0, Math.abs(sx) - HY), dz = Math.max(0, Math.abs(ux) - HZ);
@@ -345,7 +353,8 @@
         }
       }
     }
-    if (c.phase === 'air') {
+    if (c.phase === 'air' && c.ceil) this.ceilingPlay(c, t, h);
+    if (c.phase === 'air' && !c.ceil) {
       // ball and car fly the path together: the car stays just under and behind the ball, tapping it along
       const D = Math.max(0.3, c.tShot - c.aT0), u = clamp((t - c.aT0) / D, 0, 1);
       const e3 = (q) => q * q * (3 - 2 * q);
@@ -364,12 +373,12 @@
       if (c.ceil && gap > 40 && u > 0.03) { c.lag = (c.lag || 0) + h; c.free = true; if (c.lag > 0.55 || c.tShot - t < 0.35) { c.phase = 'shoot'; c.lostAir = true; } } // a ground-up air dribble carries the ball on the car: only the ceiling play can lose it
       else if (c.free) { c.free = false; c.lag = 0; c.a0 = [b.x, b.y, b.z]; c.aT0 = t; }
     }
-    if (c.phase === 'air' && c.free) { // ball in free flight for a moment: gravity only; the car keeps chasing it
+    if (c.phase === 'air' && c.free && !c.ceil) { // ball in free flight for a moment: gravity only; the car keeps chasing it
       b.vz -= 0; // (stepBall applies gravity and drag)
       const k = c.shooter;
       if (k && !(k.dead > 0)) { const gx = b.x - (b.vx || 0) * 0.04, gy = b.y - (b.vy || 0) * 0.04, gz = Math.max(17, b.z - 118); if (k.avx == null) { k.avx = Math.cos(k.hd) * k.v; k.avy = Math.sin(k.hd) * k.v; } const dvx = (gx - k.x) * 6 + b.vx - k.avx, dvy = (gy - k.y) * 6 + b.vy - k.avy, dvz = (gz - k.z) * 6 + b.vz - (k.vz || 0); const dm = Math.hypot(dvx, dvy, dvz), am = 3400 * h, f = dm > am ? am / dm : 1; k.avx += dvx * f; k.avy += dvy * f; k.vz = (k.vz || 0) + dvz * f; const vt = Math.hypot(k.avx, k.avy, k.vz); if (vt > 2300) { const g2 = 2300 / vt; k.avx *= g2; k.avy *= g2; k.vz *= g2; } k.x += k.avx * h; k.y += k.avy * h; k.z = Math.max(17, k.z + k.vz * h); k.air = true; k.wall = false; k.pinned = true; k.adrib = true; k.boosting = k.boost > 0; k.boost = Math.max(0, k.boost - BOOST_USE * h); k.hd = wrap(k.hd + clamp(wrap(Math.atan2(k.avy, k.avx) - k.hd), -2.5 * h, 2.5 * h)); }
     }
-    if (c.phase === 'air' && !c.free) {
+    if (c.phase === 'air' && !c.free && !c.ceil) {
       const D = Math.max(0.3, c.tShot - c.aT0), u0 = clamp((t - c.aT0) / D, 0, 1), EZ = (q) => q * q * (1.6 - 0.6 * q), u = EZ(u0); // starts gently so the car can stay on it
       const e3 = (q) => q * q * (3 - 2 * q);
       const [x0, y0, z0] = c.a0, [x1, y1] = c.spot, z1 = c.spotZ;
@@ -461,7 +470,7 @@
     }
     if ((c.phase === 'pass' || c.phase === 'rebound') && t >= c.tShot) { c.phase = 'shoot'; this.flight = null; }
     const lined = (k) => { if (!k || k.dead > 0) return false; const dx = b.x - k.x, dy = b.y - k.y; if (contactGap(k, b) > 18) return false; const [tx, ty] = norm(c.target[0] - b.x, c.target[1] - b.y); return (dx * tx + dy * ty) / Math.max(1, Math.hypot(dx, dy)) > 0.8; }; // on the ball and lined up behind it (replays: ~15 deg off the contact line)
-    if (c.phase === 'shoot' && !(c.kind === 'airdribble' && !c.lostAir && c.aT0 != null) && t >= this.shotDeadline(c)) {
+    if (c.phase === 'shoot' && !(c.kind === 'airdribble' && !c.lostAir && c.aT0 != null && !c.ceil) && t >= this.shotDeadline(c)) {
       // past the deadline with nobody on the ball: a save/miss is simply not played (the ball carries on); a goal gets a
       // little extra time for real contact (the goal waits for the ball to cross) - never a ghost hit
       const anyOn = this.cars.some((m) => !(m.dead > 0) && contactGap(m, b) < 25);
@@ -470,10 +479,10 @@
         if (t < this.shotDeadline(c) + 1.1) c.wait = true; else c.wait = false;
       } else c.wait = false;
     }
-    if (c.phase === 'shoot' && !c.wait && ((c.kind === 'airdribble' && !c.lostAir && c.aT0 != null) || (lined(c.shooter) && (!c.mate || this.near(c.mate))) || t >= this.shotDeadline(c))) {
+    if (c.phase === 'shoot' && !c.wait && ((c.kind === 'airdribble' && !c.lostAir && c.aT0 != null && !c.ceil) || (lined(c.shooter) && (!c.mate || this.near(c.mate))) || t >= this.shotDeadline(c))) {
       // a struck shot never crawls: at least ~65 km/h (it simply arrives a touch early if the ball is already close)
       // at the deadline the named shooter may not be there: the teammate who is on the ball takes it (never a ghost hit)
-      if (!lined(c.shooter) && (c.kind !== 'airdribble' || c.lostAir || c.aT0 == null)) {
+      if (!lined(c.shooter) && (c.kind !== 'airdribble' || c.lostAir || c.aT0 == null || c.ceil)) {
         const mate = this.cars.filter((m) => m.side === c.e.side && !(m.dead > 0)).sort((p1, p2) => Math.hypot(p1.x - b.x, p1.y - b.y, p1.z - b.z) - Math.hypot(p2.x - b.x, p2.y - b.y, p2.z - b.z))[0];
         if (mate && mate !== c.shooter && contactGap(mate, b) < 25) c.shooter = mate;
         else if (!lined(c.shooter)) { // nobody from that side is there: a defender on the ball deflects it (a real deflection)
@@ -564,7 +573,7 @@
       const [vx, vy] = norm(c.target[0] - b.x, c.target[1] - b.y);
       this.hurry(c.mate, b.x - vx * 170 - vy * 140, b.y - vy * 170 + vx * 140, null, Math.max(0.1, (c.phase === 'shoot' ? this.shotDeadline(c) : c.tShot) - t), h, 100, true);
     }
-    if (c.phase === 'shoot' && c.kind !== 'airdribble') {
+    if (c.phase === 'shoot' && (c.kind !== 'airdribble' || c.ceil || c.lostAir)) {
       // line up behind the ball on the shot line and drive through it at speed (a real shot is a fast car meeting the ball)
       const [ux, uy] = norm(c.target[0] - b.x, c.target[1] - b.y), sh = c.shooter;
       const behind = sh ? (b.x - sh.x) * ux + (b.y - sh.y) * uy : 0, off = behind > 260 ? 170 : 420;
@@ -576,6 +585,72 @@
       const tz = c.target[2] > 200 ? c.target[2] - 60 : 17;
       this.hurry(sv, c.target[0] - c.s * 180, c.target[1], c.phase === 'flight' && c.e.t - t < 0.6 ? tz : null, c.e.t - t, h, 220);
     }
+  };
+
+  /** The ceiling shot, by real contact all the way: (A) the car drives up the side wall carrying the ball on its nose,
+      (B) near the top it pops the ball off the wall toward the shooting spot (a real touch; the ball then flies under
+      physics), carries on onto the ceiling upside down (that gives it its flip back), and (C) drops, rolls upright and
+      flies to where the ball will really be; the shot itself waits for contact like any other. */
+  Pitch.prototype.ceilingPlay = function (c, t, h) {
+    const b = this.ball, k = c.shooter;
+    if (!k || k.dead > 0) { c.phase = 'shoot'; c.lostAir = true; return; }
+    const D = Math.max(0.6, c.tShot - c.aT0), u = clamp((t - c.aT0) / D, 0, 1), e3 = (q) => q * q * (3 - 2 * q);
+    const side = c.wallSide || (c.wallSide = sgn(c.a0[1]) || 1);
+    const UA = 0.42, UB = 0.62;
+    // fly the car toward (gx, gy, gz) like a boosting car: velocity steered with an acceleration limit (no snapping)
+    const fly = (gx, gy, gz, amax, gain) => {
+      if (k.avx == null) { k.avx = Math.cos(k.hd) * k.v; k.avy = Math.sin(k.hd) * k.v; }
+      k.vz = k.vz || 0;
+      const dvx = (gx - k.x) * gain - k.avx, dvy = (gy - k.y) * gain - k.avy, dvz = (gz - k.z) * gain - k.vz;
+      const dm = Math.hypot(dvx, dvy, dvz), am = amax * h, f = dm > am ? am / dm : 1;
+      k.avx += dvx * f; k.avy += dvy * f; k.vz += dvz * f;
+      const vt = Math.hypot(k.avx, k.avy, k.vz); if (vt > 2300) { const g2 = 2300 / vt; k.avx *= g2; k.avy *= g2; k.vz *= g2; }
+      k.x += k.avx * h; k.y += k.avy * h; k.z = clamp(k.z + k.vz * h, 17, CEIL - 40);
+      k.v = Math.hypot(k.avx, k.avy); k.pinned = true; k.adrib = true; k.flip = null; k.boosting = k.boost > 0; k.boost = Math.max(0, k.boost - BOOST_USE * 0.6 * h);
+    };
+    const toward = (ang, rate) => { k.hd = wrap(k.hd + clamp(wrap(ang - k.hd), -rate * h, rate * h)); };
+    const st = c.cst || (c.cst = 'wall');
+    const left = c.tShot - t;
+    if (st === 'wall') {
+      // (A) drive up the wall carrying the ball on the nose, at wall-driving pace, until high enough for the pop
+      const gx = k.x + c.s * 600, gy = side * (W - 300), gz = Math.min(1500, k.z + 800);
+      fly(gx, gy, gz, 4600, 3.2);
+      k.wall = Math.abs(k.y) > W - 900; k.air = !k.wall; k.roll = 0; k.rollDir = 0; k.nose = null;
+      toward(c.s > 0 ? 0 : Math.PI, 2.5);
+      const w = clamp((Math.abs(k.y) - (W - 900)) / 500, 0, 1); // how far it has turned onto the wall
+      let uy = -side * w, uz = 1 - w; const ul = Math.hypot(uy, uz) || 1; uy /= ul; uz /= ul;
+      const baseY = k.y + (side * (W - 17 * CV) - k.y) * w, rr = HZ + RB + 2, ff = OFFX + 25;
+      const tx = k.x + Math.cos(k.hd) * ff, ty = baseY + Math.sin(k.hd) * ff * (1 - w) + uy * rr, tz = k.z + 17 * (CV - 1) + uz * rr;
+      const dr = Math.max(0, 1 - BALL_DRAG * h);
+      b.vx = ((tx - b.x) / h) / dr; b.vy = ((ty - b.y) / h) / dr; b.vz = ((Math.max(BR, tz) - b.z) / h + G * h) / dr;
+      if (k.z >= 1150 || left < 1.3) {
+        // (B) the pop: a real touch off the wall. With time for the ceiling: a soft pop that hangs under it;
+        // without: straight out toward the shooting spot and the car chases it like any aerial
+        if (left >= 1.3) { b.vx = (k.avx || 0) * 0.6; b.vy = -side * 450; b.vz = 380; c.cst = 'ceil'; c.cT = t; }
+        else { launch(b, c.spot[0], c.spot[1], c.spotZ, Math.max(0.5, left)); capLift(b); c.cst = 'drop'; c.lostAir = true; }
+        this.lastTouch = k; this.ring(b.x, b.y, 'rgba(255,255,255,0.6)', 260);
+      }
+      return;
+    }
+    if (st === 'ceil') {
+      // onto the ceiling, upside down, above where the ball is drifting
+      const q = Math.min(1, (t - c.cT) / 0.35);
+      fly(b.x + (b.vx || 0) * 0.3, b.y + (b.vy || 0) * 0.3, CEIL - 40, 4200, 4);
+      k.wall = false; k.air = true; k.roll = Math.PI * e3(q); k.rollDir = 0; k.nose = null;
+      if (k.z > CEIL - 120 && !c.didCeil) { c.didCeil = true; k.hasFlip = true; this.fx.push({ k: 'txt', car: k, text: 'CEILING', life: 0, max: 1, delay: 0 }); }
+      if ((c.didCeil && t - c.cT > 0.45) || left < 1.0) { c.cst = 'drop'; c.dT = t; }
+      return;
+    }
+    // (C) drop off, roll upright and fly onto the ball where it will be; the shot is made at contact
+    const q = Math.min(1, (t - (c.dT || t)) / 0.35);
+    const look = clamp(Math.hypot(b.x - k.x, b.y - k.y, b.z - k.z) / 1400, 0.1, 0.9);
+    const P = predictBall(b, look + 0.05, 0.05), pt = P[Math.min(P.length - 1, Math.max(0, Math.round(look / 0.05) - 1))] || [0, b.x, b.y, b.z];
+    const [dx, dy] = norm(c.target[0] - pt[1], c.target[1] - pt[2]);
+    fly(pt[1] - dx * 150, pt[2] - dy * 150, Math.max(17, pt[3] - 30), 2800, 4);
+    k.wall = false; k.air = true; k.roll = Math.PI * (1 - e3(q)); k.rollDir = 0;
+    toward(Math.atan2(pt[2] - k.y, pt[1] - k.x), 3.5);
+    k.nose = clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.8, 0.9);
+    if (contactGap(k, b) < 15 || left < 0) c.phase = 'shoot'; // contact: the shot goes now (or the shot is due: it waits for contact)
   };
 
   Pitch.prototype.near = function (k) { const b = this.ball; return !!k && k.dead <= 0 && Math.hypot(k.x - b.x, k.y - b.y, k.z + 40 - b.z) < 330; };
@@ -664,7 +739,7 @@
     // how the shot is made
     // rare mechanics: a ceiling shot is a long wall-to-ceiling air play
     const ceiling = Math.random() < 0.16;
-    const airDur = ceiling ? rnd(2.3, 2.9) : rnd(1.3, 2.4);
+    const airDur = ceiling ? rnd(3.1, 3.7) : rnd(1.3, 2.4); // a real ceiling shot takes ~3-3.5 s
     let kind;
     const r = Math.random();
     if ((!passer || (!e.assist && Math.random() < 0.5)) && avail > airDur + 1.2 && Math.random() < (e.type === 'goal' ? 0.45 : 0.35)) { kind = 'airdribble'; passer = null; }
@@ -733,7 +808,7 @@
       if (passer && tTo(passer, b.x, b.y) > tFirst + 0.3) passer = null, kind = 'power', build();
     }
     const hood = (kind === 'power' || kind === 'chip') && tShot - t > 1.6 && Math.random() < 0.35;
-    const isCeil = false; // ceiling shots are off until the ball can be carried up the wall and across the ceiling by real contact (no scripted flight)
+    const isCeil = kind === 'airdribble' && ceiling; // played by real contact: see ceilingPlay
     if (isCeil) { wall = true; carryTo = [s * clamp(spot[0] * s - 2200, -L + 1500, L - 2600), wing * (W - 260)]; }
     const reset = kind === 'airdribble' && !isCeil && airDur > 1.3 && Math.random() < 0.3;
     // flick off a hood dribble: mostly a plain flick, now and then a musty / 180 / breezi
@@ -1590,4 +1665,5 @@
   Pitch.VW = VW; Pitch.VH = VH;
   global.RLPitch = Pitch;
   global.RLPitch.contactGap = contactGap;
+  global.RLPitch.wallBlendOf = wallBlendOf;
 })(window);
