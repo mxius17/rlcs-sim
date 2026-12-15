@@ -306,7 +306,7 @@
         // up the wall with the ball, across the ceiling, drop off and meet it in the air
         ? (q) => [x0 + (x1 - x0) * q, q < 0.38 ? y0 : y0 + (y1 - y0) * e3((q - 0.38) / 0.62),
           q < 0.38 ? z0 + (CZ - z0) * Math.sin((q / 0.38) * Math.PI / 2) : CZ + (z1 - CZ) * Math.pow((q - 0.38) / 0.62, 1.6)]
-        : (q) => [x0 + (x1 - x0) * q, y0 + (y1 - y0) * e3(q), z0 + (z1 - z0) * Math.sin(Math.min(1, q * 1.35) * Math.PI / 2) + 45 * Math.abs(Math.sin(q * nTaps * Math.PI))];
+        : (q, smooth) => [x0 + (x1 - x0) * q, y0 + (y1 - y0) * e3(q), z0 + (z1 - z0) * Math.sin(Math.min(1, q * 1.35) * Math.PI / 2) + (smooth ? 0 : 40 * Math.abs(Math.sin(q * nTaps * Math.PI)))]; // the ball pops off the roof on each tap; the car flies the smooth line
       const p0 = pos(u), p1 = pos(Math.min(1, u + 0.01));
       b.x = p0[0]; b.y = p0[1]; b.z = Math.max(BR, p0[2]);
       b.vx = (p1[0] - p0[0]) / (0.01 * D); b.vy = (p1[1] - p0[1]) / (0.01 * D); b.vz = (p1[2] - p0[2]) / (0.01 * D) + G / 90;
@@ -314,13 +314,25 @@
       if (tap > c.taps && !c.ceil) { c.taps = tap; this.ring(b.x, b.y, 'rgba(255,255,255,0.45)', 160); }
       const k = c.shooter;
       if (k && !k.dead && !k.pinned) {
-        const [ux, uy] = norm(b.vx || c.s, b.vy);
         const wallRide = c.ceil && u < 0.38; // ceiling shot: ride up the wall under the ball
-        const gx = b.x - ux * 85, gy = wallRide ? c.a0[1] - sgn(c.a0[1]) * 60 : b.y - uy * 85, gz = Math.max(17, b.z - (wallRide ? 160 : BR + 62)); // ball on the nose/roof
-        const gd = Math.hypot(gx - k.x, gy - k.y, gz - k.z), mx = 2300 * h;
-        const f = gd > mx ? mx / gd : 1;
-        k.x += (gx - k.x) * f; k.y += (gy - k.y) * f; k.z += (gz - k.z) * f; k.vz = 0; k.air = true; k.wall = false;
-        k.hd = Math.atan2(uy, ux); k.v = len(b.vx, b.vy); k.boosting = true; k.boost = Math.max(0, k.boost - 20 / 90); k.pinned = true; k.flip = null;
+        // the car flies the smooth line under the ball (the ball's tap bounces happen on its roof, the car never bobs)
+        const s0 = c.ceil ? p0 : pos(u, true), s1 = c.ceil ? p1 : pos(Math.min(1, u + 0.01), true);
+        const svx = (s1[0] - s0[0]) / (0.01 * D), svy = (s1[1] - s0[1]) / (0.01 * D), svz = (s1[2] - s0[2]) / (0.01 * D);
+        const [ux, uy] = norm(svx || c.s, svy);
+        const gx = s0[0] - ux * 105, gy = wallRide ? c.a0[1] - sgn(c.a0[1]) * 60 : s0[1] - uy * 105, gz = Math.max(17, s0[2] - (wallRide ? 160 : BR + 85)); // ball on the nose/roof
+        // fly there like a boosting car: steer the velocity toward (path velocity + a pull onto the line), with a real
+        // acceleration limit, so there is never a jolt (no position snapping)
+        if (k.avx == null) { k.avx = Math.cos(k.hd) * k.v; k.avy = Math.sin(k.hd) * k.v; k.vz = k.vz || 0; }
+        k.adrib = true;
+        const dvx = svx + (gx - k.x) * 5 - k.avx, dvy = svy + (gy - k.y) * 5 - k.avy, dvz = svz + (gz - k.z) * 5 - k.vz;
+        const dm = Math.hypot(dvx, dvy, dvz), amax = 2800 * h, fa = dm > amax ? amax / dm : 1;
+        k.avx += dvx * fa; k.avy += dvy * fa; k.vz += dvz * fa;
+        const vt = Math.hypot(k.avx, k.avy, k.vz); if (vt > 2300) { const g2 = 2300 / vt; k.avx *= g2; k.avy *= g2; k.vz *= g2; }
+        k.x += k.avx * h; k.y += k.avy * h; k.z = Math.max(17, k.z + k.vz * h); k.air = true; k.wall = false;
+        const hv = Math.hypot(svx, svy);
+        k.hd = wrap(k.hd + clamp(wrap(Math.atan2(uy, ux) - k.hd), -2.5 * h, 2.5 * h)); // air control, not a snap
+        if (!wallRide) { const want = clamp(Math.atan2(svz, Math.max(300, hv)) + 0.42, -0.1, 1.15); k.nose = k.nose == null ? want : k.nose + clamp(want - k.nose, -3 * h, 3 * h); } // nose up, ball on the nose
+        k.v = hv; k.boosting = true; k.boost = Math.max(0, k.boost - 20 / 90); k.pinned = true; k.flip = null;
         if (c.ceil) {
           // on the wall the car rides at the ball's height; on the ceiling it's upside down; dropping off gives a flip
           if (u < 0.38) k.boosting = u > 0.15;
@@ -864,7 +876,7 @@
         if (k.z < 280 && k.vz < 0 && !k.pinned) k.roll = r0 + (Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI - r0) * Math.min(1, 7 * h); // straighten up to land
         else k.roll = r0 + (k.rollDir || 0) * ROLL_RATE * h;
       }
-      if (k.pinned) { k.pinned = false; k.avx = k.avy = null; return; } // flown by the director (air dribble)
+      if (k.pinned) { k.pinned = false; if (k.adrib) k.adrib = false; else k.avx = k.avy = null; return; } // flown by the director (an air dribble keeps its momentum)
       this.drive(k, tg, h);
       const role1 = tg && tg.role === 1;
       // wall rides: the first man follows a ball up the side wall
@@ -920,7 +932,7 @@
           // landing: wheels first and keep the momentum (wavedash-style recovery)
           if (k.avx != null) { const fw = k.avx * Math.cos(k.hd) + k.avy * Math.sin(k.hd); k.v = Math.max(0, fw); k.md = Math.atan2(k.avy, k.avx); k.avx = k.avy = null; }
           if (k.vz < -450) { k.v = Math.min(2300, k.v + 250); this.burst(k.x, k.y, 'rgba(255,255,255,0.45)', 5); }
-          k.z = 17; k.vz = 0; k.air = false;
+          k.z = 17; k.vz = 0; k.air = false; if (!k.aer) k.nose = null;
         }
       }
       const hd = len(b.x - k.x, b.y - k.y);

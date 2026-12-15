@@ -1012,7 +1012,7 @@
       if (axis) { this.q.setFromAxisAngle(axis, axAng); cv.tilt.quaternion.multiply(this.q); }
       if (cv.qYaw && !snap && dt > 0) {
         // ease toward the pose, never faster than a car can spin (a dodge peaks near 16 rad/s; ordinary moves far less)
-        const kr = 1 - Math.exp(-(fl ? 30 : 18) * dt), cap = (fl ? 20 : 12) * dt;
+        const kr = 1 - Math.exp(-(fl ? 30 : 18) * dt), cap = (fl ? 17 : 12) * dt;
         const toward = (cur, tgt) => { const a = cur.angleTo(tgt); if (a > 1e-5) cur.rotateTowards(tgt, Math.min(a * kr + 0.002, cap)); };
         toward(cv.qYaw, cv.yaw.quaternion); cv.yaw.quaternion.copy(cv.qYaw);
         toward(cv.qTilt, cv.tilt.quaternion); cv.tilt.quaternion.copy(cv.qTilt);
