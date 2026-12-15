@@ -718,7 +718,7 @@
     const err = wrap(Math.atan2(dy, dx) - k.hd);
     let want = 1410;
     const canBoost = tg && tg.boost && k.boost > 0;
-    if (canBoost) want = tg.role === 1 || tg.carry || tg.arriveBy ? 2300 : 2120; // rotations feather boost just under supersonic, like pros
+    if (canBoost) want = tg.role === 1 || tg.carry || tg.arriveBy || (d > 2600 && k.boost > 45) ? 2300 : 2120; // short rotations feather boost just under supersonic; long ones with boost to spare go supersonic, like pros
     if (!tg) want = 0;
     if (d < 700 && !(tg && tg.carry)) want = Math.min(want, d * 1.8 + (tg && tg.role === 1 ? 600 : 0));
     if (tg && tg.carry) want = Math.min(want, len(this.ball.vx, this.ball.vy) + 250);
@@ -863,9 +863,9 @@
       }
       const hd = len(b.x - k.x, b.y - k.y);
       k.airCd = Math.max(0, (k.airCd || 0) - h);
-      const follow = tg && (tg.role === 2 || (tg.role === 3 && b.z > 900)) && b.z > 340 && hd < 1000 && b.vz < 200 && Math.random() < h * 3; // support players follow up on balls close by
-      if (k.wall && !k.aer && b.z > 420 && hd < 1100 && k.airCd <= 0 && k.boost > 15) { k.wall = false; k.air = true; k.aer = { t: 0, T: clamp(hd / 1400, 0.35, 1), tz: Math.min(CEIL - 150, b.z + b.vz * 0.4), dj: true, boost: true }; k.airCd = rnd(0.6, 1.4); this.fx.push({ k: 'ring', x: k.x, y: k.y, z: k.z, color: 'rgba(255,255,255,0.55)', r: 260, life: 0, max: 0.35, delay: 0 }); if (Math.random() < 0.35) this.fx.push({ k: 'txt', car: k, text: 'WALL AERIAL', life: 0, max: 1.1, delay: 0 }); } // jump off the wall into an aerial
-      if ((role1 || follow) && (!this.flight || !this.isActor(k)) && !k.aer && b.z > 150 && b.z < 1750 && b.vz < 650 && hd < 2300 && k.z < 40 && k.airCd <= 0 && k.cd <= 0) {
+      const follow = tg && (tg.role === 2 || (tg.role === 3 && b.z > 900)) && b.z > 340 && hd < 1400 && b.vz < 300 && Math.random() < h * 5; // support players follow up on balls close by
+      if (k.wall && !k.aer && b.z > 420 && hd < 1600 && k.airCd <= 0 && k.boost > 15) { k.wall = false; k.air = true; k.aer = { t: 0, T: clamp(hd / 1400, 0.35, 1), tz: Math.min(CEIL - 150, b.z + b.vz * 0.4), dj: true, boost: true }; k.airCd = rnd(0.6, 1.4); this.fx.push({ k: 'ring', x: k.x, y: k.y, z: k.z, color: 'rgba(255,255,255,0.55)', r: 260, life: 0, max: 0.35, delay: 0 }); if (Math.random() < 0.35) this.fx.push({ k: 'txt', car: k, text: 'WALL AERIAL', life: 0, max: 1.1, delay: 0 }); } // jump off the wall into an aerial
+      if ((role1 || follow) && (!this.flight || !this.isActor(k)) && !k.aer && b.z > 150 && b.z < 1900 && b.vz < 800 && hd < 2600 && k.z < 40 && k.airCd <= 0 && k.cd <= 0) {
         // go up for it: a jump touch for a bouncing ball, a full aerial (two jumps and boost) for a high one
         const ic = role1 && k.icpt && k.icpt.t < 1.8 && k.icpt.z > 150 ? k.icpt : null;
         const tUp = ic ? clamp(ic.t, 0.3, 1.7) : clamp(hd / Math.max(900, k.v), 0.3, 1.7);
