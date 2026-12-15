@@ -378,7 +378,8 @@
       c.phase = 'flight';
       this.flight = c;
     }
-    if (c.phase === 'flight' && t >= c.e.t) {
+    const saveNow = c.phase === 'flight' && c.e.type === 'save' && c.s * b.x > L - 300 && Math.abs(b.y) < GW + 200; // the ball got there early: the keeper takes it now
+    if (c.phase === 'flight' && (t >= c.e.t || saveNow)) {
       if (c.e.type === 'save') {
         const sv = c.saver;
         b.vx = -b.vx * rnd(0.25, 0.45); b.vy = b.vy * 0.3 + rnd(-1400, 1400); b.vz = rnd(300, 800);
@@ -519,7 +520,7 @@
     // outcome target
     let target;
     if (e.type === 'goal') target = [s * (L + BR + 120), rnd(-GW * 0.78, GW * 0.78), rnd(BR, GH - 140)];
-    else if (e.type === 'save') target = [s * (L - 40), rnd(-GW * 0.75, GW * 0.75), rnd(BR, GH - 160)];
+    else if (e.type === 'save') target = [s * (L - 240), rnd(-GW * 0.75, GW * 0.75), rnd(BR, GH - 160)]; // met in front of the line, never behind it
     else if (Math.random() < 0.5) target = [s * (L - BR), rnd(-GW, GW), rnd(GH + 150, GH + 600)]; // off the backboard
     else target = [s * (L - BR), sgn(rnd(-1, 1)) * rnd(GW + 120, GW + 900), rnd(BR, 500)]; // wide of the post
     // how the shot is made
@@ -995,6 +996,35 @@
     this.ring(b.x, b.y, 'rgba(255,255,255,0.3)', 200);
   };
 
+  /* ---------- the goal line: only the match engine scores ----------
+     A free ball heading into the net that is not a goal is kept out the way it happens in a real game: a defender
+     close enough makes the save, otherwise it clips the post. (Before, it bounced off an invisible wall on the line.) */
+  Pitch.prototype.guardGoal = function (b) {
+    const gx = sgn(b.x), toward = b.vx * gx;
+    if (toward <= 200 || Math.abs(b.x) < L - 900 || Math.abs(b.x) > L) return;
+    const tc = (L - Math.abs(b.x)) / toward;
+    if (tc > 0.45) return;
+    const yc = b.y + b.vy * tc, zc = b.z + b.vz * tc - 0.5 * G * tc * tc;
+    if (Math.abs(yc) > GW + BR * 0.2 || zc > GH + BR * 0.2) return; // wide or over: the real frame and walls handle it
+    const def = this.cars.filter((k) => k.s === -gx && !(k.dead > 0)).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
+    if (def && Math.hypot(def.x - b.x, def.y - b.y) < 1900) {
+      // the save: the last defender throws the car at it and it is parried away
+      const ex = gx * (L - 200), ey = clamp(yc, -GW + 60, GW - 60);
+      if (Math.hypot(def.x - ex, def.y - ey) > 260) { def.x = def.x + (ex - def.x) * 0.5; def.y = def.y + (ey - def.y) * 0.5; } // dives across, drawn smoothly by the 3D view
+      def.z = Math.max(def.z, clamp(zc - 60, 17, 520)); def.air = def.z > 20; def.vz = 250; def.rotT = 1.5; def.cd = 0.5;
+      b.x = gx * Math.min(Math.abs(b.x), L - 160);
+      b.vx = -b.vx * rnd(0.3, 0.5); b.vy = b.vy * 0.3 + rnd(-1300, 1300); b.vz = rnd(300, 750);
+      this.lastTouch = def; this.ring(b.x, b.y, '#ffffff', 600); this.burst(b.x, b.y, '#ffffff', 12);
+      this.fx.push({ k: 'txt', car: def, text: 'SAVE', life: 0, max: 1.1, delay: 0 });
+    } else {
+      // off the post: re-aim the last part of its path at the nearer upright
+      const side = sgn(yc) || 1;
+      b.vy = (side * (GW + BR * 0.35) - b.y) / tc;
+      this.ring(gx * L, side * GW, '#ffffff', 500);
+      this.fx.push({ k: 'txt', x: gx * L, y: side * GW, z: Math.max(BR, zc), text: 'OFF THE POST', life: 0, max: 1.2, delay: 0 });
+    }
+  };
+
   /* ---------- ball physics ---------- */
   Pitch.prototype.stepBall = function (h) {
     const b = this.ball;
@@ -1023,6 +1053,7 @@
     }
     // Rocket League ball (RocketSim RLConst): 3% air drag on the whole velocity, max 6000 uu/s, bounce factor 0.6,
     // surface friction; the arena's curved ramps (floor to wall and wall to ceiling) let it roll up and over the walls
+    this.guardGoal(b);
     const dr = Math.max(0, 1 - BALL_DRAG * h);
     b.vx *= dr; b.vy *= dr; b.vz *= dr;
     const sp3 = Math.hypot(b.vx, b.vy, b.vz);
