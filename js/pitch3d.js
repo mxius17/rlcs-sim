@@ -1083,9 +1083,9 @@
         fov = 62;
       } else {
       const nar = clamp(1.7 / (this.camera.aspect || 1.7), 1, 1.35); // narrow screens: step back so the field still fits
-      const dist = lerp(70, 54, close) * nar, hgt = lerp(27, 20, close) * (0.85 + 0.15 * nar);
-      pos.set(bx * 0.82, hgt + bz * 0.25, W * SC + dist - 40 + by * 0.35);
-      look.set(bx * 0.93, Math.max(1, bz * 0.45 + 1), by * 0.6);
+      const dist = lerp(54, 44, close) * nar, hgt = lerp(19, 15, close) * (0.85 + 0.15 * nar); // RLCS-style framing: close enough that cars read, high enough to see the play
+      pos.set(bx * 0.88, hgt + bz * 0.3, W * SC + dist - 40 + by * 0.45);
+      look.set(bx * 0.96, Math.max(1, bz * 0.55 + 1), by * 0.75);
       fov = lerp(40, 36, close);
       }
       if (this.cam.mode === 'auto' && G && G.boom && !G.done && !this.replay) { // celebration: push in on the goal that was scored

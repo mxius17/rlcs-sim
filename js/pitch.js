@@ -174,13 +174,15 @@
     return out;
   }
   /** The first point on the ball's path a car can get to in time (pros read the bounce and meet it early). */
+  /** A pro's fast aerial (jump, hold, double jump, boost): ~1000 uu up in about a second. */
+  function climbTime(z) { const h = Math.max(0, z - 100); return 0.12 + (-580 + Math.sqrt(580 * 580 + 1400 * h)) / 700; }
   function intercept(k, path) {
-    const reach = 1200 + Math.min(1, k.boost / 30) * 900; // average speed over the run, with and without boost
+    const reach = Math.max(k.v, 1300) * 0.4 + 900 + Math.min(1, k.boost / 30) * 700; // average speed over the run (pros arrive at 1.8-2.3k), with and without boost
     for (const [t, x, y, z] of path) {
       if (z > 1600) continue;
       const d = Math.max(0, Math.hypot(x - k.x, y - k.y) - 140);
-      const climb = z > 200 ? 0.22 + Math.sqrt((2 * (z - 100)) / 1150) : z > 130 ? 0.25 : 0; // jump + boost to that height
-      if (Math.max(d / reach, climb) + (z > 200 ? 0.12 : 0) <= t) return { t, x, y, z };
+      const climb = z > 200 ? climbTime(z) : z > 130 ? 0.25 : 0; // jump + boost to that height
+      if (Math.max(d / reach, climb) + (z > 200 ? 0.05 : 0) <= t) return { t, x, y, z };
     }
     const last = path[path.length - 1];
     return { t: last[0], x: last[1], y: last[2], z: last[3] };
@@ -188,11 +190,11 @@
   /** How long a pro's touch takes to reach (tx, ty, tz): the ball leaves faster than the car arrives (RL hits add
       ~600-1300 uu/s on top of the car's speed), never as a slow lob, and high targets need a little more time. */
   function proT(b, k, tx, ty, tz) {
-    const sp = clamp(Math.max(600, k.v) * 1.15 + rnd(600, 1300), 1600, 3900);
+    const sp = clamp(Math.max(600, k.v) * 0.95 + rnd(350, 1000), 1400, 3400); // controlled pro touches: most free hits leave at 1.5-3k uu/s
     return clamp(Math.max(len(tx - b.x, ty - b.y) / sp, 0.3 + Math.max(0, tz - b.z) / 2600), 0.3, 1.9);
   }
   /** Keep free-play balls under ~1300 uu: RLCS play is mostly low and mid-height. */
-  function capLift(b) { const vmax = Math.sqrt(Math.max(0, 2 * G * (1750 - b.z))); if (b.vz > vmax) b.vz = vmax; } // RLCS play lives in the air: free balls go up to ~1750 uu
+  function capLift(b) { const vmax = Math.sqrt(Math.max(0, 2 * G * (1450 - b.z))); if (b.vz > vmax) b.vz = vmax; } // RLCS play lives in the air: free balls go up to ~1750 uu
 
   /* ================= director: stage the engine's events ================= */
   Pitch.prototype.direct = function (t, game, h) {
@@ -651,7 +653,7 @@
           const far = -sgn(b.y || 1);
           const pad = this.pads.find((p) => p.big && p.t <= 0 && s * p.x < 0 && sgn(p.y) === far);
           if (k.boost < 45 && pad) out.set(k, { x: pad.x, y: pad.y, boost: false, role: 4 });
-          else { const tx = clamp(b.x - s * 3200, -L + 1300, L - 1300), ty = far * 2600; out.set(k, { x: tx, y: ty, boost: k.boost > 30 && len(tx - k.x, ty - k.y) > 2000, role: 4 }); }
+          else { const tx = clamp(b.x - s * 3200, -L + 1300, L - 1300), ty = far * 2600; out.set(k, { x: tx, y: ty, boost: k.boost > 25 && len(tx - k.x, ty - k.y) > 1400, role: 4 }); }
           return;
         }
         if (k.boost < 38) {
@@ -662,14 +664,14 @@
           // second man: ready for the next touch, a little behind and to the other side of the ball
           const sx = depth > 0 ? b.x - s * 2000 : b.x - s * 2500;
           const tx = clamp(sx, -L + 1500, L - 1500), ty = clamp(-b.y * 0.45, -2600, 2600);
-          out.set(k, { x: tx, y: ty, boost: k.boost > 22 && len(tx - k.x, ty - k.y) > 1600, role: 2 });
+          out.set(k, { x: tx, y: ty, boost: k.boost > 18 && len(tx - k.x, ty - k.y) > 1000, role: 2 });
         } else {
           // third man: last back, between the ball and the net (never parked in it)
           let tx = b.x - s * 4200;
           if (s * (tx - own) < 1400) tx = own + s * 1400;
           let ty = clamp(b.y * 0.3, -1500, 1500);
           if (depth < -(L - 2400)) { tx = own + s * 650; ty = -sgn(b.y || 1) * 600; } // ball in our corner: back post
-          out.set(k, { x: clamp(tx, -L + 600, L - 600), y: ty, boost: k.boost > 40 && len(tx - k.x, ty - k.y) > 2400, role: 3 });
+          out.set(k, { x: clamp(tx, -L + 600, L - 600), y: ty, boost: k.boost > 30 && len(tx - k.x, ty - k.y) > 1600, role: 3 });
         }
       });
     });
@@ -720,7 +722,7 @@
     const canBoost = tg && tg.boost && k.boost > 0;
     if (canBoost) want = tg.role === 1 || tg.carry || tg.arriveBy || (d > 2600 && k.boost > 45) ? 2300 : 2120; // short rotations feather boost just under supersonic; long ones with boost to spare go supersonic, like pros
     if (!tg) want = 0;
-    if (d < 700 && !(tg && tg.carry)) want = Math.min(want, d * 1.8 + (tg && tg.role === 1 ? 600 : 0));
+    if (d < 700 && !(tg && tg.carry)) want = Math.min(want, d * 1.8 + (tg && tg.role === 1 ? 900 : 300)); // pros arrive at speed and keep moving
     if (tg && tg.carry) want = Math.min(want, len(this.ball.vx, this.ball.vy) + 250);
     if (Math.abs(err) > 1.25 && d < 2600) want = Math.min(want, 650 + d * 0.15);
     // dodges: half-flip to turn around, speed-flip on the kickoff, front flips for speed on long runs without boost
@@ -729,7 +731,7 @@
       if (k.kick === 'go' && !k.kickFlip && bd < 1900 && k.v > 1000) { k.kickFlip = true; this.dodge(k, 'speed', sgn(k.y || 1)); }
       else if (Math.abs(err) > 2.5 && k.v < 800 && d > 1100) this.dodge(k, 'half');
       else if (!tg.carry && d > 1500 && Math.abs(err) < 0.2 && k.v > 500 && k.v < 1300 && Math.random() < h * 0.01) { this.dodge(k, 'wave'); if (Math.random() < 0.3) k.zap = 2; } // wavedash (sometimes a zap dash chain)
-      else if (!tg.carry && d > 1900 && Math.abs(err) < 0.2 && k.v > 1000 && k.v < 2100 && !(canBoost && k.boost > 30) && Math.random() < h * 1.4) this.dodge(k, Math.random() < 0.8 ? 'front' : 'diag', sgn(rnd(-1, 1))); // flips for speed on long runs
+      else if (!tg.carry && d > 1500 && Math.abs(err) < 0.25 && k.v > 900 && k.v < 2150 && !(canBoost && k.boost > 55) && Math.random() < h * 2.2) this.dodge(k, Math.random() < 0.8 ? 'front' : 'diag', sgn(rnd(-1, 1))); // flips for speed on long runs
     }
     const fl = k.flip, locked = fl && (fl.kind !== 'half' || fl.t < 0.45);
     const airborne = k.z > 30 && !k.wall;
@@ -833,12 +835,16 @@
           for (let q = 0.12; q <= 1.6; q += 0.04) { const a3 = need(q), m3 = Math.hypot(a3[0], a3[1], a3[2]); if (m3 <= BOOST_AIR) { tr = q; break; } if (m3 < best) { best = m3; tr = q; } }
           const [ax, ay, az] = need(tr);
           A.T = A.t + tr;
-          const desH = Math.atan2(ay, ax), desP = Math.atan2(az, Math.hypot(ax, ay));
-          // air control turns the nose toward that thrust (pitch and yaw, a few rad/s)
+          const desH = Math.atan2(ay, ax), am = Math.hypot(ax, ay, az) || 1;
+          // air control: yaw toward the thrust while pitching the nose in the car's own vertical plane right away
+          // (a pro taking off at speed tilts the nose up and boosts at once rather than turning around first)
           const dh = wrap(desH - k.hd); k.hd = wrap(k.hd + clamp(dh, -4.2 * h, 4.2 * h));
-          const n0 = k.nose == null ? 0 : k.nose; k.nose = n0 + clamp(desP - n0, -4.2 * h, 4.2 * h);
-          const lined = Math.abs(dh) < 0.45 && Math.abs(desP - k.nose) < 0.45;
-          if (lined && k.boost > 0 && Math.hypot(ax, ay, az) > 220) {
+          const fwd = ax * Math.cos(k.hd) + ay * Math.sin(k.hd);
+          const desP = clamp(Math.atan2(az, fwd), -0.7, 2.3); // past vertical = leaning back to bleed speed
+          const n0 = k.nose == null ? 0 : k.nose; k.nose = n0 + clamp(desP - n0, -5.5 * h, 5.5 * h);
+          const cn0 = Math.cos(k.nose), ux = cn0 * Math.cos(k.hd), uy = cn0 * Math.sin(k.hd), uz = Math.sin(k.nose);
+          const lined = (ux * ax + uy * ay + uz * az) / am > 0.72; // boost whenever the nose points roughly where the thrust is needed
+          if (lined && k.boost > 0 && am > 220) {
             const cn = Math.cos(k.nose);
             k.avx += BOOST_AIR * cn * Math.cos(k.hd) * h; k.avy += BOOST_AIR * cn * Math.sin(k.hd) * h; k.vz += BOOST_AIR * Math.sin(k.nose) * h;
             const tot = Math.hypot(k.avx, k.avy, k.vz); if (tot > 2300) { const f = 2300 / tot; k.avx *= f; k.avy *= f; k.vz *= f; } // RL caps total speed at 2300
@@ -863,17 +869,17 @@
       }
       const hd = len(b.x - k.x, b.y - k.y);
       k.airCd = Math.max(0, (k.airCd || 0) - h);
-      const follow = tg && (tg.role === 2 || (tg.role === 3 && b.z > 900)) && b.z > 340 && hd < 1400 && b.vz < 300 && Math.random() < h * 5; // support players follow up on balls close by
+      const follow = tg && (tg.role === 2 || (tg.role === 3 && b.z > 900)) && b.z > 340 && hd < (b.z > 800 ? 2600 : 1400) && b.vz < 400 && Math.random() < h * (b.z > 800 ? 10 : 5); // support players follow up on balls close by
       if (k.wall && !k.aer && b.z > 420 && hd < 1600 && k.airCd <= 0 && k.boost > 15) { k.wall = false; k.air = true; k.aer = { t: 0, T: clamp(hd / 1400, 0.35, 1), tz: Math.min(CEIL - 150, b.z + b.vz * 0.4), dj: true, boost: true }; k.airCd = rnd(0.6, 1.4); this.fx.push({ k: 'ring', x: k.x, y: k.y, z: k.z, color: 'rgba(255,255,255,0.55)', r: 260, life: 0, max: 0.35, delay: 0 }); if (Math.random() < 0.35) this.fx.push({ k: 'txt', car: k, text: 'WALL AERIAL', life: 0, max: 1.1, delay: 0 }); } // jump off the wall into an aerial
-      if ((role1 || follow) && (!this.flight || !this.isActor(k)) && !k.aer && b.z > 150 && b.z < 1900 && b.vz < 800 && hd < 2600 && k.z < 40 && k.airCd <= 0 && k.cd <= 0) {
+      if ((role1 || follow) && (!this.flight || !this.isActor(k)) && !k.aer && b.z > 150 && b.z < 1900 && b.vz < 800 && hd < (b.z > 700 ? 3400 : 2600) && k.z < 40 && k.airCd <= 0 && k.cd <= 0) {
         // go up for it: a jump touch for a bouncing ball, a full aerial (two jumps and boost) for a high one
         const ic = role1 && k.icpt && k.icpt.t < 1.8 && k.icpt.z > 150 ? k.icpt : null;
         const tUp = ic ? clamp(ic.t, 0.3, 1.7) : clamp(hd / Math.max(900, k.v), 0.3, 1.7);
         const tz = ic ? Math.min(CEIL - 150, ic.z) : Math.max(120, Math.min(CEIL - 150, b.z + b.vz * tUp - 0.5 * G * tUp * tUp));
         // timing: leave the ground only when the meeting is about as far away as the climb takes (early take-offs whiff)
-        const climbT = tz > 200 ? 0.22 + Math.sqrt((2 * (tz - 100)) / 1150) : 0.25;
+        const climbT = tz > 200 ? climbTime(tz) : 0.25;
         const early = tUp > climbT + 0.28;
-        const far = early || (role1 && !ic) || Math.hypot((ic ? ic.x : b.x) - k.x, (ic ? ic.y : b.y) - k.y) > tUp * Math.max(1300, k.v + 700) + 250; // not yet / can't get there
+        const far = early || (role1 && !ic) || Math.hypot((ic ? ic.x : b.x) - k.x, (ic ? ic.y : b.y) - k.y) > tUp * Math.max(tz > 700 ? 1900 : 1300, k.v + 700) + 250; // not yet / can't get there (a fast aerial covers ~2000 uu/s toward a high ball)
         const high = tz > 380;
         if (!far && (!high || k.boost > 12)) { k.aer = { t: 0, T: tUp, tz, dj: tz > 300, boost: high }; k.airCd = rnd(0.5, 1.4); }
       }
@@ -929,19 +935,19 @@
         if (k.airTouches === 2) this.fx.push({ k: 'txt', car: k, text: 'AIR DRIBBLE', life: 0, max: 1.2, delay: 0 });
         return;
       }
-      if (depth > L / 5 && ra < 0.85) { tx = s * (L - BR); ty = rnd(-1600, 1600); tz = rnd(GH + 120, 1500); T = rnd(0.45, 0.8); } // aerial shot at the backboard / corner
-      else if (depth > -L / 3) { const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0]; tx = mate ? clamp(mate.x + s * 1500, -L + 600, L - 600) : s * L * 0.6; ty = mate ? clamp(mate.y * 0.6, -3000, 3000) : rnd(-2500, 2500); tz = rnd(550, 1400); T = rnd(0.9, 1.4); } // aerial pass into space
-      else { tx = s * rnd(L * 0.1, L * 0.7); ty = rnd(-3400, 3400); tz = rnd(700, 1600); T = rnd(1.1, 1.6); } // aerial clear
+      if (depth > L / 5 && ra < 0.85) { tx = s * (L - BR); ty = rnd(-1600, 1600); tz = ra < 0.4 ? rnd(BR + 40, GH + 250) : rnd(GH + 120, 1300); T = rnd(0.45, 0.8); } // aerial shot: driven down at the goal mouth or up at the backboard / corner
+      else if (depth > -L / 3) { const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0]; tx = mate ? clamp(mate.x + s * 1500, -L + 600, L - 600) : s * L * 0.6; ty = mate ? clamp(mate.y * 0.6, -3000, 3000) : rnd(-2500, 2500); tz = Math.random() < 0.6 ? rnd(BR + 20, 400) : rnd(450, 1000); T = rnd(0.9, 1.4); } // aerial pass: mostly knocked down into space, sometimes kept up for a teammate
+      else { tx = s * rnd(L * 0.1, L * 0.7); ty = rnd(-3400, 3400); tz = rnd(250, 1100); T = rnd(1.1, 1.6); } // aerial clear
       launch(b, tx, ty, tz, proT(b, k, tx, ty, tz)); capLift(b);
       if (!k.flip && Math.random() < 0.55) { k.flip = { kind: this.flipKind(k, b), t: 0, dur: 0.75, side: this.flipSide(k, b), hd0: k.hd }; this.burst(b.x, b.y, '#ffffff', 8); } // flip into it
       k.cd = 0.7; k.rotT = rnd(1.6, 2.8); k.dribbles = 0; this.lastTouch = k;
-      if (k.aer) { k.aer.T = k.aer.t + rnd(0.25, 0.5); k.aer.tz = k.z + rnd(60, 220); k.aer.boost = k.boost > 15; } // keep flying a moment (follow-up / recovery)
+      if (k.aer) { const stay = k.boost > 25 && k.z > 500; k.aer.T = k.aer.t + (stay ? rnd(0.5, 0.95) : rnd(0.25, 0.5)); k.aer.tz = k.z + (stay ? rnd(120, 360) : rnd(60, 220)); k.aer.boost = k.boost > 15; } // keep flying: follow the ball up for a second touch, or recover
       this.ring(b.x, b.y, 'rgba(255,255,255,0.5)', 260);
       return;
     }
     if (depth < -L / 3) {
       // own third: clear it high toward the opponent's corner
-      tx = s * rnd(L * 0.25, L * 0.85); ty = sgn(b.y || rnd(-1, 1)) * rnd(2200, 3600); tz = rnd(450, 1450); T = rnd(1.2, 1.8);
+      tx = s * rnd(L * 0.25, L * 0.85); ty = sgn(b.y || rnd(-1, 1)) * rnd(2200, 3600); tz = r < 0.55 ? rnd(140, 420) : rnd(450, 1300); T = rnd(1.2, 1.8); // mostly low, hard clears along the floor/side wall
     } else if (depth < L / 3) {
       if (k.dribbles >= 2 && b.z < 260 && Math.random() < 0.55) {
         // flick off the dribble toward goal
@@ -960,8 +966,8 @@
       if (r < 0.8) {
         // pass into space ahead of a teammate
         const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0];
-        tx = mate ? clamp(mate.x + s * 1400, -L + 600, L - 600) : s * L * 0.5; ty = mate ? clamp(mate.y * 0.7, -3000, 3000) : rnd(-2500, 2500); tz = rnd(350, 1200); T = rnd(1, 1.6); // passes go up for an aerial
-      } else { tx = s * rnd(L * 0.5, L * 0.9); ty = sgn(rnd(-1, 1)) * rnd(1500, 3600); tz = rnd(350, 1300); T = rnd(1.1, 1.8); }
+        tx = mate ? clamp(mate.x + s * 1400, -L + 600, L - 600) : s * L * 0.5; ty = mate ? clamp(mate.y * 0.7, -3000, 3000) : rnd(-2500, 2500); tz = r < 0.55 ? rnd(110, 380) : rnd(400, 1100); T = rnd(1, 1.6); // ground passes, some up for an aerial
+      } else { tx = s * rnd(L * 0.5, L * 0.9); ty = sgn(rnd(-1, 1)) * rnd(1500, 3600); tz = rnd(150, 900); T = rnd(1.1, 1.8); }
     } else {
       if (Math.abs(b.y) > 2300 && depth > L - 2400 && r < 0.3) {
         // pinched against the corner/side wall: it shoots out across the face of goal
@@ -970,12 +976,12 @@
         this.burst(b.x, b.y, '#ffffff', 14); this.ring(b.x, b.y, '#ffffff', 600);
         return;
       }
-      if (r < 0.5) { tx = s * rnd(L - 2200, L - 1200); ty = rnd(-1000, 1000); tz = rnd(450, 1350); T = rnd(0.9, 1.4); } // centre into the air
+      if (r < 0.5) { tx = s * rnd(L - 2200, L - 1200); ty = rnd(-1000, 1000); tz = r < 0.25 ? rnd(130, 420) : rnd(450, 1100); T = rnd(0.9, 1.4); } // centre: low across the box or up for an aerial
       else if (r < 0.8) { tx = s * (L - BR); ty = rnd(-GW, GW); tz = rnd(GH + 200, GH + 700); T = rnd(0.7, 1.1); } // backboard read
-      else { tx = s * rnd(L * 0.4, L * 0.75); ty = sgn(b.y || 1) * rnd(2600, 3600); tz = rnd(250, 900); T = rnd(0.8, 1.3); } // reset to the corner, off the wall
+      else { tx = s * rnd(L * 0.4, L * 0.75); ty = sgn(b.y || 1) * rnd(2600, 3600); tz = rnd(150, 600); T = rnd(0.8, 1.3); } // reset to the corner, off the wall
     }
     launch(b, tx, ty, tz, proT(b, k, tx, ty, tz));
-    if (b.vz < 150) b.vz = rnd(150, 380); // hits lift the ball a little
+    if (b.vz < 100) b.vz = rnd(100, 260); // hits lift the ball a little
     capLift(b);
     const spd = len(b.vx, b.vy);
     if (spd > 4200) { b.vx *= 4200 / spd; b.vy *= 4200 / spd; }

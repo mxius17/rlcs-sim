@@ -23,7 +23,7 @@
   });
   let state = {
     view: 'setup', setup: defaultSetup(), customTeams: [], teamEdits: {}, T: null,
-    settings: { theme: 'system', speed: 2, mode: 'extended', view: '3d', cam: 'auto', replays: true },
+    settings: { theme: 'system', speed: 1, mode: 'extended', view: '3d', cam: 'auto', replays: true, speedV2: true },
     ui: { stageTab: null, filter: '', hideGroups: false, drawTab: 'groups', swapSel: null, browseRegion: 'all', browseQuery: '' },
   };
   let live = null; // live playback state (not persisted)
@@ -52,6 +52,7 @@
       state.teamEdits = s.teamEdits || {};
       state.T = s.T || null;
       state.settings = Object.assign(state.settings, s.settings || {});
+      if (!state.settings.speedV2) { state.settings.speedV2 = true; if (state.settings.speed === 2) state.settings.speed = 1; } // live matches now play at real speed by default, like a broadcast
       if (s.view === 'tournament' && state.T) state.view = 'tournament';
     } catch (e) { /* ignore corrupt storage */ }
   }
