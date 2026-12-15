@@ -131,11 +131,27 @@
       if (frozen) { this.coast(h); continue; }
       this.kickT += h;
       if (this.pendingGoal) { this.pendingT += h; if (this.inGoal || this.pendingT > 1.5) this.explode(this.pendingGoal); }
+      const before = this.cars.map((c) => [c.x, c.y, c.z, c.hd]);
       this.direct(tt, game, h);
       this.stepCars(h, tt);
+      this.limitMotion(before, h);
       this.stepBall(h);
       this.stepPads(h);
     }
+  };
+
+  /** The last word on car motion: whatever the AI, the director or a contact correction asked for, no car is ever drawn
+      moving faster than RL's 2300 uu/s cap or turning faster than a car can (flips excepted). Kickoff resets and respawns
+      are the only jumps. This is what keeps the 3D view free of pops and teleports. */
+  Pitch.prototype.limitMotion = function (before, h) {
+    const maxD = 2300 * h + 0.5, maxTurn = 7 * h;
+    this.cars.forEach((c, i) => {
+      if (c.dead > 0 || c._tele) { c._tele = false; return; }
+      const [x0, y0, z0, h0] = before[i];
+      const dx = c.x - x0, dy = c.y - y0, dz = c.z - z0, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d > maxD) { const f = maxD / d; c.x = x0 + dx * f; c.y = y0 + dy * f; c.z = Math.max(17, z0 + dz * f); }
+      if (!c.flip) { const dh = wrap(c.hd - h0); if (Math.abs(dh) > maxTurn) c.hd = wrap(h0 + Math.sign(dh) * maxTurn); }
+    });
   };
 
   /** During goal celebrations: everything glides to a stop. */
@@ -369,7 +385,8 @@
       }
       const kmhNow = Math.round(Math.hypot(b.vx, b.vy, b.vz) * 0.036);
       const fl0 = c.flick && c.onHood ? { musty: 'Musty flick', r180: '180 flick', breezi: 'Breezi flick' }[c.flick] : null;
-      const special = fl0 || (c.mate ? 'Team pinch' : c.kuxir ? 'Kuxir pinch' : c.ceil ? 'Ceiling shot' : null);
+      const openNet = c.e.type === 'goal' && !this.cars.some((q) => q.side !== c.e.side && !(q.dead > 0) && Math.hypot(q.x - c.s * L, q.y) < 1700 && c.s * q.x > c.s * b.x - 200);
+      const special = fl0 || (c.mate ? 'Team pinch' : c.kuxir ? 'Kuxir pinch' : c.ceil ? 'Ceiling shot' : openNet ? 'Open net' : null);
       const label = special || { pinch: 'Pinch', doubletap: 'Double tap', redirect: c.spotZ > 250 ? 'Aerial redirect' : 'Redirect', pass: 'One-timer', chip: 'Chip', airdribble: c.didReset ? 'Flip reset' : 'Air dribble', power: c.spotZ > 200 ? 'Half-volley' : 'Power shot' }[c.kind] || 'Shot';
       if (c.kind === 'pinch') { this.burst(b.x, b.y, '#ffffff', 22); this.ring(b.x, b.y, '#ffffff', 900); this.shake = Math.max(this.shake || 0, 0.18); }
       if (c.kind === 'redirect' || c.kind === 'doubletap') this.burst(b.x, b.y, c.e.side === 'A' ? BLUE : ORANGE, 10);
@@ -646,35 +663,55 @@
         const [gx, gy] = norm(own - b.x, -b.y);
         out.set(f, { x: b.x + gx * 1500, y: b.y + gy * 1500, boost: len(b.x + gx * 1500 - f.x, b.y + gy * 1500 - f.y) > 2500, role: 1 });
       }
-      const rest = F.order.filter((k) => k !== f);
-      rest.forEach((k, j) => {
-        if (k.dead > 0) return;
+      const rest = F.order.filter((k) => k !== f && !(k.dead > 0));
+      // rotation in RLCS: one challenges, one supports, one is always goal-side. The last man is whoever is nearest
+      // our own net (not whoever is slowest to the ball), and nobody leaves the net empty while the ball is in our half
+      const goalSide = (k) => s * (k.x - b.x) < -400; // between the ball and our net
+      const byDepth = rest.slice().sort((p1, p2) => s * p1.x - s * p2.x);
+      const last = byDepth[0], sup = byDepth.length > 1 ? byDepth[1] : null;
+      const danger = depth < -L / 6 || (s * b.vx < -700 && depth < L / 3); // ball in our end, or coming at us fast // ball in our end, or coming at us fast
+      const netX = own + s * 520, netY = clamp(b.y * 0.4, -GW + 150, GW - 150);
+      const toNet = (k, role) => {
+        // holding the net: with low boost and no shot coming, refill from the small pads around the goal
+        const hot = depth < -L / 2 || (s * b.vx < -1200 && depth < 0);
+        if (k.boost < 55 && !hot && s * (k.x - own) < 1500) {
+          const p = this.pads.filter((q) => !q.big && q.t <= 0 && len(q.x - netX, q.y - netY) < 1500).sort((p1, p2) => len(p1.x - k.x, p1.y - k.y) - len(p2.x - k.x, p2.y - k.y))[0];
+          if (p) { out.set(k, { x: p.x, y: p.y, boost: false, role }); return; }
+        }
+        out.set(k, { x: netX, y: netY, boost: len(netX - k.x, netY - k.y) > 600 && k.boost > 8, role });
+      };
+      rest.forEach((k) => {
+        const covered = rest.some((m) => m !== k && goalSide(m) && (m.rotT <= 0 || s * (m.x - own) < 2500));
         if (k.rotT > 0) {
-          // rotate out: back-post side, through the boost on the way
+          // rotate out: back post, through the boost on the way, unless the net needs it now
+          if (danger && !covered) { toNet(k, 4); return; }
           const far = -sgn(b.y || 1);
           const pad = this.pads.find((p) => p.big && p.t <= 0 && s * p.x < 0 && sgn(p.y) === far);
-          if (k.boost < 45 && pad) out.set(k, { x: pad.x, y: pad.y, boost: false, role: 4 });
-          else { const tx = clamp(b.x - s * 3200, -L + 1300, L - 1300), ty = far * 2600; out.set(k, { x: tx, y: ty, boost: k.boost > 25 && len(tx - k.x, ty - k.y) > 1400, role: 4 }); }
+          if (k.boost < 60 && pad && (covered || !danger)) out.set(k, { x: pad.x, y: pad.y, boost: false, role: 4 }); // the back-post corner boost is on the way home
+          else { const tx = clamp(Math.min(s * b.x - 3000, L - 1300) * s, -L + 900, L - 900), ty = far * 2400; out.set(k, { x: tx, y: ty, boost: k.boost > 20 && len(tx - k.x, ty - k.y) > 1000, role: 4 }); }
           return;
         }
-        if (k.boost < 38) {
-          const pads = this.pads.filter((p) => p.big && p.t <= 0 && s * (p.x - k.x) < 800);
+        const netHeld = last && s * (last.x - own) < 1600;
+        if (k.boost < (k === last ? 30 : 60) && (k !== last || (depth > 0 && covered)) && !(danger && !netHeld)) { // the last man never leaves the net for boost
+          const pads = this.pads.filter((p) => p.big && p.t <= 0 && s * (p.x - k.x) < 800 && (danger ? s * p.x < 0 : true));
           if (pads.length) { const p = pads.sort((p1, p2) => len(p1.x - k.x, p1.y - k.y) - len(p2.x - k.x, p2.y - k.y))[0]; out.set(k, { x: p.x, y: p.y, boost: false, role: 5 }); return; }
         }
-        if (j === 0) {
-          // second man: ready for the next touch, a little behind and to the other side of the ball
-          const sx = depth > 0 ? b.x - s * 2000 : b.x - s * 2500;
-          const tx = clamp(sx, -L + 1500, L - 1500), ty = clamp(-b.y * 0.45, -2600, 2600);
-          out.set(k, { x: tx, y: ty, boost: k.boost > 18 && len(tx - k.x, ty - k.y) > 1000, role: 2 });
+        if (k === sup) {
+          // second man: ready for the next touch, goal-side of the ball and across from the challenger
+          const sx = depth > 0 ? b.x - s * 1900 : b.x - s * 2300;
+          const tx = clamp(sx, -L + 1100, L - 1500), ty = clamp(-b.y * 0.45 + (f.y - b.y) * -0.3, -2600, 2600);
+          out.set(k, { x: tx, y: ty, boost: k.boost > 15 && len(tx - k.x, ty - k.y) > 650, role: 2 });
         } else {
-          // third man: last back, between the ball and the net (never parked in it)
-          let tx = b.x - s * 4200;
-          if (s * (tx - own) < 1400) tx = own + s * 1400;
-          let ty = clamp(b.y * 0.3, -1500, 1500);
-          if (depth < -(L - 2400)) { tx = own + s * 650; ty = -sgn(b.y || 1) * 600; } // ball in our corner: back post
-          out.set(k, { x: clamp(tx, -L + 600, L - 600), y: ty, boost: k.boost > 30 && len(tx - k.x, ty - k.y) > 1600, role: 3 });
+          // last man: in the net when the ball is in our end, otherwise deep between the ball and the net
+          if (danger) { toNet(k, 3); return; }
+          let tx = b.x - s * (depth < L / 3 ? 4700 : 4200);
+          if (s * (tx - own) < 800) tx = own + s * 800;
+          const ty = clamp(b.y * 0.3, -1500, 1500);
+          out.set(k, { x: clamp(tx, -L + 600, L - 600), y: ty, boost: k.boost > 25 && len(tx - k.x, ty - k.y) > 1000, role: 3 });
         }
       });
+      // nobody goal-side (all caught upfield): the deepest player turns back for the net at once
+      if (!def && rest.length && !rest.some(goalSide) && !goalSide(f)) { const back = byDepth[0]; if (back && back.rotT <= 0 && depth < L / 3) toNet(back, 3); }
     });
     // directed plays override the free-play plan
     if (c) {
@@ -717,13 +754,27 @@
   Pitch.prototype.drive = function (k, tg, h) {
     let tx = tg ? tg.x : k.x + Math.cos(k.hd) * 400, ty = tg ? tg.y : k.y + Math.sin(k.hd) * 400;
     if (k.demoOn && !k.demoOn.dead) { tx = k.demoOn.x; ty = k.demoOn.y; tg = { boost: true }; }
+    // pros route through small pads: a ready pad roughly on the way (a small detour) is driven over
+    if (tg && !tg.carry && !tg.arriveBy && k.z <= 20 && !k.wall && k.boost < 88) {
+      const dt0 = len(tx - k.x, ty - k.y), a0 = Math.atan2(ty - k.y, tx - k.x), tol = tg.role === 1 ? 0.3 : 0.6;
+      if (dt0 > 450) {
+        let best = null, bd = 1e9;
+        for (const p of this.pads) {
+          if (p.t > 0 || (p.big && (k.boost > 70 || tg.role === 1))) continue;
+          const dp = len(p.x - k.x, p.y - k.y);
+          if (dp < 60 || dp > Math.min(p.big ? 1500 : 1200, dt0 + 200) || dp >= bd) continue;
+          if (Math.abs(wrap(Math.atan2(p.y - k.y, p.x - k.x) - a0)) < (p.big ? 0.75 : tol)) { best = p; bd = p.big ? dp * 0.5 : dp; }
+        }
+        if (best) { tx = best.x; ty = best.y; tg = Object.assign({}, tg, { viaPad: true }); }
+      }
+    }
     const dx = tx - k.x, dy = ty - k.y, d = len(dx, dy);
     const err = wrap(Math.atan2(dy, dx) - k.hd);
     let want = 1410;
     const canBoost = tg && tg.boost && k.boost > 0;
     if (canBoost) want = tg.role === 1 || tg.carry || tg.arriveBy || (d > 2600 && k.boost > 45) ? 2300 : 2120; // short rotations feather boost just under supersonic; long ones with boost to spare go supersonic, like pros
     if (!tg) want = 0;
-    if (d < 700 && !(tg && tg.carry)) want = Math.min(want, d * 1.8 + (tg && tg.role === 1 ? 900 : 300)); // pros arrive at speed and keep moving
+    if (d < 700 && !(tg && (tg.carry || tg.viaPad))) want = Math.min(want, d * 1.8 + (tg && tg.role === 1 ? 900 : 300)); // pros arrive at speed and keep moving (and drive straight over pads)
     if (tg && tg.carry) want = Math.min(want, len(this.ball.vx, this.ball.vy) + 250);
     if (Math.abs(err) > 1.25 && d < 2600) want = Math.min(want, 650 + d * 0.15);
     // dodges: half-flip to turn around, speed-flip on the kickoff, front flips for speed on long runs without boost
@@ -784,7 +835,7 @@
   };
 
   Pitch.prototype.stepCars = function (h, t) {
-    const plan = this.plan(t);
+    const plan = (this.lastPlan = this.plan(t));
     const b = this.ball;
     this.cars.forEach((k) => {
       k.cd = Math.max(0, k.cd - h); k.rotT = Math.max(0, k.rotT - h);
@@ -792,7 +843,7 @@
         k.dead -= h;
         if (k.dead <= 0) { // respawn behind own goal, facing upfield, with 33 boost
           const s = k.s;
-          Object.assign(k, { x: -s * (L - 600), y: (k.i - 1) * 1200, z: 17, vz: 0, v: 500, hd: s > 0 ? 0 : Math.PI, boost: 33, rotT: 0, dead: 0 });
+          Object.assign(k, { x: -s * (L - 600), y: (k.i - 1) * 1200, z: 17, vz: 0, v: 500, hd: s > 0 ? 0 : Math.PI, boost: 33, rotT: 0, dead: 0, _tele: true, avx: null, avy: null, aer: null, flip: null, wall: false });
           this.ring(k.x, k.y, k.side === 'A' ? BLUE : ORANGE, 400);
         }
         return;
@@ -940,7 +991,8 @@
         if (k.airTouches === 2) this.fx.push({ k: 'txt', car: k, text: 'AIR DRIBBLE', life: 0, max: 1.2, delay: 0 });
         return;
       }
-      if (depth > L / 5 && ra < 0.85) { tx = s * (L - BR); ty = rnd(-1600, 1600); tz = ra < 0.4 ? rnd(BR + 40, GH + 250) : rnd(GH + 120, 1300); T = rnd(0.45, 0.8); } // aerial shot: driven down at the goal mouth or up at the backboard / corner
+      const keeperIn = this.cars.some((q) => q.s === -s && !(q.dead > 0) && Math.hypot(q.x - s * L, q.y) < 1800); // free play never fires at an open net it cannot score (the match engine owns the goals): it sets up instead
+      if (depth > L / 5 && ra < 0.85) { tx = s * (L - BR); ty = rnd(-1600, 1600); tz = ra < 0.4 && keeperIn ? rnd(BR + 40, GH + 250) : rnd(GH + 120, 1300); T = rnd(0.45, 0.8); } // aerial shot: driven down at the goal mouth or up at the backboard / corner
       else if (depth > -L / 3) { const mate = this.cars.filter((m) => m.side === k.side && m !== k && !m.dead).sort((p, q) => s * q.x - s * p.x)[0]; tx = mate ? clamp(mate.x + s * 1500, -L + 600, L - 600) : s * L * 0.6; ty = mate ? clamp(mate.y * 0.6, -3000, 3000) : rnd(-2500, 2500); tz = Math.random() < 0.6 ? rnd(BR + 20, 400) : rnd(450, 1000); T = rnd(0.9, 1.4); } // aerial pass: mostly knocked down into space, sometimes kept up for a teammate
       else { tx = s * rnd(L * 0.1, L * 0.7); ty = rnd(-3400, 3400); tz = rnd(250, 1100); T = rnd(1.1, 1.6); } // aerial clear
       launch(b, tx, ty, tz, proT(b, k, tx, ty, tz)); capLift(b);
@@ -1007,12 +1059,10 @@
     const yc = b.y + b.vy * tc, zc = b.z + b.vz * tc - 0.5 * G * tc * tc;
     if (Math.abs(yc) > GW + BR * 0.2 || zc > GH + BR * 0.2) return; // wide or over: the real frame and walls handle it
     const def = this.cars.filter((k) => k.s === -gx && !(k.dead > 0)).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
-    if (def && Math.hypot(def.x - b.x, def.y - b.y) < 1900) {
-      // the save: the last defender throws the car at it and it is parried away
-      const ex = gx * (L - 200), ey = clamp(yc, -GW + 60, GW - 60);
-      if (Math.hypot(def.x - ex, def.y - ey) > 260) { def.x = def.x + (ex - def.x) * 0.5; def.y = def.y + (ey - def.y) * 0.5; } // dives across, drawn smoothly by the 3D view
-      def.z = Math.max(def.z, clamp(zc - 60, 17, 520)); def.air = def.z > 20; def.vz = 250; def.rotT = 1.5; def.cd = 0.5;
-      b.x = gx * Math.min(Math.abs(b.x), L - 160);
+    if (def && Math.hypot(def.x - gx * (L - 150), def.y - yc) < 900 + 2000 * tc) {
+      // the save: the defender in the net (or arriving) gets a piece of it and parries it away
+      if (def.z < 20 && zc > 200) { def.vz = Math.max(def.vz || 0, 520); def.air = true; } // jumps for it
+      def.rotT = 1.5; def.cd = 0.5;
       b.vx = -b.vx * rnd(0.3, 0.5); b.vy = b.vy * 0.3 + rnd(-1300, 1300); b.vz = rnd(300, 750);
       this.lastTouch = def; this.ring(b.x, b.y, '#ffffff', 600); this.burst(b.x, b.y, '#ffffff', 12);
       this.fx.push({ k: 'txt', car: def, text: 'SAVE', life: 0, max: 1.1, delay: 0 });

@@ -799,7 +799,7 @@
     return {
       t, hidden: f < 0.5 ? a.hidden : c.hidden,
       ball: { x: mix(a.ball.x, c.ball.x), y: mix(a.ball.y, c.ball.y), z: mix(a.ball.z, c.ball.z), vx: c.ball.vx, vy: c.ball.vy, vz: c.ball.vz },
-      cars: a.cars.map((p, j) => { const q = c.cars[j]; return Object.assign({}, f < 0.5 ? p : q, { x: mix(p.x, q.x), y: mix(p.y, q.y), z: mix(p.z, q.z), hd: lerpAng(p.hd, q.hd, f), roll: mix(p.roll, q.roll), spin: mix(p.spin, q.spin), flip: p.flip && q.flip && p.flip.kind === q.flip.kind ? Object.assign({}, q.flip, { t: mix(p.flip.t, q.flip.t) }) : (f < 0.5 ? p.flip : q.flip) }); }),
+      cars: a.cars.map((p, j) => { const q = c.cars[j]; return Object.assign({}, f < 0.5 ? p : q, { x: mix(p.x, q.x), y: mix(p.y, q.y), z: mix(p.z, q.z), hd: lerpAng(p.hd, q.hd, f), roll: mix(p.roll, q.roll), spin: mix(p.spin, q.spin), nose: p.nose != null && q.nose != null ? mix(p.nose, q.nose) : (f < 0.5 ? p.nose : q.nose), flip: p.flip && q.flip && p.flip.kind === q.flip.kind ? Object.assign({}, q.flip, { t: mix(p.flip.t, q.flip.t) }) : (f < 0.5 ? p.flip : q.flip) }); }),
     };
   };
 
@@ -958,7 +958,8 @@
       // heading and body rotation
       let yaw = k.hd, pitchA = 0, rollA = 0, axis = null, axAng = 0;
       if (fl) {
-        const q = Math.min(1, fp * 1.12);
+        const q0 = Math.min(1, fp * 1.12), q = q0 - Math.sin(2 * Math.PI * q0) / (2 * Math.PI) * 0.45; // near-constant spin like a real dodge (peak 1.45x the average rate)
+        const ease = (x) => x; // the profile above already eases in and out
         if (fl.kind === 'front') pitchA = -2 * Math.PI * ease(q);
         else if (fl.kind === 'back') pitchA = 2 * Math.PI * ease(q);
         else if (fl.kind === 'side') rollA = 2 * Math.PI * ease(q) * fl.side;
@@ -995,18 +996,26 @@
       else { const allow = (2450 * dt + 4) * SC; if (dd > allow) { const ex = 1 - allow / dd; off.x -= ddx * ex; off.y -= ddy * ex; off.z -= ddz * ex; } }
       prevT.copy(rp);
       if (dt > 0) off.multiplyScalar(Math.exp(-14 * dt));
-      if (off.lengthSq() > (600 * SC) ** 2) off.setLength(600 * SC);
+      if (off.lengthSq() > (1400 * SC) ** 2) off.setLength(1400 * SC);
       rp.add(off);
       rp.y = Math.max(rp.y, 4 * SC);
+      // hard guarantee: between two frames the drawn car never moves further than a car can (kickoff/respawn excepted)
+      if (cv.drawn && !snap && dt > 0) {
+        const mx = (2450 * dt + 4) * SC, jx = rp.x - cv.drawn.x, jy = rp.y - cv.drawn.y, jz = rp.z - cv.drawn.z, jd = Math.hypot(jx, jy, jz);
+        if (jd > mx) { const f = mx / jd; rp.set(cv.drawn.x + jx * f, cv.drawn.y + jy * f, cv.drawn.z + jz * f); off.set(rp.x - prevT.x, rp.y - prevT.y, rp.z - prevT.z); }
+      }
+      if (cv.drawn) cv.drawn.copy(rp); else cv.drawn = rp.clone();
       // orientation: blend toward the pose quickly (crisp flips) so branch changes (ground/air, end of a flip, the
       // aerial nose, the wall ramp) never snap the car
       cv.yaw.rotation.set(0, -yaw, 0);
       this.e.set(rollA, 0, pitchA, 'XZY'); cv.tilt.quaternion.setFromEuler(this.e);
       if (axis) { this.q.setFromAxisAngle(axis, axAng); cv.tilt.quaternion.multiply(this.q); }
       if (cv.qYaw && !snap && dt > 0) {
-        const kr = 1 - Math.exp(-(fl ? 30 : 18) * dt);
-        cv.qYaw.slerp(cv.yaw.quaternion, kr); cv.yaw.quaternion.copy(cv.qYaw);
-        cv.qTilt.slerp(cv.tilt.quaternion, kr); cv.tilt.quaternion.copy(cv.qTilt);
+        // ease toward the pose, never faster than a car can spin (a dodge peaks near 16 rad/s; ordinary moves far less)
+        const kr = 1 - Math.exp(-(fl ? 30 : 18) * dt), cap = (fl ? 20 : 12) * dt;
+        const toward = (cur, tgt) => { const a = cur.angleTo(tgt); if (a > 1e-5) cur.rotateTowards(tgt, Math.min(a * kr + 0.002, cap)); };
+        toward(cv.qYaw, cv.yaw.quaternion); cv.yaw.quaternion.copy(cv.qYaw);
+        toward(cv.qTilt, cv.tilt.quaternion); cv.tilt.quaternion.copy(cv.qTilt);
       } else { cv.qYaw = cv.yaw.quaternion.clone(); cv.qTilt = cv.tilt.quaternion.clone(); }
       cv.revived = false;
       // squash and stretch on takeoff / landing
