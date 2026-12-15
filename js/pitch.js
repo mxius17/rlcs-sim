@@ -853,7 +853,11 @@
         } else if (A.t > A.T) k.nose = null;
         // final approach: the small corrections a pro makes in the last moments so the touch is clean
         const cdx = b.x - k.x, cdy = b.y - k.y, cdz = b.z - (k.z + 40), cd3 = Math.hypot(cdx, cdy, cdz);
-        if (A.t > 0.2 && cd3 < 850 && cd3 > 140 && !this.flight) { const mv = Math.min(cd3 - 130, 1300 * h); k.x += (cdx / cd3) * mv; k.y += (cdy / cd3) * mv; k.z += (cdz / cd3) * mv; }
+        if (A.t > 0.2 && cd3 < 850 && cd3 > 140 && !this.flight && k.avx != null) { // steer the velocity at the ball (air roll + boost feathering), never slide the car
+          const sp = Math.max(Math.hypot(k.avx, k.avy, k.vz), 1100), f = Math.min(1, 12 * h);
+          k.avx += ((cdx / cd3) * sp - k.avx) * f; k.avy += ((cdy / cd3) * sp - k.avy) * f; k.vz += ((cdz / cd3) * sp - k.vz) * f;
+          const tot = Math.hypot(k.avx, k.avy, k.vz); if (tot > 2300) { const g = 2300 / tot; k.avx *= g; k.avy *= g; k.vz *= g; }
+        }
         if (A.t > A.T + 0.6 || (k.z <= 17.5 && A.t > 0.3)) { k.aer = null; k.nose = null; }
       }
       // gravity

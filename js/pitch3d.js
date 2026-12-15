@@ -938,6 +938,7 @@
       const k = S.cars[i] || cv.k, car = cv.car;
       const dead = k.dead > 0;
       if (dead && !cv.wasDead && S.live) this.demoBoom(cv);
+      if (!dead && cv.wasDead) cv.revived = true; // respawn: draw it where it is, no easing
       cv.wasDead = dead;
       cv.root.visible = !dead;
       if (cv.blob) { cv.blob.visible = !dead; if (!dead) { cv.blob.position.set(k.x * SC, 0.05, k.y * SC); cv.blob.rotation.z = -k.hd; cv.blob.material.opacity = 0.55 * clamp(1 - ((k.z || 17) - 17) / 650, 0.12, 1); } }
@@ -985,9 +986,29 @@
       cv.lean = damp(cv.lean || 0, ground ? clamp(-yr * (k.v || 0) * 0.00005, -0.12, 0.12) : 0, 8, dt);
       cv.dip = damp(cv.dip || 0, ground ? clamp(-dv * 0.00004, -0.06, 0.06) : 0, 6, dt);
       if (ground) { rollA += cv.lean; pitchA += cv.dip; cv.root.position.y += Math.sin(this.real * 17 + i) * 0.006 * clamp((k.v || 0) / 1400, 0, 1); }
-      cv.yaw.rotation.y = -yaw;
+      // motion smoothing: any move faster than a car can really go (state switches, contact corrections) is absorbed
+      // into an offset that eases out over a few frames; normal driving is drawn exactly where the car is, no lag
+      const rp = cv.root.position, prevT = cv.tgt || (cv.tgt = rp.clone()), off = cv.off || (cv.off = new this.T.Vector3());
+      const ddx = rp.x - prevT.x, ddy = rp.y - prevT.y, ddz = rp.z - prevT.z, dd = Math.hypot(ddx, ddy, ddz);
+      const snap = dd > 1500 * SC || cv.revived || dt <= 0 && dd > 0.5;
+      if (snap) off.set(0, 0, 0);
+      else { const allow = (2450 * dt + 4) * SC; if (dd > allow) { const ex = 1 - allow / dd; off.x -= ddx * ex; off.y -= ddy * ex; off.z -= ddz * ex; } }
+      prevT.copy(rp);
+      if (dt > 0) off.multiplyScalar(Math.exp(-14 * dt));
+      if (off.lengthSq() > (600 * SC) ** 2) off.setLength(600 * SC);
+      rp.add(off);
+      rp.y = Math.max(rp.y, 4 * SC);
+      // orientation: blend toward the pose quickly (crisp flips) so branch changes (ground/air, end of a flip, the
+      // aerial nose, the wall ramp) never snap the car
+      cv.yaw.rotation.set(0, -yaw, 0);
       this.e.set(rollA, 0, pitchA, 'XZY'); cv.tilt.quaternion.setFromEuler(this.e);
       if (axis) { this.q.setFromAxisAngle(axis, axAng); cv.tilt.quaternion.multiply(this.q); }
+      if (cv.qYaw && !snap && dt > 0) {
+        const kr = 1 - Math.exp(-(fl ? 30 : 18) * dt);
+        cv.qYaw.slerp(cv.yaw.quaternion, kr); cv.yaw.quaternion.copy(cv.qYaw);
+        cv.qTilt.slerp(cv.tilt.quaternion, kr); cv.tilt.quaternion.copy(cv.qTilt);
+      } else { cv.qYaw = cv.yaw.quaternion.clone(); cv.qTilt = cv.tilt.quaternion.clone(); }
+      cv.revived = false;
       // squash and stretch on takeoff / landing
       let sx = 1, sy = 1;
       if (k.jumpT > 0) { sx = 1.06; sy = 0.92; }
