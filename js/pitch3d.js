@@ -967,7 +967,7 @@
         pitchA = k.nose != null ? k.nose : clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.9, 1.1) * (k.boosting ? 1 : 0.6); // aerials: the nose points where the boost pushes
       }
       if (fl) {
-        const q0 = Math.min(1, fp * 1.12), q = q0 - Math.sin(2 * Math.PI * q0) / (2 * Math.PI) * 0.45; // near-constant spin like a real dodge (peak 1.45x the average rate)
+        const q = global.RLPitch && global.RLPitch.dodgeAngle ? global.RLPitch.dodgeAngle(fl.t) / (2 * Math.PI) : fp; // the measured RL spin: 5.5 rad/s for ~0.67 s, then dying away
         if (fl.kind === 'front') pitchA += -2 * Math.PI * q;
         else if (fl.kind === 'back') pitchA += 2 * Math.PI * q;
         else if (fl.kind === 'side') rollA += 2 * Math.PI * q * fl.side;
