@@ -559,19 +559,21 @@
       sc.add(new T.Mesh(geo, (x1 + x2) / 2 < 0 ? hexA : hexB));
     };
     // the curved ramp between the floor and the walls (quarter pipes), all around the field
-    const R = 320, rampMat = new T.MeshStandardMaterial({ color: 0x1c3d25, roughness: 0.9, metalness: 0, side: T.FrontSide });
-    const ramp = (x1, y1, x2, y2) => {
+    // RL's quarter pipes: radius 256 uu (the same curve the sim's physics and car poses use), at the floor and the ceiling
+    const R = global.RLPitch && global.RLPitch.RAMP || 256, rampMat = new T.MeshStandardMaterial({ color: 0x1c3d25, roughness: 0.9, metalness: 0, side: T.FrontSide });
+    const ceilMat = new T.MeshStandardMaterial({ color: 0xa9c2ec, transparent: true, opacity: 0.1, roughness: 0.1, metalness: 0.2, side: T.FrontSide, depthWrite: false });
+    const ramp = (x1, y1, x2, y2, top) => {
       let nx = -(y2 - y1), ny = x2 - x1; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
       if (nx * -(x1 + x2) + ny * -(y1 + y2) < 0) { nx = -nx; ny = -ny; } // point into the field
-      const N = 8, pos = [], idx = [];
+      const N = 12, pos = [], idx = [];
       for (let i = 0; i <= N; i++) {
-        const a = (i / N) * Math.PI / 2, d = R * (1 - Math.sin(a)), z = R * (1 - Math.cos(a));
+        const a = (i / N) * Math.PI / 2, d = R * (1 - Math.sin(a)), z = top ? CEIL - R * (1 - Math.cos(a)) : R * (1 - Math.cos(a));
         [[x1, y1], [x2, y2]].forEach(([x, y]) => pos.push((x + nx * d) * SC, z * SC, (y + ny * d) * SC));
         if (i) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
       }
-      let geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-      if (geo.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } geo.setIndex(idx); geo.computeVertexNormals(); } // face up and into the field
-      const m = new T.Mesh(geo, rampMat); m.receiveShadow = true; sc.add(m);
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      if ((geo.attributes.normal.getY(0) < 0) !== !!top) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } geo.setIndex(idx); geo.computeVertexNormals(); } // face into the field
+      const m = new T.Mesh(geo, top ? ceilMat : rampMat); m.receiveShadow = !top; sc.add(m);
     };
     [-1, 1].forEach((s) => {
       panel(-L + C, s * W, 0, s * W, 0, CEIL); panel(0, s * W, L - C, s * W, 0, CEIL); // side walls (two halves)
@@ -585,8 +587,9 @@
       m.position.set(((x1 + x2) / 2) * SC, z * SC, ((y1 + y2) / 2) * SC); m.rotation.y = -Math.atan2(dy, dx); sc.add(m);
     };
     const seam = [[-L + C, -W, 0, -W], [0, -W, L - C, -W], [L - C, -W, L, -W + C], [L, -W + C, L, -GW], [L, GW, L, W - C], [L, W - C, L - C, W], [L - C, W, 0, W], [0, W, -L + C, W], [-L + C, W, -L, W - C], [-L, W - C, -L, GW], [-L, -GW, -L, -W + C], [-L, -W + C, -L + C, -W]];
-    seam.forEach(([x1, y1, x2, y2]) => ramp(x1, y1, x2, y2));
-    seam.forEach(([x1, y1, x2, y2]) => { const col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, R, 26, col, 0.95); strip(x1, y1, x2, y2, CEIL, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); });
+    seam.forEach(([x1, y1, x2, y2]) => { ramp(x1, y1, x2, y2); ramp(x1, y1, x2, y2, true); });
+    [-1, 1].forEach((s) => ramp(s * L, -GW, s * L, GW, true)); // above the goal mouths too
+    seam.forEach(([x1, y1, x2, y2]) => { const col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, R, 26, col, 0.95); strip(x1, y1, x2, y2, CEIL - R, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); });
     // goals: frame, glowing mouth, nets
     [[-1, BLUE], [1, ORANGE]].forEach(([s, col]) => {
       const c = hexNum(col);
@@ -785,7 +788,7 @@
     return {
       t: this.clock, hidden: !!P.hidden,
       ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz },
-      cars: P.cars.map((k) => ({ x: k.x, y: k.y, z: k.z, hd: k.hd, v: k.v, vz: k.vz || 0, boosting: k.boosting, dead: k.dead, wall: k.wall, roll: k.roll || 0, spin: k.spin || 0, tornado: k.tornado, jumpT: k.jumpT || 0, landT: k.landT || 0, hasFlip: k.hasFlip, boost: k.boost, nose: k.nose, flip: k.flip ? { kind: k.flip.kind, t: k.flip.t, dur: k.flip.dur, side: k.flip.side, hd0: k.flip.hd0 } : null })),
+      cars: P.cars.map((k) => ({ x: k.x, y: k.y, z: k.z, hd: k.hd, v: k.v, vz: k.vz || 0, boosting: k.boosting, dead: k.dead, wall: k.wall, air: k.air, roll: k.roll || 0, spin: k.spin || 0, tornado: k.tornado, jumpT: k.jumpT || 0, landT: k.landT || 0, hasFlip: k.hasFlip, boost: k.boost, nose: k.nose, flip: k.flip ? { kind: k.flip.kind, t: k.flip.t, dur: k.flip.dur, side: k.flip.side, hd0: k.flip.hd0 } : null })),
     };
   };
   /** The state at buffer time t (interpolated between snapshots). */
@@ -945,12 +948,11 @@
       if (dead) return;
       const fl = k.flip, fp = fl ? clamp(fl.t / fl.dur, 0, 1) : 0;
       const hop = fl && (k.z || 17) <= 18.6 ? Math.sin(Math.PI * fp) * (fl.kind === 'wave' ? 14 : 30) : 0; // dodges now really jump; only ground moves (wavedash) get a visual hop
-      // wall rides: the car turns onto the side wall
-      // turned onto the wall as the sim has it (same blend as its contact test), eased a little for the eye
-      const wTarget = global.RLPitch && global.RLPitch.wallBlendOf ? global.RLPitch.wallBlendOf(k) : (k.wall && Math.abs(k.y) > W - 900 ? 1 : 0);
-      cv.wallBlend = damp(cv.wallBlend, wTarget, 18, dt);
-      const wy = sgn(k.y);
-      const px = k.x, py = lerp(k.y, wy * (W - 17 * CAR_VIS), cv.wallBlend), pz = k.z + hop + 17 * (CAR_VIS - 1);
+      // on the ground, a ramp or a wall: the car sits on the arena's real curve (the same pose the sim's contact test uses),
+      // roof along the surface normal, so it rolls smoothly up the quarter pipe instead of hinging onto the wall
+      const sp = global.RLPitch && global.RLPitch.surfaceOf ? global.RLPitch.surfaceOf(k, CAR_VIS) : null;
+      cv.wallBlend = sp ? sp.a / (Math.PI / 2) : 0;
+      const px = sp ? sp.x : k.x, py = sp ? sp.y : k.y, pz = (sp ? sp.z : k.z + 17 * (CAR_VIS - 1)) + hop;
       cv.root.position.set(px * SC, pz * SC, py * SC);
       if (bm.visible) { // a car is never drawn inside the ball (ball radius + about half a car)
         const dx = cv.root.position.x - bm.position.x, dy = cv.root.position.y - bm.position.y, dz = cv.root.position.z - bm.position.z, dd = Math.hypot(dx, dy, dz), mn = (BR * BALL_VIS + 34 * CAR_VIS) * SC;
@@ -974,15 +976,13 @@
         if (k.tornado) yaw += k.spin || 0;
         pitchA = k.nose != null ? k.nose : clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.9, 1.1) * (k.boosting ? 1 : 0.6); // aerials: the nose points where the boost pushes
       }
-      if (cv.wallBlend > 0.01) rollA += -wy * sgn(Math.cos(k.hd)) * (Math.PI / 2) * cv.wallBlend; // wheels against the wall
-      // the curved ramp at the foot of the walls: near a wall a car on the ground rides up the curve and leans with it
-      if (cv.wallBlend < 0.05 && k.z < 60 && !fl) {
-        const RR = 320, dS = W - Math.abs(k.y), dB = L - Math.abs(k.x);
-        if (dS < RR) { const a = Math.asin(clamp((RR - dS) / RR, 0, 1)); cv.root.position.y += (RR - Math.sqrt(Math.max(0, RR * RR - (RR - dS) * (RR - dS)))) * SC; rollA += -wy * sgn(Math.cos(k.hd)) * a; }
-        if (dB < RR && Math.abs(k.y) > GW) { const a = Math.asin(clamp((RR - dB) / RR, 0, 1)), sx = sgn(k.x); cv.root.position.y += (RR - Math.sqrt(Math.max(0, RR * RR - (RR - dB) * (RR - dB)))) * SC; pitchA += sx * Math.cos(k.hd) * a; }
-      }
+      // the surface's tilt is applied outermost (minimal rotation from straight up to the normal): driving toward the wall
+      // turns into climbing it, driving along it into riding it, with no flip of sign at any heading
+      if (sp && sp.a > 0.002) this.tmp.set(sp.nx, sp.nz, sp.ny); else this.tmp.set(0, 1, 0);
+      const surfQ = cv.surfQ || (cv.surfQ = new T.Quaternion());
+      surfQ.setFromUnitVectors(this.upV || (this.upV = new T.Vector3(0, 1, 0)), this.tmp);
       // body lean: roll out of turns, dip under braking, a little suspension bob on the ground
-      const ground = !fl && k.z <= 22 && cv.wallBlend < 0.05;
+      const ground = !fl && k.z <= 22 && cv.wallBlend < 0.05 && !k.wall;
       const yr = dt > 0 && cv.lastHd != null ? wrap(k.hd - cv.lastHd) / dt : 0; cv.lastHd = k.hd;
       const dv = dt > 0 && cv.lastV != null ? (k.v - cv.lastV) / dt : 0; cv.lastV = k.v;
       cv.lean = damp(cv.lean || 0, ground ? clamp(-yr * (k.v || 0) * 0.00005, -0.12, 0.12) : 0, 8, dt);
@@ -1016,8 +1016,9 @@
         const kr = 1 - Math.exp(-(fl ? 30 : 18) * dt), cap = (fl ? 17 : 12) * dt;
         const toward = (cur, tgt) => { const a = cur.angleTo(tgt); if (a > 1e-5) cur.rotateTowards(tgt, Math.min(a * kr + 0.002, cap)); };
         toward(cv.qYaw, cv.yaw.quaternion); cv.yaw.quaternion.copy(cv.qYaw);
+        toward(cv.qRoot || (cv.qRoot = surfQ.clone()), surfQ); cv.root.quaternion.copy(cv.qRoot);
         toward(cv.qTilt, cv.tilt.quaternion); cv.tilt.quaternion.copy(cv.qTilt);
-      } else { cv.qYaw = cv.yaw.quaternion.clone(); cv.qTilt = cv.tilt.quaternion.clone(); }
+      } else { cv.qYaw = cv.yaw.quaternion.clone(); cv.qTilt = cv.tilt.quaternion.clone(); cv.qRoot = surfQ.clone(); cv.root.quaternion.copy(surfQ); }
       cv.revived = false;
       // squash and stretch on takeoff / landing
       let sx = 1, sy = 1;

@@ -19,28 +19,86 @@
       hitbox 118 x 84 x 36 at 1.4x, its centre 14 uu ahead of the car's origin; the ball's 93 uu radius at 1.15x). The car is
       turned by its heading and nose pitch, and rolled onto the wall when it rides one. <= 0 means they touch. */
   const CV = 1.4, BV = 1.15, HX = 59 * CV, HY = 42 * CV, HZ = 18 * CV, OFFX = 13.9 * CV, RB = 93 * BV;
-  /** How far a car has turned onto the side wall (0 floor .. 1 on the wall), from how close it is to it. */
-  function wallBlendOf(k) { return k.wall ? clamp((Math.abs(k.y) - (4096 - 900)) / 500, 0, 1) : 0; }
+  /* The Soccar cross-section at every wall: flat floor, a quarter pipe of radius RAMP (256 uu in RL), then the flat wall.
+     A car on a surface is placed by its arc length p along that profile (p < 0 out on the floor, 0 the foot of the ramp,
+     RAMP*pi/2 the top of the ramp, beyond it up the wall). */
+  const RAMP = 256, QP = RAMP * Math.PI / 2;
+  function arcOfHeight(hh) { hh = Math.max(0, hh); return hh <= RAMP ? hh * (QP / RAMP) : QP + hh - RAMP; } // a wall car's height, read as distance travelled up the curve (even pace, no kink)
+  function profileAt(p) {
+    if (p <= 0) return { d: RAMP - p, h: 0, s: 0, c: 1 };
+    if (p < QP) { const a = p / RAMP, s = Math.sin(a), c = Math.cos(a); return { d: RAMP - RAMP * s, h: RAMP - RAMP * c, s, c }; }
+    return { d: 0, h: RAMP + p - QP, s: 1, c: 0 };
+  }
+  /** Where a car sits on the arena surface and which way its roof points: {x, y, z} of the hitbox centre at a drawn size
+      `scale` and the surface normal {nx, ny, nz}. Side-wall rides follow the curved ramp continuously from the floor to
+      the wall (no hinge); a car on the ground near any wall (side, back or corner) rides up the foot of its ramp. Airborne
+      cars return null (their pose is their own). */
+  function surfaceOf(k, scale) {
+    const sc = scale || 1, ride = 17 * sc;
+    if (k.wall) {
+      const wy = Math.sign(k.y) || 1, d = W - Math.abs(k.y);
+      const q = profileAt((RAMP - d) + arcOfHeight(k.z - 17));
+      return { x: k.x, y: wy * (W - q.d - q.s * ride), z: q.h + q.c * ride, nx: 0, ny: -wy * q.s, nz: q.c, a: Math.asin(q.s) };
+    }
+    // the nearest wall plane (inward normal) whose ramp the car is over
+    let best = null;
+    const ax = Math.abs(k.x), ay = Math.abs(k.y), sx = Math.sign(k.x) || 1, sy = Math.sign(k.y) || 1;
+    const cand = [[0, -sy, W - ay], [-sx * Math.SQRT1_2, -sy * Math.SQRT1_2, (K - ax - ay) * Math.SQRT1_2]];
+    cand.push([-sx, 0, L - ax + Math.max(0, GW + RAMP - ay)]); // the back wall beside the goal: its ramp runs out at the posts (none across the mouth)
+    for (const [nx, ny, d] of cand) if (d < RAMP && (!best || d < best[2])) best = [nx, ny, d];
+    if (!best) return null;
+    const q = profileAt(RAMP - best[2]);
+    const dd = best[2] - q.d; // move the contact point from the car's footprint onto the curve
+    const g = { x: k.x - best[0] * (dd + q.s * ride), y: k.y - best[1] * (dd + q.s * ride), z: q.h + q.c * ride, nx: best[0] * q.s, ny: best[1] * q.s, nz: q.c, a: Math.asin(q.s) };
+    const zr = k.z + 17 * (sc - 1);
+    if (zr <= g.z + 1 && !k.flip && !k.air) return g;
+    // just off the ramp (a jump from it, a landing on it): eased between the ramp pose and the free pose, never a pop
+    const t = clamp((zr - g.z) / 90, 0, 1);
+    if (t >= 1) return null;
+    const u = 1 - t, nz = g.nz * u + t, nx = g.nx * u, ny = g.ny * u, nl = Math.hypot(nx, ny, nz);
+    return { x: g.x * u + k.x * t, y: g.y * u + k.y * t, z: Math.max(zr, g.z), nx: nx / nl, ny: ny / nl, nz: nz / nl, a: Math.acos(clamp(nz / nl, -1, 1)) };
+  }
+  /** A car joining the side wall from where it is drawn now (pt, at size CV): set its wall height (and if need be its
+      distance from the wall) so the wall pose starts at the nearest point of the curve. Returns how far that point is. */
+  function joinWall(k, pt) {
+    const wy = Math.sign(k.y) || 1, rideV = 17 * CV, Rc = RAMP; // centre path: the profile offset inward by the ride height
+    const e = W - Math.abs(pt.y), hz = pt.z;
+    const a = Math.atan2(Math.max(0, Rc - e), Math.max(0, Rc - hz));
+    let pS = e >= Rc && hz <= Rc ? Rc - e : hz >= Rc && e <= Rc ? QP + hz - Rc : Rc * Math.min(Math.PI / 2, a);
+    const d = W - Math.abs(k.y), rest = pS - (RAMP - d);
+    if (rest < 0) { k.y = wy * (W - (RAMP - pS)); k.z = 17; } else k.z = 17 + (rest <= QP ? rest * RAMP / QP : RAMP + rest - QP);
+    const sp = surfaceOf(k, CV); return Math.hypot(sp.x - pt.x, sp.y - pt.y, sp.z - pt.z) - 0 * rideV;
+  }
+  /** Put a car onto the side wall if it is drawn right at the curve (else it stays where it is). */
+  function tryWall(k) {
+    if (k.wall) return true;
+    const pt = surfaceOf(k, CV) || { x: k.x, y: k.y, z: k.z + 17 * (CV - 1) }, q = Object.assign({}, k, { wall: true });
+    if (joinWall(q, pt) > 30) return false;
+    k.y = q.y; k.z = q.z; k.wall = true; k.air = false; k.vz = 0; k._joined = true; return true;
+  }
+  /** How far a car has turned onto the side wall (0 floor .. 1 on the wall). */
+  function wallBlendOf(k) { const sp = k.wall ? surfaceOf(k, 1) : null; return sp ? sp.a / (Math.PI / 2) : 0; }
   function contactGap(k, b) {
     const bz = b.z + 93 * (BV - 1) * clamp(1 - (b.z - 93) / 400, 0, 1);
-    // on the wall: the car turns onto it gradually as it nears it (the same blend the 3D view and the ball carry use)
-    const wb = wallBlendOf(k), wy = Math.sign(k.y) || 1;
-    const cy = k.y + (wy * (4096 - 17 * CV) - k.y) * wb, cz = k.z + 17 * (CV - 1);
-    const rx = b.x - k.x, ry = b.y - cy, rz = bz - cz;
+    const sp = surfaceOf(k, CV); // on a ramp or wall: the car's box sits on the curve, roof along the surface normal
+    const cx = sp ? sp.x : k.x, cy = sp ? sp.y : k.y, cz = sp ? sp.z : k.z + 17 * (CV - 1);
+    const rx = b.x - cx, ry = b.y - cy, rz = bz - cz;
     const ch = Math.cos(k.hd), sh = Math.sin(k.hd);
-    let fx = rx * ch + ry * sh, sx, ux; // car frame: forward, side, up
-    if (wb > 0) {
-      let uy = -wy * wb, uz = 1 - wb; const ul = Math.hypot(uy, uz) || 1; uy /= ul; uz /= ul; // roof tilts toward the field
-      const fx0 = ch, fy0 = sh; // forward (in the floor plane; on the wall the car runs along it)
-      const sx0 = fy0 * uz, sy0 = -fx0 * uz, sz0 = fx0 * uy; // side = forward x up
-      ux = ry * uy + rz * uz; sx = rx * sx0 + ry * sy0 + rz * sz0;
-    } else { sx = -rx * sh + ry * ch; ux = rz; }
-    if (wb > 0) { /* wall frame done */ }
-    else if (k.nose != null && k.z > 30) { const cp = Math.cos(k.nose), sp = Math.sin(k.nose); const f2 = fx * cp + ux * sp, u2 = -fx * sp + ux * cp; fx = f2; ux = u2; }
+    let fx, sx, ux; // car frame: forward, side, up
+    if (sp && sp.a > 0.01) {
+      // the heading turned onto the surface by the minimal rotation from straight up to the normal (as the 3D view does)
+      const nx = sp.nx, ny = sp.ny, nz = sp.nz, h0 = 1 / (1 + nz); // Rodrigues for up -> n
+      const rot = (vx, vy, vz) => { const kx = -ny, ky = nx, dot = 0; const cr = [ky * vz, -kx * vz, kx * vy - ky * vx]; const kd = kx * vx + ky * vy; return [vx * nz + cr[0] + kx * kd * h0, vy * nz + cr[1] + ky * kd * h0, vz * nz + cr[2] + dot]; };
+      const F = rot(ch, sh, 0), S = rot(-sh, ch, 0);
+      fx = rx * F[0] + ry * F[1] + rz * F[2]; sx = rx * S[0] + ry * S[1] + rz * S[2]; ux = rx * nx + ry * ny + rz * nz;
+    } else {
+      fx = rx * ch + ry * sh; sx = -rx * sh + ry * ch; ux = rz;
+      if (k.nose != null && k.z > 30) { const cp = Math.cos(k.nose), sn = Math.sin(k.nose); const f2 = fx * cp + ux * sn, u2 = -fx * sn + ux * cp; fx = f2; ux = u2; }
+    }
     fx -= OFFX;
     const dx = Math.max(0, Math.abs(fx) - HX), dy = Math.max(0, Math.abs(sx) - HY), dz = Math.max(0, Math.abs(ux) - HZ);
     const out = Math.hypot(dx, dy, dz);
-    return out > 0 ? out - RB : -RB + Math.max(Math.abs(fx) - HX, Math.abs(sx) - HY, Math.abs(ux) - HZ) * 0; // inside the box: deep overlap
+    return out > 0 ? out - RB : -RB; // inside the box: deep overlap
   }
   /** Goal styles: how the shot is staged (kind / variant / flags) and its on-screen name. */
   const STYLES = {
@@ -101,7 +159,7 @@
   const throttleAccel = (v) => (v < 1400 ? 1600 - v * (1440 / 1400) : v < 1410 ? 160 : 0);
   /* Rocket League values (RocketSim, MIT, github.com/ZealanL/RocketSim, RLConst.h): jumps, boost, air control */
   const JUMP_IMPULSE = 875 / 3, JUMP_HOLD_ACCEL = 4375 / 3, JUMP_HOLD_TIME = 0.2, BOOST_GROUND = 2975 / 3, BOOST_AIR = 3175 / 3, BOOST_USE = 100 / 3;
-  const BALL_DRAG = 0.03, BALL_BOUNCE = 0.6, RAMP = 320; // RLConst BALL_DRAG / BALL_RESTITUTION; ramp radius as drawn in 3D
+  const BALL_DRAG = 0.03, BALL_BOUNCE = 0.6; // RLConst BALL_DRAG / BALL_RESTITUTION (ramp radius RAMP above)
   /** The arena's surfaces around a sphere at (x, y, z) of radius r: floor, ceiling, side and back walls, the 45° corner
       walls, and the curved ramps joining walls to floor and ceiling. Returns the deepest contact {nx, ny, nz, pen} or null.
       The goal mouth counts as solid for free play (an unstaged ball is blocked on the line; goals are staged). */
@@ -190,7 +248,7 @@
       const tt = t - dt + h * (k + 1);
       if (frozen) { this.coast(h); continue; }
       this.kickT += h;
-      const before = this.cars.map((c) => [c.x, c.y, c.z, c.hd]);
+      const before = this.cars.map((c) => ({ x: c.x, y: c.y, z: c.z, hd: c.hd, wall: !!c.wall, air: !!c.air, flip: c.flip }));
       if (this.pendingGoal) { this.pendingT += h; if (this.inGoal || this.pendingT > (this.cur && this.cur.e.type === 'goal' && this.cur.phase !== 'flight' ? 3.2 : 1.5)) this.explode(this.pendingGoal); }
       this.direct(tt, game, h);
       this.stepCars(h, tt);
@@ -208,9 +266,36 @@
     const maxD = 2300 * h + 0.5, maxTurn = 7 * h;
     this.cars.forEach((c, i) => {
       if (c.dead > 0 || c._tele) { c._tele = false; return; }
-      const [x0, y0, z0, h0] = before[i];
+      const B = before[i], x0 = B.x, y0 = B.y, z0 = B.z, h0 = B.hd;
+      const raw = (q) => ({ x: q.x, y: q.y, z: q.z + 17 * (CV - 1) });
+      const pb = surfaceOf(B, CV);
+      if (B.wall && !c.wall && pb) {
+        // leaving the wall (a jump, a wall aerial, a drop): the car takes off from where it really sits on the curve,
+        // still turned the way the wall had it, so the drawn car carries straight on (no slide back, no snap upright)
+        const r0 = raw(B), bx = pb.x, by = pb.y, bz = pb.z - 17 * (CV - 1); // its real spot, in free-flight terms
+        let mx = c.x - x0, my = c.y - y0, mz = c.z - z0; const md = Math.hypot(mx, my, mz); if (md > maxD) { mx *= maxD / md; my *= maxD / md; mz *= maxD / md; }
+        c.x = bx + mx; c.y = by + my; c.z = Math.max(17, bz + mz); void r0;
+        if (pb.a > 0.05 && !c.flip && c.z > 40) { const wy = Math.sign(B.y) || 1; c.roll = -wy * Math.cos(c.hd) * pb.a; c.nose = pb.a * Math.sin(c.hd) * wy; }
+        return;
+      }
+      let joined = false;
+      if (c._joined) { c._joined = false; joined = true; }
+      else if (c.wall && !B.wall) {
+        // joining the wall: start the wall pose where the car is drawn now; from too far out in the air it isn't on it yet
+        const P0 = pb || raw(B), keep = { x: c.x, y: c.y, z: c.z };
+        if (joinWall(c, P0) > 30) { Object.assign(c, keep); c.wall = false; c.air = c.z > 17; }
+        else joined = true; // already placed on the curve next to where it was drawn
+      }
+      let posed = joined;
+      if ((c.wall || B.wall) && !joined) {
+        // on the curve: limit how far the car moves as drawn (the ramp maps height and distance onto one arc)
+        const P0 = pb || raw(B), at = (f) => { const q = { x: x0 + (c.x - x0) * f, y: y0 + (c.y - y0) * f, z: z0 + (c.z - z0) * f, wall: c.wall, air: c.air, flip: c.flip }; return surfaceOf(q, CV) || raw(q); };
+        const dist = (f) => { const q = at(f); return Math.hypot(q.x - P0.x, q.y - P0.y, q.z - P0.z); };
+        posed = true;
+        if (dist(1) > maxD) { let lo = 0, hi = 1; for (let it = 0; it < 12; it++) { const m = (lo + hi) / 2; if (dist(m) > maxD) hi = m; else lo = m; } c.x = x0 + (c.x - x0) * lo; c.y = y0 + (c.y - y0) * lo; c.z = Math.max(17, z0 + (c.z - z0) * lo); }
+      }
       const dx = c.x - x0, dy = c.y - y0, dz = c.z - z0, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (d > maxD) { const f = maxD / d; c.x = x0 + dx * f; c.y = y0 + dy * f; c.z = Math.max(17, z0 + dz * f); }
+      if (d > maxD && !posed) { const f = maxD / d; c.x = x0 + dx * f; c.y = y0 + dy * f; c.z = Math.max(17, z0 + dz * f); }
       if (!c.flip) { const dh = wrap(c.hd - h0); if (Math.abs(dh) > maxTurn) c.hd = wrap(h0 + Math.sign(dh) * maxTurn); }
     });
   };
@@ -474,9 +559,11 @@
           // the car carries the ball: it rides on the roof/nose (contact as drawn), popping up a little on each tap,
           // and moves exactly with the car (in RL the car pushes the ball, so it can never outrun it)
           const nz = k.nose || 0, cn = Math.cos(nz), sn = Math.sin(nz), ch = Math.cos(k.hd), sh = Math.sin(k.hd);
-          const up = [-sn * ch, -sn * sh, cn], fw = [cn * ch, cn * sh, sn];
+          let up = [-sn * ch, -sn * sh, cn], fw = [cn * ch, cn * sh, sn], cx0 = k.x, cy0 = k.y, cz0 = k.z + 17 * (CV - 1);
+          const spA = surfaceOf(k, CV); // just off a ramp the car is drawn on the curve: carry from there (as the contact test sees it)
+          if (spA && spA.a > 0.01) { up = [spA.nx, spA.ny, spA.nz]; const dn = ch * spA.nx + sh * spA.ny, fl2 = Math.hypot(ch - dn * spA.nx, sh - dn * spA.ny, -dn * spA.nz) || 1; fw = [(ch - dn * spA.nx) / fl2, (sh - dn * spA.ny) / fl2, -dn * spA.nz / fl2]; cx0 = spA.x; cy0 = spA.y; cz0 = spA.z; }
           const rr = HZ + RB + 2 + 16 * Math.abs(Math.sin(u * nTaps * Math.PI)), ff = OFFX + 20;
-          const tx = k.x + up[0] * rr + fw[0] * ff, ty = k.y + up[1] * rr + fw[1] * ff, tz = k.z + 17 * (CV - 1) + up[2] * rr + fw[2] * ff;
+          const tx = cx0 + up[0] * rr + fw[0] * ff, ty = cy0 + up[1] * rr + fw[1] * ff, tz = cz0 + up[2] * rr + fw[2] * ff;
           c.glue = Math.min(1, (c.glue || 0) + 5 * h); const gb = c.glue >= 1 ? 1 : Math.min(1, 14 * h); // settles onto the roof in ~0.2 s, then rides it
           // give the ball the velocity that puts it there in this step (the ball step then moves it; no double move)
           const dr = Math.max(0, 1 - BALL_DRAG * h);
@@ -669,14 +756,13 @@
     const left = c.tShot - t;
     if (st === 'wall') {
       // (A) drive up the wall carrying the ball on the nose, at wall-driving pace, until high enough for the pop
-      const gx = k.x + c.s * 600, gy = side * (W - 300), gz = Math.min(1500, k.z + 800);
+      const gx = k.x + c.s * 600, gy = side * (W - RAMP), gz = Math.min(1500, k.z + 800);
       fly(gx, gy, gz, 4600, 3.2);
-      k.wall = Math.abs(k.y) > W - 900; k.air = !k.wall; k.roll = 0; k.rollDir = 0; k.nose = null;
+      if (!k.wall && Math.abs(k.y) > W - 900) tryWall(k); k.air = !k.wall; k.roll = 0; k.rollDir = 0; k.nose = null; // onto the wall only where it meets the curve
       toward(c.s > 0 ? 0 : Math.PI, 2.5);
-      const w = clamp((Math.abs(k.y) - (W - 900)) / 500, 0, 1); // how far it has turned onto the wall
-      let uy = -side * w, uz = 1 - w; const ul = Math.hypot(uy, uz) || 1; uy /= ul; uz /= ul;
-      const baseY = k.y + (side * (W - 17 * CV) - k.y) * w, rr = HZ + RB + 2, ff = OFFX + 25;
-      const tx = k.x + Math.cos(k.hd) * ff, ty = baseY + Math.sin(k.hd) * ff * (1 - w) + uy * rr, tz = k.z + 17 * (CV - 1) + uz * rr;
+      const sp = surfaceOf(k, CV) || { x: k.x, y: k.y, z: k.z + 17 * (CV - 1), ny: 0, nz: 1, a: 0 }; // the car as it sits on the ramp / wall
+      const rr = HZ + RB + 2, ff = OFFX + 25, fz = Math.sin(k.hd) * sp.ny * -side; // the nose's climb up the curve
+      const tx = sp.x + Math.cos(k.hd) * ff, ty = sp.y + Math.sin(k.hd) * ff * sp.nz + sp.ny * rr, tz = sp.z + fz * ff + sp.nz * rr;
       const dr = Math.max(0, 1 - BALL_DRAG * h);
       b.vx = ((tx - b.x) / h) / dr; b.vy = ((ty - b.y) / h) / dr; b.vz = ((Math.max(BR, tz) - b.z) / h + G * h) / dr;
       if (k.z >= 1150 || left < 1.3) {
@@ -1082,7 +1168,7 @@
       if (!k.aer) k.boosting = false;
       k.x += k.avx * h; k.y += k.avy * h;
       k.v = Math.hypot(k.avx, k.avy); k.md = Math.atan2(k.avy, k.avx);
-      k.x = clamp(k.x, -L + 80, L - 80); k.y = clamp(k.y, -W + 80, W - 80);
+      k.x = clamp(k.x, -L + 80, L - 80); k.y = clamp(k.y, -W + 40, W - 40);
       const m2 = Math.abs(k.x) + Math.abs(k.y);
       if (m2 > K - 100) { const ex = (m2 - (K - 100)) / 2; k.x -= sgn(k.x) * ex; k.y -= sgn(k.y) * ex; }
       return;
@@ -1113,7 +1199,7 @@
       k.x += -Math.sin(k.hd) * lat * h; k.y += Math.cos(k.hd) * lat * h;
     }
     // stay on the field (cars ride the walls in RL; here they skim along them)
-    k.x = clamp(k.x, -L + 80, L - 80); k.y = clamp(k.y, -W + 80, W - 80);
+    k.x = clamp(k.x, -L + 80, L - 80); k.y = clamp(k.y, -W + 40, W - 40);
     const m = Math.abs(k.x) + Math.abs(k.y);
     if (m > K - 100) { const ex = (m - (K - 100)) / 2; k.x -= sgn(k.x) * ex; k.y -= sgn(k.y) * ex; }
   };
@@ -1153,7 +1239,7 @@
         // recovery (all modes): get back into the play as fast as a pro does
         const tx = tg ? tg.x : k.x, ty = tg ? tg.y : k.y, [rx, ry] = norm(tx - k.x, ty - k.y);
         // land on the side wall when it is right there, and drive down it
-        if (Math.abs(k.y) > W - 330 && k.z > 140 && k.z < 1500 && sgn(k.avy) === sgn(k.y)) { k.wall = true; k.air = false; k.vz = 0; k.avx = k.avy = null; k.nose = null; k.recovered = (k.recovered || 0) + 1; }
+        if (Math.abs(k.y) > W - 48 && k.z > 140 && k.z < 1500 && sgn(k.avy) === sgn(k.y)) { k.wall = true; k.air = false; k.vz = 0; k.avx = k.avy = null; k.nose = null; k.recovered = (k.recovered || 0) + 1; }
         // fast recovery: from up high with boost to spare, boost back down toward the play instead of floating down
         else if (k.z > 260 && k.vz < 150 && k.boost > 18 && !(tg && tg.role === 1 && this.ball.z > k.z - 200)) {
           k.avx += rx * 520 * h; k.avy += ry * 520 * h; k.vz -= 700 * h;
@@ -1176,12 +1262,12 @@
       const cruise = !onWall && !k.flip && !k.aer && !k.air && Math.abs(k.y) > W - 650 && ((alongWall && (tgSide || (tg && tg.role === 4) || k.wallKeep > 0)) || holdWall) && !tg?.carry;
       if (cruise && !k.wall) k.wallKeep = rnd(0.8, 2.2); // stays up for a while once it has gone up
       k.wallKeep = Math.max(0, (k.wallKeep || 0) - h); k.fromWall = Math.max(0, (k.fromWall || 0) - h);
-      if (onWall) { k.wall = true; k.air = false; k.vz = 0; const zt = Math.min(b.z - 40, 1700); k.z += clamp((zt - k.z) * 2.5 * h, -1100 * h, 1300 * h); k.z = Math.max(17, k.z); k.y += sgn(k.y) * Math.min(800 * h, Math.max(0, W - 300 - Math.abs(k.y))); }
-      else if (cruise) { k.wall = true; k.air = false; k.vz = 0; const zt = clamp((holdWall && k.v < 900 ? 260 : 180 + (k.v - 800) * 0.35) + 120 * Math.sin(k.i * 1.7 + k.x * 0.001), 150, 720); k.z += clamp((zt - k.z) * 2 * h, -900 * h, 900 * h); k.y += sgn(k.y) * Math.min(700 * h, Math.max(0, W - 300 - Math.abs(k.y))); } // glides onto the wall
+      if (onWall) { k.wall = true; k.air = false; k.vz = 0; const zt = Math.min(b.z - 40, 1700); k.z += clamp((zt - k.z) * 2.5 * h, -1100 * h, 1300 * h); k.z = Math.max(17, k.z); k.y += sgn(k.y) * Math.min(800 * h, Math.max(0, W - RAMP - Math.abs(k.y))); }
+      else if (cruise) { k.wall = true; k.air = false; k.vz = 0; const zt = clamp((holdWall && k.v < 900 ? 260 : 180 + (k.v - 800) * 0.35) + 120 * Math.sin(k.i * 1.7 + k.x * 0.001), 150, 720); k.z += clamp((zt - k.z) * 2 * h, -900 * h, 900 * h); k.y += sgn(k.y) * Math.min(700 * h, Math.max(0, W - RAMP - Math.abs(k.y))); } // glides onto the wall
       else if (k.wall) {
         // off the wall: drive down it (never just fall off), unless it is high and leaving for the ball
         k.z -= Math.min(1000 * h, k.z - 17);
-        if (k.z <= 25) { k.z = 17; k.wall = false; }
+        if (k.z <= 18) { k.z = 17; k.wall = false; }
       }
       // aerials: jump (impulse + 0.2 s hold), second jump, then boost along the nose toward where the ball will be
       if (k.aer) {
@@ -1764,4 +1850,6 @@
   global.RLPitch.contactGap = contactGap;
   global.RLPitch.STYLES = STYLES;
   global.RLPitch.wallBlendOf = wallBlendOf;
+  global.RLPitch.surfaceOf = surfaceOf;
+  global.RLPitch.RAMP = RAMP;
 })(window);
