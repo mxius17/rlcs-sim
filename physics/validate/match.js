@@ -21,24 +21,27 @@ RLPhys.load().then((phys) => {
       const scored = phys.goal();
       if (scored >= 0) { R.goals[scored]++; phys.kickoff(tick); kickoff = true; kStart = tick; R.kickoffs++; bots.forEach((b) => { b.seq = null; b.aer = null; }); continue; }
       if (tick % 4) continue; // stats at 30 Hz like the replays
-      const T = phys.read(); R.frames++;
+      const T = phys.read(); if (len(T.ball.v) < 1) { prev = T; continue; } // like the replays: only while the ball is in play
+      R.frames++;
       T.cars.forEach((c, k) => {
         const z = c.p[2], near = Math.abs(c.p[0]) > 3900 || Math.abs(c.p[1]) > 4950;
         if (c.onGround && z < 40) R.ground++; else if (c.onGround) R.wall++; else if (z < 840) R.low++; else R.high++;
         const sp = len(c.v); R.speed += sp; if (sp > 2200) R.ss++;
         if (c.isFlipping && !prev.cars[k].isFlipping) R.flips++;
-        R.boostUsed += Math.max(0, prev.cars[k].boost - c.boost);
-        if (c.hitTick >= 0 && c.hitTick - lastHits[k] > 15) { R.touches++; if (z > 300) R.aerialTouches++; lastHits[k] = c.hitTick; if (kickoff) { kickoff = false; R.kickoffTouch.push((tick - kStart) / 120); } }
+        R.seg = R.seg || {}; const sg = R.seg[k] || (R.seg[k] = { n: 0, mz: 0 });
+        if (!c.onGround) { sg.n++; sg.mz = Math.max(sg.mz, z); } else { if (sg.n > 6 && sg.mz > 600) R.flights600 = (R.flights600 || 0) + 1; sg.n = 0; sg.mz = 0; }
+        R.boostUsed += Math.max(0, prev.cars[k].boost - c.boost); R.boostGot = (R.boostGot || 0) + Math.max(0, c.boost - prev.cars[k].boost);
+        if (c.hitTick >= 0 && c.hitTick - lastHits[k] > 15) { R.touches++; (R.hitSp = R.hitSp || []).push(len(prev.cars[k].v)); (R.hitFlip = R.hitFlip || []).push(c.isFlipping || prev.cars[k].isFlipping ? 1 : 0); if (z > 300) R.aerialTouches++; lastHits[k] = c.hitTick; if (kickoff) { kickoff = false; R.kickoffTouch.push((tick - kStart) / 120); } }
       });
-      R.ballSpeed += len(T.ball.v); const bz = T.ball.p[2]; R.bz = R.bz || [0, 0, 0, 0]; R.bz[bz < 150 ? 0 : bz < 500 ? 1 : bz < 1000 ? 2 : 3]++; R.boostLvl = (R.boostLvl || 0) + T.cars.reduce((a, c) => a + c.boost, 0) / T.cars.length;
+      R.ballSpeed += len(T.ball.v); { const bs = len(T.ball.v); R.bs = R.bs || [0, 0, 0, 0]; R.bs[bs < 500 ? 0 : bs < 1000 ? 1 : bs < 2000 ? 2 : 3]++; } const bz = T.ball.p[2]; R.bz = R.bz || [0, 0, 0, 0]; R.bz[bz < 150 ? 0 : bz < 500 ? 1 : bz < 1000 ? 2 : 3]++; R.boostLvl = (R.boostLvl || 0) + T.cars.reduce((a, c) => a + c.boost, 0) / T.cars.length;
       prev = T;
     }
     R.mins += SECS / 60;
   }
   const cf = R.frames * NP * 2, pm = (n) => +(n / R.mins / (NP * 2)).toFixed(2);
   console.log(JSON.stringify({ NP, games: GAMES, goalsPerGame: +((R.goals[0] + R.goals[1]) / GAMES).toFixed(1), goals: R.goals,
-    touchesPerPlayerMin: pm(R.touches), aerialTouchesPerPlayerMin: pm(R.aerialTouches), flipsPerPlayerMin: pm(R.flips), boostPerPlayerMin: Math.round(R.boostUsed / R.mins / (NP * 2)),
+    touchesPerPlayerMin: pm(R.touches), aerialTouchesPerPlayerMin: pm(R.aerialTouches), aerialsPerPlayerMin_replayDef: pm(R.flights600 || 0), flipsPerPlayerMin: pm(R.flips), boostPerPlayerMin: Math.round(R.boostUsed / R.mins / (NP * 2)),
     ground: +(R.ground / cf).toFixed(3), wall: +(R.wall / cf).toFixed(3), lowAir: +(R.low / cf).toFixed(3), highAir: +(R.high / cf).toFixed(3),
-    speed: Math.round(R.speed / cf), supersonic: +(R.ss / cf).toFixed(3), ballSpeed: Math.round(R.ballSpeed / R.frames), ballZ: R.bz.map((x) => +(x / R.frames).toFixed(3)), boostLevel: Math.round(R.boostLvl / R.frames),
-    kickoffFirstTouchS: R.kickoffTouch.length ? +(R.kickoffTouch.reduce((a, b) => a + b, 0) / R.kickoffTouch.length).toFixed(2) : null }));
+    speed: Math.round(R.speed / cf), supersonic: +(R.ss / cf).toFixed(3), ballSpeed: Math.round(R.ballSpeed / R.frames), ballSpeedShare: R.bs.map((x) => +(x / R.frames).toFixed(3)), ballZ: R.bz.map((x) => +(x / R.frames).toFixed(3)), boostLevel: Math.round(R.boostLvl / R.frames), boostCollectedPerPlayerMin: Math.round(R.boostGot / R.mins / (NP * 2)),
+    carSpeedAtTouchMedian: R.hitSp ? Math.round(R.hitSp.slice().sort((a, b) => a - b)[R.hitSp.length >> 1]) : null, touchesMidFlip: R.hitFlip ? +(R.hitFlip.reduce((a, b) => a + b, 0) / R.hitFlip.length).toFixed(2) : null, kickoffFirstTouchS: R.kickoffTouch.length ? +(R.kickoffTouch.reduce((a, b) => a + b, 0) / R.kickoffTouch.length).toFixed(2) : null }));
 });
