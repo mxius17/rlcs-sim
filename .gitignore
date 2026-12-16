@@ -32,3 +32,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+
+# physics build inputs and outputs that are regenerated
+physics/RocketSim/
+physics/obj/
+physics/emsdk/
+physics/*.cmf
