@@ -17,7 +17,7 @@
   const L = 5120, W = 4096, GW = 893, GH = 642, GD = 880, C = 1152, BR = 93, CEIL = 2044;
   const SC = 0.01;
   const VW = 1100, VH = 820;
-  const CAR_VIS = 1.4, BALL_VIS = 1.15; // cars and ball a little larger than life so they read on a broadcast shot
+  let CAR_VIS = 1.4, BALL_VIS = 1.15; // cars and ball a little larger than life so they read on a broadcast shot (true size for real physics, where contact must look exact)
   const BLUE = '#1f8bff', ORANGE = '#f2542d';
   const REPLAY_PRE = 3.1, REPLAY_POST = 0.45; // seconds of play before / after the goal in a replay
 
@@ -438,6 +438,7 @@
 
   /* ================= the view ================= */
   function View3D(pitch, opts) {
+    CAR_VIS = pitch && pitch.physics ? 1 : 1.4; BALL_VIS = pitch && pitch.physics ? 1 : 1.15;
     const T = global.THREE;
     if (!T) throw new Error('three.js missing');
     this.T = T; this.pitch = pitch; this.opts = opts || {};
@@ -788,7 +789,7 @@
     return {
       t: this.clock, hidden: !!P.hidden,
       ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz },
-      cars: P.cars.map((k) => ({ x: k.x, y: k.y, z: k.z, hd: k.hd, v: k.v, vz: k.vz || 0, boosting: k.boosting, dead: k.dead, wall: k.wall, air: k.air, roll: k.roll || 0, spin: k.spin || 0, tornado: k.tornado, jumpT: k.jumpT || 0, landT: k.landT || 0, hasFlip: k.hasFlip, boost: k.boost, nose: k.nose, flip: k.flip ? { kind: k.flip.kind, t: k.flip.t, dur: k.flip.dur, side: k.flip.side, hd0: k.flip.hd0 } : null })),
+      cars: P.cars.map((k) => ({ rot: k.rot ? { f: k.rot.f.slice(), u: k.rot.u.slice() } : null, x: k.x, y: k.y, z: k.z, hd: k.hd, v: k.v, vz: k.vz || 0, boosting: k.boosting, dead: k.dead, wall: k.wall, air: k.air, roll: k.roll || 0, spin: k.spin || 0, tornado: k.tornado, jumpT: k.jumpT || 0, landT: k.landT || 0, hasFlip: k.hasFlip, boost: k.boost, nose: k.nose, flip: k.flip ? { kind: k.flip.kind, t: k.flip.t, dur: k.flip.dur, side: k.flip.side, hd0: k.flip.hd0 } : null })),
     };
   };
   /** The state at buffer time t (interpolated between snapshots). */
@@ -802,7 +803,7 @@
     return {
       t, hidden: f < 0.5 ? a.hidden : c.hidden,
       ball: { x: mix(a.ball.x, c.ball.x), y: mix(a.ball.y, c.ball.y), z: mix(a.ball.z, c.ball.z), vx: c.ball.vx, vy: c.ball.vy, vz: c.ball.vz },
-      cars: a.cars.map((p, j) => { const q = c.cars[j]; return Object.assign({}, f < 0.5 ? p : q, { x: mix(p.x, q.x), y: mix(p.y, q.y), z: mix(p.z, q.z), hd: lerpAng(p.hd, q.hd, f), roll: mix(p.roll, q.roll), spin: mix(p.spin, q.spin), nose: p.nose != null && q.nose != null ? mix(p.nose, q.nose) : (f < 0.5 ? p.nose : q.nose), flip: p.flip && q.flip && p.flip.kind === q.flip.kind ? Object.assign({}, q.flip, { t: mix(p.flip.t, q.flip.t) }) : (f < 0.5 ? p.flip : q.flip) }); }),
+      cars: a.cars.map((p, j) => { const q = c.cars[j]; const rot = p.rot && q.rot ? { f: [0, 1, 2].map((i) => mix(p.rot.f[i], q.rot.f[i])), u: [0, 1, 2].map((i) => mix(p.rot.u[i], q.rot.u[i])) } : (f < 0.5 ? p : q).rot; return Object.assign({}, f < 0.5 ? p : q, { rot, x: mix(p.x, q.x), y: mix(p.y, q.y), z: mix(p.z, q.z), hd: lerpAng(p.hd, q.hd, f), roll: mix(p.roll, q.roll), spin: mix(p.spin, q.spin), nose: p.nose != null && q.nose != null ? mix(p.nose, q.nose) : (f < 0.5 ? p.nose : q.nose), flip: p.flip && q.flip && p.flip.kind === q.flip.kind ? Object.assign({}, q.flip, { t: mix(p.flip.t, q.flip.t) }) : (f < 0.5 ? p.flip : q.flip) }); }),
     };
   };
 
@@ -1021,6 +1022,15 @@
         toward(cv.qTilt, cv.tilt.quaternion); cv.tilt.quaternion.copy(cv.qTilt);
       } else { cv.qYaw = cv.yaw.quaternion.clone(); cv.qTilt = cv.tilt.quaternion.clone(); cv.qRoot = surfQ.clone(); cv.root.quaternion.copy(surfQ); }
       cv.revived = false;
+      if (k.rot) {
+        // real physics: the car is exactly where the engine has it, turned exactly as it is (no easing, no pose rules)
+        const F = this.tmp.set(k.rot.f[0], k.rot.f[2], k.rot.f[1]).normalize(), U = this.tmp2.set(k.rot.u[0], k.rot.u[2], k.rot.u[1]).normalize();
+        const Sd = (this.tmp3 || (this.tmp3 = new T.Vector3())).crossVectors(F, U).normalize(), Uo = (this.tmp4 || (this.tmp4 = new T.Vector3())).crossVectors(Sd, F);
+        (this.m4 || (this.m4 = new T.Matrix4())).makeBasis(F, Uo, Sd);
+        cv.root.quaternion.setFromRotationMatrix(this.m4);
+        cv.yaw.quaternion.identity(); cv.tilt.quaternion.identity(); cv.qYaw = cv.qRoot = cv.qTilt = null;
+        cv.root.position.set(k.x * SC, k.z * SC, k.y * SC); if (cv.drawn) cv.drawn.copy(cv.root.position);
+      }
       // squash and stretch on takeoff / landing
       let sx = 1, sy = 1;
       if (k.jumpT > 0) { sx = 1.06; sy = 0.92; }

@@ -211,7 +211,8 @@
     const ballNow = S.ball.p;
     if (len(flat(sub(ballNow, c.p))) > 900) this.noDodge = Math.random() > this.sk.flipShots; // decided once per approach
     // a high ball we can get to in the air: go up for it
-    if (c.onGround && c.boost > 12) {
+    this.aerTry = ((this.aerTry || 0) + 1) % 4;
+    if (c.onGround && c.boost > 12 && this.aerTry === 0) { // (looked for 30 times a second)
       const a = this.planAerial(c, pred, S);
       if (a) { this.aer = a; return this.aerial(S, pred, c, out, 1 / 120); }
     }

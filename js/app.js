@@ -1023,6 +1023,7 @@
     return `<div class="live-bar view-bar"><div class="seg" aria-label="View"><button class="${v3 ? '' : 'active'}" data-action="live-view" data-v="2d">2D</button><button class="${v3 ? 'active' : ''}" data-action="live-view" data-v="3d">3D</button></div>
       ${v3 ? `<div class="seg" aria-label="Camera">${cams.map(([k, l]) => `<button class="${(state.settings.cam || 'auto') === k ? 'active' : ''}" data-action="live-cam" data-v="${k}">${l}</button>`).join('')}</div>
       <button class="btn sm ${state.settings.replays !== false ? 'on' : ''}" data-action="live-replays" aria-pressed="${state.settings.replays !== false}">Goal replays: ${state.settings.replays !== false ? 'on' : 'off'}</button>` : ''}
+      ${window.RLPhysPitch && window.RLPhysPitch.available() ? `<button class="btn sm ${state.settings.physics !== false ? 'on' : ''}" data-action="live-physics" aria-pressed="${state.settings.physics !== false}" title="Real physics: the game is played out by bots on Rocket League's physics engine and decides the result. Scripted: the match engine decides and the pitch acts it out. Applies from the next series.">${live && live.phys ? 'Real physics' : 'Scripted play'} (next series: ${state.settings.physics !== false ? 'physics' : 'scripted'})</button>` : ''}
       <button class="btn sm" data-action="live-fullscreen" title="Full screen (F)">⛶ Full screen</button></div>`;
   }
   const use3d = () => state.settings.view !== '2d' && !!(window.RLPitch3D && window.RLPitch3D.supported()) && !(live && live.no3d);
@@ -1055,7 +1056,11 @@
     if (!E.isReady(m)) return;
     stopLive();
     const res = E.simSeries(T, m, getTeam);
-    live = { mid, res, gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: performance.now() + 2000, cdStart: performance.now() + 300, cdEnd: performance.now() + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: 'Game 1 — kickoff!' }] };
+    // a watched series is played for real (RocketSim physics, bots on controller inputs) unless the result was set in the
+    // match editor or the format is overtime-only; the engine's series is then only a fallback
+    const phys = state.settings.physics !== false && window.RLPhysPitch && window.RLPhysPitch.available() && !(T.overrides[mid] && T.overrides[mid].winner) && T.settings.matchType !== 'ot';
+    if (phys) res.games = [window.RLPhysPitch.newGameRecord(getTeam(m.a), getTeam(m.b))];
+    live = { phys, mid, res, gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: performance.now() + 2000, cdStart: performance.now() + 300, cdEnd: performance.now() + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: 'Game 1 — kickoff!' }] };
     T.featured = mid;
     render();
   }
@@ -1065,7 +1070,7 @@
     if (!live) return;
     const cv = $('#pitch');
     const mm = state.T.matches[live.mid];
-    if (!live.pitch) { live.pitch = new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); if (live.pitch.theme && state.T.title) live.pitch.theme = Object.assign({}, live.pitch.theme, { short: (state.T.title.match(/RLCS|EWC|Worlds|Major|Open|Cup|Coupe|Copa|Pokal|Feer|Kick-Off/i) || [''])[0].toUpperCase() || undefined }); }
+    if (!live.pitch) { live.pitch = live.phys ? new window.RLPhysPitch(cv, getTeam(mm.a), getTeam(mm.b)) : new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); if (live.pitch.theme && state.T.title) live.pitch.theme = Object.assign({}, live.pitch.theme, { short: (state.T.title.match(/RLCS|EWC|Worlds|Major|Open|Cup|Coupe|Copa|Pokal|Feer|Kick-Off/i) || [''])[0].toUpperCase() || undefined }); }
     else live.pitch.attach(cv);
     // the 3D broadcast view draws the same simulation (one WebGL view per series, moved into the new page on re-render)
     const wrap = $('#pitchWrap');
@@ -1125,10 +1130,13 @@
     live.flashSide = null;
   }
   function tickLive(dt, now) {
+    if (live.playingOut) return; // the rest is being played out at full speed (physPlayOut)
     const T = state.T, m = T.matches[live.mid];
     const A = getTeam(m.a), B = getTeam(m.b);
     const g = live.res.games[live.gi];
     if (!g) return;
+    if (live.phys && live.pitch && live.pitch.failed) { live.phys = false; } // (the engine's result stands if physics can't run)
+    if (g.phys && !g.ot && g.ga === g.gb && live.t >= 299.5) { g.ot = true; g.otTime = 1e6; } // tied at 0:00: overtime, next goal wins
     const endT = g.ot ? 300 + g.otTime : 300;
     const t0 = live.t;
     // 3D goal replays: the kickoff waits until the replay has played (the countdown keeps its length)
@@ -1183,6 +1191,7 @@
       const simDt = frozen ? (live.playing ? dt * (live.pitch.pendingGoal ? Math.min(4, live.speed) : 0.6) : 0) : Math.max(0, gdt);
       if (frozen) live.pitch.update(live.t, live.playing ? dt * (live.pitch.pendingGoal ? Math.min(4, live.speed) : 0.6) : 0, g, true); // a goal still being played out runs at match speed
       else if (gdt > 0) live.pitch.update(live.t, gdt, g, false);
+      if (g.phys && live.pitch.physics) live.t = Math.min(live.t, live.pitch.ready ? Math.max(live.pitch.simT, t0) : t0); // the game clock is the physics clock
       let cd = null;
       if (live.cdEnd && now >= live.cdStart) {
         if (now < live.cdEnd) cd = String(3 - Math.min(2, Math.floor(((now - live.cdStart) / Math.max(1, live.cdEnd - live.cdStart)) * 3)));
@@ -1211,13 +1220,62 @@
     live.gi++; live.t = 0; live.ei = 0; live.otAnnounced = false; live.needKick = false;
     if (live.pitch) live.pitch.newGame();
     if (live.view) live.view.reset();
+    if (live.phys && physSeriesNext()) { finishLive(); return; }
     if (live.gi >= live.res.games.length) { finishLive(); return; }
     live.pauseUntil = performance.now() + 2600 / Math.sqrt(live.speed);
     live.cdStart = performance.now() + 500 / Math.sqrt(live.speed); live.cdEnd = live.pauseUntil;
     live.feed.unshift({ t: 0, txt: `Game ${live.gi + 1} — kickoff! Series ${live.sa}-${live.sb}` });
     render();
   }
+  /** Physics series: true when it is decided (and the result is filled in), else the next game's record is ready. */
+  function physSeriesNext() {
+    const m = state.T.matches[live.mid], need = Math.ceil(m.bo / 2), res = live.res;
+    if (live.sa >= need || live.sb >= need) {
+      res.games = res.games.slice(0, live.gi);
+      res.sa = live.sa; res.sb = live.sb; res.winner = live.sa > live.sb ? m.a : m.b; res.loser = res.winner === m.a ? m.b : m.a;
+      res.goalsA = res.games.reduce((a, g) => a + g.ga, 0); res.goalsB = res.games.reduce((a, g) => a + g.gb, 0);
+      const ra = getTeam(m.a).ovr || 0, rb = getTeam(m.b).ovr || 0; res.upset = (ra - rb) * (res.winner === m.a ? -1 : 1) > 4;
+      return true;
+    }
+    if (!res.games[live.gi] || !res.games[live.gi].phys) res.games[live.gi] = window.RLPhysPitch.newGameRecord(getTeam(m.a), getTeam(m.b));
+    return false;
+  }
+  /**
+   * Skip / reveal on a physics series: the rest is played out at full speed with nothing drawn - still real physics -
+   * in slices between frames so the page stays responsive. `all`: the whole series; `then` runs when it is done.
+   */
+  function physPlayOut(all, then) {
+    const P = live && live.pitch; if (!P || !P.ready) return false;
+    const L0 = live, m = state.T.matches[live.mid], A = getTeam(m.a), B = getTeam(m.b);
+    live.playingOut = true; live.playing = false;
+    const say = (txt) => { const c = $('#commentary'); if (c) c.textContent = txt; };
+    let g = live.res.games[live.gi]; P.playStart(g, live.t);
+    const slice = () => {
+      if (live !== L0) return; // left the match
+      const t0 = performance.now();
+      while (performance.now() - t0 < 30) {
+        if (!P.playSome(240)) continue;
+        // a game is over
+        if (!all) {
+          live.t = g.ot ? 300 + g.otTime : 300;
+          const upto = g.events.filter((e) => e.t < live.t - 0.01).length;
+          for (let i = live.ei; i < upto; i++) { const e = g.events[i]; live.feed.unshift({ t: e.t, txt: eventText(e, A, B), goal: e.type === 'goal', side: e.side }); }
+          live.ei = upto; live.playingOut = false; live.playing = true; live.pauseUntil = 0; renderFeed();
+          if (then) then(); return;
+        }
+        if (g.ga > g.gb) live.sa++; else live.sb++;
+        live.gi++; live.t = 0; live.ei = 0;
+        if (physSeriesNext()) { live.playingOut = false; if (then) then(); return; }
+        g = live.res.games[live.gi]; P.kickoff(); P.playStart(g, 0);
+      }
+      say(`Playing out the rest${all ? ' of the series' : ' of the game'} for real… game ${live.gi + 1}, ${Math.min(5, Math.floor(P.simT / 60))}:${String(Math.floor(P.simT % 60)).padStart(2, '0')} played, ${g.ga}-${g.gb}`);
+      setTimeout(slice, 0);
+    };
+    setTimeout(slice, 0);
+    return true;
+  }
   function finishLive() {
+    if (live && live.phys && !live.done && live.res.games[live.gi] && live.res.games[live.gi].phys) { if (live.playingOut) return; live.done = true; if (physPlayOut(true, finishLive)) return; live.phys = false; }
     const T = state.T; const mid = live.mid; const res = live.res;
     stopLive();
     applyResult(T.matches[mid], res);
@@ -2342,9 +2400,10 @@
       case 'live-speed': if (live) { live.speed = +v; state.settings.speed = +v; save(); el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === el)); } break;
       case 'live-view': state.settings.view = v === '2d' ? '2d' : '3d'; save(); if (live) { live.no3d = false; } render(); break;
       case 'live-cam': state.settings.cam = v; save(); if (live && live.view) live.view.setCam(v); el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === el)); break;
+      case 'live-physics': state.settings.physics = state.settings.physics === false; save(); render(); break;
       case 'live-replays': state.settings.replays = state.settings.replays === false; save(); if (live && live.view) live.view.setReplays(state.settings.replays); el.classList.toggle('on', state.settings.replays); el.setAttribute('aria-pressed', String(state.settings.replays)); el.textContent = 'Goal replays: ' + (state.settings.replays ? 'on' : 'off'); break;
       case 'live-fullscreen': pitchFullscreen(); break;
-      case 'live-skip-game': if (live) { const g = live.res.games[live.gi]; live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
+      case 'live-skip-game': if (live) { const g = live.res.games[live.gi]; if (live.phys && g.phys) { if (!live.playingOut) physPlayOut(false); break; } live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
       case 'live-reveal': if (live) finishLive(); break;
       case 'view-mode': state.settings.mode = v; save(); render(); break;
       case 'playstyle': state.T.playstyle = v; save(); render(); break;

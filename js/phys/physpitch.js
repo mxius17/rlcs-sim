@@ -1,0 +1,189 @@
+/*
+ * RLPhysPitch - a watched game played for real: RocketSim physics (js/phys/rlphys.js) with bots that use controller
+ * inputs only (js/phys/bots.js). It stands in for RLPitch (same fields and methods the app and the 3D view use), but
+ * nothing is scripted: the physics decides every touch, shot, save, demo and goal, and they are written into the
+ * game record (`game.events`, `game.pstats`, `game.ga/gb`) as they happen, in the match engine's format.
+ *
+ * Axes: RocketSim has x across the field and y along it; the app draws x along and y across. So ours = (rs.y, rs.x, z).
+ */
+(function (global) {
+  'use strict';
+  const Base = global.RLPitch;
+  const BR = 92.75, GOAL_Y = 5120, TICK = 1 / 120;
+  const KMH = 0.036; // uu/s -> km/h
+  const toOurs = (v) => [v[1], v[0], v[2]];
+  const len = (a) => Math.hypot(a[0], a[1], a[2]);
+
+  function PhysPitch(canvas, teamA, teamB) {
+    Base.call(this, canvas, teamA, teamB);
+    this.physics = true;
+    this.ready = false; this.failed = false;
+    this.simT = 0; this.kickT = 0; this.kickoffPhase = true;
+    this.touches = []; this.pendingShot = null;
+    this.game = null;
+    this.ratings = [teamA, teamB].map((t) => t.players.slice(0, 3).map((p) => p.rating || 80));
+    const self = this;
+    global.RLPhys.load().then((phys) => {
+      self.phys = phys;
+      const nA = self.cars.filter((k) => k.side === 'A').length, nB = self.cars.length - nA;
+      phys.newMatch(nA, nB, (Math.random() * 1e9) | 0);
+      self.bots = phys.cars.map((c, i) => new global.RLBots.Bot(i, c.team, (c.team ? self.ratings[1][i - nA] : self.ratings[0][i]) || 80));
+      self.lastHit = phys.read().cars.map((c) => c.hitTick);
+      self.ready = true; self.sync();
+    }, () => { self.failed = true; });
+  }
+  PhysPitch.prototype = Object.create(Base.prototype);
+  PhysPitch.prototype.constructor = PhysPitch;
+
+  /** Copy the physics state into the fields the 3D view and the 2D drawing read. */
+  PhysPitch.prototype.sync = function () {
+    const S = this.S = this.phys.read();
+    const b = this.ball, bp = toOurs(S.ball.p), bv = toOurs(S.ball.v);
+    b.x = bp[0]; b.y = bp[1]; b.z = bp[2]; b.vx = bv[0]; b.vy = bv[1]; b.vz = bv[2];
+    S.cars.forEach((c, i) => {
+      const k = this.cars[i], p = toOurs(c.p), v = toOurs(c.v), f = toOurs(c.f), u = toOurs(c.u);
+      k.x = p[0]; k.y = p[1]; k.z = p[2]; k.vz = v[2];
+      k.hd = Math.atan2(f[1], f[0]); k.v = Math.hypot(v[0], v[1]);
+      k.boost = c.boost; k.boosting = c.boosting && !c.demoed; k.dead = c.demoed ? Math.max(0.05, c.respawn) : 0;
+      k.air = !c.onGround; k.wall = c.onGround && Math.abs(u[2]) < 0.7; k.roll = 0; k.flip = null; k.nose = null;
+      k.rot = { f, u }; // the true orientation: the 3D view uses it as it is
+      k.hasFlip = !c.hasFlipped && !c.onGround && !c.hasDoubleJumped;
+    });
+    if (this.pads && S.pads) {
+      // the pad layout is the same as RLPitch's; match each to the engine's pad by position
+      if (!this.padMap) this.padMap = this.pads.map((p) => { let bi = 0, bd = 1e9; S.pads.forEach((q, j) => { const qq = toOurs(q.p), d = Math.hypot(qq[0] - p.x, qq[1] - p.y); if (d < bd) { bd = d; bi = j; } }); return bi; });
+      this.pads.forEach((p, i) => { const q = S.pads[this.padMap[i]]; p.t = q && !q.active ? Math.max(0.01, q.cooldown) : 0; });
+    }
+  };
+
+  /** Advance the game to time t (seconds of game clock). Frozen: hold everything (goal celebration, countdown). */
+  PhysPitch.prototype.update = function (t, dt, game, frozen) {
+    if (game && game.phys) this.game = game;
+    if (!this.ready) return;
+    if (frozen || this.hidden) { this.simT = t; return; }
+    const ticks = Math.max(0, Math.min(this.maxTicks || 480, Math.round((t - this.simT) / TICK)));
+    for (let n = 0; n < ticks; n++) { this.simT += TICK; if (this.tick()) break; } // (if it can't keep up, the app's clock waits for it)
+    this.sync();
+  };
+  /** One physics tick: the bots decide, the world steps, then touches / shots / saves / demos / goals are read. */
+  PhysPitch.prototype.tick = function () {
+    const phys = this.phys, S = this.nextS || phys.read();
+    this.tickN = (this.tickN || 0) + 1;
+    // the ball's path: simulated 10 times a second, re-timed in between (it is the costly part)
+    if (!this.predRaw || this.tickN - this.predTick >= 12) { this.predRaw = phys.predict(160, 3); this.predTick = this.tickN; this.pred = this.predRaw; }
+    else { const age = (this.tickN - this.predTick) * TICK; this.pred = this.predRaw.filter((q) => q.t > age + 1e-4).map((q) => ({ p: q.p, v: q.v, t: q.t - age })); }
+    // the team plan is redone 20 times a second (players don't change their minds faster than that)
+    if (!this.roles || this.tickN % 6 === 0 || this.kickoffPhase) this.roles = new Map([...global.RLBots.teamRoles(S, this.pred, this.bots, 0, this.kickoffPhase), ...global.RLBots.teamRoles(S, this.pred, this.bots, 1, this.kickoffPhase)]);
+    const roles = this.roles;
+    S.kickoffPhase = this.kickoffPhase;
+    this.bots.forEach((b) => phys.control(b.i, b.think(S, this.pred, roles.get(b), TICK)));
+    phys.step(1);
+    const A = this.nextS = phys.read();
+    this.kickT += TICK;
+    // touches (and the shot / save they make)
+    A.cars.forEach((c, i) => {
+      if (c.hitTick >= 0 && c.hitTick !== this.lastHit[i]) {
+        const fresh = c.hitTick - this.lastHit[i] > 12; this.lastHit[i] = c.hitTick;
+        if (!fresh) return;
+        this.kickoffPhase = false;
+        const k = this.cars[i]; this.lastTouch = k;
+        this.touches.push({ i, side: k.side, t: this.simT });
+        if (this.touches.length > 40) this.touches.shift();
+        const ps = this.pendingShot;
+        if (ps && ps.side !== k.side && this.simT - ps.t < 3.5) { this.event({ type: 'save', side: ps.side, shooter: this.cars[ps.i].name, saver: k.name, epic: len(A.ball.v) > 2600 }); this.stat(ps.i, 'sh', 1, 20); this.stat(i, 'sv', 1, 50); this.pendingShot = null; }
+        else if (ps && ps.side === k.side) this.pendingShot = null;
+        // on target? (the ball's path enters the other team's goal within ~2.5 s)
+        const dir = k.side === 'A' ? 1 : -1, pr = phys.predict(80, 4);
+        if (pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643)) this.pendingShot = { i, side: k.side, t: this.simT };
+      }
+      // demos
+      const k = this.cars[i];
+      if (c.demoed && !k._wasDemoed) {
+        const opp = A.cars.map((q, j) => [j, q]).filter(([j, q]) => this.cars[j].side !== k.side && !q.demoed).sort((x, y) => len([x[1].p[0] - c.p[0], x[1].p[1] - c.p[1], 0]) - len([y[1].p[0] - c.p[0], y[1].p[1] - c.p[1], 0]))[0];
+        if (opp) { this.event({ type: 'demo', side: this.cars[opp[0]].side, who: this.cars[opp[0]].name, victim: k.name }); this.stat(opp[0], 'dm', 1, 15); }
+      }
+      k._wasDemoed = c.demoed;
+    });
+    // goals
+    const scored = phys.goal();
+    if (scored >= 0) { this.scoreGoal(scored === 0 ? 'A' : 'B', A); return true; }
+    return false;
+  };
+  PhysPitch.prototype.stat = function (i, key, n, pts) {
+    const g = this.game; if (!g) return;
+    const k = this.cars[i], p = g.pstats.find((q) => q.name === k.name && q.side === k.side);
+    if (p) { p[key] += n; p.score += pts || 0; }
+  };
+  PhysPitch.prototype.event = function (e) {
+    const g = this.game; if (!g) return;
+    e.t = Math.max(this.simT, (g.events.length ? g.events[g.events.length - 1].t : 0));
+    if (this.simT > 300) e.ot = true;
+    g.events.push(e);
+  };
+  /** A goal: credited like RL - the scoring team's last touch scores; a teammate's touch just before it assists. */
+  PhysPitch.prototype.scoreGoal = function (side, A) {
+    const g = this.game, ts = this.touches;
+    let si = -1; for (let j = ts.length - 1; j >= 0; j--) if (ts[j].side === side && this.simT - ts[j].t < 12) { si = j; break; }
+    const scorerIdx = si >= 0 ? ts[si].i : (ts.length ? ts[ts.length - 1].i : this.cars.findIndex((k) => k.side === side));
+    let assistIdx = -1;
+    if (si > 0) for (let j = si - 1; j >= 0; j--) { if (ts[j].side !== side) break; if (ts[j].i !== scorerIdx && ts[si].t - ts[j].t < 5) { assistIdx = ts[j].i; break; } }
+    if (g) {
+      if (side === 'A') g.ga++; else g.gb++;
+      this.event({ type: 'goal', side, scorer: this.cars[scorerIdx].name, assist: assistIdx >= 0 ? this.cars[assistIdx].name : undefined, score: [g.ga, g.gb], speed: Math.round(len(A.ball.v) * KMH) });
+      this.stat(scorerIdx, 'g', 1, 100); this.stat(scorerIdx, 'sh', 1, 20); if (assistIdx >= 0) this.stat(assistIdx, 'a', 1, 50);
+      if (g.ot) g.otTime = Math.max(0.01, this.simT - 300);
+    }
+    this.pendingShot = null; this.touches = [];
+    this.hidden = true; this.inGoal = side === 'A' ? 1 : -1;
+  };
+  /** The app's goal call (the event above has been shown): the explosion. */
+  PhysPitch.prototype.goal = function (side) {
+    const s = side === 'A' ? 1 : -1, b = this.ball, col = side === 'A' ? '#3b82f6' : '#f97316';
+    for (let i = 0; i < 3; i++) this.ring(b.x || s * 5200, b.y || 0, col, 1800 + i * 1000, i * 0.1);
+    this.burst(b.x || s * 5200, b.y || 0, col, 70); this.burst(b.x || s * 5200, b.y || 0, '#ffffff', 25);
+    this.shake = 0.5; this.hidden = true;
+  };
+  PhysPitch.prototype.kickoff = function () {
+    if (!this.ready) return;
+    this.phys.kickoff((Math.random() * 1e9) | 0);
+    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; });
+    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.pred = null; this.predRaw = null; this.nextS = null; this.roles = null;
+    this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
+    this.sync();
+  };
+  PhysPitch.prototype.newGame = function () { this.kickoff(); };
+  PhysPitch.prototype.coast = function () {};
+
+  /**
+   * Play the rest of a game at full speed with nothing drawn (skip game / reveal result): returns when the game is over
+   * (5:00, or the overtime goal). The events land in the game record as usual.
+   */
+  PhysPitch.prototype.playOut = function (game, fromT) { this.playStart(game, fromT); while (!this.playSome(1e9)) { /* all at once */ } return true; };
+  /** The same in slices (so the page stays responsive): playStart once, then playSome(ticks) until it returns true. */
+  PhysPitch.prototype.playStart = function (game, fromT) {
+    if (!this.ready) return false;
+    this.game = game; this.simT = fromT; if (this.hidden) this.kickoff();
+    return true;
+  };
+  PhysPitch.prototype.playSome = function (maxTicks) {
+    const game = this.game;
+    for (let n = 0; n < maxTicks; n++) {
+      if (this.simT >= 300 && !game.ot && game.ga === game.gb) { game.ot = true; game.otTime = 1e6; }
+      if (this.simT >= 300 && !game.ot) { this.sync(); return true; }
+      this.simT += TICK;
+      if (this.tick()) { if (game.ot) { if (game.otTime > 1e5) game.otTime = Math.max(0.01, this.simT - 300); this.sync(); return true; } this.kickoff(); }
+    }
+    return false;
+  };
+
+  /** A fresh game record for a physics game, in the engine's format. */
+  PhysPitch.newGameRecord = function (teamA, teamB) {
+    const ps = [];
+    [[teamA, 'A'], [teamB, 'B']].forEach(([t, side]) => t.players.slice(0, 3).forEach((p) => ps.push({ name: p.name, team: t.id, side, g: 0, a: 0, sv: 0, sh: 0, dm: 0, score: 0 })));
+    return { ga: 0, gb: 0, ot: false, otTime: 0, events: [], pstats: ps, phys: true };
+  };
+  /** Can this browser run it? */
+  PhysPitch.available = function () { return typeof WebAssembly === 'object' && typeof global.RocketSimWasm === 'function' && !!global.RLPhys && !!global.RLBots; };
+
+  global.RLPhysPitch = PhysPitch;
+})(typeof window !== 'undefined' ? window : globalThis);
