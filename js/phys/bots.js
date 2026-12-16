@@ -1,0 +1,298 @@
+/*
+ * RLBots - bots for RLPhys that play only through controller inputs (throttle, steer, pitch, yaw, roll, jump, boost,
+ * powerslide), like a player with a pad. Game coordinates: x across, y along (blue attacks +y), z up.
+ * Air controls (measured on RocketSim): pitch +1 lifts the nose, yaw +1 turns the nose toward the car's right vector,
+ * roll +1 drops the right side.
+ */
+(function (global) {
+  'use strict';
+  const G = 650, BR = 92.75, GOAL_Y = 5120, MAXV = 2300;
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const len = (a) => Math.hypot(a[0], a[1], a[2]);
+  const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const flat = (a) => [a[0], a[1], 0];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+  /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
+  function skillOf(rating) {
+    const s = clamp(((rating || 85) - 70) / 29, 0, 1);
+    return { s, react: 0.22 - 0.14 * s, aim: 0.25 * (1 - s), aerial: 0.4 + 0.6 * s, maxAerialZ: 900 + 1100 * s, flipShots: 0.35 + 0.5 * s };
+  }
+
+  function Bot(index, team, rating) {
+    this.i = index; this.team = team; this.sign = team === 0 ? 1 : -1; // attacking direction along y
+    this.sk = skillOf(rating);
+    this.seq = null; // a running input sequence (jump / dodge / aerial take-off)
+    this.mode = 'drive';
+    this.aer = null;
+  }
+
+  // ---------- low-level control ----------
+  /** Steer and pedal toward a point on the ground, arriving at about `speed`. */
+  /** A pad worth the detour on the way to `target` (big pads when low, small ones roughly on the line), or null. */
+  Bot.prototype.padOnWay = function (c, S, target, need) {
+    if (!S.pads || c.boost > need) return null;
+    const to = flat(sub(target, c.p)), dist = len(to);
+    let best = null, bestCost = 1e9;
+    for (const pd of S.pads) {
+      if (!pd.active && pd.cooldown > 1) continue;
+      const a = len(flat(sub(pd.p, c.p))), b = len(flat(sub(target, pd.p))), detour = a + b - dist;
+      if (a < 80) continue;
+      const cost = detour - (pd.big ? 900 : 150) * (1 - c.boost / 100);
+      if ((pd.big ? detour < 2600 : detour < 750) && cost < bestCost) { bestCost = cost; best = pd; }
+    }
+    return best;
+  };
+  Bot.prototype.driveTo = function (c, target, speed, out, noBoost) {
+    const d = sub(target, c.p), dist = len(flat(d));
+    const fx = dot(d, c.f), rx = dot(d, c.r), ang = Math.atan2(rx, fx);
+    const yawRate = dot(c.w, c.u);
+    out.steer = clamp(ang * 3.2 - yawRate * 0.25, -1, 1);
+    const fwdSpeed = dot(c.v, c.f);
+    const want = speed == null ? MAXV : speed;
+    if (Math.abs(ang) > 2.0 && fwdSpeed > 700 && dist < 1500) out.handbrake = true; // powerslide only for a real turn-around
+    if (want > fwdSpeed + 60) { out.throttle = 1; if (!noBoost && want > 1300 && want > fwdSpeed + 80 && Math.abs(ang) < 0.5 && c.boost > 0 && c.onGround) out.boost = true; }
+    else if (want < fwdSpeed - 150) out.throttle = -1;
+    else out.throttle = want > 50 ? 0.05 : 0;
+    if (Math.abs(ang) > 2.2 && dist < 900 && fwdSpeed < 500) out.throttle = Math.max(out.throttle, 0.6);
+    return { ang, dist };
+  };
+
+  /** Point the nose along `dir` with the roof toward `up` (PD on the car's angular velocity). */
+  Bot.prototype.aim = function (c, dir, up, out) {
+    const df = dot(dir, c.f), dr = dot(dir, c.r), du = dot(dir, c.u);
+    const ep = Math.atan2(du, Math.hypot(df, dr) * Math.sign(df || 1)), ey = Math.atan2(dr, df);
+    const pitchRate = -dot(c.w, c.r), yawRate = dot(c.w, c.u), rollRate = -dot(c.w, c.f);
+    out.pitch = clamp(ep * 3.4 - pitchRate * 0.55, -1, 1);
+    out.yaw = clamp(ey * 3.4 - yawRate * 0.55, -1, 1);
+    const U = up || [0, 0, 1], er = Math.atan2(dot(U, c.r), dot(U, c.u));
+    out.roll = Math.abs(df) > 0.5 ? clamp(er * 2.2 - rollRate * 0.4, -1, 1) : 0;
+    return df;
+  };
+
+  // ---------- reading the play ----------
+  /** Earliest moment this car can be at the ball (ground or low ball), with the time it would take. */
+  Bot.prototype.reach = function (c, pred, maxZ) {
+    const sp = Math.max(0, dot(c.v, c.f)), boost = c.boost;
+    for (const s of pred) {
+      if (s.p[2] > maxZ) continue;
+      const d = Math.max(0, len(flat(sub(s.p, c.p))) - 120);
+      // distance a car covers in t: accelerate (throttle + boost while it lasts) up to 2300
+      const acc = boost > 10 ? 1600 : 900, tAcc = Math.max(0, (MAXV - sp) / acc), t = s.t;
+      const turn = Math.abs(Math.atan2(dot(sub(s.p, c.p), c.r), dot(sub(s.p, c.p), c.f))) * 0.35;
+      const tt = Math.max(0, t - turn - this.sk.react * 0.5);
+      const cover = tt < tAcc ? sp * tt + 0.5 * acc * tt * tt : sp * tAcc + 0.5 * acc * tAcc * tAcc + MAXV * (tt - tAcc);
+      if (cover >= d) return { s, t };
+    }
+    return null;
+  };
+
+  /** Where to put the ball: the opponent goal (a spot inside the posts), or clear it to the side when defending. */
+  Bot.prototype.shotTarget = function (c, ball) {
+    const goal = [clamp(ball[0] * 0.3, -650, 650), this.sign * (GOAL_Y + 200), 300];
+    const behind = this.sign * (ball[1] - c.p[1]) > -200; // the car is between the ball and its own goal (or level)
+    if (behind) return goal;
+    return [Math.sign(ball[0] || 1) * 4096, ball[1] + this.sign * 1500, 400]; // on the wrong side: knock it away to the wall
+  };
+
+  // ---------- sequences (jumps, dodges) ----------
+  Bot.prototype.startSeq = function (kind, opt) { this.seq = Object.assign({ kind, t: 0 }, opt || {}); };
+  Bot.prototype.runSeq = function (c, dt, out) {
+    const q = this.seq; q.t += dt;
+    if (q.kind === 'dodge') {
+      // jump, release, then jump again with the stick toward the ball: a front / diagonal flip into it
+      if (q.t < 0.07) { out.jump = true; }
+      else if (q.t < 0.1) { out.jump = false; }
+      else if (q.t < 0.13) { out.jump = true; out.pitch = -q.fx; out.yaw = q.rx; out.roll = 0; }
+      else if (q.t < 0.9) { out.pitch = -q.fx * 0.2; }
+      else this.seq = null;
+      out.throttle = 1;
+      return true;
+    }
+    if (q.kind === 'jumpshot') {
+      // a jump (held) to meet a bouncing ball, then a dodge into it when it is close
+      out.jump = q.t < 0.2; out.throttle = 1;
+      if (q.t > 0.2 && !q.flipped && q.dodgeAt && q.t >= q.dodgeAt) { out.jump = true; out.pitch = -1; q.flipped = true; }
+      if (q.t > 1.3 || (c.onGround && q.t > 0.3)) this.seq = null;
+      return true;
+    }
+    return false;
+  };
+
+  // ---------- decisions ----------
+  /**
+   * One tick: returns the controller state. `S` from RLPhys.read, `pred` from RLPhys.predict, `role` from the team plan.
+   */
+  Bot.prototype.think = function (S, pred, role, dt) {
+    const c = S.cars[this.i], out = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false };
+    if (c.demoed) { this.seq = null; this.aer = null; return out; }
+    const ball = S.ball;
+    if (this.seq && this.runSeq(c, dt, out)) return out;
+
+    // in the air (not by our own aerial): recover - wheels down, nose where we are going, land on the wheels
+    if (!c.onGround && !this.aer) {
+      const v = flat(c.v), dir = len(v) > 200 ? norm(v) : flat(c.f);
+      this.aim(c, norm([dir[0], dir[1], -0.15]), [0, 0, 1], out);
+      out.throttle = 1;
+      // near a wall, roof toward the field so the wheels meet the wall
+      if (Math.abs(c.p[0]) > 3700 && c.p[2] > 200) this.aim(c, norm([0, dir[1], -0.3]), [-Math.sign(c.p[0]), 0, 0], out);
+      return out;
+    }
+    if (this.aer) return this.aerial(S, pred, c, out, dt);
+    this.flipCd = Math.max(0, (this.flipCd || 0) - dt);
+
+    if (role === 'kickoff') return this.kickoff(S, c, out);
+    if (role === 'attack') return this.attack(S, pred, c, out);
+    return this.position(S, pred, c, role, out);
+  };
+
+  /** A front flip for speed on a long straight run (players flip whenever they aren't boosting toward somewhere far). */
+  Bot.prototype.speedFlip = function (c, target, out) {
+    const d = len(flat(sub(target, c.p))), fs = dot(c.v, c.f), ang = Math.abs(Math.atan2(dot(sub(target, c.p), c.r), dot(sub(target, c.p), c.f)));
+    if (c.onGround && !out.boost && ang < 0.12 && fs > 1000 && fs < 2050 && d > 1800 && (this.flipCd || 0) <= 0 && Math.abs(c.u[2]) > 0.95) {
+      this.flipCd = 1.6; this.startSeq('dodge', { fx: 1, rx: 0 }); return true;
+    }
+    return false;
+  };
+  Bot.prototype.kickoff = function (S, c, out) {
+    const ball = S.ball.p, d = len(flat(sub(ball, c.p)));
+    // aim a little off centre so the nose meets the ball on its near side, boost all the way, flip in at ~650
+    const aimP = [ball[0], ball[1] - this.sign * 110, 0];
+    this.driveTo(c, aimP, MAXV, out); out.boost = c.boost > 0;
+    if (d < 680 && c.onGround) this.startSeq('dodge', { fx: 1, rx: 0 });
+    return out;
+  };
+
+  Bot.prototype.attack = function (S, pred, c, out) {
+    const ballNow = S.ball.p;
+    // a high ball we can get to in the air: go up for it
+    if (c.onGround && c.boost > 12) {
+      const a = this.planAerial(c, pred);
+      if (a) { this.aer = a; this.startAerial(c); return this.aerial(S, pred, c, out, 1 / 120); }
+    }
+    const r = this.reach(c, pred, 230) || this.reach(c, pred, 600) || { s: pred[pred.length - 1], t: pred[pred.length - 1].t };
+    const bp = r.s.p, tgt = this.shotTarget(c, bp);
+    const shot = norm(flat(sub(tgt, bp)));
+    // approach: behind the ball on the shot line, close in the last metres so the nose goes through its middle
+    const dist = len(flat(sub(bp, c.p)));
+    const back = clamp(dist * 0.45, 140, 900);
+    const ap = sub(bp, mul(shot, back));
+    // pros arrive fast and adjust late: at least ~1400 unless the ball is right there and slow
+    const speed = clamp(Math.max((dist - 80) / Math.max(0.05, r.t) + 150, dist > 700 ? 1600 : 1100), 300, MAXV);
+    const pad = r.t > 2 && c.boost < 20 ? this.padOnWay(c, S, ap, 20) : null;
+    this.driveTo(c, pad ? pad.p : dist < 450 ? bp : ap, pad ? MAXV : speed, out, r.t > 2.5 && c.boost < 40);
+    if (dist > 2000) this.speedFlip(c, pad ? pad.p : ap, out);
+    // touch: dodge into a ball at bumper/roof height, or jump to meet a bouncing one
+    const dn = len(sub(ballNow, c.p)), fwd = dot(norm(flat(sub(ballNow, c.p))), flat(c.f));
+    if (c.onGround && dn < 330 && fwd > 0.75 && ballNow[2] < 220 && Math.random() < this.sk.flipShots * 0.5) {
+      const loc = sub(ballNow, c.p), side = dot(norm(loc), c.r);
+      this.startSeq('dodge', { fx: 1, rx: clamp(side * 2.5, -1, 1) });
+    } else if (c.onGround && r.t < 0.45 && bp[2] > 230 && bp[2] < 480 && fwd > 0.7) {
+      this.startSeq('jumpshot', { dodgeAt: Math.max(0.25, r.t - 0.12) });
+    }
+    return out;
+  };
+
+  /** Find an aerial: the first ball position we can reach by flying (boost 1058 uu/s2 plus jumps). */
+  Bot.prototype.planAerial = function (c, pred) {
+    for (const s of pred) {
+      if (s.t < 0.35) continue;
+      if (s.t > 2.6) break;
+      if (s.p[2] < 320 || s.p[2] > this.sk.maxAerialZ || Math.abs(s.p[0]) > 3900 || Math.abs(s.p[1]) > 5000) continue;
+      // jump (~300 uu/s up, +292 second jump) then boost: required average acceleration
+      const v0 = add(c.v, [0, 0, 500]), t = s.t;
+      const need = sub(sub(s.p, c.p), mul(v0, t)), a = add(mul(need, 2 / (t * t)), [0, 0, G]);
+      const al = len(a);
+      if (al < 950 && c.boost > 33.3 * t * 0.8 && dot(norm(flat(sub(s.p, c.p))), flat(c.f)) > 0.45) { // enough boost for the flight
+        // only if it sends the ball the right way (or clears it from danger)
+        const tgt = this.shotTarget(c, s.p);
+        if (this.sign * (tgt[1] - s.p[1]) > 0 && Math.random() < this.sk.aerial) return { s, t0: 0, target: s.p, until: s.t + 0.6, high: s.p[2] > 550 };
+        return null;
+      }
+    }
+    return null;
+  };
+  Bot.prototype.startAerial = function (c) { this.aer.t0 = 0; this.aer.el = 0; };
+  Bot.prototype.aerial = function (S, pred, c, out, dt) {
+    const A = this.aer; A.el += dt;
+    // take-off: jump held 0.2 s (nose already coming up), then the second jump for a high ball
+    if (A.el < 0.2) out.jump = true; else if (A.el < 0.23) out.jump = false; else if (A.el < 0.27 && !c.hasDoubleJumped && A.high) out.jump = true;
+    // every tick: where the car would be with no more input (gravity only), against where the ball will be
+    let best = null;
+    for (const s of pred) {
+      const t = s.t; if (t < 0.04) continue;
+      const delta = [s.p[0] - c.p[0] - c.v[0] * t, s.p[1] - c.p[1] - c.v[1] * t, s.p[2] - c.p[2] - c.v[2] * t + 0.5 * G * t * t];
+      const need = 2 * len(delta) / (t * t);
+      if (need < 980) { best = { s, delta, need, t }; break; }
+    }
+    if (!best || A.el > A.until + 0.4 || (c.onGround && A.el > 0.35)) { this.aer = null; return out; }
+    // aim a little short of the ball's centre, on the side away from where we want it to go: the nose meets it there
+    const tgtGoal = this.shotTarget(c, best.s.p), hitDir = norm(sub(tgtGoal, best.s.p));
+    const dl = len(best.delta), dir = dl > 1 ? mul(best.delta, 1 / dl) : norm(sub(S.ball.p, c.p));
+    const close = best.t < 0.18;
+    const want = close ? norm(add(norm(sub(S.ball.p, c.p)), mul(hitDir, 0.3))) : dir;
+    const al = this.aim(c, want, null, out);
+    out.boost = c.boost > 0 && A.el > 0.1 && ((!close && al > 0.9 && best.need > 260) || (close && al > 0.95 && best.need > 150));
+    // a dodge into it at the end if the flip is still there
+    if (best.t < 0.1 && !c.hasDoubleJumped && !c.hasFlipped && A.el > 0.35) { out.jump = true; out.pitch = -1; out.yaw = 0; out.roll = 0; }
+    return out;
+  };
+
+  Bot.prototype.position = function (S, pred, c, role, out) {
+    const ball = S.ball.p, own = [0, -this.sign * GOAL_Y, 0];
+    let tgt, speed;
+    if (role === 'support') {
+      // second man: behind the ball toward our goal, out to the side the ball isn't, ready for the next touch
+      const side = ball[0] > 0 ? -1 : 1;
+      tgt = [clamp(ball[0] * 0.3 + side * 1300, -3600, 3600), clamp(ball[1] - this.sign * 2200, -4600, 4600), 0];
+      speed = 1800;
+    } else {
+      // last man: in front of our goal, toward the ball's side, closer in when the ball is in our half
+      const danger = this.sign * ball[1] < 0;
+      tgt = [clamp(ball[0] * 0.35, -800, 800), own[1] + this.sign * (danger ? 700 : 1600), 0];
+      speed = danger ? MAXV : 1500;
+    }
+    // rotating: collect boost on the way (big pads when low), keep what you have for the play
+    const pad = this.padOnWay(c, S, tgt, 75);
+    const d = len(flat(sub(tgt, c.p)));
+    if (pad) { this.driveTo(c, pad.p, MAXV, out, c.boost > 30); return out; }
+    // near the spot: roll slowly, nose toward the ball, ready to go (never orbit the point inside the turning circle)
+    if (d < 650) {
+      const toBall = sub(ball, c.p), ang = Math.atan2(dot(toBall, c.r), dot(toBall, c.f)), fs = dot(c.v, c.f);
+      out.steer = clamp(ang * 2.5, -1, 1);
+      out.throttle = Math.abs(ang) > 1.2 ? (fs > 400 ? -0.3 : 0.6) : fs < 350 ? 0.5 : fs > 700 ? -0.4 : 0.05;
+      return out;
+    }
+    this.driveTo(c, tgt, d > 1500 ? MAXV : Math.max(speed, 1100), out, d < 1200 || c.boost < 30);
+    this.speedFlip(c, tgt, out);
+    return out;
+  };
+
+  // ---------- the team ----------
+  /** Roles: whoever reaches the ball first from the right side attacks; then support; the rest last back. */
+  function teamRoles(S, pred, bots, team, kickoff) {
+    const mine = bots.filter((b) => b.team === team && !S.cars[b.i].demoed);
+    const roles = new Map();
+    if (kickoff) {
+      // the car nearest the ball takes the kickoff (left goes on a tie), the others hang back
+      const sorted = mine.slice().sort((a, b) => len(sub(S.cars[a.i].p, S.ball.p)) - len(sub(S.cars[b.i].p, S.ball.p)) || S.cars[a.i].p[0] * a.sign - S.cars[b.i].p[0] * b.sign);
+      sorted.forEach((b, k) => roles.set(b, k === 0 ? 'kickoff' : k === 1 ? 'support' : 'back'));
+      return roles;
+    }
+    const score = (b) => {
+      const c = S.cars[b.i], r = b.reach(c, pred, 600), t = r ? r.t : 9;
+      const wrongSide = b.sign * (c.p[1] - S.ball.p[1]) > 300 ? 1.2 : 0; // ahead of the ball: it has to come round
+      return t + wrongSide;
+    };
+    const sorted = mine.slice().sort((a, b) => score(a) - score(b));
+    sorted.forEach((b, k) => roles.set(b, k === 0 ? 'attack' : k === 1 && sorted.length > 2 ? 'support' : 'back'));
+    if (sorted.length === 2) roles.set(sorted[1], 'back');
+    return roles;
+  }
+
+  global.RLBots = { Bot, teamRoles, skillOf };
+})(typeof window !== 'undefined' ? window : globalThis);

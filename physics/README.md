@@ -13,3 +13,12 @@ bots that drive with controller inputs.
   air roll all match the replay measurements.
 
 RocketSim: MIT, (c) ZealanL. Bullet Physics: zlib. Licenses in `js/phys/`.
+
+## Phase 3 (in progress): bots
+
+- `js/phys/rlphys.js`: the engine wrapper (state, ball prediction from a ball-only arena, boost pads, controls).
+- `js/phys/bots.js`: bots that play only through controller inputs: driving and powerslides, shots from behind the
+  ball, dodges into it, jump shots, aerials (re-planned every tick on the ball prediction), recoveries, kickoffs,
+  boost pad routing, speed flips, and a three-role rotation (attack / support / last back).
+- `validate/match.js` plays headless matches and measures them like the replays; `validate/aerial.js` is an aerial
+  bench; `preview/index.html` is a live 3D viewer (cars drawn as hitboxes).

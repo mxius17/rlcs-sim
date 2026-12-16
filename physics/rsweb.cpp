@@ -5,6 +5,8 @@
 using namespace RocketSim;
 
 static Arena* A = nullptr;
+static Arena* P = nullptr; // ball-only arena for predictions
+static float pred[6 * 400];
 static std::vector<Car*> cars;
 static int goalTeam = -1;
 static float buf[16 + 8 * 40];
@@ -21,6 +23,7 @@ EMSCRIPTEN_KEEPALIVE int rs_init(uint8_t* data, int len) {
 }
 EMSCRIPTEN_KEEPALIVE int rs_new_arena(float tickRate) {
 	if (A) delete A;
+	if (P) { delete P; P = nullptr; }
 	cars.clear(); goalTeam = -1;
 	A = Arena::Create(GameMode::SOCCAR, ArenaConfig(), tickRate);
 	A->SetGoalScoreCallback([](Arena*, Team t, void*) { goalTeam = (int)t; }, nullptr);
@@ -66,6 +69,25 @@ EMSCRIPTEN_KEEPALIVE void rs_set_car(int i, float* v) { // pos3 fwd3 right3 up3 
 	s.pos = Vec(v[0], v[1], v[2]); s.rotMat = RotMat(Vec(v[3], v[4], v[5]), Vec(v[6], v[7], v[8]), Vec(v[9], v[10], v[11]));
 	s.vel = Vec(v[12], v[13], v[14]); s.angVel = Vec(v[15], v[16], v[17]); s.boost = v[18];
 	cars[i]->SetState(s);
+}
+// ball prediction: from the current ball state, n samples every `stride` ticks: x y z vx vy vz each (cars ignored)
+EMSCRIPTEN_KEEPALIVE float* rs_predict(int n, int stride) {
+	if (!P) P = Arena::Create(GameMode::SOCCAR, ArenaConfig(), A->GetTickRate());
+	P->ball->SetState(A->ball->GetState());
+	if (n > 400) n = 400;
+	for (int i = 0; i < n; i++) {
+		P->Step(stride);
+		BallState s = P->ball->GetState();
+		putV(pred + i * 6, s.pos); putV(pred + i * 6 + 3, s.vel);
+	}
+	return pred;
+}
+// boost pads: count, then x y z isBig isActive cooldown each
+static float pads[1 + 6 * 64];
+EMSCRIPTEN_KEEPALIVE float* rs_pads() {
+	auto& P = A->GetBoostPads(); int n = (int)P.size(); if (n > 64) n = 64; pads[0] = (float)n;
+	for (int i = 0; i < n; i++) { float* q = pads + 1 + i * 6; BoostPadState s = P[i]->GetState(); putV(q, P[i]->config.pos); q[3] = P[i]->config.isBig; q[4] = s.isActive; q[5] = s.cooldown; }
+	return pads;
 }
 EMSCRIPTEN_KEEPALIVE void rs_set_car_ground(int i, int onGround) { CarState s = cars[i]->GetState(); s.isOnGround = onGround; cars[i]->SetState(s); }
 }
