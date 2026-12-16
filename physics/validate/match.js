@@ -30,7 +30,7 @@ RLPhys.load().then((phys) => {
         R.boostUsed += Math.max(0, prev.cars[k].boost - c.boost);
         if (c.hitTick >= 0 && c.hitTick - lastHits[k] > 15) { R.touches++; if (z > 300) R.aerialTouches++; lastHits[k] = c.hitTick; if (kickoff) { kickoff = false; R.kickoffTouch.push((tick - kStart) / 120); } }
       });
-      R.ballSpeed += len(T.ball.v);
+      R.ballSpeed += len(T.ball.v); const bz = T.ball.p[2]; R.bz = R.bz || [0, 0, 0, 0]; R.bz[bz < 150 ? 0 : bz < 500 ? 1 : bz < 1000 ? 2 : 3]++; R.boostLvl = (R.boostLvl || 0) + T.cars.reduce((a, c) => a + c.boost, 0) / T.cars.length;
       prev = T;
     }
     R.mins += SECS / 60;
@@ -39,6 +39,6 @@ RLPhys.load().then((phys) => {
   console.log(JSON.stringify({ NP, games: GAMES, goalsPerGame: +((R.goals[0] + R.goals[1]) / GAMES).toFixed(1), goals: R.goals,
     touchesPerPlayerMin: pm(R.touches), aerialTouchesPerPlayerMin: pm(R.aerialTouches), flipsPerPlayerMin: pm(R.flips), boostPerPlayerMin: Math.round(R.boostUsed / R.mins / (NP * 2)),
     ground: +(R.ground / cf).toFixed(3), wall: +(R.wall / cf).toFixed(3), lowAir: +(R.low / cf).toFixed(3), highAir: +(R.high / cf).toFixed(3),
-    speed: Math.round(R.speed / cf), supersonic: +(R.ss / cf).toFixed(3), ballSpeed: Math.round(R.ballSpeed / R.frames),
+    speed: Math.round(R.speed / cf), supersonic: +(R.ss / cf).toFixed(3), ballSpeed: Math.round(R.ballSpeed / R.frames), ballZ: R.bz.map((x) => +(x / R.frames).toFixed(3)), boostLevel: Math.round(R.boostLvl / R.frames),
     kickoffFirstTouchS: R.kickoffTouch.length ? +(R.kickoffTouch.reduce((a, b) => a + b, 0) / R.kickoffTouch.length).toFixed(2) : null }));
 });
