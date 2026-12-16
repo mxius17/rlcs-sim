@@ -918,7 +918,16 @@
       const atk = c && c.e.side === side, def = c && c.e.side !== side;
       const f = F.f;
       // challenge, or shadow (stay goal-side) when the opponent will clearly get there first
-      if (!def && (atk || F.r < O.r + 0.8 || depth > 1500)) {
+      const team1 = F.order.length === 1;
+      const oF = O.f, oD = oF ? Math.hypot(oF.x - b.x, oF.y - b.y) : 1e9, fD = Math.hypot(f.x - b.x, f.y - b.y), fGoalSide = s * (f.x - b.x) < -150;
+      if (team1 && !atk && s * (f.x - b.x) > 400 && oD < 1500 && depth < L / 2) {
+        // 1v1: beaten to the ball and caught ahead of it - nobody else is back, so recover to the back post (no chasing)
+        const bp = -sgn(b.y || 1), tx2 = own + s * 650, ty2 = bp * 650;
+        out.set(f, { x: tx2, y: ty2, boost: len(tx2 - f.x, ty2 - f.y) > 900, role: 3, hold: true });
+      } else if (!def && !atk && fGoalSide && oD < 650 && fD < 1500 && fD > 200) {
+        // challenge on the touch: the attacker is about to play it, the goal-side defender steps in (the 50/50)
+        out.set(f, { x: b.x, y: b.y, boost: true, role: 1 });
+      } else if (!def && (atk || F.r < O.r + 0.8 || depth > 1500)) {
         // meet the ball where it can first be reached on its path
         if (!this._path || this._pathT !== t) { this._path = predictBall(b, 2.6, 0.1); this._pathT = t; }
         const ic = (f.icpt = intercept(f, this._path));
@@ -929,7 +938,8 @@
           : { x: px - ax * 700 + -ay * 500 * sgn(f.y - py), y: py - ay * 700 + ax * 500 * sgn(f.y - py), boost: true, role: 1 });
       } else {
         const [gx, gy] = norm(own - b.x, -b.y);
-        out.set(f, { x: b.x + gx * 1500, y: b.y + gy * 1500, boost: len(b.x + gx * 1500 - f.x, b.y + gy * 1500 - f.y) > 2500, role: 1 });
+        const sd = team1 ? 950 : 1000; // shadow close enough to challenge the moment the attacker touches it (50/50s, like real play)
+        out.set(f, { x: b.x + gx * sd, y: b.y + gy * sd, boost: len(b.x + gx * sd - f.x, b.y + gy * sd - f.y) > 1800, role: 1 });
       }
       const rest = F.order.filter((k) => k !== f && !(k.dead > 0));
       // rotation in RLCS: one challenges, one supports, one is always goal-side. The last man is whoever is nearest
@@ -1135,8 +1145,23 @@
       if (up && k.tornado) k.spin = (k.spin || 0) + 13 * h; else if (!up) { k.tornado = false; k.spin = 0; }
       if (up && !k.flip && !k.wall) {
         const r0 = k.roll || 0;
-        if (k.z < 280 && k.vz < 0 && !k.pinned) k.roll = r0 + (Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI - r0) * Math.min(1, 7 * h); // straighten up to land
+        // recovery: once falling (and not going for the ball) roll back onto the wheels at air-roll speed, early, not at the last moment
+        if (k.vz < 0 && !k.pinned && !k.aer) { const tgtR = Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI; k.roll = r0 + clamp(tgtR - r0, -ROLL_RATE * h, ROLL_RATE * h); if (Math.abs(tgtR - k.roll) < 0.05) k.rollDir = 0; }
         else k.roll = r0 + (k.rollDir || 0) * ROLL_RATE * h;
+      }
+      if (up && !k.aer && !k.flip && !k.wall && !k.pinned && k.z > 60 && k.avx != null) {
+        // recovery (all modes): get back into the play as fast as a pro does
+        const tx = tg ? tg.x : k.x, ty = tg ? tg.y : k.y, [rx, ry] = norm(tx - k.x, ty - k.y);
+        // land on the side wall when it is right there, and drive down it
+        if (Math.abs(k.y) > W - 330 && k.z > 140 && k.z < 1500 && sgn(k.avy) === sgn(k.y)) { k.wall = true; k.air = false; k.vz = 0; k.avx = k.avy = null; k.nose = null; k.recovered = (k.recovered || 0) + 1; }
+        // fast recovery: from up high with boost to spare, boost back down toward the play instead of floating down
+        else if (k.z > 260 && k.vz < 150 && k.boost > 18 && !(tg && tg.role === 1 && this.ball.z > k.z - 200)) {
+          k.avx += rx * 520 * h; k.avy += ry * 520 * h; k.vz -= 700 * h;
+          const tot = Math.hypot(k.avx, k.avy, k.vz); if (tot > 2300) { const f = 2300 / tot; k.avx *= f; k.avy *= f; k.vz *= f; }
+          k.boosting = true; k.boost = Math.max(0, k.boost - BOOST_USE * h);
+          k.nose = clamp((k.nose == null ? 0 : k.nose) + clamp(-0.55 - (k.nose || 0), -3 * h, 3 * h), -0.9, 0.9); // nose tipped down along the boost
+        } else if (k.nose != null && !k.aer) k.nose += clamp(0 - k.nose, -2.5 * h, 2.5 * h); // level out to land on the wheels
+        if (k.vz < -350 && k.z < 120 && !k.wavePending && k.boost < 85 && Math.random() < 0.8) { k.flipCd = 0; k.wavePending = true; } // wavedash out of the landing
       }
       if (k.pinned) { k.pinned = false; if (k.adrib) k.adrib = false; else k.avx = k.avy = null; return; } // flown by the director (an air dribble keeps its momentum)
       this.drive(k, tg, h);
