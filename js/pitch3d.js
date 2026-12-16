@@ -960,21 +960,22 @@
       }
       // heading and body rotation
       let yaw = k.hd, pitchA = 0, rollA = 0, axis = null, axAng = 0;
-      if (fl) {
-        const q0 = Math.min(1, fp * 1.12), q = q0 - Math.sin(2 * Math.PI * q0) / (2 * Math.PI) * 0.45; // near-constant spin like a real dodge (peak 1.45x the average rate)
-        const ease = (x) => x; // the profile above already eases in and out
-        if (fl.kind === 'front') pitchA = -2 * Math.PI * ease(q);
-        else if (fl.kind === 'back') pitchA = 2 * Math.PI * ease(q);
-        else if (fl.kind === 'side') rollA = 2 * Math.PI * ease(q) * fl.side;
-        else if (fl.kind === 'diag' || fl.kind === 'speed') { axis = this.tmp2.set(fl.side * 0.75, 0, 1).normalize(); axAng = -2 * Math.PI * ease(q) * (fl.kind === 'speed' ? 0.85 : 1); }
-        else if (fl.kind === 'wave') pitchA = -0.35 * Math.sin(Math.PI * fp);
-        else if (fl.kind === 'spin') { yaw += 4 * Math.PI * fp; rollA = 2 * Math.PI * fp; }
-        else if (fl.kind === 'r180') { const qq = fp < 0.45 ? fp / 0.45 : fp > 0.7 ? 1 - (fp - 0.7) / 0.3 : 1; yaw += Math.PI * ease(qq); rollA = fp > 0.4 && fp < 0.75 ? 2 * Math.PI * (fp - 0.4) / 0.35 : 0; }
-        else if (fl.kind === 'half') { const qq = Math.min(1, fp / 0.65); yaw = fl.hd0 + Math.PI * ease(qq); pitchA = Math.PI * Math.sin(Math.PI * Math.min(1, fp / 0.5)) * 0.55; }
-      } else if (k.z > 22 && !k.wall) {
+      // the car's attitude in the air (nose, air roll); a dodge rotates from there, so it never snaps level first
+      if (k.z > 22 && !k.wall) {
         rollA = k.roll || 0;
         if (k.tornado) yaw += k.spin || 0;
         pitchA = k.nose != null ? k.nose : clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.9, 1.1) * (k.boosting ? 1 : 0.6); // aerials: the nose points where the boost pushes
+      }
+      if (fl) {
+        const q0 = Math.min(1, fp * 1.12), q = q0 - Math.sin(2 * Math.PI * q0) / (2 * Math.PI) * 0.45; // near-constant spin like a real dodge (peak 1.45x the average rate)
+        if (fl.kind === 'front') pitchA += -2 * Math.PI * q;
+        else if (fl.kind === 'back') pitchA += 2 * Math.PI * q;
+        else if (fl.kind === 'side') rollA += 2 * Math.PI * q * fl.side;
+        else if (fl.kind === 'diag' || fl.kind === 'speed') { axis = this.tmp2.set(fl.side * 0.75, 0, 1).normalize(); axAng = -2 * Math.PI * q * (fl.kind === 'speed' ? 0.85 : 1); }
+        else if (fl.kind === 'wave') pitchA += -0.35 * Math.sin(Math.PI * fp);
+        else if (fl.kind === 'spin') { yaw += 4 * Math.PI * fp; rollA += 2 * Math.PI * fp; }
+        else if (fl.kind === 'r180') { const qq = fp < 0.45 ? fp / 0.45 : fp > 0.7 ? 1 - (fp - 0.7) / 0.3 : 1; yaw += Math.PI * qq; rollA += fp > 0.4 && fp < 0.75 ? 2 * Math.PI * (fp - 0.4) / 0.35 : 0; }
+        else if (fl.kind === 'half') { const qq = Math.min(1, fp / 0.65); yaw = fl.hd0 + Math.PI * qq; pitchA += Math.PI * Math.sin(Math.PI * Math.min(1, fp / 0.5)) * 0.55; }
       }
       // the surface's tilt is applied outermost (minimal rotation from straight up to the normal): driving toward the wall
       // turns into climbing it, driving along it into riding it, with no flip of sign at any heading

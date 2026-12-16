@@ -78,7 +78,65 @@
   }
   /** How far a car has turned onto the side wall (0 floor .. 1 on the wall). */
   function wallBlendOf(k) { const sp = k.wall ? surfaceOf(k, 1) : null; return sp ? sp.a / (Math.PI / 2) : 0; }
+  /* The car's attitude exactly as the 3D view draws it (pitch3d applyState, without its easing): surface tilt, heading,
+     nose pitch / air roll, and the dodge rotations. Returns the hitbox centre (at drawn size) and forward / left / up. */
+  const m3mul = (A, B) => [0, 1, 2].map((i) => [0, 1, 2].map((j) => A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j]));
+  const RX = (a) => { const c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, -s], [0, s, c]]; };
+  const RY = (a) => { const c = Math.cos(a), s = Math.sin(a); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; };
+  const RZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; };
+  const RAX = (x, y, z, a) => { const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y], [t * x * y + s * z, t * y * y + c, t * y * z - s * x], [t * x * z - s * y, t * y * z + s * x, t * z * z + c]]; };
+  function flipAngles(k) { // (yaw add, pitch, roll, axis rotation) of a dodge in progress, as drawn
+    const fl = k.flip; if (!fl) return null;
+    const fp = clamp(fl.t / fl.dur, 0, 1), q0 = Math.min(1, fp * 1.12), q = q0 - Math.sin(2 * Math.PI * q0) / (2 * Math.PI) * 0.45;
+    const o = { yaw: k.hd, p: 0, r: 0, ax: null };
+    if (fl.kind === 'front') o.p = -2 * Math.PI * q; else if (fl.kind === 'back') o.p = 2 * Math.PI * q; else if (fl.kind === 'side') o.r = 2 * Math.PI * q * fl.side;
+    else if (fl.kind === 'diag' || fl.kind === 'speed') { const l = Math.hypot(0.75, 1); o.ax = [fl.side * 0.75 / l, 0, 1 / l, -2 * Math.PI * q * (fl.kind === 'speed' ? 0.85 : 1)]; }
+    else if (fl.kind === 'wave') o.p = -0.35 * Math.sin(Math.PI * fp); else if (fl.kind === 'spin') { o.yaw += 4 * Math.PI * fp; o.r = 2 * Math.PI * fp; }
+    else if (fl.kind === 'r180') { const a = fp < 0.45 ? fp / 0.45 : fp > 0.7 ? 1 - (fp - 0.7) / 0.3 : 1; o.yaw += Math.PI * a; o.r = fp > 0.4 && fp < 0.75 ? 2 * Math.PI * (fp - 0.4) / 0.35 : 0; }
+    else if (fl.kind === 'half') { const a = Math.min(1, fp / 0.65); o.yaw = fl.hd0 + Math.PI * a; o.p = Math.PI * Math.sin(Math.PI * Math.min(1, fp / 0.5)) * 0.55; }
+    return o;
+  }
+  function carFrame(k) {
+    let yaw = k.hd, p = 0, r = 0, ax = null;
+    const fa = flipAngles(k);
+    // the attitude the car holds in the air (nose, air roll); a dodge rotates from there (it never snaps level first)
+    if (k.z > 22 && !k.wall) { r = k.roll || 0; if (k.tornado) yaw += k.spin || 0; p = k.nose != null ? k.nose : clamp(Math.atan2(k.vz || 0, Math.max(300, k.v)), -0.9, 1.1) * (k.boosting ? 1 : 0.6); }
+    if (fa) { yaw = fa.yaw + (yaw - k.hd); p += fa.p; r += fa.r; ax = fa.ax; }
+    const sp = surfaceOf(k, CV);
+    // three.js axes (x, y up, z = sim y): M = surface * yaw * tilt('XZY': Rx(roll) Rz(pitch)) * dodge axis
+    let M = m3mul(RY(-yaw), m3mul(RX(r), RZ(p)));
+    if (ax) M = m3mul(M, RAX(ax[0], ax[1], ax[2], ax[3]));
+    if (sp && sp.a > 0.002) { // minimal rotation from up (0,1,0) to the normal (nx, nz, ny)
+      const nx = sp.nx, ny = sp.nz, nz = sp.ny, kx = nz, kz = -nx, kl = Math.hypot(kx, kz), ang = Math.acos(clamp(ny, -1, 1));
+      if (kl > 1e-6) M = m3mul(RAX(kx / kl, 0, kz / kl, ang), M);
+    }
+    const col = (j) => [M[0][j], M[2][j], M[1][j]]; // back to sim axes
+    const f = col(0), u = col(1), l = col(2);
+    const P = sp ? [sp.x, sp.y, sp.z] : [k.x, k.y, k.z + 17 * (CV - 1)];
+    return { c: [P[0] + f[0] * OFFX, P[1] + f[1] * OFFX, P[2] + f[2] * OFFX], f, u, l };
+  }
   function contactGap(k, b) {
+    const bz0 = b.z + 93 * (BV - 1) * clamp(1 - (b.z - 93) / 400, 0, 1), F = carFrame(k);
+    const rx0 = b.x - F.c[0], ry0 = b.y - F.c[1], rz0 = bz0 - F.c[2];
+    const fx = rx0 * F.f[0] + ry0 * F.f[1] + rz0 * F.f[2], sx = rx0 * F.l[0] + ry0 * F.l[1] + rz0 * F.l[2], ux = rx0 * F.u[0] + ry0 * F.u[1] + rz0 * F.u[2];
+    const dx = Math.max(0, Math.abs(fx) - HX), dy = Math.max(0, Math.abs(sx) - HY), dz = Math.max(0, Math.abs(ux) - HZ);
+    const out = Math.hypot(dx, dy, dz);
+    return out > 0 ? out - RB : -RB;
+  }
+  /** The contact normal as drawn: from the nearest point of the car's box to the ball's centre (world axes). */
+  function contactNormal(k, b) {
+    const F = carFrame(k), bz0 = b.z + 93 * (BV - 1) * clamp(1 - (b.z - 93) / 400, 0, 1);
+    const r = [b.x - F.c[0], b.y - F.c[1], bz0 - F.c[2]];
+    const lf = r[0] * F.f[0] + r[1] * F.f[1] + r[2] * F.f[2], ls = r[0] * F.l[0] + r[1] * F.l[1] + r[2] * F.l[2], lu = r[0] * F.u[0] + r[1] * F.u[1] + r[2] * F.u[2];
+    let a = lf - clamp(lf, -HX, HX), c = ls - clamp(ls, -HY, HY), d = lu - clamp(lu, -HZ, HZ);
+    if (Math.hypot(a, c, d) < 1e-3) { // centre inside the box: out through the nearest face
+      const ex = [HX - Math.abs(lf), HY - Math.abs(ls), HZ - Math.abs(lu)], i = ex.indexOf(Math.min(...ex));
+      a = i === 0 ? sgn(lf) || 1 : 0; c = i === 1 ? sgn(ls) || 1 : 0; d = i === 2 ? sgn(lu) || 1 : 0;
+    }
+    const n = [a * F.f[0] + c * F.l[0] + d * F.u[0], a * F.f[1] + c * F.l[1] + d * F.u[1], a * F.f[2] + c * F.l[2] + d * F.u[2]], nl = Math.hypot(...n) || 1;
+    return [n[0] / nl, n[1] / nl, n[2] / nl];
+  }
+  function contactGapOld(k, b) {
     const bz = b.z + 93 * (BV - 1) * clamp(1 - (b.z - 93) / 400, 0, 1);
     const sp = surfaceOf(k, CV); // on a ramp or wall: the car's box sits on the curve, roof along the surface normal
     const cx = sp ? sp.x : k.x, cy = sp ? sp.y : k.y, cz = sp ? sp.z : k.z + 17 * (CV - 1);
@@ -398,9 +456,7 @@
       }
       const g = contactGap(k, b);
       if (g > -6) continue;
-      const spC = surfaceOf(k, CV) || { x: k.x, y: k.y, z: k.z + 17 * (CV - 1) }; // the car as drawn (on the wall it is at the wall, not at its abstract coordinates)
-      const cx = spC.x + Math.cos(k.hd) * OFFX * (k.wall ? 0.3 : 1), cy = spC.y + Math.sin(k.hd) * OFFX * (k.wall ? 0.3 : 1), cz = spC.z;
-      let nx = b.x - cx, ny = b.y - cy, nz = (b.z - cz) * 1.6; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      let [nx, ny, nz] = contactNormal(k, b); // out from the face of the car it touches (as drawn)
       const push = Math.min(-g - 4, 40);
       b.x += nx * push; b.y += ny * push; b.z = Math.max(BR, b.z + nz * push);
       const kvx = k.avx != null ? k.avx : Math.cos(k.md != null ? k.md : k.hd) * k.v, kvy = k.avy != null ? k.avy : Math.sin(k.md != null ? k.md : k.hd) * k.v, kvz = k.z > 20 ? k.vz || 0 : 0;
@@ -531,7 +587,7 @@
       // the ball is only steered while the carrier is actually on it (no ghost pushes): otherwise it rolls freely
       // and the carrier catches up with it
       const onBall = carrier && !(carrier.dead > 0) && contactGap(carrier, b) < 22;
-      if (onBall) { const k = 0.05; b.vx += (ux * sp - b.vx) * k; b.vy += (uy * sp - b.vy) * k; }
+      if (onBall) { const n = contactNormal(carrier, b), al = n[0] * ux + n[1] * uy; if (al > 0.55) { const k = 0.05 * al; b.vx += (ux * sp - b.vx) * k; b.vy += (uy * sp - b.vy) * k; } } // pushed only where the car is behind it (its contact line points that way)
       if (c.hood && onBall && len(carrier.x - b.x, carrier.y - b.y) < 260) {
         // ball balanced on the hood: it rides at roof height until the flick
         b.z += (carrier.z + 122 - b.z) * 0.12; b.vz = 0; c.onHood = true; // resting on the roof as drawn
@@ -659,7 +715,7 @@
           let up = [-sn * ch, -sn * sh, cn], fw = [cn * ch, cn * sh, sn], cx0 = k.x, cy0 = k.y, cz0 = k.z + 17 * (CV - 1);
           const spA = surfaceOf(k, CV); // just off a ramp the car is drawn on the curve: carry from there (as the contact test sees it)
           if (spA && spA.a > 0.01) { up = [spA.nx, spA.ny, spA.nz]; const dn = ch * spA.nx + sh * spA.ny, fl2 = Math.hypot(ch - dn * spA.nx, sh - dn * spA.ny, -dn * spA.nz) || 1; fw = [(ch - dn * spA.nx) / fl2, (sh - dn * spA.ny) / fl2, -dn * spA.nz / fl2]; cx0 = spA.x; cy0 = spA.y; cz0 = spA.z; }
-          const rr = HZ + RB + 2 + 16 * Math.abs(Math.sin(u * nTaps * Math.PI)), ff = OFFX + 20;
+          const rr = HZ + RB * 0.83 + 2 + 16 * Math.abs(Math.sin(u * nTaps * Math.PI)), ff = OFFX + HX + RB * 0.55; // on the nose (front of the roof), as RL air dribbles are carried: pushed along the nose-roof edge
           const tx = cx0 + up[0] * rr + fw[0] * ff, ty = cy0 + up[1] * rr + fw[1] * ff, tz = cz0 + up[2] * rr + fw[2] * ff;
           c.glue = Math.min(1, (c.glue || 0) + 5 * h); const gb = c.glue >= 1 ? 1 : Math.min(1, 14 * h); // settles onto the roof in ~0.2 s, then rides it
           // give the ball the velocity that puts it there in this step (the ball step then moves it; no double move)
@@ -695,7 +751,7 @@
       }
     }
     if ((c.phase === 'pass' || c.phase === 'rebound') && t >= c.tShot) { c.phase = 'shoot'; this.flight = null; }
-    const lined = (k) => { if (!k || k.dead > 0) return false; const dx = b.x - k.x, dy = b.y - k.y; if (contactGap(k, b) > 22) return false; const [tx, ty] = norm(c.target[0] - b.x, c.target[1] - b.y); return (dx * tx + dy * ty) / Math.max(1, Math.hypot(dx, dy)) > 0.55; }; // on the ball and lined up behind it (replays: ~15 deg off the contact line)
+    const lined = (k) => { if (!k || k.dead > 0) return false; if (contactGap(k, b) > 22) return false; const n = contactNormal(k, b), [tx, ty] = norm(c.target[0] - b.x, c.target[1] - b.y); return n[0] * tx + n[1] * ty > 0.6; }; // on the ball, and touching it on the side facing away from the shot (the ball leaves along the contact line) // on the ball and lined up behind it (replays: ~15 deg off the contact line)
     if (c.phase === 'shoot' && !(c.kind === 'airdribble' && !c.lostAir && c.aT0 != null && !c.ceil) && t >= this.shotDeadline(c)) {
       // past the deadline with nobody on the ball: a save/miss is simply not played (the ball carries on); a goal gets a
       // little extra time for real contact (the goal waits for the ball to cross) - never a ghost hit
@@ -716,6 +772,12 @@
           if (on) { c.shooter = on; c.wait = false; }
         }
       } else c.wait = false;
+    }
+    // a struck shot off the ground is a dodge into the ball: the flip starts a moment before contact, so the nose comes
+    // down through the ball as it is hit (as in RL), instead of the car flipping after the ball has gone
+    if (c.phase === 'shoot' && !c.preDodge && c.shooter && !(c.shooter.dead > 0) && c.kind !== 'airdribble' && !c.shooter.flip && !c.shooter.wall && c.shooter.z <= 20 && b.z < 300 && (c.shooter.flipCd || 0) <= 0) {
+      const k = c.shooter, g = contactGap(k, b), hb = len(b.x - k.x, b.y - k.y);
+      if (g < 90 && g > 15 && hb < 330) { const [tx, ty] = norm(c.target[0] - b.x, c.target[1] - b.y), side = sgn(wrap(Math.atan2(ty, tx) - k.hd)) || 1; this.dodge(k, Math.abs(wrap(Math.atan2(ty, tx) - k.hd)) < 0.3 ? 'front' : 'diag', side); c.preDodge = true; }
     }
     if (c.phase === 'shoot' && !c.wait && ((c.kind === 'airdribble' && !c.lostAir && c.aT0 != null && !c.ceil) || (lined(c.shooter) && (!c.mate || this.near(c.mate))) || t >= this.shotDeadline(c))) {
       // a struck shot never crawls: at least ~65 km/h (it simply arrives a touch early if the ball is already close)
@@ -956,11 +1018,17 @@
   /** Both first men arrive together: the ball squirts out of the 50/50 and both cars bounce off. */
   Pitch.prototype.fifty = function (a, o) {
     const b = this.ball;
-    const [ux, uy] = norm(o.x - a.x, o.y - a.y);
-    const win = Math.random() < 0.5 ? 1 : -1, lat = Math.random() < 0.5 ? 1 : -1;
-    const sp = rnd(500, 1400), fw = rnd(200, 1000);
-    b.vx = -uy * sp * lat + ux * fw * win; b.vy = ux * sp * lat + uy * fw * win; b.vz = rnd(250, 950); capLift(b);
-    [a, o].forEach((k) => { this.dodge(k, 'front'); k.v = rnd(150, 450); k.cd = 0.6; k.rotT = rnd(0.6, 1.6); k.dribbles = 0; });
+    // the ball is squeezed between the two cars: each pushes it along its own contact line (as drawn), and what is left
+    // squirts out the side or pops up - whoever hits it harder wins the 50/50
+    [a, o].forEach((k) => { this.dodge(k, 'front'); });
+    let vx = b.vx * 0.3, vy = b.vy * 0.3, vz = b.vz * 0.3;
+    [a, o].forEach((k) => {
+      const n = contactNormal(k, b), ks = Math.max(400, k.v) * rnd(0.8, 1.2);
+      vx += n[0] * ks; vy += n[1] * ks; vz += n[2] * ks;
+    });
+    const h = Math.hypot(vx, vy); if (h < 400) { const [px, py] = norm(-(o.y - a.y), o.x - a.x), sg = Math.random() < 0.5 ? 1 : -1; vx += px * sg * rnd(400, 900); vy += py * sg * rnd(400, 900); }
+    b.vx = vx; b.vy = vy; b.vz = Math.max(vz, 0) + rnd(250, 700); capLift(b);
+    [a, o].forEach((k) => { k.v = rnd(150, 450); k.cd = 0.6; k.rotT = rnd(0.6, 1.6); k.dribbles = 0; });
     this.ring(b.x, b.y, '#ffffff', 700); this.burst(b.x, b.y, '#ffffff', 10);
     this.lastTouch = Math.random() < 0.5 ? a : o;
   };
@@ -1245,6 +1313,21 @@
         if (best) { tx = best.x; ty = best.y; tg = Object.assign({}, tg, { viaPad: true }); }
       }
     }
+    // the last metres to the ball: the nose goes onto it (replays: ~53% of touches are made with the front of the car,
+    // and players dodge into it ~40% of the time, the nose coming down through the ball)
+    const bl = this.ball;
+    if (tg && tg.role === 1 && !tg.carry && k.z <= 20 && !k.wall && !k.flip) {
+      const hb = len(bl.x - k.x, bl.y - k.y), tA = hb / Math.max(900, k.v + 300);
+      const ax = bl.x + bl.vx * tA, ay = bl.y + bl.vy * tA, aErr = Math.abs(wrap(Math.atan2(ay - k.y, ax - k.x) - k.hd));
+      if (hb < 700 && bl.z < 320 && aErr < 1.7) {
+        // through the middle of the ball, a touch toward where the player wants it to go
+        const [gx, gy] = norm(tx - ax, ty - ay), w = clamp((hb - 150) / 550, 0, 1);
+        tx = ax - gx * 60 * w; ty = ay - gy * 60 * w;
+        const closing = (Math.cos(k.hd) * k.v - bl.vx) * (bl.x - k.x) / Math.max(1, hb) + (Math.sin(k.hd) * k.v - bl.vy) * (bl.y - k.y) / Math.max(1, hb);
+        if (!k.dodgeBall && hb < 330 && hb > 170 && closing > 700 && aErr < 0.5 && k.flipCd <= 0 && bl.z < 330 && Math.random() < (bl.z > 200 ? 0.85 : 0.5)) { k.dodgeBall = true; this.dodge(k, aErr < 0.2 ? 'front' : 'diag', sgn(wrap(Math.atan2(ay - k.y, ax - k.x) - k.hd)) || 1); }
+      }
+      if (hb > 900) k.dodgeBall = false;
+    }
     const dx = tx - k.x, dy = ty - k.y, d = len(dx, dy);
     const err = wrap(Math.atan2(dy, dx) - k.hd);
     let want = 1410;
@@ -1511,27 +1594,32 @@
   /** A touch obeys the contact: the ball leaves within ~55 degrees of the line from the car through the ball
       (RL pushes the ball away from where the car meets it), never back over the car. Speed is kept. */
   Pitch.prototype.touch = function (k, tg) {
-    const b = this.ball, cx = b.x - k.x, cy = b.y - k.y, cz = b.z - (k.z + 10); // the car meets the ball below its centre, so it leaves rising
-    this.touchRaw(k, tg);
+    const b = this.ball;
+    this._preTouchV = [b.vx, b.vy, b.vz];
+    this.touchRaw(k, tg); // what the player wanted from it (direction and pace)
     if (this.kickT < 3) return;
-    const cd = Math.hypot(cx, cy, cz), sp = Math.hypot(b.vx, b.vy, b.vz);
-    if (cd < 1 || sp < 1) return;
-    const nx = cx / cd, ny = cy / cd, nz = cz / cd, ux = b.vx / sp, uy = b.vy / sp, uz = b.vz / sp;
-    // measured on real replays: the ball leaves close to the contact line (median 14 deg, 90% within 43 deg) at about
-    // 1.25x the car's speed (90% under 1.7x). The intended direction is bent most of the way onto that line.
-    const cosA = clamp(nx * ux + ny * uy + nz * uz, -1, 1), ang = Math.acos(cosA), MAX = 42 * Math.PI / 180;
-    const want = Math.min(ang * 0.22, MAX);
-    let ox = ux, oy = uy, oz = uz;
-    if (ang > 1e-3) {
-      let px = ux - nx * cosA, py = uy - ny * cosA, pz = uz - nz * cosA; const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
-      const c = Math.cos(want), si = Math.sin(want);
-      ox = nx * c + px * si; oy = ny * c + py * si; oz = nz * c + pz * si;
-    }
-    if (b.z < BR + 30 && oz < 0) oz = Math.abs(oz) * 0.3; // off the floor it can't go down
-    const ol = Math.hypot(ox, oy, oz) || 1;
-    const carSp = Math.hypot(k.avx != null ? k.avx : Math.cos(k.hd) * k.v, k.avy != null ? k.avy : Math.sin(k.hd) * k.v, k.vz || 0);
-    const sp2 = clamp(sp * (0.8 + 0.2 * Math.max(0, Math.cos(ang))), 500, Math.max(900, carSp * 1.7 + 200)); // a glancing touch carries less pace; no rocket touches
-    b.vx = (ox / ol) * sp2; b.vy = (oy / ol) * sp2; b.vz = (oz / ol) * sp2;
+    const sp = Math.hypot(b.vx, b.vy, b.vz); if (sp < 1) return;
+    // where it really goes: away from the point where it meets the car as drawn (flips included) - replays: the ball
+    // leaves within ~17 deg of that contact line - so a nose touch sends it where the nose points and a side touch
+    // knocks it sideways. The player's aim bends it a little.
+    const [nx, ny, nz] = contactNormal(k, b);
+    // the hit is an impulse along that line, added to how the ball was already moving (like RL: the collision plus
+    // Psyonix's extra push, ~0.55-0.65 of the closing speed), so its old motion carries on sideways as in the game
+    const v0 = this._preTouchV || [b.vx, b.vy, b.vz];
+    const flipBoost = k.flip && k.flip.kind !== 'wave' ? 500 : 0;
+    const kv = [(k.avx != null ? k.avx : Math.cos(k.hd) * k.v) + Math.cos(k.hd) * flipBoost, (k.avy != null ? k.avy : Math.sin(k.hd) * k.v) + Math.sin(k.hd) * flipBoost, k.vz || 0];
+    const rel = [v0[0] - kv[0], v0[1] - kv[1], v0[2] - kv[2]], rn = rel[0] * nx + rel[1] * ny + rel[2] * nz;
+    const closing = Math.max(0, -rn), extra = Math.hypot(...rel) * (Math.hypot(...rel) < 500 ? 0.65 : Math.hypot(...rel) > 2300 ? 0.55 : 0.65 - 0.1 * (Math.hypot(...rel) - 500) / 1800);
+    let J = closing * 1.6 + extra * 0.9; J = Math.max(J, 450);
+    // the player's aim: a little of the push goes the way it was meant to (a touch is never perfect, never random)
+    const ax = b.vx / sp, ay = b.vy / sp, az = b.vz / sp, ad = ax * nx + ay * ny + az * nz;
+    let tx = ax - ad * nx, ty = ay - ad * ny, tz = az - ad * nz; const tl = Math.hypot(tx, ty, tz); if (tl > 1e-3) { tx /= tl; ty /= tl; tz /= tl; }
+    const aim = 0.22 * J * Math.min(1, tl);
+    b.vx = v0[0] + nx * J + tx * aim; b.vy = v0[1] + ny * J + ty * aim; b.vz = v0[2] + nz * J + tz * aim;
+    if (b.z < BR + 30 && b.vz < 0) b.vz = Math.abs(b.vz) * 0.3; // off the floor it can't go down
+    const s3 = Math.hypot(b.vx, b.vy, b.vz), cap = Math.min(6000, Math.max(1000, Math.hypot(...kv) * 1.8 + 400));
+    if (s3 > cap) { b.vx *= cap / s3; b.vy *= cap / s3; b.vz *= cap / s3; }
+    capLift(b);
   };
   Pitch.prototype.touchRaw = function (k, tg) {
     const b = this.ball, s = k.s;
@@ -2001,5 +2089,7 @@
   global.RLPitch.STYLES = STYLES;
   global.RLPitch.wallBlendOf = wallBlendOf;
   global.RLPitch.surfaceOf = surfaceOf;
+  global.RLPitch.carFrame = carFrame;
+  global.RLPitch.contactNormal = contactNormal;
   global.RLPitch.RAMP = RAMP;
 })(window);
