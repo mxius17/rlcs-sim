@@ -9,7 +9,7 @@ globalThis.RocketSimWasm = require('../../js/phys/rsweb.js');
 RLPhys.load().then((phys) => {
   const R = { goals: [0, 0], touches: 0, aerialTouches: 0, frames: 0, ground: 0, wall: 0, low: 0, high: 0, speed: 0, ss: 0, flips: 0, boostUsed: 0, mins: 0, ballSpeed: 0, stuck: 0, kickoffs: 0, kickoffTouch: [] };
   for (let g = 0; g < GAMES; g++) {
-    phys.newMatch(NP, NP, g * 7 + 1);
+    phys.newMatch(NP, NP, g * 7 + 1 + 1000 * +(process.env.SEED || 0));
     const bots = phys.cars.map((c, k) => new Bot(k, c.team, 88 + (k % 3) * 3));
     let kickoff = true, kStart = 0, prev = phys.read(), pred = phys.predict(160, 3), lastHits = prev.cars.map((c) => c.hitTick);
     const dt = 1 / 120;
@@ -27,7 +27,7 @@ RLPhys.load().then((phys) => {
       T.cars.forEach((c, k) => {
         const z = c.p[2], near = Math.abs(c.p[0]) > 3900 || Math.abs(c.p[1]) > 4950;
         if (c.onGround && z < 40) R.ground++; else if (c.onGround) R.wall++; else if (z < 840) R.low++; else R.high++;
-        const sp = len(c.v); R.speed += sp; if (sp > 2200) R.ss++;
+        const sp = len(c.v); R.speed += sp; if (sp > 2200) R.ss++; { const B = [500, 1000, 1400, 1800, 2200, 1e9]; R.sb = R.sb || [0, 0, 0, 0, 0, 0]; R.sb[B.findIndex((x) => sp < x)]++; }
         if (c.isFlipping && !prev.cars[k].isFlipping) R.flips++;
         R.seg = R.seg || {}; const sg = R.seg[k] || (R.seg[k] = { n: 0, mz: 0 });
         if (!c.onGround) { sg.n++; sg.mz = Math.max(sg.mz, z); } else { if (sg.n > 6 && sg.mz > 600) R.flights600 = (R.flights600 || 0) + 1; sg.n = 0; sg.mz = 0; }
@@ -43,6 +43,6 @@ RLPhys.load().then((phys) => {
   console.log(JSON.stringify({ NP, games: GAMES, goalsPerGame: +((R.goals[0] + R.goals[1]) / GAMES).toFixed(1), goals: R.goals,
     touchesPerPlayerMin: pm(R.touches), aerialTouchesPerPlayerMin: pm(R.aerialTouches), aerialsPerPlayerMin_replayDef: pm(R.flights600 || 0), flipsPerPlayerMin: pm(R.flips), boostPerPlayerMin: Math.round(R.boostUsed / R.mins / (NP * 2)),
     ground: +(R.ground / cf).toFixed(3), wall: +(R.wall / cf).toFixed(3), lowAir: +(R.low / cf).toFixed(3), highAir: +(R.high / cf).toFixed(3),
-    speed: Math.round(R.speed / cf), supersonic: +(R.ss / cf).toFixed(3), ballSpeed: Math.round(R.ballSpeed / R.frames), ballSpeedShare: R.bs.map((x) => +(x / R.frames).toFixed(3)), ballZ: R.bz.map((x) => +(x / R.frames).toFixed(3)), boostLevel: Math.round(R.boostLvl / R.frames), boostCollectedPerPlayerMin: Math.round(R.boostGot / R.mins / (NP * 2)), bigPadsPerPlayerMin: pm(R.bigP || 0), smallPadsPerPlayerMin: pm(R.smallP || 0),
+    speed: Math.round(R.speed / cf), speedShares: R.sb.map((x) => +(x / cf).toFixed(3)), supersonic: +(R.ss / cf).toFixed(3), ballSpeed: Math.round(R.ballSpeed / R.frames), ballSpeedShare: R.bs.map((x) => +(x / R.frames).toFixed(3)), ballZ: R.bz.map((x) => +(x / R.frames).toFixed(3)), boostLevel: Math.round(R.boostLvl / R.frames), boostCollectedPerPlayerMin: Math.round(R.boostGot / R.mins / (NP * 2)), bigPadsPerPlayerMin: pm(R.bigP || 0), smallPadsPerPlayerMin: pm(R.smallP || 0),
     carSpeedAtTouchMedian: R.hitSp ? Math.round(R.hitSp.slice().sort((a, b) => a - b)[R.hitSp.length >> 1]) : null, touchesMidFlip: R.hitFlip ? +(R.hitFlip.reduce((a, b) => a + b, 0) / R.hitFlip.length).toFixed(2) : null, kickoffFirstTouchS: R.kickoffTouch.length ? +(R.kickoffTouch.reduce((a, b) => a + b, 0) / R.kickoffTouch.length).toFixed(2) : null }));
 });

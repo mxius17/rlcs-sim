@@ -23,7 +23,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.45,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 70, bigPadDetour: 3200, aerialAim: 110, boostMinWant: 1300, boostMargin: 80, boostAng: 0.5,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 70, bigPadDetour: 3200, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, rotFullSpeedDist: 800, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1300, boostMargin: 80, boostAng: 0.5,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -193,7 +193,7 @@
   /** A front flip for speed on a long straight run (players flip whenever they aren't boosting toward somewhere far). */
   Bot.prototype.speedFlip = function (c, target, out) {
     const d = len(flat(sub(target, c.p))), fs = dot(c.v, c.f), ang = Math.abs(Math.atan2(dot(sub(target, c.p), c.r), dot(sub(target, c.p), c.f)));
-    if (c.onGround && !out.boost && ang < 0.12 && fs > 1000 && fs < 2050 && d > 1800 && (this.flipCd || 0) <= 0 && Math.abs(c.u[2]) > 0.95) {
+    if (c.onGround && !out.boost && ang < P.speedFlipAng && fs > 1000 && fs < 2050 && d > P.speedFlipDist && (this.flipCd || 0) <= 0 && Math.abs(c.u[2]) > 0.95) {
       this.flipCd = 1.6; this.startSeq('dodge', { fx: 1, rx: 0 }); return true;
     }
     return false;
@@ -279,6 +279,14 @@
 
   /** Where the car's origin must be to hit the ball toward `tgt`: short of its centre on the far side from the target. */
   const hitPoint = (bp, tgt, off) => sub(bp, mul(norm(sub(tgt, bp)), off));
+  /** Where an air touch should send the ball: at goal when close enough to shoot, otherwise on and slightly up (a pass /
+      clear that keeps the ball in the air, as real air touches mostly are; replays: median ~+9 degrees). */
+  Bot.prototype.airTarget = function (c, bp) {
+    const tgt = this.shotTarget(c, bp), toGoal = this.sign * (this.sign * GOAL_Y - bp[1]);
+    if (toGoal < P.airShootDist && Math.abs(bp[0]) < 2600 && this.sign * (tgt[1] - bp[1]) > 0 && tgt[1] * this.sign > GOAL_Y) return tgt;
+    const h = flat(sub(tgt, bp)), hl = len(h) || 1;
+    return add(bp, [h[0] / hl * 1000, h[1] / hl * 1000, 1000 * P.airLift]);
+  };
   /**
    * Find an aerial (RLUtilities' viability test, js/phys/rlu.js): the first predicted ball position this car can fly to
    * in time with the boost it has, that sends the ball the right way. Returns the plan or null.
@@ -287,9 +295,9 @@
     const RLU = global.RLU; if (!RLU) return null;
     for (const s of pred) {
       if (s.t < 0.25) continue;
-      if (s.t > 3) break;
+      if (s.t > P.aerialMaxT) break;
       if (s.p[2] < P.aerialMinZ || s.p[2] > this.sk.maxAerialZ || Math.abs(s.p[0]) > 3950 || Math.abs(s.p[1]) > 5050) continue;
-      const tgt = this.shotTarget(c, s.p);
+      const tgt = this.airTarget(c, s.p);
       if (this.sign * (tgt[1] - s.p[1]) <= 0) continue;
       const hp = hitPoint(s.p, tgt, P.aerialAim);
       const v = RLU.aerialViable(c, hp, s.t, c.boost);
@@ -305,11 +313,11 @@
     let s = pred[0]; for (const q of pred) { if (q.t <= T + 1e-3) s = q; else break; }
     if (T < -0.15 || (c.onGround && A.el > 0.4)) {
       // a touch made (or missed) and still up with boost: look for the next one (the start of an air dribble)
-      const next = !c.onGround && c.boost > 8 && A.el < 4 ? this.planAerial(c, pred, S) : null;
-      if (next && next.arrive - now < 1.2) { next.jumping = false; this.aer = next; return this.aerial(S, pred, c, out, dt); }
+      const next = !c.onGround && c.boost > 20 && c.v[2] > -150 && A.el < 2.5 ? this.planAerial(c, pred, S) : null;
+      if (next && next.arrive - now < 0.9) { next.jumping = false; this.aer = next; return this.aerial(S, pred, c, out, dt); }
       this.aer = null; return out;
     }
-    const tgt = this.shotTarget(c, s.p), hp = hitPoint(s.p, tgt, P.aerialAim);
+    const tgt = this.airTarget(c, s.p), hp = hitPoint(s.p, tgt, P.aerialAim);
     const o = global.RLU.aerialStep(c, A, hp, Math.max(T, 0.02), dt, [0, 0, 1]);
     Object.assign(out, o);
     return out;
@@ -325,7 +333,9 @@
     let tgt, speed;
     if (role === 'support') {
       // second man: behind the ball toward our goal, out to the side the ball isn't, ready for the next touch
-      const side = ball[0] > 0 ? -1 : 1;
+      // the open side, with hysteresis (it doesn't flip every time the ball crosses the middle)
+      if (!this.supSide || ball[0] * this.supSide > 900) this.supSide = ball[0] > 0 ? -1 : 1;
+      const side = this.supSide;
       tgt = [clamp(ball[0] * 0.3 + side * P.supportSide, -3600, 3600), clamp(ball[1] - this.sign * P.supportBack, -4600, 4600), 0];
       speed = 1800;
     } else {
@@ -338,6 +348,9 @@
       if (this.sign * (yy - own[1]) < 900) tgt[0] = clamp(ball[0] * 0.3, -700, 700); // deep: stay in front of the goal
       speed = this.sign * (ball[1] - c.p[1]) < 0 ? MAXV : 1500; // caught ahead of the ball: hurry back
     }
+    // the spot moves smoothly (players drive rotation paths, they don't chase a jumping point)
+    if (this.posT && this.posRole === role) { const k = Math.min(1, P.posSmooth / 120); this.posT = [this.posT[0] + (tgt[0] - this.posT[0]) * k, this.posT[1] + (tgt[1] - this.posT[1]) * k, 0]; tgt = this.posT; }
+    else { this.posT = tgt.slice(); this.posRole = role; }
     // rotating: collect boost on the way (big pads when low), keep what you have for the play
     let pad = this.padOnWay(c, S, tgt, P.padNeedPos);
     // rotating back: swing through a big pad on our side (the back-corner / side boost) when under ~70, as players do
@@ -360,7 +373,9 @@
       out.throttle = Math.abs(ang) > 1.2 ? (fs > 600 ? -0.3 : 0.7) : fs < 700 ? 0.6 : fs > 1100 ? -0.4 : 0.1;
       return out;
     }
-    this.driveTo(c, tgt, d > 1500 ? MAXV : Math.max(speed, 1100), out, d < P.rotNoBoostDist || c.boost < P.rotNoBoostLevel); // rotating: boost on the longer runs, keep a reserve for the play
+    // rotating at pace: players hold 1800-2300 by feathering boost (replays: 36% of the time above 1800 uu/s), keeping a
+    // reserve for the play; a flip for speed when not boosting
+    this.driveTo(c, tgt, d > P.rotFullSpeedDist ? MAXV : Math.max(speed, 1100), out, c.boost < P.rotNoBoostLevel || (d < P.rotNoBoostDist && c.boost < 60));
     this.speedFlip(c, tgt, out);
     return out;
   };
