@@ -23,7 +23,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.45,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 70, bigPadDetour: 3200, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, rotFullSpeedDist: 800, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1300, boostMargin: 80, boostAng: 0.5,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 70, bigPadDetour: 3200, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1300, boostMargin: 80, boostAng: 0.5,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -142,7 +142,7 @@
     }
     if (q.kind === 'jumpshot') {
       // a jump (held) to meet a bouncing ball, then a dodge into it when it is close
-      out.jump = q.t < 0.2; out.throttle = 1;
+      out.jump = q.t < 0.2 || (q.dbl && q.t > 0.24 && q.t < 0.29); out.throttle = 1;
       if (q.t > 0.2 && !q.flipped && q.dodgeAt && q.t >= q.dodgeAt) { out.jump = true; out.pitch = -1; q.flipped = true; }
       if (q.t > 1.3 || (c.onGround && q.t > 0.3)) this.seq = null;
       return true;
@@ -186,10 +186,62 @@
       const pad = this.padOnWay(c, S, [0, -this.sign * 2500, 0], 99); if (pad) { this.driveTo(c, pad.p, MAXV, out, true); return out; }
     }
     if (role === 'attack') return this.attack(S, pred, c, out);
-    if (role === 'save') return this.attack(S, this.savePath || pred, c, out, true);
+    if (role === 'save') return this.save(S, this.savePath || pred, c, out);
     return this.position(S, pred, c, role, out);
   };
 
+  /**
+   * A save: cut the ball's path at the earliest point in front of the goal this car can get to in time, and hit it
+   * away (a jump / dodge into it when it is up); if nothing is reachable, cover where it will cross the line and
+   * side-dodge into its path at the last moment.
+   */
+  Bot.prototype.save = function (S, path, c, out) {
+    const ownY = -this.sign * GOAL_Y, ballNow = S.ball.p;
+    let best = null;
+    for (const q of path) {
+      if (this.sign * (q.p[1] - ownY) < 60) break; // in the goal
+      if (q.p[2] > 650) continue;
+      const d = Math.max(0, len(flat(sub(q.p, c.p))) - 130);
+      const sp = Math.max(0, dot(c.v, c.f)), ang = Math.abs(Math.atan2(dot(sub(q.p, c.p), c.r), dot(sub(q.p, c.p), c.f)));
+      const acc = c.boost > 5 ? 1600 : 900, tt = Math.max(0, q.t - ang * 0.3 - 0.05);
+      const tAcc = Math.max(0, (MAXV - sp) / acc), cover = tt < tAcc ? sp * tt + 0.5 * acc * tt * tt : sp * tAcc + 0.5 * acc * tAcc * tAcc + MAXV * (tt - tAcc);
+      if (cover >= d) { best = q; break; }
+    }
+    const dn = len(sub(ballNow, c.p));
+    // a high ball on its way in: fly to it
+    if (c.onGround && c.boost > 10 && (!best || best.p[2] > 420)) {
+      const a = this.planAerial(c, path, S);
+      if (a) { this.aer = a; return this.aerial(S, path, c, out, 1 / 120); }
+    }
+    if (best) {
+      // meet it: aim a touch to the side of the ball's centre so it goes out wide, not back across our goal
+      const side = Math.sign(best.p[0] || 1), aimP = [best.p[0] - side * 40, best.p[1] - this.sign * 60, 0];
+      const h = best.p[2], hd = len(flat(sub(best.p, c.p)));
+      if (h > 170) {
+        // up in the air: get under its path, facing it, and jump so the car meets it at that height
+        const dbl = h > 260, tj = dbl ? 0.32 + (h - 260) / 700 : 0.18 + (h - 120) / 600;
+        if (hd > 260 || best.t > tj + 0.05) { this.driveTo(c, aimP, hd > 600 ? MAXV : Math.min(MAXV, hd / Math.max(0.1, best.t - tj) + 300), out, hd < 600); return out; }
+        if (c.onGround) { this.startSeq('jumpshot', { dodgeAt: dbl ? 0 : Math.max(0.2, best.t - 0.06), dbl }); return out; }
+      }
+      this.driveTo(c, aimP, MAXV, out, false);
+      if (c.onGround && dn < 420 && ballNow[2] < 220 && dot(norm(flat(sub(ballNow, c.p))), flat(c.f)) > 0.6) { const sideR = dot(norm(sub(ballNow, c.p)), c.r); this.startSeq('dodge', { fx: 1, rx: clamp(sideR * 2.5, -1, 1) }); }
+      return out;
+    }
+    // too late to cut it off: be on the line where it crosses, then throw the car across its path
+    const entry = path[path.length - 1].p, spot = [clamp(entry[0], -800, 800), ownY + this.sign * 160, 0];
+    const tIn = path[path.length - 1].t, lat = dot(sub(entry, c.p), c.r);
+    // the dive: dodge toward the point where the ball passes closest, timed so the car gets there with it
+    let cl = null, cd = 1e9;
+    for (const q of path) { if (q.t < 0.1 || q.p[2] > 300) continue; const dd = len(flat(sub(q.p, c.p))); if (dd < cd) { cd = dd; cl = q; } }
+    if (c.onGround && cl && cd < 650 && cl.t <= 0.2 + Math.max(0, cd - 110) / 560) {
+      const dir = sub(cl.p, c.p), fx = dot(dir, c.f) / cd, rx = dot(dir, c.r) / cd;
+      this.startSeq('dodge', Math.abs(rx) < 0.25 ? { fx: Math.sign(fx) || 1, rx: 0 } : { fx, rx: Math.sign(rx) }); return out;
+    }
+    if (c.onGround && tIn < 0.5 && Math.abs(lat) < 650) { this.startSeq('dodge', Math.abs(lat) > 90 ? { fx: 0.15, rx: Math.sign(lat) } : { fx: 1, rx: 0 }); return out; }
+    this.driveTo(c, spot, MAXV, out, false);
+    if (len(flat(sub(spot, c.p))) < 250) { const toB = sub(ballNow, c.p); out.steer = clamp(Math.atan2(dot(toB, c.r), dot(toB, c.f)) * 3, -1, 1); out.throttle = 0.3; }
+    return out;
+  };
   /** A front flip for speed on a long straight run (players flip whenever they aren't boosting toward somewhere far). */
   Bot.prototype.speedFlip = function (c, target, out) {
     const d = len(flat(sub(target, c.p))), fs = dot(c.v, c.f), ang = Math.abs(Math.atan2(dot(sub(target, c.p), c.r), dot(sub(target, c.p), c.f)));
@@ -338,6 +390,7 @@
       if (!this.supSide || ball[0] * this.supSide > 900) this.supSide = ball[0] > 0 ? -1 : 1;
       const side = this.supSide;
       tgt = [clamp(ball[0] * 0.3 + side * P.supportSide, -3600, 3600), clamp(ball[1] - this.sign * P.supportBack, -4600, 4600), 0];
+      if (this.defending) tgt = [-Math.sign(ball[0] || 1) * 1100, own[1] + this.sign * P.supportDeep, 0]; // drop to the far post side, deep
       speed = 1800;
     } else {
       // last man: shadows the play from behind - goal-side of the ball, a set distance back, following it across
@@ -346,6 +399,7 @@
       const by = clamp(ball[1] - this.sign * back, -GOAL_Y + 500, GOAL_Y - 500);
       const yy = this.sign > 0 ? Math.max(by, -GOAL_Y + 500) : Math.min(by, GOAL_Y - 500);
       tgt = [clamp(ball[0] * 0.55, -2600, 2600), yy, 0];
+      if (this.defending || this.sign * (ball[1] - own[1]) < P.dangerDist) tgt = [clamp(ball[0] * 0.25, -650, 650), own[1] + this.sign * P.keeperDepth, 0]; // they have it (or it's in our end): in the goal
       if (this.sign * (yy - own[1]) < 900) tgt[0] = clamp(ball[0] * 0.3, -700, 700); // deep: stay in front of the goal
       speed = this.sign * (ball[1] - c.p[1]) < 0 ? MAXV : 1500; // caught ahead of the ball: hurry back
     }
@@ -402,8 +456,14 @@
     if (inIdx >= 0) {
       const path = pred.slice(0, inIdx + 1);
       const saveScore = (b) => { const r = b.reach(S.cars[b.i], path, 700); return r ? r.t : 9; };
-      const keeper = mine.slice().sort((a, b) => saveScore(a) - saveScore(b))[0];
-      if (keeper && saveScore(keeper) < 9) {
+      let keeper = mine.slice().sort((a, b) => saveScore(a) - saveScore(b))[0];
+      if (keeper && saveScore(keeper) >= 9) {
+        // nobody can drive onto it in time: the one closest to its path still goes (a dive, or a block on the line)
+        const pathD = (b) => Math.min(...path.map((q) => len(flat(sub(q.p, S.cars[b.i].p)))));
+        const near = mine.slice().sort((a, b) => pathD(a) - pathD(b))[0];
+        keeper = near && pathD(near) < 1500 ? near : null;
+      }
+      if (keeper) {
         roles.set(keeper, 'save'); keeper.savePath = path;
         const rest = mine.filter((b) => b !== keeper).sort((a, b) => score(a) - score(b));
         rest.forEach((b, k) => roles.set(b, k === 0 ? 'attack' : 'support'));
@@ -411,6 +471,10 @@
       }
     }
     const sorted = mine.slice().sort((a, b) => score(a) - score(b));
+    // possession: the other team gets there first -> we defend (the last man drops into the goal, the support drops deep)
+    const theirs = bots.filter((b) => b.team !== team && !S.cars[b.i].demoed);
+    const ourBest = sorted.length ? score(sorted[0]) : 9, theirBest = theirs.length ? Math.min(...theirs.map((b) => { const r = b.reach(S.cars[b.i], pred, 600); return r ? r.t : 9; })) : 9;
+    mine.forEach((b) => { b.defending = theirBest + P.possessionMargin < ourBest; });
     sorted.forEach((b, k) => roles.set(b, k === 0 ? 'attack' : k === 1 && sorted.length > 2 ? 'support' : 'back'));
     if (sorted.length === 2) roles.set(sorted[1], 'back');
     return roles;
