@@ -851,7 +851,7 @@
         this.replay = { t: from, from, to, start: this.real, rate: this.replayRate(G.speed), side: G.side, e: G.e, boomed: false };
         this.trail = [];
       }
-      if (!G.boom && this.real - G.at > 4) G.done = true; // the ball never exploded on screen
+      if (!G.boom && this.real - G.at > 7) G.done = true; // the ball never exploded on screen
       if (G.boom && !this.replay && this.real - G.boom > 1.5 && this.snaps.length <= 10) G.done = true; // nothing recorded to replay
       if (G.boom && !this.replay && (this.real - G.boom > 14 || (!P.hidden && this.real - G.boom > 0.5) || (!(this.cam.replays && G.speed <= 4) && this.real - G.boom > 2.6))) G.done = true; // kickoff reset, or no replay to show
     }

@@ -1119,6 +1119,11 @@
     return '';
   }
 
+  function showGoalFlash() {
+    if (!live || !live.flashSide) return;
+    const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = `<div class="goal-flash ${live.flashSide === 'A' ? 'blue' : 'orange'}">GOAL!</div>`;
+    live.flashSide = null;
+  }
   function tickLive(dt, now) {
     const T = state.T, m = T.matches[live.mid];
     const A = getTeam(m.a), B = getTeam(m.b);
@@ -1128,6 +1133,9 @@
     const t0 = live.t;
     // 3D goal replays: the kickoff waits until the replay has played (the countdown keeps its length)
     if (live.needKick && live.view && use3d() && state.settings.mode !== 'commentary' && live.view.holdPlay() && now + 60 >= live.kickAt) { const cd = Math.max(900, live.pauseUntil - live.kickAt); live.kickAt = now + 60; live.pauseUntil = live.kickAt + cd; }
+    if (live.flashSide && !(live.pitch && live.pitch.pendingGoal)) showGoalFlash(); // the shot that was still being played out is in
+    // a goal still being played out (the shot is on its way in): the kickoff waits for the ball to go in
+    if (live.needKick && live.pitch && live.pitch.pendingGoal && now + 60 >= live.kickAt) { const cd = Math.max(900, live.pauseUntil - live.kickAt); live.kickAt = now + 60; live.pauseUntil = live.kickAt + cd; }
     if (live.needKick && now >= live.kickAt) { live.needKick = false; if (live.pitch) live.pitch.kickoff(); live.cdStart = now; live.cdEnd = live.pauseUntil; }
     if (live.playing && now > live.pauseUntil) {
       let rate = live.speed; // 1x = real time (a game lasts 5:00)
@@ -1145,11 +1153,12 @@
         const c = $('#commentary'); if (c) c.textContent = txt;
         if (e.type === 'goal') {
           live.goalFlash = now;
-          const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = `<div class="goal-flash ${e.side === 'A' ? 'blue' : 'orange'}">GOAL!</div>`;
+          live.flashSide = e.side; // the GOAL! banner shows when the ball actually goes in (see below)
           live.pauseUntil = now + 4200 / Math.sqrt(live.speed);
           live.kickAt = now + 2000 / Math.sqrt(live.speed);
           live.needKick = true;
           if (live.pitch) live.pitch.goal(e.side);
+          if (!(live.pitch && live.pitch.pendingGoal)) showGoalFlash();
           if (live.view) live.view.onGoal(e, live.speed);
         }
         renderFeed();
@@ -1171,8 +1180,8 @@
     if (live.pitch) {
       const frozen = !live.playing || now < live.pauseUntil;
       const gdt = live.t - t0;
-      const simDt = frozen ? (live.playing ? dt * 0.6 : 0) : Math.max(0, gdt);
-      if (frozen) live.pitch.update(live.t, live.playing ? dt * 0.6 : 0, g, true);
+      const simDt = frozen ? (live.playing ? dt * (live.pitch.pendingGoal ? Math.min(4, live.speed) : 0.6) : 0) : Math.max(0, gdt);
+      if (frozen) live.pitch.update(live.t, live.playing ? dt * (live.pitch.pendingGoal ? Math.min(4, live.speed) : 0.6) : 0, g, true); // a goal still being played out runs at match speed
       else if (gdt > 0) live.pitch.update(live.t, gdt, g, false);
       let cd = null;
       if (live.cdEnd && now >= live.cdStart) {

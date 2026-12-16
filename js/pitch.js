@@ -241,15 +241,20 @@
 
   /* ================= simulation ================= */
   Pitch.prototype.update = function (t, dt, game, frozen) {
+    this.game = game; this.lastT = t;
     if (dt <= 0) return;
     const n = Math.min(240, Math.ceil(dt / (1 / 90)));
     const h = dt / n;
     for (let k = 0; k < n; k++) {
-      const tt = t - dt + h * (k + 1);
-      if (frozen) { this.coast(h); continue; }
+      let tt = t - dt + h * (k + 1);
+      // a goal whose shot is still being played: the celebration pause doesn't freeze it - the play runs on (on its own
+      // clock) until the ball really goes in, instead of the ball being dropped into the net
+      const playOn = frozen && this.pendingGoal && !this.inGoal && !this.hidden;
+      if (frozen && !playOn) { this.coast(h); continue; }
+      if (playOn) { this.pendClock = (this.pendClock == null ? t : this.pendClock) + h; tt = this.pendClock; } else this.pendClock = null;
       this.kickT += h;
       const before = this.cars.map((c) => ({ x: c.x, y: c.y, z: c.z, hd: c.hd, wall: !!c.wall, air: !!c.air, flip: c.flip }));
-      if (this.pendingGoal) { this.pendingT += h; const fg = this.flight && this.flight.e.type === 'goal', b0 = this.ball, enRoute = fg && (sgn(b0.vx) === sgn(b0.x) || Math.abs(b0.x) >= L - BR - 6); if (this.inGoal || this.pendingT > ((this.cur && this.cur.e.type === 'goal' && this.cur.phase !== 'flight') || enRoute ? 3.2 : 1.5)) this.explode(this.pendingGoal); } // a struck goal still on its way gets there itself
+      if (this.pendingGoal) { this.pendingT += h; const fg = this.flight && this.flight.e.type === 'goal', b0 = this.ball, enRoute = fg && (sgn(b0.vx) === (this.pendingGoal === 'A' ? 1 : -1) || Math.abs(b0.x) >= L - BR - 6); if (this.inGoal || this.pendingT > (enRoute ? 7 : (this.cur && this.cur.e.type === 'goal' && this.cur.phase !== 'flight') ? (this.restaged ? 5.5 : 4.5) : 1.5)) this.explode(this.pendingGoal); } // a struck goal still on its way gets there itself
       this.direct(tt, game, h);
       this.stepCars(h, tt);
       this.limitMotion(before, h);
@@ -489,7 +494,9 @@
       }
     }
     if (this.cur && this.cur.done) this.cur = null;
-    if (!this.cur) {
+    // the goal being played out lost its play (the shot was never struck): play it again from here, once
+    if (this.pendingGoal && !this.cur && !this.flight && !this.inGoal && !this.hidden && !this.restaged) { this.restaged = 1; this.stageGoalNow(this.pendingGoal, t); }
+    if (!this.cur && !this.pendingGoal) { // (a goal still going in keeps the ball: nothing new is played until it is in)
       for (let i = 0; i < evs.length; i++) {
         const e = evs[i];
         if (this.handled.has(i) || e.type === 'demo') continue;
@@ -695,12 +702,16 @@
       const anyOn = this.cars.some((m) => !(m.dead > 0) && contactGap(m, b) < 25);
       if (!anyOn && !lined(c.shooter)) {
         if (c.e.type !== 'goal') { this.cur = null; this.flight = null; return; }
-        if (t < this.shotDeadline(c) + 2.6) c.wait = true; else c.wait = false;
+        if (t < this.shotDeadline(c) + 2.6 || this.pendingGoal) c.wait = true; else c.wait = false; // a goal being played out waits for real contact
         if (c.wait) {
           // whoever of that side gets to the ball first takes the shot: the nearest teammate goes for it too
           const [wx, wy] = norm(c.target[0] - b.x, c.target[1] - b.y);
           const helpers = this.cars.filter((m) => m.side === c.e.side && !(m.dead > 0) && m !== c.shooter).sort((p1, p2) => Math.hypot(p1.x - b.x, p1.y - b.y) - Math.hypot(p2.x - b.x, p2.y - b.y));
           if (helpers[0]) this.hurry(helpers[0], b.x - wx * 185, b.y - wy * 185, b.z > 220 ? b.z - 30 : null, 0.3, h, 15, true);
+          if (this.pendingGoal && c.shooter && !(c.shooter.dead > 0)) { // and the shooter goes straight to it (off the wall, with the boost to fly up to it)
+            const k = c.shooter; if (k.wall) { k.wall = false; k.air = k.z > 17; } if (b.z > 220 && k.boost < 25) { k.boost = 25; k._fall = null; }
+            this.hurry(k, b.x - wx * 185, b.y - wy * 185, b.z > 220 ? b.z - 30 : null, 0.3, h, 15, true);
+          }
           const on = this.cars.find((m) => m.side === c.e.side && !(m.dead > 0) && lined(m));
           if (on) { c.shooter = on; c.wait = false; }
         }
@@ -1484,7 +1495,7 @@
       });
     }
     if (this.cur && this.cur.phase !== 'flight') return; // the director owns the ball during a build-up
-    if (this.flight || this.inGoal || this.hidden) return;
+    if (this.flight || this.inGoal || this.hidden || this.pendingGoal) return; // (a goal going in is not touched again)
     // free-play touches
     this.cars.forEach((k) => {
       if (k.dead > 0 || k.cd > 0) return;
@@ -1614,6 +1625,7 @@
      close enough makes the save, otherwise it clips the post. (Before, it bounced off an invisible wall on the line.) */
   Pitch.prototype.guardGoal = function (b) {
     const gx = sgn(b.x), toward = b.vx * gx;
+    if (this.pendingGoal && gx === (this.pendingGoal === 'A' ? 1 : -1)) return; // the goal that is going in
     if (toward <= 200 || Math.abs(b.x) < L - 900 || Math.abs(b.x) > L) return;
     const tc = (L - Math.abs(b.x)) / toward;
     if (tc > 0.45) return;
@@ -1681,6 +1693,8 @@
     // Rocket League ball (RocketSim RLConst): 3% air drag on the whole velocity, max 6000 uu/s, bounce factor 0.6,
     // surface friction; the arena's curved ramps (floor to wall and wall to ceiling) let it roll up and over the walls
     this.guardGoal(b);
+    // the goal being played out: a loose ball going into that net goes in (the mouth only stops other balls)
+    if (this.pendingGoal) { const ps = this.pendingGoal === 'A' ? 1 : -1; if (b.x * ps > L - BR && Math.abs(b.y) < GW - BR && b.z < GH - BR) { this.inGoal = ps; return; } }
     const dr = Math.max(0, 1 - BALL_DRAG * h);
     b.vx *= dr; b.vy *= dr; b.vz *= dr;
     const sp3 = Math.hypot(b.vx, b.vy, b.vz);
@@ -1717,10 +1731,23 @@
     const s = side === 'A' ? 1 : -1;
     const b = this.ball;
     // the shot is still on its way in: let it finish its flight and explode when it crosses the line
-    if (!this.inGoal && this.flight && this.flight.e.type === 'goal' && this.flight.e.side === side && sgn(b.vx) === s && !this.hidden) { this.pendingGoal = side; this.pendingT = 0; return; }
+    if (!this.inGoal && this.flight && this.flight.e.type === 'goal' && this.flight.e.side === side && sgn(b.vx) === s && !this.hidden) { this.pendingGoal = side; this.pendingT = 0; this.restaged = 0; return; }
     // the scoring play hasn't been struck yet (its shooter is still getting there): the goal waits for the real shot
-    if (!this.inGoal && this.cur && this.cur.e.type === 'goal' && this.cur.e.side === side && this.cur.phase !== 'flight' && !this.hidden) { this.pendingGoal = side; this.pendingT = 0; return; }
+    if (!this.inGoal && this.cur && this.cur.e.type === 'goal' && this.cur.e.side === side && this.cur.phase !== 'flight' && !this.hidden) { this.pendingGoal = side; this.pendingT = 0; this.restaged = 0; return; }
+    // the goal came before its play was set up (right after a kickoff, or while another play was running): play it now,
+    // quickly, from where the ball is - it still goes in for real
+    if (!this.inGoal && !this.hidden && this.stageGoalNow(side, this.lastT)) { this.pendingGoal = side; this.pendingT = 0; this.pendClock = null; this.restaged = 0; return; }
     this.explode(side);
+  };
+  /** Stage the side's latest goal right now (1.7 s to play it from where the ball is). */
+  Pitch.prototype.stageGoalNow = function (side, t) {
+    if (!this.game || t == null) return false;
+    const evs = this.game.events; let gi = -1;
+    for (let i = 0; i < evs.length; i++) if (evs[i].type === 'goal' && evs[i].side === side && evs[i].t <= (this.lastT || t) + 0.1) gi = i;
+    if (gi < 0) return false;
+    this.handled.add(gi); this.flight = null; this.cur = null;
+    this.stage(Object.assign({}, evs[gi], { t: t + 1.7 }), t);
+    return !!this.cur;
   };
 
   Pitch.prototype.explode = function (side) {
