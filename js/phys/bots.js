@@ -29,7 +29,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.45,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 70, bigPadDetour: 3200, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1300, boostMargin: 80, boostAng: 0.5,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -56,8 +56,13 @@
       if (!pd.active && pd.cooldown > 1) continue;
       const a = len(flat(sub(pd.p, c.p))), b = len(flat(sub(target, pd.p))), detour = a + b - dist;
       if (a < 80) continue;
-      const cost = detour - (pd.big ? 1100 : 300) * (1 - c.boost / 100);
-      if ((pd.big ? detour < 2600 : detour < 750) && cost < bestCost) { bestCost = cost; best = pd; }
+      // only pads roughly ahead (a pad behind costs a turn-around, not just the extra distance): small ones on the line,
+      // big ones worth a real detour
+      const sp = len(flat(c.v)), hd = sp > 500 ? norm(flat(c.v)) : flat(c.f), toP = norm(flat(sub(pd.p, c.p)));
+      const turn = Math.acos(clamp(dot(hd, toP), -1, 1));
+      if (turn > (pd.big ? P.padTurnBig : P.padTurnSmall) && a > 300) continue;
+      const cost = detour + turn * sp * 0.4 - (pd.big ? 1100 : 300) * (1 - c.boost / 100);
+      if ((pd.big ? detour < 2600 : detour < P.padDetourSmall) && cost < bestCost) { bestCost = cost; best = pd; }
     }
     return best;
   };
@@ -68,7 +73,7 @@
     out.steer = clamp(ang * 3.2 - yawRate * 0.25, -1, 1);
     const fwdSpeed = dot(c.v, c.f);
     const want = speed == null ? MAXV : speed;
-    if (Math.abs(ang) > 2.0 && fwdSpeed > 700 && dist < 1500) out.handbrake = true; // powerslide only for a real turn-around
+    if (Math.abs(ang) > P.slideAng && fwdSpeed > 700 && dist < 1500) out.handbrake = true; // powerslide only for a real turn-around
     if (Math.abs(ang) > 2.5 && fwdSpeed < 650 && fwdSpeed > -300 && dist > 500 && c.onGround && Math.abs(c.u[2]) > 0.95 && (this.flipCd || 0) <= 0) {
       this.flipCd = 1.2; this.startSeq('halfflip', { roll: Math.sign(ang) || 1 }); // turn round fast, the way players do
     }
@@ -335,6 +340,7 @@
     const toB = norm(flat(sub(bp, c.p))), lined = dot(toB, shot) > 0.6 && dot(toB, flat(c.f)) > 0.85;
     const speed = bp[2] > 180 && r.t > 0.05 ? clamp((dist - 60) / r.t + 100, 400, MAXV) : lined ? MAXV : clamp(Math.max((dist - 80) / Math.max(0.05, r.t) + 150, dist > 700 ? P.atkSpeedFar : P.atkSpeedNear), 300, MAXV);
     const pad = r.t > 1.0 && c.boost < P.padNeedAtk ? this.padOnWay(c, S, ap, P.padNeedAtk) : null;
+    this.dbg = pad ? 'atk-pad' : speed < dot(c.v, c.f) - 150 ? 'atk-brake' : speed > dot(c.v, c.f) + 60 ? 'atk-accel' : 'atk-hold';
     this.driveTo(c, pad ? pad.p : dist < 450 ? bp : ap, pad ? MAXV : speed, out, r.t > 2.5 && c.boost < 40);
     if (dist > 2000) this.speedFlip(c, pad ? pad.p : ap, out);
     // touch: dodge into a ball at bumper/roof height, or jump to meet a bouncing one
@@ -435,7 +441,7 @@
       const side = this.supSide;
       tgt = [clamp(ball[0] * 0.3 + side * P.supportSide, -3600, 3600), clamp(ball[1] - this.sign * P.supportBack, -4600, 4600), 0];
       if (this.defending) tgt = [-Math.sign(ball[0] || 1) * 1100, own[1] + this.sign * P.supportDeep, 0]; // drop to the far post side, deep
-      speed = 1800;
+      speed = P.supportSpeed;
     } else {
       // last man: shadows the play from behind - goal-side of the ball, a set distance back, following it across
       // (never parked: it moves with the ball like a real last man)
@@ -445,7 +451,7 @@
       tgt = [clamp(ball[0] * 0.55, -2600, 2600), yy, 0];
       if (this.defending || this.sign * (ball[1] - own[1]) < P.dangerDist) tgt = [clamp(ball[0] * 0.25, -650, 650), own[1] + this.sign * P.keeperDepth, 0]; // they have it (or it's in our end): in the goal
       if (this.sign * (yy - own[1]) < 900) tgt[0] = clamp(ball[0] * 0.3, -700, 700); // deep: stay in front of the goal
-      speed = this.sign * (ball[1] - c.p[1]) < 0 ? MAXV : 1500; // caught ahead of the ball: hurry back
+      speed = this.sign * (ball[1] - c.p[1]) < 0 ? MAXV : P.backSpeed; // caught ahead of the ball: hurry back
     }
     // the spot moves smoothly (players drive rotation paths, they don't chase a jumping point)
     if (this.posT && this.posRole === role) { const k = Math.min(1, P.posSmooth / 120); this.posT = [this.posT[0] + (tgt[0] - this.posT[0]) * k, this.posT[1] + (tgt[1] - this.posT[1]) * k, 0]; tgt = this.posT; }
@@ -453,7 +459,7 @@
     // rotating: collect boost on the way (big pads when low), keep what you have for the play
     let pad = this.padOnWay(c, S, tgt, P.padNeedPos);
     // rotating back: swing through a big pad on our side (the back-corner / side boost) when under ~70, as players do
-    if (c.boost < P.bigPadNeed && this.sign * (c.p[1] - ball[1]) > -2500) {
+    if (c.boost < P.bigPadNeed && this.sign * (c.p[1] - ball[1]) > -P.bigPadBehind) {
       let bb = null, bd = 1e9;
       for (const pd of S.pads || []) {
         if (!pd.big || (!pd.active && pd.cooldown > 1.2)) continue;
@@ -464,17 +470,19 @@
       if (bb) pad = bb;
     }
     const d = len(flat(sub(tgt, c.p)));
-    if (pad) { this.driveTo(c, pad.p, MAXV, out, c.boost < 45 || len(flat(sub(pad.p, c.p))) < 900); return out; }
+    if (pad) { this.dbg = 'pad'; this.driveTo(c, pad.p, MAXV, out, c.boost < P.padBoostKeep); return out; }
     // near the spot: roll slowly, nose toward the ball, ready to go (never orbit the point inside the turning circle)
-    if (d < 350) {
+    if (d < P.parkDist) {
+      this.dbg = 'park';
       const toBall = sub(ball, c.p), ang = Math.atan2(dot(toBall, c.r), dot(toBall, c.f)), fs = dot(c.v, c.f);
       out.steer = clamp(ang * 2.5, -1, 1);
-      out.throttle = Math.abs(ang) > 1.2 ? (fs > 600 ? -0.3 : 0.7) : fs < 700 ? 0.6 : fs > 1100 ? -0.4 : 0.1;
+      out.throttle = Math.abs(ang) > 1.2 ? (fs > 600 ? -0.3 : 0.7) : fs < P.parkSpeed - 400 ? 0.6 : fs > P.parkSpeed ? -0.4 : 0.1;
       return out;
     }
     // rotating at pace: players hold 1800-2300 by feathering boost (replays: 36% of the time above 1800 uu/s), keeping a
     // reserve for the play; a flip for speed when not boosting
-    this.driveTo(c, tgt, d > P.rotFullSpeedDist ? MAXV : Math.max(speed, 1100), out, c.boost < P.rotNoBoostLevel || (d < P.rotNoBoostDist && c.boost < 60));
+    this.dbg = d > P.rotFullSpeedDist ? 'rot-far' : 'rot-near';
+    this.driveTo(c, tgt, d > P.rotFullSpeedDist ? MAXV : Math.max(speed, P.parkSpeed), out, c.boost < P.rotNoBoostLevel || (d < P.rotNoBoostDist && c.boost < 60));
     this.speedFlip(c, tgt, out);
     return out;
   };
