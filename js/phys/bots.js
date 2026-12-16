@@ -27,14 +27,14 @@
   const P = {
     supportBack: 2200, supportSide: 1300, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
-    jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.45,
+    jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
     const s = clamp(((rating || 85) - 70) / 29, 0, 1);
-    return { s, react: 0.22 - 0.14 * s, aim: 0.25 * (1 - s), aerial: 0.4 + 0.6 * s, maxAerialZ: 900 + 1100 * s, flipShots: P.flipShotsBase + (1 - P.flipShotsBase) * 0.8 * s };
+    return { s, react: 0.22 - 0.14 * s, aim: 0.25 * (1 - s), aerial: 0.4 + 0.6 * s, maxAerialZ: 900 + 1100 * s, flipShots: P.flipShotsBase + (1 - P.flipShotsBase) * P.flipShotsSkill * s };
   }
 
   function Bot(index, team, rating) {
@@ -66,6 +66,13 @@
     }
     return best;
   };
+  /** Turning radius at a forward speed (Rocket League's steering curvature table). */
+  const turnRadius = (v) => {
+    const T = [[0, 0.0069], [500, 0.00398], [1000, 0.00235], [1500, 0.001375], [1750, 0.0011], [2300, 0.00088]];
+    v = clamp(Math.abs(v), 0, 2300);
+    for (let i = 1; i < T.length; i++) if (v <= T[i][0]) { const [a, ka] = T[i - 1], [b, kb] = T[i], k = ka + (kb - ka) * (v - a) / (b - a); return 1 / k; }
+    return 1 / 0.00088;
+  };
   Bot.prototype.driveTo = function (c, target, speed, out, noBoost) {
     const d = sub(target, c.p), dist = Math.abs(c.u[2]) > 0.7 ? len(flat(d)) : len(d);
     const fx = dot(d, c.f), rx = dot(d, c.r), ang = Math.atan2(rx, fx);
@@ -81,6 +88,18 @@
     else if (want < fwdSpeed - 150) out.throttle = -1;
     else out.throttle = want > 50 ? 0.05 : 0;
     if (Math.abs(ang) > 2.2 && dist < 900 && fwdSpeed < 500) out.throttle = Math.max(out.throttle, 0.6);
+    // no boost into a turn the faster car couldn't make (the circle grows with speed)
+    if (out.boost && Math.abs(ang) > 0.2) { const R2 = turnRadius(fwdSpeed + 350), c2 = add(c.p, mul(c.r, (Math.sign(rx) || 1) * R2)); if (len(flat(sub(target, c2))) < R2) out.boost = false; }
+    // the target inside the turning circle: full lock can never reach it (the car would orbit) - lose speed so the
+    // circle shrinks, or slide round when it's well behind
+    if (c.onGround && fwdSpeed > 400 && Math.abs(ang) > 0.25) {
+      const R = turnRadius(fwdSpeed), side = Math.sign(rx) || 1, ctr = add(c.p, mul(c.r, side * R));
+      if (len(flat(sub(target, ctr))) < R * P.orbitK) {
+        out.boost = false; this.dbg = (this.dbg || '') + '+orbit';
+        if (Math.abs(ang) > P.orbitSlideAng) { out.handbrake = true; out.throttle = 1; }
+        else out.throttle = fwdSpeed > P.orbitBrake ? -1 : 0;
+      }
+    }
     return { ang, dist };
   };
 
@@ -330,7 +349,9 @@
     // a loose ball close by: don't drive round it for the perfect angle - hit it on through from where we are, bent
     // toward the target (as players do), unless that would send it back toward our own goal
     { const toB0 = norm(flat(sub(bp, c.p))), d0 = len(flat(sub(bp, c.p)));
-      if (!saving && d0 < 1400 && dot(toB0, shot) < 0.5 && this.sign * toB0[1] > -0.35) shot = norm(add(toB0, shot)); }
+      if (!saving && d0 < 1400 && dot(toB0, shot) < 0.5 && this.sign * toB0[1] > -0.35) shot = norm(add(toB0, shot));
+      // close and not pointing back at our goal: take the touch straight through from here (no circling for the angle)
+      if (!saving && d0 < P.directDist && this.sign * toB0[1] > (this.sign * bp[1] > P.directSafeY ? P.directMinY : 0.15)) shot = toB0; } // (back across the field only up in their half)
     // approach: behind the ball on the shot line, close in the last metres so the nose goes through its middle
     const dist = len(flat(sub(bp, c.p)));
     const back = clamp(dist * 0.45, 140, 900);
