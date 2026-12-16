@@ -22,3 +22,8 @@ RocketSim: MIT, (c) ZealanL. Bullet Physics: zlib. Licenses in `js/phys/`.
   boost pad routing, speed flips, and a three-role rotation (attack / support / last back).
 - `validate/match.js` plays headless matches and measures them like the replays; `validate/aerial.js` is an aerial
   bench; `preview/index.html` is a live 3D viewer (cars drawn as hitboxes).
+- `js/phys/rlu.js`: RLUtilities' air-turn (Reorient) and Aerial controllers ported to JavaScript (MIT, (c) samuelpmish;
+  license in `js/phys/RLUTILITIES-LICENSE.txt`). Air turns settle in 0.6-1.3 s to within ~3 degrees; the aerial bench
+  hits 15 of 24 (my own controller: 13); 3v3 flights above 600 uu per player-minute 0.5 -> ~1.0 (1v1 ~1.9, real 2.1).
+- `validate/tune.js`: random search over the play-style parameters `RLBots.P` against replay statistics (the matches
+  are noisy; it found little, so the parameters stay hand-set).
