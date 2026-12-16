@@ -318,7 +318,7 @@
   }
   const FENNEC = { base: 'models/fennec/', state: 'idle', scene: null, waiters: [], mats: {}, tex: null, fit: null };
   function loadFennec(T, done) {
-    if (FENNEC.state === 'ready') { done(); return; }
+    if (FENNEC.state === 'ready') { Promise.resolve().then(done); return; } // already loaded (a later game or series): still answer after the view is built
     FENNEC.waiters.push(done);
     if (FENNEC.state !== 'idle') return;
     if (!T.GLTFLoader) { FENNEC.state = 'failed'; return; }
@@ -676,7 +676,7 @@
   View3D.prototype.buildCars = function () {
     const T = this.T;
     const teams = this.pitch.teams || [];
-    loadFennec(T, () => { if (this.disposed) return; this.carViews.forEach((cv) => { try { fitFennec(T, cv, this.scene); } catch (e) { /* keep the procedural car */ } }); });
+    loadFennec(T, () => { if (this.disposed || !this.carViews) return; this.carViews.forEach((cv) => { try { fitFennec(T, cv, this.scene); } catch (e) { /* keep the procedural car */ } }); });
     this.carViews = this.pitch.cars.map((k) => {
       const team = teams[k.side === 'A' ? 0 : 1] || {};
       const bodyHex = hexNum(k.side === 'A' ? BLUE : ORANGE);

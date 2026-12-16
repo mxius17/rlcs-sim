@@ -295,6 +295,42 @@
         else c._fall = { z: c.z, vz: Math.min(0, vzm) };
       }
     });
+    this.hardSeparate();
+  };
+  /** The last word on car spacing: after every move and clamp, no two cars overlap as drawn. The pair is pushed apart
+      along the line between them (a car held by a wall or the floor stays and the other one moves). */
+  Pitch.prototype.hardSeparate = function () {
+    const MIN = 150, live = this.cars.filter((c) => !(c.dead > 0));
+    const at = (c) => surfaceOf(c, CV) || { x: c.x, y: c.y, z: c.z + 17 * (CV - 1) };
+    const room = (c, dx, dy, dz) => { // how far a car can still move that way before a wall / floor stops it
+      if (c.wall) return 1;
+      const lim = W - 17 * CV - 10; let r = 1;
+      if (dy && Math.abs(c.y + dy) > lim) r = Math.min(r, Math.max(0, (lim - Math.abs(c.y)) / Math.abs(dy)));
+      if (dz < 0 && c.z + dz < 17) r = Math.min(r, Math.max(0, (c.z - 17) / -dz));
+      return r;
+    };
+    for (let it = 0; it < 3; it++) {
+      let moved = false;
+      for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+        const p = live[i], q = live[j], P = at(p), Q = at(q);
+        let dx = Q.x - P.x, dy = Q.y - P.y, dz = Q.z - P.z; const d = Math.hypot(dx, dy, dz);
+        if (d >= MIN) continue;
+        if (d < 1) { dx = Math.cos(p.hd + 1.57); dy = Math.sin(p.hd + 1.57); dz = 0; } else { dx /= d; dy /= d; dz /= d; }
+        const need = MIN - d + 0.5;
+        // each takes half, unless it is up against something - then the other takes the rest
+        const rp = room(p, -dx * need / 2, -dy * need / 2, -dz * need / 2), rq = room(q, dx * need / 2, dy * need / 2, dz * need / 2);
+        let wp = rp * 0.5, wq = rq * 0.5; if (wp + wq < 1) { if (rp >= 1) wp = 1 - wq; else if (rq >= 1) wq = 1 - wp; }
+        const mv = (c, sg, w) => {
+          const m = need * w * sg;
+          if (c.wall) { c.x += dx * m; c.y = clamp(c.y + dy * m, -(W - 17), W - 17); c.z = Math.max(17, c.z + dz * m); }
+          else { c.x += dx * m; c.y += dy * m; if (c.z > 18 || dz * sg > 0) c.z = Math.max(17, c.z + dz * m); }
+          if (c.avx != null) { const vin = (c.avx * dx + c.avy * dy) * sg; if (vin < 0) { c.avx -= vin * dx * sg; c.avy -= vin * dy * sg; } }
+          if (!c.wall && c.z <= 20) { const into = (Math.cos(c.hd) * dx + Math.sin(c.hd) * dy) * sg; if (into < -0.3) c.v *= 0.97; }
+        };
+        mv(p, -1, wp); mv(q, 1, wq); moved = true;
+      }
+      if (!moved) break;
+    }
   };
   Pitch.prototype.limitMotion0 = function (before, h) {
     const maxD = 2300 * h + 0.5, maxTurn = 7 * h;
@@ -1440,7 +1476,7 @@
       if (d < 1) { dx = Math.cos(p.hd + 1.57); dy = Math.sin(p.hd + 1.57); dz = 0; } else { dx /= d; dy /= d; dz /= d; }
       const push = (MIN - d) / 2;
       [[p, -1], [q, 1]].forEach(([k, sg]) => {
-        if (k.wall) { k.x += sg * dx * push; k.z = Math.max(17, k.z + sg * (dz + Math.abs(dy) * 0.5 * Math.sign(dz || 1)) * push); } // along the wall face
+        if (k.wall) { k.x += sg * dx * push; k.y = clamp(k.y + sg * dy * push, -(W - RAMP), W - RAMP); k.z = Math.max(17, k.z + sg * dz * push); } // along the wall face (and out on the floor part of the curve)
         else { k.x += sg * dx * push; k.y += sg * dy * push; if (k.z > 20) k.z = Math.max(17, k.z + sg * dz * push); }
         // a bump: the speed into the other car is lost
         if (!k.wall && k.z <= 20) { const into = (Math.cos(k.hd) * dx + Math.sin(k.hd) * dy) * -sg; if (into > 0.3) k.v *= 1 - 0.5 * into * Math.min(1, push / 40); }
