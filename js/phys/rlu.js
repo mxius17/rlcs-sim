@@ -147,7 +147,7 @@
     const req = 2 * len(dx) / ((T - tau1) * (T - tau1)), ratio = req / BOOST_ACCEL;
     const tau2 = T - (T - tau1) * Math.sqrt(1 - clip(ratio, 0, 1));
     const vEst = add(vf, mul(f, BOOST_ACCEL * (tau2 - tau1))), boostEst = (tau2 - tau1) * 33.3;
-    if (len(vEst) < 0.9 * 2300 && boostEst < 0.95 * boostAvail && Math.abs(ratio) < 0.9) return { boost: boostEst, ratio };
+    if (len(vEst) < 0.9 * 2300 && boostEst < 0.95 * boostAvail && Math.abs(ratio) < 0.9) return { boost: boostEst, ratio, vz: vEst[2] };
     return null;
   }
 

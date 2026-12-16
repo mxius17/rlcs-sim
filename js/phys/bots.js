@@ -14,6 +14,12 @@
   const len = (a) => Math.hypot(a[0], a[1], a[2]);
   const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const flat = (a) => [a[0], a[1], 0];
+  /** Height of the car (origin) t seconds into a jump held 0.2 s (RocketSim's jump constants), with an optional second jump at 0.25 s. */
+  const jumpZ = (t, dbl) => {
+    if (t <= 0.2) return 17 + 291.7 * t + 404 * t * t;
+    if (!dbl || t <= 0.25) { const u = t - 0.2; return 91.5 + 453 * u - 325 * u * u; }
+    const u = t - 0.25; return 113.3 + 712 * u - 325 * u * u;
+  };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -23,7 +29,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.45,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 70, bigPadDetour: 3200, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1300, boostMargin: 80, boostAng: 0.5,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 70, bigPadDetour: 3200, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1300, boostMargin: 80, boostAng: 0.5,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -143,7 +149,10 @@
     if (q.kind === 'jumpshot') {
       // a jump (held) to meet a bouncing ball, then a dodge into it when it is close
       out.jump = q.t < 0.2 || (q.dbl && q.t > 0.24 && q.t < 0.29); out.throttle = 1;
-      if (q.t > 0.2 && !q.flipped && q.dodgeAt && q.t >= q.dodgeAt) { out.jump = true; out.pitch = -1; q.flipped = true; }
+      // in the air before the flip: yaw the nose onto the ball (air steering), and flip toward it
+      const toB = this.ballP ? sub(this.ballP, c.p) : c.f, yawErr = Math.atan2(dot(toB, c.r), dot(toB, c.f));
+      if (q.t > 0.05 && !q.flipped) out.yaw = clamp(yawErr * 3, -1, 1);
+      if (q.t > 0.2 && !q.flipped && q.dodgeAt && q.t >= q.dodgeAt) { out.jump = true; out.pitch = -1; out.yaw = clamp(yawErr * 2.5, -1, 1); q.flipped = true; }
       if (q.t > 1.3 || (c.onGround && q.t > 0.3)) this.seq = null;
       return true;
     }
@@ -157,7 +166,7 @@
   Bot.prototype.think = function (S, pred, role, dt) {
     const c = S.cars[this.i], out = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false };
     if (c.demoed) { this.seq = null; this.aer = null; return out; }
-    const ball = S.ball;
+    const ball = S.ball; this.ballP = ball.p;
     if (this.seq && this.runSeq(c, dt, out)) return out;
 
     // in the air (not by our own aerial): recover - wheels down, nose where we are going, land on the wheels
@@ -265,8 +274,17 @@
     // a high ball we can get to in the air: go up for it
     this.aerTry = ((this.aerTry || 0) + 1) % 4;
     if (c.onGround && c.boost > 12 && this.aerTry === 0) { // (looked for 30 times a second)
+      this.aerLater = null;
       const a = this.planAerial(c, pred, S);
-      if (a) { this.aer = a; return this.aerial(S, pred, c, out, 1 / 120); }
+      if (a) { this.aer = a; this.aerLater = null; return this.aerial(S, pred, c, out, 1 / 120); }
+    }
+    // a high ball we could only meet by floating down onto it: get under it first (a little back along the shot line)
+    // and take off later so the car meets it climbing
+    const AL = this.aerLater;
+    if (!saving && c.onGround && AL && AL.until > S.tick / 120) {
+      const dir = norm(flat(sub(AL.tgt, AL.p))), spot = sub(flat(AL.p), mul(dir, Math.min(700, AL.p[2] * 0.5)));
+      this.driveTo(c, spot, MAXV, out, false);
+      return out;
     }
     const r = this.reach(c, pred, P.reachZ) || { s: pred[pred.length - 1], t: pred[pred.length - 1].t }; // meet it where it can first be reached (a jump reaches ~500)
     if (saving) {
@@ -315,7 +333,7 @@
     // pros arrive fast and adjust late: at least ~1400 unless the ball is right there and slow
     // hit it hard: once lined up behind the ball, arrive at full speed (pros strike at 1500-2300 uu/s)
     const toB = norm(flat(sub(bp, c.p))), lined = dot(toB, shot) > 0.6 && dot(toB, flat(c.f)) > 0.85;
-    const speed = lined ? MAXV : clamp(Math.max((dist - 80) / Math.max(0.05, r.t) + 150, dist > 700 ? P.atkSpeedFar : P.atkSpeedNear), 300, MAXV);
+    const speed = bp[2] > 180 && r.t > 0.05 ? clamp((dist - 60) / r.t + 100, 400, MAXV) : lined ? MAXV : clamp(Math.max((dist - 80) / Math.max(0.05, r.t) + 150, dist > 700 ? P.atkSpeedFar : P.atkSpeedNear), 300, MAXV);
     const pad = r.t > 1.0 && c.boost < P.padNeedAtk ? this.padOnWay(c, S, ap, P.padNeedAtk) : null;
     this.driveTo(c, pad ? pad.p : dist < 450 ? bp : ap, pad ? MAXV : speed, out, r.t > 2.5 && c.boost < 40);
     if (dist > 2000) this.speedFlip(c, pad ? pad.p : ap, out);
@@ -324,12 +342,31 @@
     if (c.onGround && dn < P.dodgeDist + Math.max(0, dot(c.v, c.f) - 1000) * 0.12 && dn > 170 && fwd > 0.8 && ballNow[2] < 230 && !this.noDodge) {
       const loc = sub(ballNow, c.p), side = dot(norm(loc), c.r);
       this.startSeq('dodge', { fx: 1, rx: clamp(side * 2.5, -1, 1) });
-    } else if (c.onGround && r.t < 0.6 && bp[2] > 180 && bp[2] < P.jumpMaxZ && fwd > 0.6) {
-      this.startSeq('jumpshot', { dodgeAt: Math.max(0.25, r.t - 0.12) });
+    } else if (c.onGround && bp[2] > 180 && bp[2] < P.jumpMaxZ && fwd > 0.6) {
+      // a bouncing ball: leave the ground so the car is at its height when it gets there (a double jump for the higher ones),
+      // and flip into it at the last moment when one jump does it
+      const j = this.jumpMeet(c, pred);
+      if (j) this.startSeq('jumpshot', { dodgeAt: j.dbl ? 0 : Math.max(0.22, j.t - 0.04), dbl: j.dbl });
     }
     return out;
   };
 
+  /** Would jumping now (single, else double) put the car on the ball? Simulates the jump against the predicted path: {t, dbl} or null. */
+  Bot.prototype.jumpMeet = function (c, pred) {
+    const vx = c.v[0], vy = c.v[1];
+    for (const dbl of [false, true]) {
+      for (const q of pred) {
+        if (q.t > (dbl ? 1.1 : 0.75)) break;
+        const zc = jumpZ(q.t, dbl), dz = q.p[2] - zc;
+        if (dz < 20 || dz > 140) continue;
+        const ex = q.p[0] - (c.p[0] + vx * q.t), ey = q.p[1] - (c.p[1] + vy * q.t);
+        // ball ahead of the nose (within reach of it), not off to the side
+        const fwdE = ex * c.f[0] + ey * c.f[1], latE = ex * c.r[0] + ey * c.r[1];
+        if (Math.abs(latE) < 80 && fwdE > -20 && fwdE < 160) return { t: q.t, dbl };
+      }
+    }
+    return null;
+  };
   /** Where the car's origin must be to hit the ball toward `tgt`: short of its centre on the far side from the target. */
   const hitPoint = (bp, tgt, off) => sub(bp, mul(norm(sub(tgt, bp)), off));
   /** Where an air touch should send the ball: at goal when close enough to shoot, otherwise on and slightly up (a pass /
@@ -344,16 +381,18 @@
    * Find an aerial (RLUtilities' viability test, js/phys/rlu.js): the first predicted ball position this car can fly to
    * in time with the boost it has, that sends the ball the right way. Returns the plan or null.
    */
-  Bot.prototype.planAerial = function (c, pred, S) {
+  Bot.prototype.planAerial = function (c, pred, S, before) {
     const RLU = global.RLU; if (!RLU) return null;
     for (const s of pred) {
       if (s.t < 0.25) continue;
-      if (s.t > P.aerialMaxT) break;
+      if (s.t > P.aerialMaxT || (before && s.t > before)) break;
+      if (c.onGround && s.t > P.aerialTBase + s.p[2] * P.aerialTPerZ) continue; // too far off: drive closer first, then go up fast (meet it climbing, not floating down onto it)
       if (s.p[2] < P.aerialMinZ || s.p[2] > this.sk.maxAerialZ || Math.abs(s.p[0]) > 3950 || Math.abs(s.p[1]) > 5050) continue;
       const tgt = this.airTarget(c, s.p);
       if (this.sign * (tgt[1] - s.p[1]) <= 0) continue;
       const hp = hitPoint(s.p, tgt, P.aerialAim);
       const v = RLU.aerialViable(c, hp, s.t, c.boost);
+      if (v && c.onGround && v.vz < P.aerialMinVz) { if (!this.aerLater) this.aerLater = { p: s.p, tgt, until: (S ? S.tick / 120 : 0) + 0.2 }; continue; } // it would arrive falling onto the ball: a later take-off meets it climbing
       if (v) return Math.random() < this.sk.aerial ? { arrive: (S ? S.tick / 120 : 0) + s.t, jumping: c.onGround, timer: 0, doubleJump: s.p[2] > 450, el: 0, ro: {} } : null;
     }
     return null;
@@ -369,6 +408,11 @@
       const next = !c.onGround && c.boost > 20 && c.v[2] > -150 && A.el < 2.5 ? this.planAerial(c, pred, S) : null;
       if (next && next.arrive - now < 0.9) { next.jumping = false; this.aer = next; return this.aerial(S, pred, c, out, dt); }
       this.aer = null; return out;
+    }
+    // in the air: keep looking for an earlier meeting point (go for the ball, don't wait for it to come down)
+    if (!c.onGround && A.el > 0.35 && T > 0.4 && (A.rp = (A.rp || 0) + dt) > P.aerialReplan) {
+      A.rp = 0; const e = this.planAerial(c, pred, S, T - 0.15);
+      if (e) { e.jumping = false; e.el = A.el; e.ro = A.ro; this.aer = e; return this.aerial(S, pred, c, out, 0); }
     }
     const tgt = this.airTarget(c, s.p), hp = hitPoint(s.p, tgt, P.aerialAim);
     const o = global.RLU.aerialStep(c, A, hp, Math.max(T, 0.02), dt, [0, 0, 1]);
