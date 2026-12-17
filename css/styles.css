@@ -5603,3 +5603,7 @@ html:not(.ev)[data-view="career"] body .fc-tile.on { background: #f6f6f4; box-sh
 html:not(.ev)[data-view="career"] body .fc-tile small { color: #aab4d6; }
 html:not(.ev)[data-view="career"] body .fc-tile.on small { color: rgba(18,26,46,.65); }
 html body .cs h2, html body .cs h3, html body .cs-exp b, html body .cs-viewer-t b, html body .cs-box b, html body .cs-about b, html body .cs-money b { font-family: var(--cond, "Barlow Condensed"), var(--display); font-style: italic; font-weight: 800; letter-spacing: .01em; }
+/* ---- tournament and match pages in the refined look, no layout change: the panels' contents get inner spacing
+   (they sat against the panel edge since panels gained a background), and panel headings the orange marker ---- */
+html:is([data-view="tournament"], [data-view="team"], [data-view="teams"]) body .tile:not(.mc), html:is([data-view="tournament"], [data-view="team"], [data-view="teams"]) body .tile.grow:not(.mc) { padding: 18px 18px 16px; } /* (the match card keeps its own spacing) */
+html:is([data-view="tournament"], [data-view="team"], [data-view="teams"], [data-view="setup"]) body .tile-head h2::before, html:is([data-view="tournament"], [data-view="team"], [data-view="teams"], [data-view="setup"]) body .tile-head h3::before { content: ""; display: inline-block; width: 5px; height: .78em; margin-right: 10px; vertical-align: -.04em; background: var(--mn-orange, #ff8a1f); transform: skewX(-12deg); }
