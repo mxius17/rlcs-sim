@@ -30,7 +30,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -258,6 +258,7 @@
       let dv = null;
       for (const q of path) {
         if (this.sign * (q.p[1] - ownY) < 0) break;
+        if (q.t > P.diveMaxT) break;
         if (q.t < 0.12 || q.p[2] > P.diveMaxZ) continue;
         const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1 - P.skSaveT * (1 - this.sk.s)) + P.diveReach - dd;
         if (!dv || margin > dv.margin) dv = { q, rel, dd, margin };
@@ -597,7 +598,7 @@
         // nobody can drive onto it in time: the one closest to its path still goes (a dive, or a block on the line)
         const pathD = (b) => Math.min(...path.map((q) => len(flat(sub(q.p, S.cars[b.i].p)))));
         const near = mine.slice().sort((a, b) => pathD(a) - pathD(b))[0];
-        keeper = near && pathD(near) < 1500 ? near : null;
+        keeper = near && (pathD(near) < 1500 || P.alwaysKeeper) ? near : null;
       }
       if (keeper) {
         roles.set(keeper, 'save'); keeper.savePath = path;

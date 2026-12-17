@@ -12,6 +12,7 @@ RLPhys.load().then((phys) => {
   for (let g = 0; g < (G || 1); g++) {
     phys.newMatch(NP, NP, (SEED || 1) * 1000 + g);
     const bots = phys.cars.map((c, i) => new Bot(i, c.team, (c.team ? RB : RA) + spread[c.team ? i - NP : i]));
+    const SL = [];
     const st = { ga: 0, gb: 0, ot: false, otTime: 0, sh: [0, 0], sv: [0, 0], as: [0, 0], dm: [0, 0], goalsAt: [] };
     let simT = 0, tickN = 0, predRaw = null, predTick = 0, pred, roles, kickoff = true, pendingShot = null, touches = [];
     let lastHit = phys.read().cars.map((c) => c.hitTick), wasDemo = phys.read().cars.map(() => false);
@@ -31,28 +32,43 @@ RLPhys.load().then((phys) => {
           const fresh = c.hitTick - lastHit[i] > 12; lastHit[i] = c.hitTick;
           if (fresh) {
             kickoff = false; touches.push({ i, side, t: simT }); if (touches.length > 40) touches.shift();
-            const ps = pendingShot;
-            if (ps && ps.side !== side && simT - ps.t < 3.5) { st.sh[ps.side]++; st.sv[side]++; pendingShot = null; }
-            else if (ps && ps.side === side) pendingShot = null;
-            const dir = side === 0 ? 1 : -1, pr = phys.predict(80, 4);
-            if (pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643)) pendingShot = { i, side, t: simT };
+            // as js/phys/physpitch.js: a save is a touch on a ball going into the toucher's goal, a shot a touch sending it in
+            const dir = side === 0 ? 1 : -1, ps = pendingShot;
+            const goingIn = pred && pred.some((q) => -dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643);
+            if (goingIn) {
+              let si = ps && ps.side !== side && simT - ps.t < 8 ? ps.i : -1;
+              if (si < 0) for (let j = touches.length - 2; j >= 0; j--) if (touches[j].side !== side && simT - touches[j].t < 8) { si = touches[j].i; break; }
+              if (si >= 0) { if (!(ps && ps.i === si)) st.sh[1 - side]++; st.sv[side]++; }
+              if (ps && ps.side !== side && !ps.out) ps.out = 'saved';
+              pendingShot = null;
+            }
+            const pr = phys.predict(150, 4);
+            if (pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643)) {
+              if (!(pendingShot && pendingShot.i === i)) st.sh[side]++;
+              if (pendingShot && !pendingShot.out) pendingShot.out = 'retouched';
+              pendingShot = { i, side, t: simT, d: Math.round(Math.hypot(A.ball.p[0], A.ball.p[1] - dir * GOAL_Y)), v: Math.round(len(A.ball.v)), z: Math.round(A.ball.p[2]), defs: A.cars.map((q, j) => [q, j]).filter(([q]) => q.team !== side).map(([q, j]) => ({ role: roles && roles.get(bots[j]), dGoal: Math.round(Math.hypot(q.p[0], q.p[1] + dir * GOAL_Y)), goalSide: dir * (q.p[1] - A.ball.p[1]) > 0, boost: Math.round(q.boost), dbg: bots[j].dbg, seq: bots[j].seq && bots[j].seq.kind })) }; SL.push(pendingShot);
+            }
           }
         }
         if (c.demoed && !wasDemo[i]) st.dm[1 - side]++;
         wasDemo[i] = c.demoed;
       });
+      if (process.env.SHOTLOG && pendingShot && pendingShot.d > 3000 && !pendingShot.out && tickN % 30 === 0) {
+        const dd = pendingShot.side === 0 ? 1 : -1; (pendingShot.tr = pendingShot.tr || []).push(`${(simT - pendingShot.t).toFixed(2)}s ball ${A.ball.p.map(Math.round).join(',')} ` + A.cars.map((q, j) => [q, j]).filter(([q]) => q.team !== pendingShot.side).map(([q, j]) => `${roles && roles.get(bots[j])}/${bots[j].seq ? bots[j].seq.kind : bots[j].aer ? 'aer' : bots[j].dbg} @${q.p.map(Math.round).join(',')} toOwnGoal ${Math.round(Math.hypot(q.p[0], q.p[1] - dd * GOAL_Y))}`).join(' | '));
+      }
       const scored = phys.goal();
       if (scored >= 0) {
         const side = scored;
         let si = -1; for (let j = touches.length - 1; j >= 0; j--) if (touches[j].side === side && simT - touches[j].t < 12) { si = j; break; }
         if (si > 0) for (let j = si - 1; j >= 0; j--) { if (touches[j].side !== side) break; if (touches[j].i !== touches[si].i && touches[si].t - touches[j].t < 5) { st.as[side]++; break; } }
-        if (side === 0) st.ga++; else st.gb++; st.sh[side]++; st.goalsAt.push(Math.round(simT));
+        if (pendingShot && pendingShot.side === side && !pendingShot.out) pendingShot.out = 'goal'; if (side === 0) st.ga++; else st.gb++; if (!(pendingShot && touches.length && pendingShot.i === touches[si >= 0 ? si : touches.length - 1].i)) st.sh[side]++; st.goalsAt.push(Math.round(simT));
         if (simT > 300) { st.ot = true; st.otTime = Math.round(simT - 300); }
         pendingShot = null; touches = []; phys.kickoff(tickN); kickoff = true; roles = null; predRaw = null;
         lastHit = phys.read().cars.map((c) => c.hitTick);
       }
       if (simT >= 300 && st.ga === st.gb) st.ot = true;
     }
+    if (process.env.SHOTLOG) st.shots = SL;
     console.log(JSON.stringify(Object.assign({ NP, RA, RB }, st)));
   }
 });

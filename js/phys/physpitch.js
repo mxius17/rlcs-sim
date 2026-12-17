@@ -89,12 +89,25 @@
         const k = this.cars[i]; this.lastTouch = k;
         this.touches.push({ i, side: k.side, t: this.simT });
         if (this.touches.length > 40) this.touches.shift();
-        const ps = this.pendingShot;
-        if (ps && ps.side !== k.side && this.simT - ps.t < 3.5) { this.event({ type: 'save', side: ps.side, shooter: this.cars[ps.i].name, saver: k.name, epic: len(A.ball.v) > 2600 }); this.stat(ps.i, 'sh', 1, 20); this.stat(i, 'sv', 1, 50); this.pendingShot = null; }
-        else if (ps && ps.side === k.side) this.pendingShot = null;
-        // on target? (the ball's path enters the other team's goal within ~2.5 s)
-        const dir = k.side === 'A' ? 1 : -1, pr = phys.predict(80, 4);
-        if (pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643)) this.pendingShot = { i, side: k.side, t: this.simT };
+        // Rocket League's rules: a SAVE is a touch on a ball that was going into the toucher's own goal (the shot goes to
+        // the last opponent who touched it); a SHOT is a touch that sends the ball on its way into the other goal
+        const dir = k.side === 'A' ? 1 : -1, ps = this.pendingShot;
+        const goingIn = this.pred && this.pred.some((q) => -dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643);
+        if (goingIn) {
+          let si = ps && ps.side !== k.side && this.simT - ps.t < 8 ? ps.i : -1;
+          if (si < 0) { for (let j = this.touches.length - 2; j >= 0; j--) if (this.touches[j].side !== k.side && this.simT - this.touches[j].t < 8) { si = this.touches[j].i; break; } }
+          if (si >= 0) {
+            if (!(ps && ps.i === si)) this.stat(si, 'sh', 1, 20);
+            this.event({ type: 'save', side: this.cars[si].side, shooter: this.cars[si].name, saver: k.name, epic: len(A.ball.v) > 2600 }); this.stat(i, 'sv', 1, 50);
+          }
+          this.pendingShot = null;
+        }
+        // on target? (the ball's path enters the other team's goal within ~5 s)
+        const pr = phys.predict(150, 4);
+        if (pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643)) {
+          if (!(this.pendingShot && this.pendingShot.i === i)) this.stat(i, 'sh', 1, 20);
+          this.pendingShot = { i, side: k.side, t: this.simT };
+        }
       }
       // demos
       const k = this.cars[i];
@@ -130,7 +143,7 @@
     if (g) {
       if (side === 'A') g.ga++; else g.gb++;
       this.event({ type: 'goal', side, scorer: this.cars[scorerIdx].name, assist: assistIdx >= 0 ? this.cars[assistIdx].name : undefined, score: [g.ga, g.gb], speed: Math.round(len(A.ball.v) * KMH) });
-      this.stat(scorerIdx, 'g', 1, 100); this.stat(scorerIdx, 'sh', 1, 20); if (assistIdx >= 0) this.stat(assistIdx, 'a', 1, 50);
+      this.stat(scorerIdx, 'g', 1, 100); if (!(this.pendingShot && this.pendingShot.i === scorerIdx)) this.stat(scorerIdx, 'sh', 1, 20); if (assistIdx >= 0) this.stat(assistIdx, 'a', 1, 50);
       if (g.ot) g.otTime = Math.max(0.01, this.simT - 300);
     }
     this.pendingShot = null; this.touches = [];

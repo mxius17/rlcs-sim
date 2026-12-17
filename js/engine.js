@@ -66,9 +66,11 @@
   const GOAL_SHAPE = { chances: 0, gapBoost: 0.4 };
   const MODE_GOALS = { 1: 1.04, 2: 0.975, 3: 1 };
   const MODE_DEMOS = { 1: 0.4, 2: 0.87, 3: 1 };
-  /* Per-team box score, from the physics games (shots count only on target, as in Rocket League): a shot on target
-     that isn't a goal is ~0.5 a game and nearly always saved, ~0.22 assists per goal, ~0.95 demos a team in 3v3. */
-  const RLCS = { assist: 0.22, onTarget: 0.12, onTargetPerGoal: 0.15, saveShare: 0.92, wide: 2.2, demos: 0.95, goalKmh: 97, goalKmhSd: 22 };
+  const MODE_SAVES = { 1: 0.62, 2: 0.82, 3: 1 };
+  /* Per-team box score, from the physics games with Rocket League's own rules (a shot is a touch sending the ball on
+     its way into the goal, a save a touch on a ball that was going in): ~3.3 shots on target and ~1.35 saves a team in
+     3v3, ~0.22 assists per goal, ~0.95 demos a team. */
+  const RLCS = { assist: 0.22, onTarget: 0.5, onTargetPerGoal: 0.45, saveShare: 0.87, wide: 2.2, demos: 0.95, goalKmh: 97, goalKmhSd: 22 };
   const PLAYSTYLES = {
     balanced: { name: 'Balanced', atk: 1, def: 1, str: 0, desc: 'No adjustments. Trust the rotation.' },
     aggressive: { name: 'Aggressive', atk: 1.18, def: 1.12, str: 0, desc: 'Push up, more shots for both sides.' },
@@ -667,7 +669,7 @@
     const sA = teamStrength(A) + psA.str, sB = teamStrength(B) + psB.str;
     // 1v1 and 2v2: fewer goals than 3v3 (more space, but one or two attackers)
     const n = Math.min(3, (A.players || []).length || 3, (B.players || []).length || 3);
-    return { style, goals: goals * (MODE_GOALS[n] || 1), demos: MODE_DEMOS[n] || 1, psA, psB, sA, sB };
+    return { style, goals: goals * (MODE_GOALS[n] || 1), demos: MODE_DEMOS[n] || 1, saves: MODE_SAVES[n] || 1, psA, psB, sA, sB };
   }
 
   /** Career mode's tactics (T.tactic: { atk, def, str, demo, counters: { oppStyle: bonus } }) layered on the series playstyle.
@@ -745,7 +747,7 @@
           const shooter = weighted(team, list, 2);
           shooter.sh++; shooter.score += 20;
           const t = rnd() * 299;
-          if (rnd() < RLCS.saveShare) {
+          if (rnd() < RLCS.saveShare * (params.saves || 1)) {
             const saver = weighted(oteam, olist, 2);
             saver.sv++; saver.score += 50;
             events.push({ t, type: 'save', side, shooter: shooter.name, saver: saver.name, epic: rnd() < 0.12 });
