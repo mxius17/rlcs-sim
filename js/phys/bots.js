@@ -30,7 +30,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallAll: 1, wallPreferT: 0.2, wallPreferAll: 0, wallBallD: 496, wallCarD: 2296, wallEntryD: 446, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 600, setupRatio: 0.8, setupNear: 300, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, airCarry: 1, carryShare: 1, carryNotShot: 2000, carryBoost: 15, carryStart: 800, carrySkill: 0.3, carryBack: 110, carrySoft: 300, carryBackK: 0, carryBelow: 120, carryLose: 900, carryMaxT: 3, carryKp: 6, carryKd: 3, carryBoostMin: 500, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallAll: 1, wallPreferT: 0.2, wallPreferAll: 0, wallBallD: 496, wallCarD: 2296, wallEntryD: 446, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 600, setupRatio: 0.8, setupNear: 300, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -216,6 +216,7 @@
     const ball = S.ball; this.ballP = ball.p;
     if (this.seq && this.runSeq(c, dt, out)) return out;
 
+    if (this.carry) { if (c.onGround) this.carry = null; else return this.airCarry(S, c, out, dt); }
     // in the air (not by our own aerial): recover - wheels down, nose where we are going, land on the wheels
     if (!c.onGround && !this.aer) {
       const v = flat(c.v), dir = len(v) > 200 ? norm(v) : flat(c.f);
@@ -474,6 +475,26 @@
     return true;
   };
   const ballP = (S) => S.ball.p;
+  /**
+   * Carrying the ball in the air (an air dribble): hold a spot just below and behind the ball, matching its velocity, so
+   * the nose keeps nudging it on toward their goal. A PD on position / velocity gives the acceleration wanted; the car
+   * points its nose along it and boosts as much as that needs (boost is the only push in the air).
+   */
+  Bot.prototype.airCarry = function (S, c, out, dt) {
+    const K = this.carry, ball = S.ball; K.t += dt;
+    const toGoal = norm(flat(sub([clamp(ball.p[0] * 0.4, -600, 600), this.sign * GOAL_Y, 0], ball.p)));
+    const ev = sub(ball.v, c.v), back = P.carryBack + clamp((len(ev) - P.carrySoft) * P.carryBackK, 0, 500); // hang back until the speeds match
+    const spot = sub(sub(ball.p, mul(toGoal, back)), [0, 0, P.carryBelow]);
+    const e = sub(spot, c.p);
+    // stop when it got away, it's dropping onto the car's roof, boost ran out, or it has gone on long enough
+    if (len(e) > P.carryLose || c.boost < 2 || K.t > P.carryMaxT || c.onGround) { this.carry = null; return out; }
+    const a = add(add(mul(e, P.carryKp), mul(ev, P.carryKd)), [0, 0, 650]);
+    const al = len(a), dir = norm(a);
+    this.aim(c, dir, toGoal[1] * this.sign > 0 ? [0, 0, 1] : [0, 0, 1], out);
+    out.boost = dot(c.f, dir) > 0.7 && al > P.carryBoostMin;
+    out.throttle = 1; this.dbg = 'carry';
+    return out;
+  };
   /** A front flip for speed on a long straight run (players flip whenever they aren't boosting toward somewhere far). */
   Bot.prototype.speedFlip = function (c, target, out) {
     const d = len(flat(sub(target, c.p))), fs = dot(c.v, c.f), ang = Math.abs(Math.atan2(dot(sub(target, c.p), c.r), dot(sub(target, c.p), c.f)));
@@ -697,6 +718,12 @@
     let T = A.arrive - now;
     // where the ball will be at the planned moment (the prediction is refreshed all the time)
     let s = pred[0]; for (const q of pred) { if (q.t <= T + 1e-3) s = q; else break; }
+    // just touched it, still up with boost and the ball close: carry it (an air dribble) instead of a new aerial
+    const toGoalD = len(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p)));
+    if (A.dribble == null) A.dribble = Math.random() < P.carryShare && this.sk.s > P.carrySkill;
+    if (P.airCarry && A.dribble && !c.onGround && c.boost > P.carryBoost && toGoalD > P.carryNotShot && len(sub(S.ball.p, c.p)) < P.carryStart && S.ball.p[2] > c.p[2] + 40) {
+      this.aer = null; this.carry = { t: 0 }; return this.airCarry(S, c, out, dt);
+    }
     if (T < -0.15 || (c.onGround && A.el > 0.4)) {
       // a touch made (or missed) and still up with boost: look for the next one (the start of an air dribble)
       const next = !c.onGround && c.boost > 20 && c.v[2] > -150 && A.el < 2.5 ? this.planAerial(c, pred, S) : null;
