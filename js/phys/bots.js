@@ -30,7 +30,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 600, setupRatio: 0.8, setupNear: 300, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallAll: 1, wallPreferT: 0.2, wallPreferAll: 0, wallBallD: 496, wallCarD: 2296, wallEntryD: 446, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 600, setupRatio: 0.8, setupNear: 300, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -418,33 +418,55 @@
    * time, approached as if the wall were unrolled onto the floor (that sends the car up the ramp at the right place and
    * angle), arriving on time but never too slow to climb; on the wall, straight at the ball and a flip into it at the end.
    */
+  /** The wall nearest a point: side walls, back walls (not the goal mouth) and the corner cuts. {n: outward normal
+   *  (flat), d: horizontal distance to it, kind}, or null in the goal mouth. */
+  const nearestWall = (p) => {
+    const ax = Math.abs(p[0]), ay = Math.abs(p[1]), sx = Math.sign(p[0]) || 1, sy = Math.sign(p[1]) || 1;
+    const side = { n: [sx, 0, 0], d: 4096 - ax, kind: 'side' }, back = { n: [0, sy, 0], d: 5120 - ay, kind: 'back' };
+    const corner = { n: [sx * Math.SQRT1_2, sy * Math.SQRT1_2, 0], d: (8064 - ax - ay) * Math.SQRT1_2, kind: 'corner' };
+    let w = side; if (back.d < w.d) w = back; if (corner.d < w.d) w = corner;
+    if (w.kind === 'back' && ax < 1050 && p[2] < 760) return null; // the goal mouth
+    return w;
+  };
+  /**
+   * Playing a ball on a wall (side, back or corner): the earliest point on its path along the wall the car can reach in
+   * time; from the floor first to the foot of that wall a way back from the ball along it (so the car runs onto the wall
+   * along it and climbs gradually into the ball), then at the wall unrolled onto the floor; on the wall straight at the
+   * ball (no flip: a flip on a wall starts with a jump off it). Arrives on time but never too slow to climb.
+   */
   Bot.prototype.wallPlay = function (S, pred, c, out) {
-    if (Math.abs(c.p[0]) < P.wallCarX) return false;
-    const onWall = c.onGround && Math.abs(c.u[0]) > 0.6;
-    let K = null;
+    const onWall = c.onGround && c.u[2] < 0.7;
+    let K = null, W = null;
     for (const q of pred) {
       if (q.t > 2.4) break;
-      const ax = Math.abs(q.p[0]);
-      if (ax < P.wallBallX || q.p[2] < 160 || q.p[2] > 1700 || Math.sign(q.p[0]) !== Math.sign(c.p[0]) || Math.abs(q.p[1]) > 4700) continue;
-      if (this.sign * (q.p[1] - c.p[1]) < -300) continue; // behind us up the field: don't chase it back along the wall
-      const climb = Math.max(0, q.p[2] - 150), base = [Math.sign(q.p[0]) * 3900, q.p[1], 0];
+      if (q.p[2] < 160 || q.p[2] > 1700) continue;
+      const w = nearestWall(q.p);
+      if (!w || w.d > P.wallBallD || (!P.wallAll && w.kind !== 'side')) continue;
+      // the car must be near that wall already (and on its side of the field)
+      const cd = dot(w.n, sub(flat(q.p), flat(c.p))) + w.d; // the car's distance from that wall, along its normal
+      if (cd > P.wallCarD || dot(flat(c.p), w.n) < 0) continue;
+      if (w.kind === 'side' && this.sign * (q.p[1] - c.p[1]) < -300) continue; // behind us up the field: don't chase it back
+      const climb = Math.max(0, q.p[2] - 150), base = add(flat(q.p), mul(w.n, w.d - 200));
       const need = (onWall ? len(sub(q.p, c.p)) / Math.max(900, len(c.v)) : this.timeTo(c, base) + climb / 1400) + 0.15;
-      if (need <= q.t) { K = q; break; }
+      if (need <= q.t) { K = q; W = w; break; }
     }
     if (!K) return false;
-    const sx = Math.sign(K.p[0]), toB = sub(ballP(S), c.p), dn = len(toB);
+    // it can be met on the floor before it gets up the wall: play it there instead
+    if (W.kind !== 'side' || P.wallPreferAll) { const rg = this.reach(c, pred, 150); if (rg && rg.t < K.t - P.wallPreferT) return false; }
+    const n = W.n, qh = flat(K.p), toB = sub(ballP(S), c.p), dn = len(toB);
+    let t = [-n[1], n[0], 0]; if (dot(t, sub(qh, flat(c.p))) < 0) t = mul(t, -1); // along the wall, the way the car is going
+    const carD = dot(n, sub(qh, flat(c.p))) + W.d; // car's distance from the wall
+    const unrolled = add(add(qh, mul(n, W.d - 256)), mul(n, Math.max(0, K.p[2] - 120)));
     let target;
-    if (onWall) target = sub(K.p, [0, this.sign * 60, 0]); // on the wall: at it, a touch below/behind so it goes up the field
-    else if (Math.abs(c.p[0]) < P.wallEntryX) {
-      // still out on the floor: first to the foot of the wall a way back from it, so the car runs onto the wall along
-      // it and climbs gradually into the ball (straight at the wall it climbs too steeply to turn after it)
+    if (onWall) target = sub(K.p, mul(t, 60));
+    else if (carD > P.wallEntryD) {
       const back = P.wallEntryBack + Math.max(0, K.p[2] - 150) * P.wallEntryK;
-      target = [sx * P.wallEntryX, K.p[1] - this.sign * back, 0];
-      if (this.sign * (c.p[1] - target[1]) > 0) target = [sx * (3840 + Math.max(0, K.p[2] - 120)), K.p[1] - this.sign * 120, 0]; // already past it
-    } else target = [sx * (3840 + Math.max(0, K.p[2] - 120)), K.p[1] - this.sign * 120, 0]; // on the ramp: the wall unrolled onto the floor
+      target = sub(add(qh, mul(n, W.d - P.wallEntryD)), mul(t, back));
+      if (dot(sub(flat(c.p), target), t) > 0) target = unrolled; // already past the entry point
+    } else target = unrolled;
     const dist = onWall ? len(sub(target, c.p)) : len(flat(sub(target, c.p)));
     const speed = clamp(dist / Math.max(0.1, K.t - 0.1) + 200, P.wallMinSpeed, MAXV);
-    this.dbg = onWall ? 'wall-on' : 'wall-go';
+    this.dbg = (onWall ? 'wall-on-' : 'wall-go-') + W.kind;
     this.driveTo(c, target, speed, out, false);
     if (onWall && c.onGround && dn < P.wallDodge && dot(norm(toB), c.f) > 0.5) {
       const l = norm(toB); this.startSeq('dodge', { fx: clamp(dot(l, c.f) * 1.5, -1, 1), rx: clamp(dot(l, c.r) * 1.5, -1, 1) });
