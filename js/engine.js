@@ -65,12 +65,12 @@
      matchup gets lopsided. */
   const GOAL_SHAPE = { chances: 0, gapBoost: 0.4 };
   const MODE_GOALS = { 1: 1.04, 2: 0.88, 3: 1 };
-  const MODE_DEMOS = { 1: 0.4, 2: 0.87, 3: 1 };
+  const MODE_DEMOS = { 1: 0.17, 2: 0.46, 3: 1 };
   const MODE_SAVES = { 1: 0.62, 2: 1, 3: 1 };
   /* Per-team box score, from the physics games with Rocket League's own rules (a shot is a touch sending the ball on
      its way into the goal, a save a touch on a ball that was going in): ~3.3 shots on target and ~1.35 saves a team in
-     3v3, ~0.22 assists per goal, ~0.95 demos a team. */
-  const RLCS = { assist: 0.22, onTarget: 0.62, onTargetPerGoal: 0.45, saveShare: 0.87, wide: 2.2, demos: 0.95, goalKmh: 97, goalKmhSd: 22 };
+     3v3, ~0.22 assists per goal; demos ~2.4 a team in 3v3 (real RLCS rate - the bots go for them on purpose). */
+  const RLCS = { assist: 0.22, onTarget: 0.62, onTargetPerGoal: 0.45, saveShare: 0.87, wide: 2.2, demos: 2.4, goalKmh: 97, goalKmhSd: 22 };
   const PLAYSTYLES = {
     balanced: { name: 'Balanced', atk: 1, def: 1, str: 0, desc: 'No adjustments. Trust the rotation.' },
     aggressive: { name: 'Aggressive', atk: 1.18, def: 1.12, str: 0, desc: 'Push up, more shots for both sides.' },
