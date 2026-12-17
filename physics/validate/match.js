@@ -16,6 +16,7 @@ RLPhys.load().then((phys) => {
     for (let tick = 0; tick < SECS * 120; tick++) {
       const S = phys.read();
       if (tick % 6 === 0) pred = phys.predict(160, 3); // 4 s of ball path, refreshed 20x a second
+      S.kickoffPhase = kickoff;
       const roles = new Map([...teamRoles(S, pred, bots, 0, kickoff), ...teamRoles(S, pred, bots, 1, kickoff)]);
       bots.forEach((b) => phys.control(b.i, b.think(S, pred, roles.get(b), dt)));
       phys.step(1);
@@ -44,5 +45,5 @@ RLPhys.load().then((phys) => {
     touchesPerPlayerMin: pm(R.touches), aerialTouchesPerPlayerMin: pm(R.aerialTouches), aerialsPerPlayerMin_replayDef: pm(R.flights600 || 0), flipsPerPlayerMin: pm(R.flips), boostPerPlayerMin: Math.round(R.boostUsed / R.mins / (NP * 2)),
     ground: +(R.ground / cf).toFixed(3), wall: +(R.wall / cf).toFixed(3), lowAir: +(R.low / cf).toFixed(3), highAir: +(R.high / cf).toFixed(3),
     speed: Math.round(R.speed / cf), speedShares: R.sb.map((x) => +(x / cf).toFixed(3)), supersonic: +(R.ss / cf).toFixed(3), ballSpeed: Math.round(R.ballSpeed / R.frames), ballSpeedShare: R.bs.map((x) => +(x / R.frames).toFixed(3)), ballZ: R.bz.map((x) => +(x / R.frames).toFixed(3)), boostLevel: Math.round(R.boostLvl / R.frames), boostCollectedPerPlayerMin: Math.round(R.boostGot / R.mins / (NP * 2)), bigPadsPerPlayerMin: pm(R.bigP || 0), smallPadsPerPlayerMin: pm(R.smallP || 0),
-    carSpeedAtTouchMedian: R.hitSp ? Math.round(R.hitSp.slice().sort((a, b) => a - b)[R.hitSp.length >> 1]) : null, touchesMidFlip: R.hitFlip ? +(R.hitFlip.reduce((a, b) => a + b, 0) / R.hitFlip.length).toFixed(2) : null, kickoffFirstTouchS: R.kickoffTouch.length ? +(R.kickoffTouch.reduce((a, b) => a + b, 0) / R.kickoffTouch.length).toFixed(2) : null }));
+    carSpeedAtTouchMedian: R.hitSp ? Math.round(R.hitSp.slice().sort((a, b) => a - b)[R.hitSp.length >> 1]) : null, touchesMidFlip: R.hitFlip ? +(R.hitFlip.reduce((a, b) => a + b, 0) / R.hitFlip.length).toFixed(2) : null, kickoffFirstTouchS: R.kickoffTouch.length ? +(R.kickoffTouch.reduce((a, b) => a + b, 0) / R.kickoffTouch.length).toFixed(2) : null, kickoffTouches: R.kickoffTouch.map((x) => +x.toFixed(2)) }));
 });
