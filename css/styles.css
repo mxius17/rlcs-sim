@@ -5591,3 +5591,15 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .hx-grid.compact .hx-ico { width: 38px; height: 38px; }
 .hx-grid.compact .hx-ico b { font-size: 13px; }
 .hx-grid.compact .hx-tt b { font-size: 16px; }
+/* ---- career mode in the home page's refined look: design only, no layout change (sizes and positions untouched) ----
+   white panel headings with the orange marker; hub tiles as dark cards with a colour bar; the setup screen's
+   headings in the condensed italic capitals */
+html body .hub-h h3, html body .adv-top h2 { color: #fff; }
+html body .hub-play .hub-h h3 { color: #fff; }
+html body .hub-h h3::before, html body .adv-top h2::before { content: ""; display: inline-block; width: 5px; height: .78em; margin-right: 10px; vertical-align: -.06em; background: var(--mn-orange, #ff8a1f); transform: skewX(-12deg); }
+html:not(.ev)[data-view="career"] body .fc-tile { background: linear-gradient(180deg, rgba(79,140,255,.16), #0d1330 80%); box-shadow: inset 0 3px 0 #4f8cff; }
+html:not(.ev)[data-view="career"] body .fc-tile:hover { background: linear-gradient(180deg, rgba(79,140,255,.26), #121a40 80%); box-shadow: inset 0 3px 0 #4f8cff, 0 0 0 3px #fff; }
+html:not(.ev)[data-view="career"] body .fc-tile.on { background: #f6f6f4; box-shadow: inset 0 3px 0 var(--mn-orange, #ff8a1f); }
+html:not(.ev)[data-view="career"] body .fc-tile small { color: #aab4d6; }
+html:not(.ev)[data-view="career"] body .fc-tile.on small { color: rgba(18,26,46,.65); }
+html body .cs h2, html body .cs h3, html body .cs-exp b, html body .cs-viewer-t b, html body .cs-box b, html body .cs-about b, html body .cs-money b { font-family: var(--cond, "Barlow Condensed"), var(--display); font-style: italic; font-weight: 800; letter-spacing: .01em; }
