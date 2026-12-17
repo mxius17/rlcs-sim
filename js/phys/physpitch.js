@@ -190,7 +190,7 @@
     if (!this.ready) return;
     this.phys.kickoff((Math.random() * 1e9) | 0);
     this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; });
-    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.pred = null; this.predRaw = null; this.nextS = null; this.roles = null;
+    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; // a recording starts at its kickoff this.pred = null; this.predRaw = null; this.nextS = null; this.roles = null;
     this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
     this.sync();
   };

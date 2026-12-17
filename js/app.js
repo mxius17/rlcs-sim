@@ -1375,13 +1375,62 @@
   /** How rare / spectacular each goal style is (a bonus when picking the goal of the tournament). */
   const STYLE_RARITY = { ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 22, airroll: 20,
     wallshot: 18, longrange: 18, cornerpinch: 16, aerialredirect: 14, aerial: 12, flick: 12, pinch: 10, doublejump: 8, onetimer: 8, chip: 8, bounce: 8, speedflip: 8, redirect: 6, kickoff: 6, halfvolley: 2, power: 0 };
-  /** A style for a goal that was simulated without being watched: what it could have looked like (assisted goals are
-      passing plays, solo goals solo finishes), drawn from the full range so the highlights are varied. */
-  function goalStyleFor(e) {
+  /** How often physics games produce each goal style (physics/validate/goalstyles.js: 42 games per mode, the styles
+      js/phys/physpitch.js reads off what happened), solo goals and assisted goals apart. Kickoff goals are left out: a simulated goal's clock time is not a kickoff's. */
+  const PHYS_STYLES = {
+    1: { solo: [['power', 69], ['halfvolley', 30], ['longrange', 17], ['aerial', 10], ['airdribble', 7], ['wallshot', 3]] },
+    2: { solo: [['power', 39], ['halfvolley', 26], ['longrange', 20], ['aerial', 13], ['airdribble', 6], ['wallshot', 3]],
+      assist: [['aerial', 7], ['aerialredirect', 4], ['onetimer', 3], ['longrange', 3], ['halfvolley', 3], ['redirect', 2], ['wallshot', 1]] },
+    3: { solo: [['power', 37], ['halfvolley', 26], ['aerial', 20], ['longrange', 13], ['airdribble', 6], ['wallshot', 1]],
+      assist: [['aerialredirect', 12], ['halfvolley', 10], ['redirect', 4], ['onetimer', 3], ['aerial', 3], ['longrange', 1], ['wallshot', 1]] },
+  };
+  /** A style for a goal that was simulated without being watched: drawn from what physics games really produce in
+      that mode (assisted goals from the assisted mix), so the made-up styles are as common as the real ones. */
+  function goalStyleFor(e, mode) {
     const pick = (w) => { const tot = w.reduce((a, x) => a + x[1], 0); let r = Math.random() * tot; for (const [k, p] of w) { if ((r -= p) <= 0) return k; } return w[0][0]; };
-    if (e.assist) return pick([['aerialredirect', 26], ['redirect', 18], ['onetimer', 22], ['teampinch', 4], ['doubletap', 6], ['airroll', 6], ['aerial', 8], ['halfvolley', 10]]);
-    return pick([['power', 14], ['halfvolley', 12], ['airdribble', 9], ['flipreset', 3], ['ceiling', 2], ['musty', 3], ['breezi', 2], ['r180', 2], ['flick', 5], ['bounce', 4], ['pinch', 5], ['kuxir', 1], ['cornerpinch', 3],
-      ['doubletap', 6], ['chip', 3], ['wallshot', 5], ['longrange', 4], ['aerial', 6], ['airroll', 4], ['doublejump', 4], ['speedflip', 3]]);
+    const M = PHYS_STYLES[mode] || PHYS_STYLES[3];
+    return pick(e.assist && (M.assist || PHYS_STYLES[3].assist) || M.solo);
+  }
+  /** A goal that was only simulated has no recording: play the two teams out in the physics engine (off screen, in
+      slices) until the same player scores the same way (same side, same scorer, same assister or a solo goal), and
+      return that real goal - { event, reel } - or null if none came within the time allowed. Cancel with .cancel(). */
+  /** Swap cars in a recording so that the car that scored (and the one that passed) carry the given names. */
+  function relabel(hit, e) {
+    const R = hit.reel, names = R.names.slice(), F = R.frames.map((f) => f.slice());
+    const swap = (a, b) => { if (a === b || a < 0 || b < 0) return; F.forEach((f) => { for (let k = 0; k < 10; k++) { const o = 3 + a * 10 + k, q = 3 + b * 10 + k, x = f[o]; f[o] = f[q]; f[q] = x; } }); const n = names[a]; names[a] = names[b]; names[b] = n; };
+    // names[] follows the data: move the scorer's data into the slot of the real scorer, then the passer's
+    swap(R.names.indexOf(e.scorer), names.indexOf(hit.event.scorer));
+    if (e.assist && hit.event.assist) swap(R.names.indexOf(e.assist), names.indexOf(hit.event.assist));
+    return { event: Object.assign({}, hit.event, { scorer: e.scorer, assist: e.assist }), reel: Object.assign({}, R, { frames: F, names: R.names.slice() }) };
+  }
+  function reenactGoal(G) {
+    const e = G.event; let stop = false;
+    const pr = new Promise((res) => {
+      const RP = window.RLPhysPitch;
+      if (!RP || !RP.available()) return res(null);
+      let P; try { P = new RP(null, G.A, G.B); } catch (err) { return res(null); }
+      const t0 = Date.now(), BUDGET = 40000;
+      // the same kind of goal: the same team, solo or assisted; the scorer (and passer) are then the clip's cars in the
+      // places of the players who really scored, so the replay is a real physics goal by the right names
+      const same = (x) => x.event.side === e.side && !!x.event.assist === !!e.assist && !(x.event.facts && x.event.facts.kickoff); // its clock time is not a kickoff's
+      let game = null;
+      const step = () => {
+        if (stop || P.failed || Date.now() - t0 > BUDGET) return res(null);
+        if (!P.ready) return setTimeout(step, 40);
+        try {
+          if (!game) { game = RP.newGameRecord(G.A, G.B); P.hidden = true; P.playStart(game, 0); }
+          const until = Date.now() + 24; let over = false;
+          while (!over && Date.now() < until) over = P.playSome(48);
+          const hit = (P.reels || []).find(same); P.reels = [];
+          if (hit) return res(relabel(hit, e));
+          if (over) game = null;
+        } catch (err) { return res(null); }
+        setTimeout(step, 0);
+      };
+      step();
+    });
+    pr.cancel = () => { stop = true; };
+    return pr;
   }
   /** Everything the ceremony shows: the MVP, the goal of the tournament and the champions. */
   /** 1v1 / 2v2 events (their theme is side-1v1, side-2v2 or a -wc World Championship edition). */
@@ -1424,7 +1473,7 @@
       m.result.games.forEach((g, gi) => {
         const goals = g.events.filter((e) => e.type === 'goal');
         goals.forEach((e, k) => {
-          if (!e.style) e.style = goalStyleFor(e); // goals not watched get the style they will be replayed with
+          if (!e.style) e.style = goalStyleFor(e, mode); // goals not watched get the style they will be replayed with
           // a goal played out in the physics engine carries what really happened (e.facts, its real style); a goal only
           // simulated has a style made up for its replay, so that counts for less
           let v = e.speed + (e.ot ? 45 : 0) + (m === finalM ? 30 : ko ? 10 : 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (STYLE_RARITY[e.style] || 0) * (e.facts ? 1 : 0.5) + (e.reelId && T.reels && T.reels[e.reelId] ? 6 : 0) + Math.random() * 10;
@@ -1453,7 +1502,22 @@
   }
   function playCeremony(T, done) {
     ensurePhotos();
-    const go = () => window.RLCeremony.play(ceremonyData(T), done);
+    const go = () => {
+      const d = ceremonyData(T);
+      // a goal of the tournament that was only simulated gets a real recording: the same goal played out in physics
+      if (d.goal && !d.goal.reel) {
+        const pr = reenactGoal(d.goal), e = d.goal.event;
+        d.goal.cancel = pr.cancel;
+        d.goal.pending = pr.then((hit) => {
+          if (!hit) return null;
+          Object.assign(e, { style: hit.event.style, facts: hit.event.facts, speed: hit.event.speed });
+          const id = 'r' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+          (T.reels = T.reels || {})[id] = { v: 0, reel: hit.reel }; e.reelId = id; save();
+          return hit;
+        });
+      }
+      window.RLCeremony.play(d, done);
+    };
     if (window.RL_PHOTOS) return go();
     let n = 0; const iv = setInterval(() => { if (window.RL_PHOTOS || ++n > 15) { clearInterval(iv); go(); } }, 100);
   }

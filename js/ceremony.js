@@ -79,7 +79,7 @@
     document.documentElement.classList.add('cer-open');
     const S = (cur = { el, timers: [], dead: false, raf: 0, advance: null });
     const stage = el.querySelector('.sc-stage');
-    const finish = () => { if (S.dead) return; stop(); if (done) done(); };
+    const finish = () => { if (S.dead) return; if (o.goal && o.goal.cancel) o.goal.cancel(); stop(); if (done) done(); };
     const next = () => { if (S.advance) { const f = S.advance; S.advance = null; f(); } };
     el.querySelector('.cer-next').addEventListener('click', next);
     el.querySelector('.cer-skip').addEventListener('click', finish);
@@ -188,14 +188,25 @@
   const styleName = (e) => (e && e.style && global.RLPitch && global.RLPitch.STYLES && global.RLPitch.STYLES[e.style] ? global.RLPitch.STYLES[e.style].label : '');
   async function goalScene(stage, g, L, wait, S) {
     const e = g.event;
+    const chips = () => `${styleName(e) ? `<span class="hot">${esc(styleName(e))}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}`;
     stage.innerHTML = `<div class="cer-scene cer-goal-title sc-goal">
         <div class="sc-spot" aria-hidden="true"></div>
         <span class="si-kicker">${esc(L.goal || 'Goal of the tournament')}</span>
         <h2>${esc(e.scorer)}</h2>
         <p>${esc(g.A.name)} vs ${esc(g.B.name)} · ${esc(g.label)}</p>
-        <div class="cer-chips">${styleName(e) ? `<span class="hot">${esc(styleName(e))}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}</div>
+        <div class="cer-chips">${chips()}</div>
       </div>`;
-    await wait(2600);
+    // a goal only simulated is being played out in physics for its recording (js/app.js reenactGoal): give it a few
+    // more seconds on the title card if it is not there yet; then the real style, speed and recording are shown
+    const t0 = Date.now();
+    if (g.pending && !g.reel) {
+      let tm = 0, skip = null;
+      const hit = await Promise.race([g.pending, new Promise((r) => { tm = setTimeout(r, 12000); S.timers.push(tm); skip = r; S.advance = r; })]);
+      clearTimeout(tm); if (S.advance === skip) S.advance = null;
+      if (S.dead) return;
+      if (hit) { g.reel = hit.reel; const c = stage.querySelector('.cer-chips'); if (c) c.innerHTML = chips(); } else if (g.cancel) g.cancel();
+    }
+    if (Date.now() - t0 < 2600) await wait(2600 - (Date.now() - t0));
     if (S.dead) return;
     if (!global.RLPitch) return;
     const before = [e.score[0] - (e.side === 'A' ? 1 : 0), e.score[1] - (e.side === 'B' ? 1 : 0)];
