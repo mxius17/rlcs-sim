@@ -1948,7 +1948,7 @@
     const ic = (n) => window.RLIcon(n);
     const pill = (label, act, v, on, id) => `<button class="hx-pill${on ? ' on' : ''}"${id ? ` id="${id}"` : ''} data-action="${act}" data-v="${v}">${label}${v === 'career' && window.RLCareer.unread() ? `<i class="hx-badge" title="Unread career news">${Math.min(99, window.RLCareer.unread())}</i>` : ''}</button>`;
     const top = `<header class="hx-top">
-        <button class="hx-brand" data-action="hub-crumb" data-v="0" aria-label="RL Esports Simulator: main menu"><span class="hx-logo"><b>RL</b><small>ESPORTS</small></span></button>
+        <button class="hx-brand" data-action="hub-crumb" data-v="0" aria-label="RL Esports Simulator: main menu"><span class="brand-mark">RL</span><span class="brand-text"><strong>ESPORTS</strong><small>SIMULATOR</small></span></button>
         <div class="hx-icons">
           <button class="hx-ib" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump">${ic('search')}</button>
           <button class="hx-ib" data-action="open-guide" title="How it works" aria-label="How it works">?</button>
