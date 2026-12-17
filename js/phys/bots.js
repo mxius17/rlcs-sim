@@ -30,7 +30,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, setupMinZ: 600, setupRatio: 0.8, setupNear: 300, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 600, setupRatio: 0.8, setupNear: 300, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -81,6 +81,11 @@
     return 1 / 0.00088;
   };
   Bot.prototype.driveTo = function (c, target, speed, out, noBoost) {
+    // high on a wall with somewhere to be out on the field: jump off rather than drive all the way down (what players do)
+    if (P.wallJump && c.onGround && c.u[2] < 0.5 && c.p[2] > P.wallJumpZ && !this.seq) {
+      const dd = flat(sub(target, c.p));
+      if (len(dd) > P.wallJumpDist && dot(norm(dd), norm(flat(c.u))) > 0.55) { this.startSeq('walljump'); return { ang: 0, dist: len(dd) }; }
+    }
     const d = sub(target, c.p), dist = Math.abs(c.u[2]) > 0.7 ? len(flat(d)) : len(d);
     const fx = dot(d, c.f), rx = dot(d, c.r), ang = Math.atan2(rx, fx);
     const yawRate = dot(c.w, c.u);
@@ -161,6 +166,7 @@
       out.throttle = 1;
       return true;
     }
+    if (q.kind === 'walljump') { out.jump = q.t < 0.12; out.throttle = 1; if (q.t > 0.15) this.seq = null; return true; } // a jump off the wall (then the air recovery lands it)
     if (q.kind === 'halfflip') {
       // the half-flip: back up, jump, backflip, cancel it (stick forward) and air-roll upright - facing the other way
       if (!q.f0) q.f0 = norm(flat(c.f));
@@ -486,7 +492,7 @@
     // a ball up the side wall: drive up the wall to it (the ramp carries the car up), then hit it off the wall
     if (!saving) {
       const wb = pred.find((q) => Math.abs(q.p[0]) > 3550 && q.p[2] > 250 && q.p[2] < 1600 && q.t < 2.2);
-      if (wb && Math.abs(c.p[0]) > 2600 && Math.sign(c.p[0]) === Math.sign(wb.p[0]) && this.sign * (wb.p[1] - c.p[1]) > -200) {
+      if (wb && Math.abs(c.p[0]) > P.wallCarX && Math.sign(c.p[0]) === Math.sign(wb.p[0]) && this.sign * (wb.p[1] - c.p[1]) > -200) {
         const wx = Math.sign(wb.p[0]) * 4096, spot = [wx, wb.p[1] - this.sign * 160, Math.max(17, wb.p[2] - 60)];
         const d3 = sub(spot, c.p), onWall = Math.abs(c.u[0]) > 0.6;
         // on the wall the car's own frame does the steering (target in 3D), on the floor head for the foot of the wall
@@ -617,8 +623,8 @@
       const hp = airHitPoint(s.p, tgt, P.aerialAim);
       const v = RLU.aerialViable(c, hp, s.t, c.boost);
       // coming in across the aim line, the car's own speed drags the ball off it: only go for ones it meets roughly along the aim
-      if (v && P.aerialApproach < 180) { const t2 = this.airTarget(c, s.p, v.vEst), va = flat(v.vEst), da = flat(sub(t2, s.p)); if (len(va) > 300 && Math.acos(clamp(dot(norm(va), norm(da)), -1, 1)) * 57.3 > P.aerialApproach) continue; }
-      if (v && c.onGround && v.vz < P.aerialMinVz) { if (!this.aerLater) this.aerLater = { p: s.p, tgt, until: (S ? S.tick / 120 : 0) + 0.2 }; continue; } // it would arrive falling onto the ball: a later take-off meets it climbing
+      if (v && P.aerialApproach < 180) { const t2 = this.airTarget(c, s.p, v.vEst), va = flat(v.vEst), da = flat(sub(t2, s.p)); if (len(va) > 300 && Math.acos(clamp(dot(norm(va), norm(da)), -1, 1)) * 57.3 > (P.wallAerial && c.onGround && c.u[2] < 0.7 ? P.wallApproach : P.aerialApproach)) continue; }
+      if (v && c.onGround && v.vz < P.aerialMinVz && (c.u[2] > 0.7 || !P.wallAerial)) { if (!this.aerLater) this.aerLater = { p: s.p, tgt, until: (S ? S.tick / 120 : 0) + 0.2 }; continue; } // it would arrive falling onto the ball: a later take-off meets it climbing
       if (v) return Math.random() < this.sk.aerial ? { arrive: (S ? S.tick / 120 : 0) + s.t, jumping: c.onGround, timer: 0, doubleJump: s.p[2] > 450, el: 0, ro: {} } : null;
     }
     return null;
@@ -652,6 +658,11 @@
     if (role === 'support' && c.onGround && c.boost > 30 && ball[2] > P.supportAerialZ && this.sign * (ball[1] - c.p[1]) > 300) {
       const a = this.planAerial(c, pred, S);
       if (a) { this.aer = a; return this.aerial(S, pred, c, out, 1 / 120); }
+    }
+    // on a wall with the ball up in the air nearby: go for it off the wall (the second man's challenge)
+    if (P.wallAerial && c.onGround && c.u[2] < 0.7 && c.p[2] > 150 && c.boost > 20 && ball[2] > 300 && len(sub(ball, c.p)) < P.wallAerialDist && !this.defending) {
+      this.wallTry = ((this.wallTry || 0) + 1) % 4;
+      if (this.wallTry === 0) { const a = this.planAerial(c, pred, S); if (a) { this.aer = a; return this.aerial(S, pred, c, out, 1 / 120); } }
     }
     let tgt, speed;
     if (role === 'support') {

@@ -134,7 +134,7 @@
     return out;
   }
   /** Can this car get to `target` in `T` seconds by flying (RLUtilities' viability estimate, turn time approximated)? */
-  const CFG = { turnK: 1, maxRatio: 0.9 };
+  const CFG = { turnK: 1, maxRatio: 0.9, wallTurnK: 0.4, wallMaxRatio: 0.97 };
   function aerialViable(c, target, T, boostAvail) {
     let xf = add(add(c.p, mul(c.v, T)), mul(G, 0.5 * T * T)), vf = add(c.v, mul(G, T));
     if (c.onGround) {
@@ -142,13 +142,13 @@
       xf = add(xf, mul(c.u, JUMP_SPEED * (2 * T - JUMP_MAX) + JUMP_ACCEL * (T * JUMP_MAX - 0.5 * JUMP_MAX * JUMP_MAX)));
     }
     const dx = sub(target, xf), f = norm(dx), phi = angleBetween(f, c.f);
-    const turnT = (0.25 + phi * 0.32) * CFG.turnK; // ~ time for an air turn of phi radians (RLUtilities simulates this)
+    const onWall = c.onGround && c.u[2] < 0.7, turnT = (0.25 + phi * 0.32) * (onWall ? CFG.wallTurnK : CFG.turnK); // ~ time for an air turn of phi radians (RLUtilities simulates this)
     const tau1 = turnT * clip(1 - 0.3 / Math.max(phi, 1e-3), 0, 1);
     if (T - tau1 <= 0.05) return null;
     const req = 2 * len(dx) / ((T - tau1) * (T - tau1)), ratio = req / BOOST_ACCEL;
     const tau2 = T - (T - tau1) * Math.sqrt(1 - clip(ratio, 0, 1));
     const vEst = add(vf, mul(f, BOOST_ACCEL * (tau2 - tau1))), boostEst = (tau2 - tau1) * 33.3;
-    if (len(vEst) < 0.9 * 2300 && boostEst < 0.95 * boostAvail && Math.abs(ratio) < CFG.maxRatio) return { boost: boostEst, ratio, vz: vEst[2], vEst };
+    if (len(vEst) < 0.9 * 2300 && boostEst < 0.95 * boostAvail && Math.abs(ratio) < (onWall ? CFG.wallMaxRatio : CFG.maxRatio)) return { boost: boostEst, ratio, vz: vEst[2], vEst };
     return null;
   }
 
