@@ -123,6 +123,15 @@
       const r2 = (x) => Math.round(x * 100) / 100, bp = toOurs(A.ball.p), fr = [Math.round(bp[0]), Math.round(bp[1]), Math.round(bp[2])];
       A.cars.forEach((c) => { const p = toOurs(c.p), f = toOurs(c.f), u = toOurs(c.u); fr.push(Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), r2(f[0]), r2(f[1]), r2(f[2]), r2(u[0]), r2(u[1]), r2(u[2]), (c.boosting && !c.demoed ? 1 : 0) + (c.demoed ? 2 : 0) + 4 * Math.round(c.boost)); }); // flags: boosting 1, demoed 2, boost amount x4
       (this.reelBuf = this.reelBuf || []).push(fr); if (this.reelBuf.length > 210) this.reelBuf.shift();
+      // the pads: each time one is taken (frame number, our pad index, its cooldown); at a recording's first frame,
+      // every pad that is down already. A replay works out each pad's timer from these.
+      this.reelN = (this.reelN || 0) + 1;
+      if (this.padMap && A.pads) {
+        const first = this.reelBuf.length === 1, prev = this.padUp || [];
+        if (first) this.padEv = [];
+        this.padUp = this.padMap.map((j, i) => { const q = A.pads[j], up = !q || q.active; if (!up && (first || prev[i] !== false)) this.padEv.push([this.reelN, i, Math.round(q.cooldown * 10) / 10]); return up; });
+        if (this.padEv.length > 80) this.padEv = this.padEv.filter((x) => x[0] + x[2] * 30 > this.reelN - 210);
+      }
     }
     // goals
     const scored = phys.goal();
@@ -153,12 +162,18 @@
       this.event({ type: 'goal', side, scorer: this.cars[scorerIdx].name, assist: assistIdx >= 0 ? this.cars[assistIdx].name : undefined, score: [g.ga, g.gb], speed: Math.round(len(A.ball.v) * KMH), style: st.style, facts: st.facts });
       // the last seconds as they happened, for the goal of the tournament (the app keeps only the best few)
       const ge = g.events[g.events.length - 1];
-      if (this.reelBuf && this.reelBuf.length > 30) (this.reels = this.reels || []).push({ event: ge, reel: { fps: 30, boost: true, n: this.cars.length, sides: this.cars.map((k) => k.side), names: this.cars.map((k) => k.name), frames: this.reelBuf.slice() } });
+      if (this.reelBuf && this.reelBuf.length > 30) (this.reels = this.reels || []).push({ event: ge, reel: { fps: 30, boost: true, n: this.cars.length, sides: this.cars.map((k) => k.side), names: this.cars.map((k) => k.name), frames: this.reelBuf.slice(), pads: this.padReel() } });
       this.stat(scorerIdx, 'g', 1, 100); if (!(this.pendingShot && this.pendingShot.i === scorerIdx)) this.stat(scorerIdx, 'sh', 1, 20); if (assistIdx >= 0) this.stat(assistIdx, 'a', 1, 50);
       if (g.ot) g.otTime = Math.max(0.01, this.simT - 300);
     }
     this.pendingShot = null; this.touches = [];
     this.hidden = true; this.inGoal = side === 'A' ? 1 : -1;
+  };
+  /** The pad pickups that matter to the recording now in the buffer: [our pad index, seconds from its start, cooldown]. */
+  PhysPitch.prototype.padReel = function () {
+    if (!this.padEv) return null;
+    const start = this.reelN - this.reelBuf.length + 1;
+    return this.padEv.filter((x) => x[0] + x[2] * 30 > start).map((x) => [x[1], Math.round((x[0] - start) / 3) / 10, x[2]]);
   };
   /** What kind of goal it was, from what actually happened (the names are the highlight styles of js/pitch.js). */
   PhysPitch.prototype.goalStyle = function (side, si, assistIdx) {
@@ -190,7 +205,7 @@
     if (!this.ready) return;
     this.phys.kickoff((Math.random() * 1e9) | 0);
     this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; });
-    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; // a recording starts at its kickoff this.pred = null; this.predRaw = null; this.nextS = null; this.roles = null;
+    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; this.pred = null; this.predRaw = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
     this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
     this.sync();
   };
@@ -255,6 +270,11 @@
       k.rot = { f, u }; k.roll = 0; k.flip = null; k.nose = null;
     });
   };
-  ReelPitch.prototype.update = function (t) { this.simT = t; this.show(t); };
+  ReelPitch.prototype.update = function (t) {
+    this.simT = t; this.show(t);
+    // the pads as they were: each one's latest pickup so far and the cooldown left (older recordings have none)
+    const P = this.reel.pads;
+    if (P && this.pads) this.pads.forEach((p, i) => { let left = 0; P.forEach((x) => { if (x[0] === i && x[1] <= t) left = Math.max(0, x[2] - (t - x[1])); }); p.t = left > 0 ? Math.max(0.01, left) : 0; });
+  };
   global.RLReelPitch = ReelPitch;
 })(typeof window !== 'undefined' ? window : globalThis);
