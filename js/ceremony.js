@@ -209,12 +209,14 @@
       </div>`;
     const cv = stage.querySelector('canvas'), wrap = stage.querySelector('.cer-pitch');
     let pitch;
-    try { pitch = new global.RLPitch(cv, g.A, g.B); pitch.theme = g.theme || null; pitch.newGame(); } catch (err) { return; }
+    // a goal from a physics game is replayed as it really happened (its recording); otherwise the highlight is staged
+    const real = !!(g.reel && global.RLReelPitch);
+    try { pitch = real ? new global.RLReelPitch(cv, g.A, g.B, g.reel) : new global.RLPitch(cv, g.A, g.B); pitch.theme = g.theme || null; if (!real) pitch.newGame(); } catch (err) { return; }
     // the replay in the 3D broadcast view (the 2D top-down pitch is the fallback without WebGL)
     let view = null;
     if (global.RLPitch3D) { try { view = new global.RLPitch3D(pitch, { cam: 'auto', replays: false }); view.mount(wrap); view.info = { A: g.A.tag || g.A.name, B: g.B.tag || g.B.name, sa: before[0], sb: before[1], clock: g.clock }; } catch (err) { view = null; } }
     const draw = (dt, cd, simDt) => { if (view && !view.lost) view.render(dt, cd, simDt); else pitch.render(dt, cd); };
-    const GT = 8.8; // the goal lands 8.8 s after kickoff: enough for the director to build it up
+    const GT = real ? pitch.duration : 8.8; // staged: the goal lands 8.8 s after kickoff, enough for the director to build it up
     const game = { events: [Object.assign({}, e, { t: GT, ot: false })], ot: false };
     let t = 0, last = performance.now(), fired = 0;
     const startedAt = last;

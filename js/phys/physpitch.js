@@ -87,7 +87,8 @@
         if (!fresh) return;
         this.kickoffPhase = false;
         const k = this.cars[i]; this.lastTouch = k;
-        this.touches.push({ i, side: k.side, t: this.simT });
+        const bpo = toOurs(A.ball.p);
+        this.touches.push({ i, side: k.side, t: this.simT, z: c.p[2], ground: c.onGround, wall: c.onGround && Math.abs(c.u[2]) < 0.7, bx: bpo[0], by: bpo[1], bz: bpo[2] });
         if (this.touches.length > 40) this.touches.shift();
         // Rocket League's rules: a SAVE is a touch on a ball that was going into the toucher's own goal (the shot goes to
         // the last opponent who touched it); a SHOT is a touch that sends the ball on its way into the other goal
@@ -117,6 +118,12 @@
       }
       k._wasDemoed = c.demoed;
     });
+    // the replay buffer: ball and cars 30 times a second, the last 7 s (what the goal of the tournament replays)
+    if (this.tickN % 4 === 0) {
+      const r2 = (x) => Math.round(x * 100) / 100, bp = toOurs(A.ball.p), fr = [Math.round(bp[0]), Math.round(bp[1]), Math.round(bp[2])];
+      A.cars.forEach((c) => { const p = toOurs(c.p), f = toOurs(c.f), u = toOurs(c.u); fr.push(Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), r2(f[0]), r2(f[1]), r2(f[2]), r2(u[0]), r2(u[1]), r2(u[2]), (c.boosting && !c.demoed ? 1 : 0) + (c.demoed ? 2 : 0)); });
+      (this.reelBuf = this.reelBuf || []).push(fr); if (this.reelBuf.length > 210) this.reelBuf.shift();
+    }
     // goals
     const scored = phys.goal();
     if (scored >= 0) { this.scoreGoal(scored === 0 ? 'A' : 'B', A); return true; }
@@ -142,12 +149,35 @@
     if (si > 0) for (let j = si - 1; j >= 0; j--) { if (ts[j].side !== side) break; if (ts[j].i !== scorerIdx && ts[si].t - ts[j].t < 5) { assistIdx = ts[j].i; break; } }
     if (g) {
       if (side === 'A') g.ga++; else g.gb++;
-      this.event({ type: 'goal', side, scorer: this.cars[scorerIdx].name, assist: assistIdx >= 0 ? this.cars[assistIdx].name : undefined, score: [g.ga, g.gb], speed: Math.round(len(A.ball.v) * KMH) });
+      const st = this.goalStyle(side, si, assistIdx);
+      this.event({ type: 'goal', side, scorer: this.cars[scorerIdx].name, assist: assistIdx >= 0 ? this.cars[assistIdx].name : undefined, score: [g.ga, g.gb], speed: Math.round(len(A.ball.v) * KMH), style: st.style, facts: st.facts });
+      // the last seconds as they happened, for the goal of the tournament (the app keeps only the best few)
+      const ge = g.events[g.events.length - 1];
+      if (this.reelBuf && this.reelBuf.length > 30) (this.reels = this.reels || []).push({ event: ge, reel: { fps: 30, n: this.cars.length, sides: this.cars.map((k) => k.side), names: this.cars.map((k) => k.name), frames: this.reelBuf.slice() } });
       this.stat(scorerIdx, 'g', 1, 100); if (!(this.pendingShot && this.pendingShot.i === scorerIdx)) this.stat(scorerIdx, 'sh', 1, 20); if (assistIdx >= 0) this.stat(assistIdx, 'a', 1, 50);
       if (g.ot) g.otTime = Math.max(0.01, this.simT - 300);
     }
     this.pendingShot = null; this.touches = [];
     this.hidden = true; this.inGoal = side === 'A' ? 1 : -1;
+  };
+  /** What kind of goal it was, from what actually happened (the names are the highlight styles of js/pitch.js). */
+  PhysPitch.prototype.goalStyle = function (side, si, assistIdx) {
+    const ts = this.touches, T = si >= 0 ? ts[si] : null;
+    if (!T) return { style: 'power', facts: {} };
+    const goalX = side === 'A' ? 5120 : -5120, dist = Math.round(Math.hypot(T.bx - goalX, T.by));
+    let chain = 0; for (let j = si; j >= 0 && ts[j].i === T.i && !ts[j].ground && (j === si || ts[j + 1].t - ts[j].t < 2.5); j--) chain++;
+    const pass = assistIdx >= 0 ? ts.slice(0, si).reverse().find((x) => x.i === assistIdx) : null;
+    const facts = { dist, carZ: Math.round(T.z), ballZ: Math.round(T.bz), chain, wall: !!T.wall, kickoff: this.kickT < 6 };
+    let style = 'power';
+    if (chain >= 2) style = 'airdribble';
+    else if (this.kickT < 6) style = 'kickoff';
+    else if (T.wall && T.z > 200) style = 'wallshot';
+    else if (T.z > 300) style = pass && !pass.ground ? 'aerialredirect' : 'aerial';
+    else if (dist > 5500) style = 'longrange';
+    else if (pass && pass.ground !== false && T.ground) style = 'onetimer';
+    else if (!T.ground && T.z > 60) style = 'halfvolley';
+    else if (pass) style = 'redirect';
+    return { style, facts };
   };
   /** The app's goal call (the event above has been shown): the explosion. */
   PhysPitch.prototype.goal = function (side) {
@@ -199,4 +229,32 @@
   PhysPitch.available = function () { return typeof WebAssembly === 'object' && typeof global.RocketSimWasm === 'function' && !!global.RLPhys && !!global.RLBots; };
 
   global.RLPhysPitch = PhysPitch;
+
+  /**
+   * RLReelPitch - plays back a recorded physics goal (the frames RLPhysPitch keeps): the same fields as RLPitch for the
+   * 3D view, moved by the recording instead of a simulation. update(t) shows the moment t seconds into the clip.
+   */
+  function ReelPitch(canvas, teamA, teamB, reel) {
+    Base.call(this, canvas, teamA, teamB);
+    this.physics = true; this.reel = reel; this.duration = (reel.frames.length - 1) / reel.fps;
+    this.show(0);
+  }
+  ReelPitch.prototype = Object.create(Base.prototype);
+  ReelPitch.prototype.constructor = ReelPitch;
+  ReelPitch.prototype.show = function (t) {
+    const R = this.reel, F = R.frames, x = Math.max(0, Math.min(F.length - 1, t * R.fps)), i = Math.min(F.length - 2, Math.floor(x)), w = x - i, a = F[i], b = F[i + 1] || a;
+    const L = (k) => a[k] + (b[k] - a[k]) * w, nv = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const ball = this.ball, dt = 1 / R.fps;
+    ball.vx = (b[0] - a[0]) / dt; ball.vy = (b[1] - a[1]) / dt; ball.vz = (b[2] - a[2]) / dt; ball.x = L(0); ball.y = L(1); ball.z = L(2);
+    this.cars.forEach((k, j) => {
+      if (j >= R.n) return;
+      const o = 3 + j * 10, f = nv([L(o + 3), L(o + 4), L(o + 5)]), u = nv([L(o + 6), L(o + 7), L(o + 8)]);
+      const vx = (b[o] - a[o]) / dt, vy = (b[o + 1] - a[o + 1]) / dt;
+      k.x = L(o); k.y = L(o + 1); k.z = L(o + 2); k.vz = (b[o + 2] - a[o + 2]) / dt; k.v = Math.hypot(vx, vy); k.hd = Math.atan2(f[1], f[0]);
+      const flags = a[o + 9]; k.boosting = !!(flags & 1); k.dead = flags & 2 ? 1 : 0; k.air = k.z > 40; k.wall = Math.abs(u[2]) < 0.7 && !k.air;
+      k.rot = { f, u }; k.roll = 0; k.flip = null; k.nose = null;
+    });
+  };
+  ReelPitch.prototype.update = function (t) { this.simT = t; this.show(t); };
+  global.RLReelPitch = ReelPitch;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1228,7 +1228,23 @@
     render();
   }
   /** Physics series: true when it is decided (and the result is filled in), else the next game's record is ready. */
+  /** The real build-up of the strongest physics goals: the tournament keeps the recordings of its best three
+      (T.reels), for the goal of the tournament replay; each goal points to its recording by reelId. */
+  function harvestReels() {
+    const P = live && live.pitch, T = state.T; if (!P || !P.reels || !P.reels.length || !T) return;
+    T.reels = T.reels || {};
+    P.reels.forEach(({ event: e, reel }) => {
+      const v = (e.speed || 0) + (e.ot ? 45 : 0) + (STYLE_RARITY[e.style] || 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6);
+      const ids = Object.keys(T.reels), low = ids.sort((a, b) => T.reels[a].v - T.reels[b].v)[0];
+      if (ids.length >= 3 && v <= T.reels[low].v) return;
+      if (ids.length >= 3) delete T.reels[low];
+      const id = 'r' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+      T.reels[id] = { v, reel }; e.reelId = id;
+    });
+    P.reels = [];
+  }
   function physSeriesNext() {
+    harvestReels();
     const m = state.T.matches[live.mid], need = Math.ceil(m.bo / 2), res = live.res;
     if (live.sa >= need || live.sb >= need) {
       res.games = res.games.slice(0, live.gi);
@@ -1409,7 +1425,9 @@
         const goals = g.events.filter((e) => e.type === 'goal');
         goals.forEach((e, k) => {
           if (!e.style) e.style = goalStyleFor(e); // goals not watched get the style they will be replayed with
-          let v = e.speed + (e.ot ? 45 : 0) + (m === finalM ? 30 : ko ? 10 : 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (STYLE_RARITY[e.style] || 0) + Math.random() * 10;
+          // a goal played out in the physics engine carries what really happened (e.facts, its real style); a goal only
+          // simulated has a style made up for its replay, so that counts for less
+          let v = e.speed + (e.ot ? 45 : 0) + (m === finalM ? 30 : ko ? 10 : 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (STYLE_RARITY[e.style] || 0) * (e.facts ? 1 : 0.5) + (e.reelId && T.reels && T.reels[e.reelId] ? 6 : 0) + Math.random() * 10;
           if (gi === m.result.games.length - 1 && k === goals.length - 1) v += 8;
           if (!best || v > best.v) best = { v, e, m, gi };
         });
@@ -1417,7 +1435,7 @@
     });
     if (best) {
       const A = getTeam(best.m.a), B = getTeam(best.m.b), e = best.e;
-      out.goal = { event: e, A, B, theme: th, label: (best.m.label || best.m.roundName || 'Match') + ' · Game ' + (best.gi + 1), clock: e.ot ? fmtClock(e.t - 300, true) + ' OT' : fmtClock(300 - e.t) + ' left' };
+      out.goal = { event: e, A, B, theme: th, reel: e.reelId && T.reels && T.reels[e.reelId] ? T.reels[e.reelId].reel : null, label: (best.m.label || best.m.roundName || 'Match') + ' · Game ' + (best.gi + 1), clock: e.ot ? fmtClock(e.t - 300, true) + ' OT' : fmtClock(300 - e.t) + ' left' };
     }
     if (sd) {
       const M = sd.mode + 'v' + sd.mode, pl = sd.mode === 2 ? 's' : '';
