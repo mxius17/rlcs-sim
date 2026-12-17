@@ -16,6 +16,17 @@ RLPhys.load().then((phys) => {
     const h = Math.atan2(bp[1] - cp[1], bp[0] - cp[0]) + (rnd() * 2 - 1) * 1.2, f = [Math.cos(h), Math.sin(h), 0], cs = rnd() * 1500;
     phys.setCar(0, { p: cp, f, r: [-f[1], f[0], 0], u: [0, 0, 1], v: [f[0] * cs, f[1] * cs, 0], boost: 50 });
     phys.setBall(bp, [Math.cos(bang) * bs, Math.sin(bang) * bs, -1]);
+    if (process.env.CROSS) {
+      // a centre: the ball comes across the front of the goal from a corner, the car meets it from the top of the box
+      // (CROSS=2: some of them lofted)
+      const sx = rnd() < 0.5 ? -1 : 1, cb = [sx * (2000 + rnd() * 1500), 3600 + rnd() * 1100, 93];
+      const aimP = [-sx * rnd() * 800, 2900 + rnd() * 1300], dv = [aimP[0] - cb[0], aimP[1] - cb[1]], dl = Math.hypot(dv[0], dv[1]), spd = 900 + rnd() * 800;
+      bp[0] = cb[0]; bp[1] = cb[1];
+      const lob = +process.env.CROSS > 1 ? rnd() * 700 : 0;
+      phys.setBall(cb, [dv[0] / dl * spd, dv[1] / dl * spd, lob]);
+      const cc = [-sx * rnd() * 1800, 1200 + rnd() * 1600, 17], hh = Math.PI / 2 + (rnd() * 2 - 1) * 0.6, ff = [Math.cos(hh), Math.sin(hh), 0], vs = rnd() * 1400;
+      phys.setCar(0, { p: cc, f: ff, r: [-ff[1], ff[0], 0], u: [0, 0, 1], v: [ff[0] * vs, ff[1] * vs, 0], boost: 50 });
+    }
     const zone = (Math.abs(bp[0]) > 1800 ? 'wide' : 'central') + (bp[1] > 3000 ? '-close' : '-far');
     const z = byZone[zone] || (byZone[zone] = [0, 0, 0]); z[0]++;
     const b = new Bot(0, 0, 92), h0 = phys.read().cars[0].hitTick; let hit = false, scored = false;
