@@ -30,7 +30,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, setupMinZ: 600, setupRatio: 0.8, setupNear: 300, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -433,6 +433,26 @@
       this.aerLater = null;
       const a = this.planAerial(c, pred, S);
       if (a) { this.aer = a; this.aerLater = null; return this.aerial(S, pred, c, out, 1 / 120); }
+    }
+    // a high ball dropping close ahead that the car can't go up to yet (it would have to climb near-vertically, or
+    // boost back after overrunning it): hold back on the shot line at a take-off distance, so the aerial opens up
+    if (P.aerialSetup && !saving && c.onGround && c.boost > 25 && !this.aerLater) {
+      const hb = pred.find((q) => q.t > 0.3 && q.t < 2.6 && q.p[2] > P.setupMinZ);
+      if (hb) {
+        const dir = norm(flat(sub(this.airTarget(c, hb.p), hb.p))), D = (hb.p[2] - 100) * P.setupRatio;
+        const spot = sub(flat(hb.p), mul(dir, D)), hd = len(flat(sub(hb.p, c.p))), toSpot = len(flat(sub(spot, c.p)));
+        if (hd < D + P.setupNear && dot(norm(flat(sub(hb.p, c.p))), dir) > -0.2) {
+          this.dbg = 'aer-setup';
+          const fwd = dot(flat(sub(spot, c.p)), flat(c.f)), toB = flat(sub(hb.p, c.p)), ang = Math.atan2(dot(toB, c.r), dot(toB, c.f));
+          const toS = flat(sub(spot, c.p)), angS = Math.atan2(dot(toS, c.r), dot(toS, c.f));
+          if (toSpot > 150 && Math.abs(angS) > 2.0 && toSpot < 1200) { // behind and near: brake / back straight onto it, facing the ball
+            const angB = Math.atan2(dot(toS, c.r), -dot(toS, c.f)); out.throttle = -1; out.steer = clamp(-angB * 2.5, -1, 1);
+            if (-dot(c.v, c.f) > toSpot * 2.2) out.throttle = 0.3;
+          } else if (toSpot > 150) this.driveTo(c, spot, clamp(toSpot * 2, 300, 1400), out, true);
+          else { out.steer = clamp(ang * 2.5, -1, 1); out.throttle = clamp((clamp(fwd * 3, -400, 400) - dot(c.v, c.f)) / 300, -1, 1); }
+          return out;
+        }
+      }
     }
     // a high ball we could only meet by floating down onto it: get under it first (a little back along the shot line)
     // and take off later so the car meets it climbing

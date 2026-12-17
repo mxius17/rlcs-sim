@@ -2,6 +2,7 @@
 global.window = globalThis;
 require('../../js/phys/rsweb.js'); require('../../js/phys/arena.js'); require('../../js/phys/rlphys.js'); require('../../js/phys/rlu.js'); require('../../js/phys/bots.js');
 globalThis.RocketSimWasm = require('../../js/phys/rsweb.js');
+if (process.env.RLU_CFG) Object.assign(RLU.CFG, JSON.parse(process.env.RLU_CFG)); if (process.env.P_JSON) Object.assign(RLBots.P, JSON.parse(process.env.P_JSON));
 const { Bot } = RLBots; const len = (a) => Math.hypot(a[0], a[1], a[2]);
 RLPhys.load().then((phys) => {
   phys.newMatch(1, 0, 1);
