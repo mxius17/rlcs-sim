@@ -14,8 +14,36 @@
  */
 (function (global) {
   'use strict';
-  const L = 5120, W = 4096, GW = 893, GH = 642, GD = 880, C = 1152, BR = 93, CEIL = 2044;
+  const L = 5120, W = 4096, GW = 893, GH = 642, GD = 880, C = 1152, BR = 93, CEIL = 2048;
   const SC = 0.01;
+  /* The arena's shape, the same one the physics engine plays on (physics/tools/arenamesh.py): the corners cut at 1152
+     and rounded (radius 950, seen from above) where they meet the side and back walls. The wall outline at floor level,
+     one end of the field per quadrant, in field coordinates (x along the field, y across), from the middle of a side
+     wall round the corner to a goal post. */
+  const RV = 950;
+  function fillet(p0, v, p1, r, n) {
+    const d1 = [v[0] - p0[0], v[1] - p0[1]], l1 = Math.hypot(d1[0], d1[1]), u1 = [d1[0] / l1, d1[1] / l1];
+    const d2 = [p1[0] - v[0], p1[1] - v[1]], l2 = Math.hypot(d2[0], d2[1]), u2 = [d2[0] / l2, d2[1] / l2];
+    const turn = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]))), t = r * Math.tan(turn / 2);
+    const a = [v[0] - u1[0] * t, v[1] - u1[1] * t], b = [v[0] + u2[0] * t, v[1] + u2[1] * t], out = [];
+    for (let i = 0; i <= n; i++) { const q = i / n; out.push([(1 - q) * (1 - q) * a[0] + 2 * q * (1 - q) * v[0] + q * q * b[0], (1 - q) * (1 - q) * a[1] + 2 * q * (1 - q) * v[1] + q * q * b[1]]); }
+    return out;
+  }
+  /** One quadrant's wall outline (field coordinates): sx = which end (+1 orange), sy = which side. */
+  function wallRun(sx, sy) {
+    const P = [[0, sy * W], [sx * (L - C), sy * W], [sx * L, sy * (W - C)], [sx * L, sy * GW]];
+    return [P[0]].concat(fillet(P[0], P[1], P[2], RV, 8), fillet(P[1], P[2], P[3], RV, 8), [P[3]]);
+  }
+  /** The physics engine's own arena mesh (js/phys/arena.js: ramps, corners, back walls, goals), decoded, or null. */
+  function physMesh() {
+    const b64 = global.RS_ARENA_B64; if (!b64) return null;
+    try {
+      const bin = atob(b64), buf = new ArrayBuffer(bin.length), u8 = new Uint8Array(buf);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const dv = new DataView(buf), nT = dv.getInt32(0, true), nV = dv.getInt32(4, true);
+      return { tris: new Int32Array(buf, 8, nT * 3), verts: new Float32Array(buf, 8 + nT * 12, nV * 3) }; // verts: RocketSim axes (x across, y along, z up) in uu/50
+    } catch (e) { return null; }
+  }
   const VW = 1100, VH = 820;
   let CAR_VIS = 1.4, BALL_VIS = 1.15; // cars and ball a little larger than life so they read on a broadcast shot (true size for real physics, where contact must look exact)
   const BLUE = '#1f8bff', ORANGE = '#f2542d';
@@ -522,7 +550,8 @@
   View3D.prototype.buildArena = function (th) {
     const T = this.T, sc = this.scene;
     // floor: field outline with the goal boxes, turf texture mapped from field coordinates
-    const pts = [[-L + C, -W], [L - C, -W], [L, -W + C], [L, -GW], [L + GD, -GW], [L + GD, GW], [L, GW], [L, W - C], [L - C, W], [-L + C, W], [-L, W - C], [-L, GW], [-L - GD, GW], [-L - GD, -GW], [-L, -GW], [-L, -W + C]];
+    // the floor inside the real (rounded-corner) outline, with the goal boxes
+    const pts = [].concat(wallRun(1, -1), [[L + GD, -GW], [L + GD, GW]], wallRun(1, 1).reverse(), wallRun(-1, 1), [[-L - GD, GW], [-L - GD, -GW]], wallRun(-1, -1).reverse());
     const shape = new T.Shape(); pts.forEach(([x, y], i) => (i ? shape.lineTo(x * SC, -y * SC) : shape.moveTo(x * SC, -y * SC)));
     const fg = new T.ShapeGeometry(shape); fg.rotateX(-Math.PI / 2);
     const pa = fg.attributes.position, uv = fg.attributes.uv, FL = (L + GD) * SC;
@@ -559,38 +588,52 @@
       sc.add(new T.Mesh(geo, wallMat));
       sc.add(new T.Mesh(geo, (x1 + x2) / 2 < 0 ? hexA : hexB));
     };
-    // the curved ramp between the floor and the walls (quarter pipes), all around the field
-    // RL's quarter pipes: radius 256 uu (the same curve the sim's physics and car poses use), at the floor and the ceiling
-    const R = global.RLPitch && global.RLPitch.RAMP || 256, rampMat = new T.MeshStandardMaterial({ color: 0x1c3d25, roughness: 0.9, metalness: 0, side: T.FrontSide });
+    // the curved ramps between the floor and the walls (quarter pipes) and under the ceiling: drawn from the physics
+    // engine's own arena mesh, so the ball and the cars roll on exactly the surface that is shown
+    const R = 256, rampMat = new T.MeshStandardMaterial({ color: 0x1c3d25, roughness: 0.9, metalness: 0, side: T.FrontSide });
     const ceilMat = new T.MeshStandardMaterial({ color: 0xa9c2ec, transparent: true, opacity: 0.1, roughness: 0.1, metalness: 0.2, side: T.FrontSide, depthWrite: false });
-    const ramp = (x1, y1, x2, y2, top) => {
-      let nx = -(y2 - y1), ny = x2 - x1; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
-      if (nx * -(x1 + x2) + ny * -(y1 + y2) < 0) { nx = -nx; ny = -ny; } // point into the field
-      const N = 12, pos = [], idx = [];
-      for (let i = 0; i <= N; i++) {
-        const a = (i / N) * Math.PI / 2, d = R * (1 - Math.sin(a)), z = top ? CEIL - R * (1 - Math.cos(a)) : R * (1 - Math.cos(a));
-        [[x1, y1], [x2, y2]].forEach(([x, y]) => pos.push((x + nx * d) * SC, z * SC, (y + ny * d) * SC));
-        if (i) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    const PM = physMesh();
+    if (PM) {
+      const lo = [], hi = [], v = PM.verts, U = 50 * SC;
+      for (let i = 0; i < PM.tris.length; i += 3) {
+        const ids = [PM.tris[i], PM.tris[i + 2], PM.tris[i + 1]]; // (the axes swap below mirrors the winding back)
+        const zs = ids.map((k) => v[k * 3 + 2] * 50), ys = ids.map((k) => Math.abs(v[k * 3 + 1] * 50));
+        if (Math.max(...ys) > L + 2) continue; // the goals: drawn as frames and nets below
+        const tri = ids.map((k) => [v[k * 3 + 1] * U, v[k * 3 + 2] * U, v[k * 3] * U]); // three.js: (along, up, across)
+        if (Math.max(...zs) <= R + 4) lo.push(...tri.flat()); else if (Math.min(...zs) >= CEIL - 516) hi.push(...tri.flat());
       }
-      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-      if ((geo.attributes.normal.getY(0) < 0) !== !!top) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } geo.setIndex(idx); geo.computeVertexNormals(); } // face into the field
-      const m = new T.Mesh(geo, top ? ceilMat : rampMat); m.receiveShadow = !top; sc.add(m);
-    };
-    [-1, 1].forEach((s) => {
-      panel(-L + C, s * W, 0, s * W, 0, CEIL); panel(0, s * W, L - C, s * W, 0, CEIL); // side walls (two halves)
-      [-1, 1].forEach((e) => panel(e * (L - C), s * W, e * L, s * (W - C), 0, CEIL)); // corners
-      panel(s * L, W - C, s * L, GW, 0, CEIL); panel(s * L, -GW, s * L, -W + C, 0, CEIL); panel(s * L, GW, s * L, -GW, GH, CEIL); // back walls
-    });
-    // light strips: along the floor seam (blue half / orange half) and the top of the walls
+      [[lo, rampMat, true], [hi, ceilMat, false]].forEach(([arr, mat, shade]) => {
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals();
+        const m = new T.Mesh(geo, mat); m.receiveShadow = shade; sc.add(m);
+      });
+    }
+    // the walls: the side walls, then round each rounded corner and along the back wall to the goal post, full height
+    const runs = [[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([sx, sy]) => wallRun(sx, sy));
+    runs.forEach((r) => { for (let i = 0; i < r.length - 1; i++) panel(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1], 0, CEIL); });
+    [-1, 1].forEach((s) => panel(s * L, GW, s * L, -GW, GH, CEIL)); // above the goal mouths
+    if (!PM) { // (without the physics mesh: the classic straight-cut ramps)
+      const ramp = (x1, y1, x2, y2, top) => {
+        let nx = -(y2 - y1), ny = x2 - x1; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+        if (nx * -(x1 + x2) + ny * -(y1 + y2) < 0) { nx = -nx; ny = -ny; }
+        const N = 12, pos = [], idx = [];
+        for (let i = 0; i <= N; i++) {
+          const a = (i / N) * Math.PI / 2, d = R * (1 - Math.sin(a)), z = top ? CEIL - R * (1 - Math.cos(a)) : R * (1 - Math.cos(a));
+          [[x1, y1], [x2, y2]].forEach(([x, y]) => pos.push((x + nx * d) * SC, z * SC, (y + ny * d) * SC));
+          if (i) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+        }
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+        if ((geo.attributes.normal.getY(0) < 0) !== !!top) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } geo.setIndex(idx); geo.computeVertexNormals(); }
+        const m = new T.Mesh(geo, top ? ceilMat : rampMat); m.receiveShadow = !top; sc.add(m);
+      };
+      runs.forEach((r) => { for (let i = 0; i < r.length - 1; i++) { ramp(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]); ramp(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1], true); } });
+    }
+    // light strips: along the top of the floor ramp (blue half / orange half), under the ceiling and part way up
     const strip = (x1, y1, x2, y2, z, h, col, op) => {
       const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
       const m = new T.Mesh(new T.BoxGeometry(l * SC, h * SC, 0.12), new T.MeshBasicMaterial({ color: hexNum(col), transparent: true, opacity: op == null ? 0.9 : op }));
       m.position.set(((x1 + x2) / 2) * SC, z * SC, ((y1 + y2) / 2) * SC); m.rotation.y = -Math.atan2(dy, dx); sc.add(m);
     };
-    const seam = [[-L + C, -W, 0, -W], [0, -W, L - C, -W], [L - C, -W, L, -W + C], [L, -W + C, L, -GW], [L, GW, L, W - C], [L, W - C, L - C, W], [L - C, W, 0, W], [0, W, -L + C, W], [-L + C, W, -L, W - C], [-L, W - C, -L, GW], [-L, -GW, -L, -W + C], [-L, -W + C, -L + C, -W]];
-    seam.forEach(([x1, y1, x2, y2]) => { ramp(x1, y1, x2, y2); ramp(x1, y1, x2, y2, true); });
-    [-1, 1].forEach((s) => ramp(s * L, -GW, s * L, GW, true)); // above the goal mouths too
-    seam.forEach(([x1, y1, x2, y2]) => { const col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, R, 26, col, 0.95); strip(x1, y1, x2, y2, CEIL - R, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); });
+    runs.forEach((r) => { for (let i = 0; i < r.length - 1; i++) { const [x1, y1] = r[i], [x2, y2] = r[i + 1], col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, R, 26, col, 0.95); strip(x1, y1, x2, y2, CEIL - 512, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); } });
     // goals: frame, glowing mouth, nets
     [[-1, BLUE], [1, ORANGE]].forEach(([s, col]) => {
       const c = hexNum(col);
