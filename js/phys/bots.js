@@ -30,7 +30,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.4, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -163,13 +163,19 @@
     }
     if (q.kind === 'halfflip') {
       // the half-flip: back up, jump, backflip, cancel it (stick forward) and air-roll upright - facing the other way
+      if (!q.f0) q.f0 = norm(flat(c.f));
       if (q.t < 0.12) { out.throttle = -1; }
       else if (q.t < 0.18) { out.jump = true; out.throttle = -1; }
       else if (q.t < 0.22) { out.jump = false; }
       else if (q.t < 0.26) { out.jump = true; out.pitch = 1; }
-      else if (q.t < 0.9) { out.pitch = -1; out.roll = q.roll; out.throttle = 1; out.boost = q.t > 0.55 && c.boost > 0 && Math.abs(c.u[2]) > 0.8; }
-      else this.seq = null;
-      if (q.t > 0.5 && c.onGround) this.seq = null;
+      else if (q.t < P.hfCancel) { out.pitch = -1; out.roll = q.roll; out.throttle = 1; } // the cancel (stick forward) with the air roll started
+      else {
+        // then turn the rest of the way in the air: wheels down, nose the way we came from (the air-turn controller)
+        const back = mul(q.f0, -1), T = global.RLU.lookAt(back, [0, 0, 1]), r = global.RLU.reorient(c, T, q.ro || (q.ro = {}), dt);
+        out.pitch = r.pitch; out.roll = r.roll; out.yaw = r.yaw; out.throttle = 1;
+        out.boost = c.boost > 0 && c.u[2] > 0.8 && dot(c.f, back) > 0.85;
+      }
+      if ((q.t > 0.5 && c.onGround) || q.t > 1.8) this.seq = null;
       return true;
     }
     if (q.kind === 'reverse') { // backing out of a wall / the net, turning round
@@ -552,13 +558,25 @@
   };
   /** Where the car's origin must be to hit the ball toward `tgt`: short of its centre on the far side from the target. */
   const hitPoint = (bp, tgt, off) => sub(bp, mul(norm(sub(tgt, bp)), off));
+  /** An aerial's hit point: the game flattens the upward part of a hit, so the car strikes from further below the
+   *  line it wants the ball to take (the vertical part of the direction steepened by P.aerialZComp). */
+  const airHitPoint = (bp, tgt, off) => { const d = sub(tgt, bp); return sub(bp, mul(norm([d[0], d[1], d[2] * P.aerialZComp]), off)); };
   /** Where an air touch should send the ball: at goal when close enough to shoot, otherwise on and slightly up (a pass /
       clear that keeps the ball in the air, as real air touches mostly are; replays: median ~+9 degrees). */
-  Bot.prototype.airTarget = function (c, bp) {
+  Bot.prototype.airTarget = function (c, bp, vApp) {
     const tgt = this.shotTarget(c, bp), toGoal = this.sign * (this.sign * GOAL_Y - bp[1]);
     if (toGoal < P.airShootDist && Math.abs(bp[0]) < 2600 && this.sign * (tgt[1] - bp[1]) > 0 && tgt[1] * this.sign > GOAL_Y) return tgt;
-    const h = flat(sub(tgt, bp)), hl = len(h) || 1;
-    return add(bp, [h[0] / hl * 1000, h[1] / hl * 1000, 1000 * P.airLift]);
+    let h = norm(flat(sub(tgt, bp)));
+    // not a shot (a pass / a clear up the field): send it near the way the car is travelling - its own speed carries
+    // the ball that way anyway - within P.passBend of the ideal line, and never back toward our goal
+    if (vApp && len(flat(vApp)) > 300) {
+      const va = norm(flat(vApp)), a = Math.atan2(h[0] * va[1] - h[1] * va[0], dot(h, va)), lim = P.passBend / 57.3;
+      if (Math.abs(a) > lim) {
+        const r = a - Math.sign(a) * lim, cr = Math.cos(r), sr = Math.sin(r), h2 = [h[0] * cr - h[1] * sr, h[0] * sr + h[1] * cr, 0];
+        if (this.sign * h2[1] > -0.2) h = h2;
+      }
+    }
+    return add(bp, [h[0] * 1000, h[1] * 1000, 1000 * P.airLift]);
   };
   /**
    * Find an aerial (RLUtilities' viability test, js/phys/rlu.js): the first predicted ball position this car can fly to
@@ -573,8 +591,10 @@
       if (s.p[2] < P.aerialMinZ || s.p[2] > this.sk.maxAerialZ || Math.abs(s.p[0]) > 3950 || Math.abs(s.p[1]) > 5050) continue;
       const tgt = this.airTarget(c, s.p);
       if (this.sign * (tgt[1] - s.p[1]) <= 0) continue;
-      const hp = hitPoint(s.p, tgt, P.aerialAim);
+      const hp = airHitPoint(s.p, tgt, P.aerialAim);
       const v = RLU.aerialViable(c, hp, s.t, c.boost);
+      // coming in across the aim line, the car's own speed drags the ball off it: only go for ones it meets roughly along the aim
+      if (v && P.aerialApproach < 180) { const t2 = this.airTarget(c, s.p, v.vEst), va = flat(v.vEst), da = flat(sub(t2, s.p)); if (len(va) > 300 && Math.acos(clamp(dot(norm(va), norm(da)), -1, 1)) * 57.3 > P.aerialApproach) continue; }
       if (v && c.onGround && v.vz < P.aerialMinVz) { if (!this.aerLater) this.aerLater = { p: s.p, tgt, until: (S ? S.tick / 120 : 0) + 0.2 }; continue; } // it would arrive falling onto the ball: a later take-off meets it climbing
       if (v) return Math.random() < this.sk.aerial ? { arrive: (S ? S.tick / 120 : 0) + s.t, jumping: c.onGround, timer: 0, doubleJump: s.p[2] > 450, el: 0, ro: {} } : null;
     }
@@ -597,7 +617,7 @@
       A.rp = 0; const e = this.planAerial(c, pred, S, T - 0.15);
       if (e) { e.jumping = false; e.el = A.el; e.ro = A.ro; this.aer = e; return this.aerial(S, pred, c, out, 0); }
     }
-    const tgt = this.airTarget(c, s.p), hp = hitPoint(s.p, tgt, P.aerialAim);
+    const tgt = this.airTarget(c, s.p, c.v), hp = airHitPoint(s.p, tgt, P.aerialAim);
     const o = global.RLU.aerialStep(c, A, hp, Math.max(T, 0.02), dt, [0, 0, 1]);
     Object.assign(out, o);
     return out;
