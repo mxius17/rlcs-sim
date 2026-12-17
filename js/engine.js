@@ -55,10 +55,20 @@
   /* Goal levels. "Normal" is calibrated on real RLCS play: 485 games of the RLCS 2027 Kick-Off (main event and the
      NA, SAM and MENA regionals, game scores from Liquipedia) average 3.89 goals a game (1.95 per team), 32% of games
      end in a shutout and 55% are decided by one goal; the most common scores are 2-1, 1-0, 3-2, 3-1 and 2-0. */
-  const GOAL_LEVELS = { tight: { name: 'Tight games', g: 2.7 }, normal: { name: 'Normal (RLCS)', g: 3.68 }, fest: { name: 'Goal fest', g: 5.2 } };
-  /* Per-team RLCS averages used for the rest of the box score (shots count only on target, as in Rocket League):
-     ~29% shooting, ~4.1 saves, ~0.66 assists per goal, ~1.9 demos a game. */
-  const RLCS = { assist: 0.66, onTarget: 2.1, onTargetPerGoal: 1.35, saveShare: 0.87, wide: 2.2, demos: 1.9, goalKmh: 97, goalKmhSd: 22 };
+  /* Since the watched games are played out on the physics engine (js/phys), the quick engine is calibrated on those
+     games so that unwatched results look the same (physics/validate/physgames.js + enginecmp.js, ~400 full physics games):
+     3v3 ~3.6 goals a game, 2v2 ~3.5, 1v1 ~3.7; ~22% overtime; ~35% shutouts; the stronger team scoring more freely in a
+     lopsided game. The real RLCS 2027 Kick-Off (485 games) averaged 3.89 goals with 32% shutouts - the physics games
+     land close to it. */
+  const GOAL_LEVELS = { tight: { name: 'Tight games', g: 2.4 }, normal: { name: 'Normal', g: 3.25 }, fest: { name: 'Goal fest', g: 4.6 } };
+  /* Goal shape: chances 0 = Poisson goal counts (what the physics games show); gapBoost = more goals in all as the
+     matchup gets lopsided. */
+  const GOAL_SHAPE = { chances: 0, gapBoost: 0.4 };
+  const MODE_GOALS = { 1: 1.04, 2: 0.975, 3: 1 };
+  const MODE_DEMOS = { 1: 0.4, 2: 0.87, 3: 1 };
+  /* Per-team box score, from the physics games (shots count only on target, as in Rocket League): a shot on target
+     that isn't a goal is ~0.5 a game and nearly always saved, ~0.22 assists per goal, ~0.95 demos a team in 3v3. */
+  const RLCS = { assist: 0.22, onTarget: 0.12, onTargetPerGoal: 0.15, saveShare: 0.92, wide: 2.2, demos: 0.95, goalKmh: 97, goalKmhSd: 22 };
   const PLAYSTYLES = {
     balanced: { name: 'Balanced', atk: 1, def: 1, str: 0, desc: 'No adjustments. Trust the rotation.' },
     aggressive: { name: 'Aggressive', atk: 1.18, def: 1.12, str: 0, desc: 'Push up, more shots for both sides.' },
@@ -76,6 +86,16 @@
   const groupLetter = (i) => (i < 26 ? String.fromCharCode(65 + i) : 'G' + (i + 1));
   function gauss() { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   function poisson(lambda) { const L = Math.exp(-lambda); let k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; }
+  /** A team's goals in regulation: GOAL_SHAPE.chances scoring chances, each going in with the same probability (a binomial
+   *  with mean lambda). Physics games are steadier than a Poisson draw (fewer shutouts, fewer blow-outs): kickoffs and
+   *  possession keep both teams in it. GOAL_SHAPE.chances = 0 goes back to Poisson. */
+  function goalCount(lambda) {
+    const n = GOAL_SHAPE.chances;
+    if (!n || lambda >= n * 0.9) return poisson(lambda);
+    const p = lambda / n; let k = 0;
+    for (let i = 0; i < n; i++) if (rnd() < p) k++;
+    return k;
+  }
 
   /** Standard seeded bracket order, e.g. 8 -> [1,8,4,5,2,7,3,6] */
   function seedOrder(n) {
@@ -647,7 +667,7 @@
     const sA = teamStrength(A) + psA.str, sB = teamStrength(B) + psB.str;
     // 1v1 and 2v2: fewer goals than 3v3 (more space, but one or two attackers)
     const n = Math.min(3, (A.players || []).length || 3, (B.players || []).length || 3);
-    return { style, goals: goals * (n === 1 ? 0.74 : n === 2 ? 0.9 : 1), psA, psB, sA, sB };
+    return { style, goals: goals * (MODE_GOALS[n] || 1), demos: MODE_DEMOS[n] || 1, psA, psB, sA, sB };
   }
 
   /** Career mode's tactics (T.tactic: { atk, def, str, demo, counters: { oppStyle: bonus } }) layered on the series playstyle.
@@ -686,8 +706,9 @@
     const d = sA - sB;
     let pA = 1 / (1 + Math.exp(-style.k * d));
     if (style.chaos) pA = clamp(pA + (rnd() - 0.5) * style.chaos * 2, 0.08, 0.92);
-    const lamA = goals * pA * psA.atk * psB.def * (0.85 + rnd() * 0.3);
-    const lamB = goals * (1 - pA) * psB.atk * psA.def * (0.85 + rnd() * 0.3);
+    const gl = goals * (1 + GOAL_SHAPE.gapBoost * Math.abs(pA - 0.5));
+    const lamA = gl * pA * psA.atk * psB.def * (0.85 + rnd() * 0.3);
+    const lamB = gl * (1 - pA) * psB.atk * psA.def * (0.85 + rnd() * 0.3);
     const events = [];
     const pst = {};
     const P = (team, side) => team.players.slice(0, 3).map((p) => { const k = side + ':' + p.name; pst[k] = pst[k] || { name: p.name, team: team.id, side, g: 0, a: 0, sv: 0, sh: 0, dm: 0, score: 0 }; return pst[k]; });
@@ -710,7 +731,7 @@
       events.push({ t: time, type: 'goal', side, scorer: scorer.name, assist: assist && assist.name, ot: !!ot, score: [ga, gb], speed: Math.round(clamp(RLCS.goalKmh + RLCS.goalKmhSd * gauss(), 42, 165)) });
     };
     if (!otOnly) {
-      const na = poisson(lamA), nb = poisson(lamB);
+      const na = goalCount(lamA), nb = goalCount(lamB);
       const times = [];
       for (let i = 0; i < na; i++) times.push(['A', rnd() * 298 + 1]);
       for (let i = 0; i < nb; i++) times.push(['B', rnd() * 298 + 1]);
@@ -732,7 +753,7 @@
         }
         const wide = poisson(RLCS.wide);
         for (let i = 0; i < wide; i++) events.push({ t: rnd() * 299, type: 'miss', side, shooter: weighted(team, list, 1).name });
-        const ps = side === 'A' ? psA : psB, demos = poisson(RLCS.demos * (ps.demo || (ps === PLAYSTYLES.demo ? 2 : 1)));
+        const ps = side === 'A' ? psA : psB, demos = poisson(RLCS.demos * (params.demos || 1) * (ps.demo || (ps === PLAYSTYLES.demo ? 2 : 1)));
         for (let i = 0; i < demos; i++) {
           const who = list[Math.floor(rnd() * list.length)]; const vic = olist[Math.floor(rnd() * olist.length)];
           who.dm++; who.score += 15;
@@ -743,7 +764,7 @@
     let ot = false, otTime = 0;
     if (ga === gb) {
       ot = true;
-      otTime = Math.min(-Math.log(1 - rnd()) * 70 + 2, 600);
+      otTime = Math.min(-Math.log(1 - rnd()) * 78 + 2, 600);
       let side = rnd() < pA ? 'A' : 'B';
       if (forceOT) side = forceOT;
       // some OT shots first
@@ -841,6 +862,6 @@
     modeRating, modeOffset,
     FORMATS, SIM_STYLES, GOAL_LEVELS, PLAYSTYLES, validSizes, buildTournament, refresh, readyMatches, nextDay, isReady,
     simSeries, commitResult, groupTable, swissStandings, stageComplete, sourceLabel, resolve, updateEliminations, teamHasFuture,
-    seedOrder, shuffle, pick, clamp, isPow2, pow2ceil, teamStrength, ordinal, groupLetter,
+    GOAL_SHAPE, MODE_GOALS, RLCS, seedOrder, shuffle, pick, clamp, isPow2, pow2ceil, teamStrength, ordinal, groupLetter,
   };
 })(window);

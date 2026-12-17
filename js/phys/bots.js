@@ -14,6 +14,7 @@
   const len = (a) => Math.hypot(a[0], a[1], a[2]);
   const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const flat = (a) => [a[0], a[1], 0];
+  const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   /** Height of the car (origin) t seconds into a jump held 0.2 s (RocketSim's jump constants), with an optional second jump at 0.25 s. */
   const jumpZ = (t, dbl) => {
     if (t <= 0.2) return 17 + 291.7 * t + 404 * t * t;
@@ -29,12 +30,14 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, saveJumpMinZ: 180, diveMaxZ: 220, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
     const s = clamp(((rating || 85) - 70) / 29, 0, 1);
-    return { s, react: 0.22 - 0.14 * s, aim: 0.25 * (1 - s), aerial: 0.4 + 0.6 * s, maxAerialZ: 900 + 1100 * s, flipShots: P.flipShotsBase + (1 - P.flipShotsBase) * P.flipShotsSkill * s };
+    // what a lower rating costs: aim (the shot line is off by a random angle each approach), pace (top speed held),
+    // touch timing (the flip into the ball starts a random distance off), reactions, and the aerials it goes for
+    return { s, react: 0.22 - 0.14 * s, aimSd: P.skAim * (1 - s), pace: 1 - P.skPace * (1 - s), touchSd: P.skTouch * (1 - s), aerial: 0.4 + 0.6 * s, maxAerialZ: 900 + 1100 * s, flipShots: P.flipShotsBase + (1 - P.flipShotsBase) * P.flipShotsSkill * s };
   }
 
   function Bot(index, team, rating) {
@@ -83,7 +86,7 @@
     const yawRate = dot(c.w, c.u);
     out.steer = clamp(ang * 3.2 - yawRate * 0.25, -1, 1);
     const fwdSpeed = dot(c.v, c.f);
-    const want = speed == null ? MAXV : speed;
+    const want = (speed == null ? MAXV : speed) * (this.sk ? this.sk.pace : 1);
     if (Math.abs(ang) > P.slideAng && fwdSpeed > 700 && dist < 1500) out.handbrake = true; // powerslide only for a real turn-around
     if (Math.abs(ang) > 2.5 && fwdSpeed < 650 && fwdSpeed > -300 && dist > 500 && c.onGround && Math.abs(c.u[2]) > 0.95 && (this.flipCd || 0) <= 0) {
       this.flipCd = 1.2; this.startSeq('halfflip', { roll: Math.sign(ang) || 1 }); // turn round fast, the way players do
@@ -129,7 +132,7 @@
       // distance a car covers in t: accelerate (throttle + boost while it lasts) up to 2300
       const acc = boost > 10 ? 1600 : 900, tAcc = Math.max(0, (MAXV - sp) / acc), t = s.t;
       const turn = Math.abs(Math.atan2(dot(sub(s.p, c.p), c.r), dot(sub(s.p, c.p), c.f))) * 0.35;
-      const tt = Math.max(0, t - turn - this.sk.react * 0.5);
+      const tt = Math.max(0, t - turn - this.sk.react * 0.5 - P.skReachT * (1 - this.sk.s));
       const cover = tt < tAcc ? sp * tt + 0.5 * acc * tt * tt : sp * tAcc + 0.5 * acc * tAcc * tAcc + MAXV * (tt - tAcc);
       if (cover >= d) return { s, t };
     }
@@ -256,7 +259,7 @@
       for (const q of path) {
         if (this.sign * (q.p[1] - ownY) < 0) break;
         if (q.t < 0.12 || q.p[2] > P.diveMaxZ) continue;
-        const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1) + P.diveReach - dd;
+        const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1 - P.skSaveT * (1 - this.sk.s)) + P.diveReach - dd;
         if (!dv || margin > dv.margin) dv = { q, rel, dd, margin };
       }
       if (dv && dv.margin >= -20 && dv.margin < P.diveLate) {
@@ -317,7 +320,7 @@
 
   Bot.prototype.attack = function (S, pred, c, out, saving) {
     const ballNow = S.ball.p;
-    if (len(flat(sub(ballNow, c.p))) > 900) this.noDodge = Math.random() > this.sk.flipShots; // decided once per approach
+    if (len(flat(sub(ballNow, c.p))) > 900) { this.noDodge = Math.random() > this.sk.flipShots; this.aimOff = gauss() * this.sk.aimSd; this.touchOff = gauss() * this.sk.touchSd; } // decided once per approach
     // a high ball we can get to in the air: go up for it
     this.aerTry = ((this.aerTry || 0) + 1) % 4;
     if (c.onGround && c.boost > 12 && this.aerTry === 0) { // (looked for 30 times a second)
@@ -393,6 +396,7 @@
       }
       this.dbgShot = shot;
     }
+    if (this.aimOff) { const ca = Math.cos(this.aimOff), sa = Math.sin(this.aimOff); shot = [shot[0] * ca - shot[1] * sa, shot[0] * sa + shot[1] * ca, 0]; } // (the player's aim on this one)
     // approach: behind the ball on the shot line, close in the last metres so the nose goes through its middle
     const dist = len(flat(sub(bp, c.p)));
     const back = clamp(dist * 0.45, 140, 900);
@@ -420,7 +424,7 @@
       const dDeg = OFFMAP_DIR(Math.abs(latC)), outDir = Math.sign(latC) * dDeg / 57.3, shotDir = Math.atan2(dot(shot, c.r), dot(shot, flat(c.f)));
       onLine = dDeg !== null && Math.abs(outDir - shotDir) * 57.3 < P.flipErrTol;
     }
-    if (c.onGround && dn < P.dodgeDist + Math.max(0, dot(c.v, c.f) - 1000) * 0.12 && dn > 170 && fwd > 0.8 && ballNow[2] < 230 && !this.noDodge && onLine) {
+    if (c.onGround && dn < P.dodgeDist + (this.touchOff || 0) + Math.max(0, dot(c.v, c.f) - 1000) * 0.12 && dn > 170 && fwd > 0.8 && ballNow[2] < 230 && !this.noDodge && onLine) {
       const hp = sub(ballNow, mul(shot, P.flipHitBack)), loc = norm(flat(sub(hp, c.p)));
       this.startSeq('dodge', { fx: 1, rx: clamp(dot(loc, c.r) * P.flipSideGain, -1, 1) });
     } else if (c.onGround && bp[2] > 180 && bp[2] < P.jumpMaxZ && fwd > 0.6) {
