@@ -551,7 +551,10 @@
     const T = this.T, sc = this.scene;
     // floor: field outline with the goal boxes, turf texture mapped from field coordinates
     // the floor inside the real (rounded-corner) outline, with the goal boxes
-    const pts = [].concat(wallRun(1, -1), [[L + GD, -GW], [L + GD, GW]], wallRun(1, 1).reverse(), wallRun(-1, 1), [[-L - GD, GW], [-L - GD, -GW]], wallRun(-1, -1).reverse());
+    const raw = [].concat(wallRun(1, -1), [[L + GD, -GW], [L + GD, GW]], wallRun(1, 1).reverse(), wallRun(-1, 1), [[-L - GD, GW], [-L - GD, -GW]], wallRun(-1, -1).reverse());
+    // (the runs meet end to end at the halfway line and the loop closes on its start: repeated points leave the
+    // triangulation with a missing strip, so drop them)
+    const pts = raw.filter((q, i) => { const r = raw[(i + raw.length - 1) % raw.length]; return Math.hypot(q[0] - r[0], q[1] - r[1]) > 1; });
     const shape = new T.Shape(); pts.forEach(([x, y], i) => (i ? shape.lineTo(x * SC, -y * SC) : shape.moveTo(x * SC, -y * SC)));
     const fg = new T.ShapeGeometry(shape); fg.rotateX(-Math.PI / 2);
     const pa = fg.attributes.position, uv = fg.attributes.uv, FL = (L + GD) * SC;
@@ -560,8 +563,10 @@
     const floor = new T.Mesh(fg, new T.MeshStandardMaterial({ map: turfTexture(T, th), roughness: 0.92, metalness: 0 }));
     floor.receiveShadow = true; sc.add(floor);
     // the ground outside the arena
-    const out = new T.Mesh(new T.PlaneGeometry(420, 340), new T.MeshStandardMaterial({ color: 0x070a12, roughness: 1 }));
-    out.rotation.x = -Math.PI / 2; out.position.y = -0.05; sc.add(out);
+    // (well below the pitch and pushed back in depth: at a grazing angle a plane just under the long floor triangles
+    // shows through them as a dark band)
+    const out = new T.Mesh(new T.PlaneGeometry(420, 340), new T.MeshStandardMaterial({ color: 0x070a12, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }));
+    out.rotation.x = -Math.PI / 2; out.position.y = -1; sc.add(out);
     // glass walls, with an opening for each goal mouth
     const wallMat = new T.MeshStandardMaterial({ color: 0xa9c2ec, transparent: true, opacity: 0.07, roughness: 0.1, metalness: 0.2, side: T.FrontSide, depthWrite: false });
     // a hexagon panel pattern glowing faintly on the walls, blue on the blue half and orange on the orange half
@@ -596,7 +601,7 @@
     if (PM) {
       const lo = [], hi = [], v = PM.verts, U = 50 * SC;
       for (let i = 0; i < PM.tris.length; i += 3) {
-        const ids = [PM.tris[i], PM.tris[i + 2], PM.tris[i + 1]]; // (the axes swap below mirrors the winding back)
+        const ids = [PM.tris[i], PM.tris[i + 1], PM.tris[i + 2]]; // (the axes swap below mirrors the winding: the faces then point into the arena)
         const zs = ids.map((k) => v[k * 3 + 2] * 50), ys = ids.map((k) => Math.abs(v[k * 3 + 1] * 50));
         if (Math.max(...ys) > L + 2) continue; // the goals: drawn as frames and nets below
         const tri = ids.map((k) => [v[k * 3 + 1] * U, v[k * 3 + 2] * U, v[k * 3] * U]); // three.js: (along, up, across)
@@ -604,6 +609,23 @@
       }
       [[lo, rampMat, true], [hi, ceilMat, false]].forEach(([arr, mat, shade]) => {
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals();
+        if (shade) {
+          // the floor ramps shaded so the curve reads: grass at the foot, rising to the team colour of that half at the top
+          const g0 = new T.Color(0x24502c), cB = new T.Color(hexNum(BLUE)), cO = new T.Color(hexNum(ORANGE)), col = [], cc = new T.Color();
+          for (let i = 0; i < arr.length; i += 3) { const t = Math.min(1, arr[i + 1] / (R * SC)); cc.copy(g0).lerp(arr[i] < 0 ? cB : cO, 0.1 + 0.5 * Math.pow(t, 0.9)).multiplyScalar(0.62); col.push(cc.r, cc.g, cc.b); }
+          geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+          mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: T.FrontSide });
+          // height lines across the ramp (every 64 uu): where each triangle crosses that height
+          const seg = [];
+          [64, 128, 192].forEach((h) => { const y = h * SC;
+            for (let i = 0; i < arr.length; i += 9) {
+              const P3 = [0, 1, 2].map((k) => [arr[i + k * 3], arr[i + k * 3 + 1], arr[i + k * 3 + 2]]), pts = [];
+              for (let k = 0; k < 3; k++) { const a = P3[k], b = P3[(k + 1) % 3]; if ((a[1] - y) * (b[1] - y) < 0) { const f = (y - a[1]) / (b[1] - a[1]); pts.push(a[0] + (b[0] - a[0]) * f, y + 0.01, a[2] + (b[2] - a[2]) * f); } }
+              if (pts.length === 6) seg.push(...pts);
+            } });
+          const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(seg, 3));
+          sc.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 })));
+        }
         const m = new T.Mesh(geo, mat); m.receiveShadow = shade; sc.add(m);
       });
     }
