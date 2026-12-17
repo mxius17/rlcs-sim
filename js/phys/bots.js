@@ -29,7 +29,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -66,6 +66,10 @@
     }
     return best;
   };
+  /** Ball direction (degrees from the car's heading) against how far off the car's centre line it sits at contact
+   *  (measured on RocketSim; the same for a flip and for driving through, at any speed: physics/validate/flipmap.js). */
+  const OFFMAP = [[0, 0], [3, 15], [7, 30], [12, 45], [19, 60], [26, 75], [33, 90], [39, 105]];
+  const OFFMAP_DIR = (off) => { for (let i = 1; i < OFFMAP.length; i++) if (off <= OFFMAP[i][1]) { const [da, a] = OFFMAP[i - 1], [db, b] = OFFMAP[i]; return da + (db - da) * (off - a) / (b - a); } return null; };
   /** Turning radius at a forward speed (Rocket League's steering curvature table). */
   const turnRadius = (v) => {
     const T = [[0, 0.0069], [500, 0.00398], [1000, 0.00235], [1500, 0.001375], [1750, 0.0011], [2300, 0.00088]];
@@ -387,7 +391,17 @@
     // a flip into it only when the car is on the shot line (a flip from off the line sprays it wide), aimed at the point
     // behind the ball on that line
     const offLine = Math.abs(dot(norm(flat(sub(ballNow, c.p))), [-shot[1], shot[0], 0]));
-    if (c.onGround && dn < P.dodgeDist + Math.max(0, dot(c.v, c.f) - 1000) * 0.12 && dn > 170 && fwd > 0.8 && ballNow[2] < 230 && !this.noDodge && offLine < P.flipAlign) {
+    let onLine = offLine < P.flipAlign;
+    if (P.flipPredict && c.onGround && dn < P.dodgeDist + 400) {
+      // where will the flip meet it? the car runs straight on (it can't steer once flipping), the ball follows its path;
+      // the offset across the nose at that moment decides the direction (OFFMAP) - flip only if that is the shot
+      const rel = Math.max(300, dot(sub(c.v, S.ball.v), norm(flat(sub(ballNow, c.p))))), tc = Math.max(0, (dn - 150) / rel);
+      let bq = pred[0]; for (const q of pred) { if (q.t <= tc) bq = q; else break; }
+      const bAt = tc < (pred[0] ? pred[0].t : 0) ? ballNow : bq.p, cAt = add(c.p, mul(flat(c.v), tc)), latC = dot(sub(bAt, cAt), c.r);
+      const dDeg = OFFMAP_DIR(Math.abs(latC)), outDir = Math.sign(latC) * dDeg / 57.3, shotDir = Math.atan2(dot(shot, c.r), dot(shot, flat(c.f)));
+      onLine = dDeg !== null && Math.abs(outDir - shotDir) * 57.3 < P.flipErrTol;
+    }
+    if (c.onGround && dn < P.dodgeDist + Math.max(0, dot(c.v, c.f) - 1000) * 0.12 && dn > 170 && fwd > 0.8 && ballNow[2] < 230 && !this.noDodge && onLine) {
       const hp = sub(ballNow, mul(shot, P.flipHitBack)), loc = norm(flat(sub(hp, c.p)));
       this.startSeq('dodge', { fx: 1, rx: clamp(dot(loc, c.r) * P.flipSideGain, -1, 1) });
     } else if (c.onGround && bp[2] > 180 && bp[2] < P.jumpMaxZ && fwd > 0.6) {
