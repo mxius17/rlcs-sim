@@ -26,7 +26,7 @@
 
   /** Play-style parameters (tuned against replay statistics by physics/validate/tune.js). */
   const P = {
-    supportBack: 2200, supportSide: 1300, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
+    supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
@@ -148,8 +148,24 @@
   Bot.prototype.shotTarget = function (c, ball) {
     const goal = [clamp(ball[0] * 0.3, -650, 650), this.sign * (GOAL_Y + 200), 300];
     const behind = this.sign * (ball[1] - c.p[1]) > -200; // the car is between the ball and its own goal (or level)
-    if (behind) return goal;
+    if (behind) { const cx = this.centreTarget(c, ball); return cx || goal; }
     return [Math.sign(ball[0] - c.p[0] || ball[0] || 1) * 4096, ball[1] + this.sign * 600, 400]; // on the wrong side: knock it sideways to the wall (never back at our goal)
+  };
+
+  /** From a corner the angle is poor: centre it instead - across the front of the goal, leading a teammate who is
+   *  open there so they can hit it first time (receive() below). Only with such a teammate; null when shooting is the play. */
+  Bot.prototype.centreTarget = function (c, ball) {
+    if (!P.centre || !this.S) return null;
+    const toGoal = this.sign * (this.sign * GOAL_Y - ball[1]), ax = Math.abs(ball[0]);
+    if (toGoal > P.centreY || ax < P.centreX + Math.max(0, toGoal - 600) * P.centreSlope) return null;
+    // a teammate open in front of the goal, away from the ball (not one standing next to it)
+    const mates = this.S.cars.filter((q, j) => { if (j === this.i || q.team !== this.team || q.demoed) return false; const d = this.sign * (this.sign * GOAL_Y - q.p[1]); return d > P.centreMinD - 300 && d < P.centreMate && Math.abs(q.p[0]) < P.centreMateX && len(flat(sub(q.p, ball))) > P.centreMateGap; });
+    if (!mates.length) return null;
+    // lead the teammate: where they will be in a moment, kept in front of the goal
+    const m = mates.sort((a, b) => Math.abs(a.p[0]) + this.sign * (this.sign * GOAL_Y - a.p[1]) - Math.abs(b.p[0]) - this.sign * (this.sign * GOAL_Y - b.p[1]))[0];
+    const lx = m.p[0] + m.v[0] * P.centreLead, ly = m.p[1] + m.v[1] * P.centreLead;
+    const d = clamp(this.sign * (this.sign * GOAL_Y - ly), P.centreMinD, P.centreMaxD);
+    return [clamp(lx, -P.centreMaxX, P.centreMaxX), this.sign * (GOAL_Y - d), P.centreZ];
   };
 
   // ---------- sequences (jumps, dodges) ----------
@@ -225,7 +241,7 @@
   Bot.prototype.think = function (S, pred, role, dt) {
     const c = S.cars[this.i], out = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false };
     if (c.demoed) { this.seq = null; this.aer = null; return out; }
-    const ball = S.ball; this.ballP = ball.p;
+    const ball = S.ball; this.ballP = ball.p; this.S = S;
     if (this.seq && this.runSeq(c, dt, out)) return out;
 
     if (this.carry) { if (c.onGround) this.carry = null; else return this.airCarry(S, c, out, dt); }
@@ -616,6 +632,9 @@
       return out;
     }
     const r = this.reach(c, pred, P.reachZ) || { s: pred[pred.length - 1], t: pred[pred.length - 1].t }; // meet it where it can first be reached (a jump reaches ~500)
+    // a ball coming across in front of their goal (a centre, a rebound): read its path and meet it first time
+    if (!saving && P.rcv && this.receive(S, pred, c, out)) return out;
+    this.rcvPlan = null;
     if (saving) {
       // a save: if we are not between the ball and our goal, get there first (to where it will cross the line), then
       // meet it on the way out - never chase it from behind into our own net
@@ -733,6 +752,69 @@
     }
     return null;
   };
+  /**
+   * Receiving a centre: the ball is rolling across in front of their goal. Pick the moment on its path where the car can
+   * be lined up behind it on a line that - with the ball's own motion added - sends it into the goal; get to the start of
+   * that line on time (not early: an early car has to brake and circle), then run through it, flipping in at the end.
+   * Returns true when it has the car (out is set), false when this isn't such a ball.
+   */
+  Bot.prototype.receive = function (S, pred, c, out) {
+    const now = S.tick / 120;
+    if (this.rcvOffUntil && now < this.rcvOffUntil) return false;
+    // (a team game only: in 1v1 there is nobody to centre it, and waiting for the ball gives the other player time)
+    if (!c.onGround || c.u[2] < 0.9 || len(flat(S.ball.v)) < P.rcvMinV || !S.cars.some((q, j) => j !== this.i && q.team === this.team)) { this.rcvPlan = null; return false; }
+    const sp0 = Math.max(0, dot(c.v, c.f)), boosty = c.boost > 10;
+    const acc = boosty ? 1500 : 650, vmax = boosty ? MAXV : 1410;
+    const cover = (t) => { if (t <= 0) return 0; const tA = Math.max(0, (vmax - sp0) / acc); return t < tA ? sp0 * t + 0.5 * acc * t * t : sp0 * tA + 0.5 * acc * tA * tA + vmax * (t - tA); };
+    const line = (q) => {
+      const toGoal = this.sign * (this.sign * GOAL_Y - q.p[1]);
+      if (q.p[2] > P.rcvMaxZ || toGoal < P.rcvMinD || toGoal > P.shootRange || Math.abs(q.p[0]) > 3200) return null;
+      const aim = [clamp(q.p[0] * 0.35, -P.rcvAimX, P.rcvAimX), this.sign * GOAL_Y, 0], g = norm(flat(sub(aim, q.p)));
+      const n = norm(sub(mul(g, P.rcvU), mul(flat(q.v), P.rcvComp)));
+      if (dot(n, g) < 0.5) return null;
+      const C = sub(flat(q.p), mul(n, P.rcvOff)), A = sub(C, mul(n, P.rcvRun)), toA = flat(sub(A, c.p)), dA = len(toA);
+      const hd = norm(flat(c.f)), dA1 = dA > 1 ? mul(toA, 1 / dA) : n;
+      const turn = Math.acos(clamp(dot(hd, dA1), -1, 1)) + Math.acos(clamp(dot(dA1, n), -1, 1));
+      const path = dA + turn * turnRadius(Math.max(900, sp0)) * P.rcvTurnK + P.rcvRun;
+      return { q, n, C, A, path };
+    };
+    let plan = null;
+    // keep the plan made earlier (the same moment on the ball's path) while it still works
+    if (this.rcvPlan && this.rcvPlan.T - now > 0.05) {
+      const tq = this.rcvPlan.T - now, q = pred.reduce((b, x) => (Math.abs(x.t - tq) < Math.abs(b.t - tq) ? x : b), pred[0]);
+      const L = q && line(q);
+      if (L) {
+        // already on the run: what is left is the run to the ball
+        const e = sub(flat(c.p), L.C), al = dot(e, L.n), onRun = dot(norm(flat(c.f)), L.n) > P.rcvAlign - 0.1 && Math.abs(dot(e, [-L.n[1], L.n[0], 0])) < P.rcvLat * 2 && al < 0;
+        if ((onRun ? -al : L.path) < cover(tq) * 1.15 + 300) plan = Object.assign(L, { T: this.rcvPlan.T });
+      }
+    }
+    if (!plan) {
+      for (const q of pred) {
+        if (q.t < P.rcvMinT) continue; if (q.t > P.rcvMaxT) break;
+        const L = line(q); if (!L) continue;
+        if (L.path < cover(q.t - P.rcvReact)) { plan = Object.assign(L, { T: now + q.t }); break; }
+      }
+    }
+    if (!plan) { this.rcvPlan = null; return false; }
+    // the meeting keeps slipping later (we can't get there as planned): play it the ordinary way for a while
+    plan.T0 = this.rcvPlan && this.rcvPlan.T0 != null ? this.rcvPlan.T0 : plan.T;
+    if (plan.T - plan.T0 > P.rcvSlip) { this.rcvPlan = null; this.rcvOffUntil = now + 1.5; return false; }
+    this.rcvPlan = plan;
+    const rem = plan.T - now, n = plan.n, e = sub(flat(c.p), plan.C), along = dot(e, n), lat = dot(e, [-n[1], n[0], 0]);
+    const aligned = dot(norm(flat(c.f)), n) > P.rcvAlign && Math.abs(lat) < P.rcvLat && along < -60, perp = [-n[1], n[0], 0];
+    let tgt;
+    if (along > -150) tgt = add(sub(plan.C, mul(n, P.rcvRun)), mul(perp, Math.sign(lat || 1) * 300)); // level with it or past: loop back behind
+    else { const look = clamp(Math.abs(lat) * P.rcvLookK + 250, 300, 1400); tgt = add(plan.C, mul(n, Math.min(along + look, 0) + (aligned ? 300 : 0))); } // follow the line in
+    const left = -along + Math.abs(lat) * 0.6;
+    const speed = clamp(left / Math.max(0.05, rem - (aligned ? 0 : P.rcvEarly)) + 100, aligned ? P.rcvMinHit : P.rcvMinSet, MAXV);
+    this.dbg = aligned ? 'rcv-run' : 'rcv-set'; this.driveTo(c, tgt, speed, out);
+    if (aligned) {
+      const dn = len(sub(S.ball.p, c.p));
+      if (P.rcvFlip && !this.noDodge && dn < P.dodgeDist + Math.max(0, sp0 - 1000) * 0.12 && -along < 260 + sp0 * 0.12 && Math.abs(lat) < 70 && S.ball.p[2] < 200) this.startSeq('dodge', { fx: 1, rx: clamp(lat / -120, -0.4, 0.4) });
+    }
+    return true;
+  };
   /** Where the car's origin must be to hit the ball toward `tgt`: short of its centre on the far side from the target. */
   const hitPoint = (bp, tgt, off) => sub(bp, mul(norm(sub(tgt, bp)), off));
   /** An aerial's hit point: the game flattens the upward part of a hit, so the car strikes from further below the
@@ -825,6 +907,8 @@
       if (!this.supSide || ball[0] * this.supSide > 900) this.supSide = ball[0] > 0 ? -1 : 1;
       const side = this.supSide;
       tgt = [clamp(ball[0] * 0.3 + side * P.supportSide, -3600, 3600), clamp(ball[1] - this.sign * P.supportBack, -4600, 4600), 0];
+      // the ball deep in their end: wait at the top of the box on the far side for the centre (or the rebound)
+      if (P.supportOff && this.sign * (this.sign * GOAL_Y - ball[1]) < P.centreY + 600 && Math.abs(ball[0]) > 600) tgt = [-Math.sign(ball[0]) * P.supportOffX, this.sign * (GOAL_Y - P.supportOffY), 0];
       if (this.defending) tgt = [-Math.sign(ball[0] || 1) * 1100, own[1] + this.sign * P.supportDeep, 0]; // drop to the far post side, deep
       speed = P.supportSpeed;
     } else {
