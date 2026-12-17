@@ -29,7 +29,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -352,6 +352,24 @@
       if (!saving && d0 < 1400 && dot(toB0, shot) < 0.5 && this.sign * toB0[1] > -0.35) shot = norm(add(toB0, shot));
       // close and not pointing back at our goal: take the touch straight through from here (no circling for the angle)
       if (!saving && d0 < P.directDist && this.sign * toB0[1] > (this.sign * bp[1] > P.directSafeY ? P.directMinY : 0.15)) shot = toB0; } // (back across the field only up in their half)
+    // in shooting range: aim inside the posts - the line through the ball nearest the one we're already on (least turning)
+    if (!saving && P.shootRange > 0 && len(flat(sub([0, this.sign * GOAL_Y, 0], bp))) < P.shootRange && this.sign * (bp[1] - c.p[1]) > -200) {
+      const toB0 = norm(flat(sub(bp, c.p))), post = 893 - P.postMargin;
+      const dl = norm(flat(sub([-post, this.sign * GOAL_Y, 0], bp))), dr = norm(flat(sub([post, this.sign * GOAL_Y, 0], bp)));
+      const dc = norm(add(dl, dr)), half = Math.acos(clamp(dot(dc, dl), -1, 1));
+      const sa = (u) => Math.atan2(dc[0] * u[1] - dc[1] * u[0], dot(dc, u)); // signed angle from the centre line
+      const aT = sa(toB0), aL = sa(dl);
+      const cone = Math.abs(aT) <= half ? toB0 : (Math.sign(aT) === Math.sign(aL) ? dl : dr);
+      // can the car still turn onto that line before the ball? (turn needed x turning radius vs the distance left)
+      // if not, take the nearest line it can make - between the aimed one and the one it is on
+      const fs = Math.max(500, dot(c.v, c.f)), dleft = len(flat(sub(bp, c.p))), R = turnRadius(fs), hd = flat(c.f);
+      shot = toB0;
+      for (const k of [1, 0.75, 0.5, 0.25]) {
+        const cand = norm(add(mul(cone, k), mul(toB0, 1 - k)));
+        if (Math.acos(clamp(dot(hd, cand), -1, 1)) * R * P.feasK < dleft) { shot = cand; break; }
+      }
+      this.dbgShot = shot;
+    }
     // approach: behind the ball on the shot line, close in the last metres so the nose goes through its middle
     const dist = len(flat(sub(bp, c.p)));
     const back = clamp(dist * 0.45, 140, 900);
@@ -362,13 +380,16 @@
     const speed = bp[2] > 180 && r.t > 0.05 ? clamp((dist - 60) / r.t + 100, 400, MAXV) : lined ? MAXV : clamp(Math.max((dist - 80) / Math.max(0.05, r.t) + 150, dist > 700 ? P.atkSpeedFar : P.atkSpeedNear), 300, MAXV);
     const pad = r.t > 1.0 && c.boost < P.padNeedAtk ? this.padOnWay(c, S, ap, P.padNeedAtk) : null;
     this.dbg = pad ? 'atk-pad' : speed < dot(c.v, c.f) - 150 ? 'atk-brake' : speed > dot(c.v, c.f) + 60 ? 'atk-accel' : 'atk-hold';
-    this.driveTo(c, pad ? pad.p : dist < 450 ? bp : ap, pad ? MAXV : speed, out, r.t > 2.5 && c.boost < 40);
+    this.driveTo(c, pad ? pad.p : dist < 450 ? sub(bp, mul(shot, P.finalBack)) : ap, pad ? MAXV : speed, out, r.t > 2.5 && c.boost < 40);
     if (dist > 2000) this.speedFlip(c, pad ? pad.p : ap, out);
     // touch: dodge into a ball at bumper/roof height, or jump to meet a bouncing one
     const dn = len(sub(ballNow, c.p)), fwd = dot(norm(flat(sub(ballNow, c.p))), flat(c.f));
-    if (c.onGround && dn < P.dodgeDist + Math.max(0, dot(c.v, c.f) - 1000) * 0.12 && dn > 170 && fwd > 0.8 && ballNow[2] < 230 && !this.noDodge) {
-      const loc = sub(ballNow, c.p), side = dot(norm(loc), c.r);
-      this.startSeq('dodge', { fx: 1, rx: clamp(side * 2.5, -1, 1) });
+    // a flip into it only when the car is on the shot line (a flip from off the line sprays it wide), aimed at the point
+    // behind the ball on that line
+    const offLine = Math.abs(dot(norm(flat(sub(ballNow, c.p))), [-shot[1], shot[0], 0]));
+    if (c.onGround && dn < P.dodgeDist + Math.max(0, dot(c.v, c.f) - 1000) * 0.12 && dn > 170 && fwd > 0.8 && ballNow[2] < 230 && !this.noDodge && offLine < P.flipAlign) {
+      const hp = sub(ballNow, mul(shot, P.flipHitBack)), loc = norm(flat(sub(hp, c.p)));
+      this.startSeq('dodge', { fx: 1, rx: clamp(dot(loc, c.r) * P.flipSideGain, -1, 1) });
     } else if (c.onGround && bp[2] > 180 && bp[2] < P.jumpMaxZ && fwd > 0.6) {
       // a bouncing ball: leave the ground so the car is at its height when it gets there (a double jump for the higher ones),
       // and flip into it at the last moment when one jump does it
