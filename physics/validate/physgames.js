@@ -61,6 +61,15 @@ RLPhys.load().then((phys) => {
         const side = scored;
         let si = -1; for (let j = touches.length - 1; j >= 0; j--) if (touches[j].side === side && simT - touches[j].t < 12) { si = j; break; }
         if (si > 0) for (let j = si - 1; j >= 0; j--) { if (touches[j].side !== side) break; if (touches[j].i !== touches[si].i && touches[si].t - touches[j].t < 5) { st.as[side]++; break; } }
+        // why a goal has no assist: the teammate touch before the scorer's (if any), how long before, and whether an opponent touched in between
+        if (si >= 0) {
+          const A2 = st.asx = st.asx || { goals: 0, credited: 0, solo: 0, late: 0, broken: 0, brokenLate: 0, dts: [] };
+          A2.goals++; let opp = false, mate = null;
+          for (let j = si - 1; j >= 0 && touches[si].t - touches[j].t < 12; j--) { if (touches[j].side !== side) { opp = true; continue; } if (touches[j].i !== touches[si].i) { mate = touches[j]; break; } }
+          if (!mate) A2.solo++;
+          else { const dt = touches[si].t - mate.t; A2.dts.push(+dt.toFixed(2) * (opp ? -1 : 1));
+            if (!opp && dt < 5) A2.credited++; else if (!opp) A2.late++; else if (dt < 5) A2.broken++; else A2.brokenLate++; }
+        }
         if (pendingShot && pendingShot.side === side && !pendingShot.out) pendingShot.out = 'goal'; if (side === 0) st.ga++; else st.gb++; if (!(pendingShot && touches.length && pendingShot.i === touches[si >= 0 ? si : touches.length - 1].i)) st.sh[side]++; st.goalsAt.push(Math.round(simT));
         if (simT > 300) { st.ot = true; st.otTime = Math.round(simT - 300); }
         pendingShot = null; touches = []; phys.kickoff(tickN); kickoff = true; roles = null; predRaw = null;
