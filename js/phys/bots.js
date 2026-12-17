@@ -30,7 +30,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -179,7 +179,7 @@
     }
     if (q.kind === 'jumpshot') {
       // a jump (held) to meet a bouncing ball, then a dodge into it when it is close
-      out.jump = q.t < 0.2 || (q.dbl && q.t > 0.24 && q.t < 0.29); out.throttle = 1;
+      out.jump = q.t < 0.2 || (q.dbl && q.t > 0.24 && q.t < 0.29); out.throttle = q.coast ? 0 : 1; // (coast: keep the velocity the jump was planned with)
       // in the air before the flip: yaw the nose onto the ball (air steering), and flip toward it
       const toB = this.ballP ? sub(this.ballP, c.p) : c.f, yawErr = Math.atan2(dot(toB, c.r), dot(toB, c.f));
       if (q.t > 0.05 && !q.flipped) out.yaw = clamp(yawErr * 3, -1, 1);
@@ -227,7 +227,8 @@
       const pad = this.padOnWay(c, S, [0, -this.sign * 2500, 0], 99); if (pad) { this.driveTo(c, pad.p, MAXV, out, true); return out; }
     }
     if (role === 'attack') return this.attack(S, pred, c, out);
-    if (role === 'save') return this.save(S, this.savePath || pred, c, out);
+    if (role === 'save') return P.keeperV2 ? this.save2(S, pred, c, out) : this.save(S, this.savePath || pred, c, out);
+    this.kplan = null;
     return this.position(S, pred, c, role, out);
   };
 
@@ -300,6 +301,101 @@
     if (c.onGround && tIn < 0.5 && Math.abs(lat) < 650) { this.startSeq('dodge', Math.abs(lat) > 90 ? { fx: 0.15, rx: Math.sign(lat) } : { fx: 1, rx: 0 }); return out; }
     this.driveTo(c, spot, MAXV, out, false);
     if (len(flat(sub(spot, c.p))) < 250) { const toB = sub(ballNow, c.p); out.steer = clamp(Math.atan2(dot(toB, c.r), dot(toB, c.f)) * 3, -1, 1); out.throttle = 0.3; }
+    return out;
+  };
+  /** How long the car needs to get its body to point x on the ground: turn, then accelerate (boost while it lasts), or
+   *  back up to a point close behind it. Used by the keeper. */
+  Bot.prototype.timeTo = function (c, x) {
+    const to = flat(sub(x, c.p)), d = Math.max(0, len(to) - P.kReachR), fs = dot(c.v, c.f);
+    const ang = Math.abs(Math.atan2(dot(to, c.r), dot(to, c.f)));
+    const tTurn = ang * (0.22 + Math.max(0, fs) / 3600);
+    const v0 = Math.max(0, fs * Math.cos(ang)), acc = c.boost > 8 ? 1550 : 850;
+    const tAcc = Math.max(0, (MAXV - v0) / acc), dAcc = v0 * tAcc + 0.5 * acc * tAcc * tAcc;
+    const tRun = d <= dAcc ? (-v0 + Math.sqrt(v0 * v0 + 2 * acc * d)) / acc : tAcc + (d - dAcc) / MAXV;
+    let t = tTurn + tRun + this.sk.react * 0.5;
+    if (ang > 2.2 && d < 700) t = Math.min(t, Math.sqrt(2 * d / 1300) + 0.1 + this.sk.react * 0.5); // reversing
+    return t;
+  };
+
+  /**
+   * The keeper (role 'save': a ball on its way into our goal). Pick where to meet it - the latest point on its path,
+   * in front of the goal, that the car reaches with time to spare (later = more time to get set, nearer the goal =
+   * the shot can't be angled past) - and keep that choice unless the path really changes. Get there early, stop on
+   * the ball's line facing it, then take it: a block / flip into it, a jump, or a dive (the reactions below). A ball
+   * nobody can meet from the ground is flown to.
+   */
+  Bot.prototype.save2 = function (S, pred, c, out) {
+    const ownY = -this.sign * GOAL_Y, ballNow = S.ball.p, now = S.tick / 120;
+    // the path up to the goal line, with times as of now
+    const path = [];
+    for (const q of pred) { path.push(q); if (this.sign * (q.p[1] - ownY) < BR * 0.5) break; }
+    if (!path.length) return this.position(S, pred, c, 'back', out);
+    // reactions first: a jump that meets it now, or a dive at the last moment
+    if (c.onGround) {
+      const j = this.jumpMeet(c, path, P.saveJumpMinZ, P.kJumpFwd);
+      if (j) { this.startSeq('jumpshot', { dodgeAt: 0, dbl: j.dbl, coast: true }); return out; }
+      let dv = null;
+      for (const q of path) {
+        if (q.t > P.diveMaxT) break;
+        if (q.t < 0.12 || q.p[2] > P.diveMaxZ) continue;
+        const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1 - P.skSaveT * (1 - this.sk.s)) + P.diveReach - dd;
+        if (!dv || margin > dv.margin) dv = { q, rel, dd, margin };
+      }
+      // (only when not already standing on its line: a ball coming straight at a set keeper is blocked, not dived at)
+      const onLine = dv && dv.dd < P.kBlockR;
+      if (dv && !onLine && dv.margin >= -20 && dv.margin < P.diveLate) { this.startSeq('dodge', { fx: dot(dv.rel, c.f) / (dv.dd || 1), rx: dot(dv.rel, c.r) / (dv.dd || 1) }); return out; }
+    }
+    // where to meet it (re-chosen when the path moves away from the chosen point, or it becomes unreachable)
+    let K = this.kplan;
+    const stale = !K || now - K.at > 1.5 || !path.some((q) => len(sub(q.p, K.q.p)) < P.kReplan && Math.abs(q.t - (K.tq - now)) < 0.35);
+    if (stale) {
+      K = null;
+      let bestNeed = 1e9;
+      for (let i = path.length - 1; i >= 0; i--) {
+        const q = path[i];
+        if (this.sign * (q.p[1] - ownY) < P.kMinDepth || q.p[2] > P.kMaxZ) continue;
+        const need = this.timeTo(c, q.p) + (q.p[2] > 170 ? P.kJumpT : 0) + P.kMargin;
+        if (need > q.t) continue;
+        // the latest point that works, or (kPickFast) the one the car gets set at soonest
+        if (!P.kPickFast) { K = { q, tq: now + q.t, at: now }; break; }
+        if (need < bestNeed - 0.05) { bestNeed = need; K = { q, tq: now + q.t, at: now }; }
+      }
+      this.kplan = K;
+    }
+    // nothing on the ground in time: fly to it, or else race for its line at the goal (and dive / jump from there)
+    if (!K) { this.dbg = 'k-old'; return this.save(S, this.savePath || path, c, out); } // no time to get set: cut it off as best we can
+    // the meeting point on its path; the car stands on the ball's line a touch goal-side of it, nose toward the ball
+    const q = K.q, vin = norm(flat(q.v)), tLeft = K.tq - now;
+    const high = q.p[2] > 200, stand = sub(flat(q.p), mul(vin, high ? 0 : P.kStandBack));
+    const ds = len(flat(sub(stand, c.p))), setR = high ? P.kSetRHigh : P.kSetR;
+    if (ds > setR) {
+      // on the way: arrive with time in hand, not flat out past it
+      const v = clamp(ds / Math.max(0.15, tLeft - P.kMargin * 0.5) + 250, 500, MAXV);
+      const toS = flat(sub(stand, c.p)), angS = Math.atan2(dot(toS, c.r), dot(toS, c.f)), fs0 = dot(c.v, c.f);
+      if (Math.abs(angS) > 2.0 && ds < P.kReverseDist && fs0 < 500) {
+        // it's behind us and close: back onto it (reversing, the steering works the other way round)
+        const angB = Math.atan2(dot(toS, c.r), -dot(toS, c.f));
+        out.throttle = -1; out.steer = clamp(-angB * 2.5, -1, 1); this.dbg = 'k-back';
+        if (-fs0 > ds * 2.2) out.throttle = 0.3; // ease off as it gets there
+        return out;
+      }
+      this.dbg = 'k-go'; this.driveTo(c, stand, ds > 1200 ? MAXV : v, out, false); return out;
+    }
+    // set: face the ball, hold the spot
+    const toB = flat(sub(ballNow, c.p)), ang = Math.atan2(dot(toB, c.r), dot(toB, c.f)), fs = dot(c.v, c.f);
+    this.dbg = 'k-set';
+    out.steer = clamp(ang * 2.5, -1, 1);
+    if (Math.abs(ang) > 1.6) { out.throttle = fs > 300 ? -1 : 1; out.handbrake = fs > 400; }
+    else {
+      // hold the spot: creep forward / back along the car's own line onto it
+      const fe = dot(flat(sub(stand, c.p)), flat(c.f)), want = clamp(fe * 3, -500, 500);
+      out.throttle = clamp((want - fs) / 300, -1, 1);
+      if (high && tLeft > 0.4) out.steer = clamp(ang * 1.5, -0.6, 0.6);
+    }
+    // the ball arriving in front: go to meet it - a flip into it at the last moment clears it
+    const bd = len(sub(ballNow, c.p)), front = dot(norm(toB), flat(c.f));
+    if (c.onGround && front > 0.85 && ballNow[2] < 200 && bd < P.dodgeDist + 60) { this.startSeq('dodge', { fx: 1, rx: clamp(dot(norm(toB), c.r) * 2, -1, 1) }); return out; }
+    if (front > 0.85 && tLeft < 0.6) { out.throttle = 1; }
     return out;
   };
   /** A front flip for speed on a long straight run (players flip whenever they aren't boosting toward somewhere far). */
@@ -438,7 +534,7 @@
   };
 
   /** Would jumping now (single, else double) put the car on the ball? Simulates the jump against the predicted path: {t, dbl} or null. */
-  Bot.prototype.jumpMeet = function (c, pred, minZ) {
+  Bot.prototype.jumpMeet = function (c, pred, minZ, fwdMax) {
     const vx = c.v[0], vy = c.v[1];
     for (const dbl of [false, true]) {
       for (const q of pred) {
@@ -449,7 +545,7 @@
         const ex = q.p[0] - (c.p[0] + vx * q.t), ey = q.p[1] - (c.p[1] + vy * q.t);
         // ball ahead of the nose (within reach of it), not off to the side
         const fwdE = ex * c.f[0] + ey * c.f[1], latE = ex * c.r[0] + ey * c.r[1];
-        if (Math.abs(latE) < 80 && fwdE > -20 && fwdE < 160) return { t: q.t, dbl };
+        if (Math.abs(latE) < 80 && fwdE > -20 && fwdE < (fwdMax || 160)) return { t: q.t, dbl };
       }
     }
     return null;

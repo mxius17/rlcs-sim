@@ -3,7 +3,7 @@ global.window = globalThis;
 require('../../js/phys/rsweb.js'); require('../../js/phys/arena.js'); require('../../js/phys/rlphys.js'); require('../../js/phys/rlu.js'); require('../../js/phys/bots.js');
 globalThis.RocketSimWasm = require('../../js/phys/rsweb.js');
 if (process.env.P_JSON) Object.assign(RLBots.P, JSON.parse(process.env.P_JSON));
-const { Bot, teamRoles } = RLBots;
+const { Bot, teamRoles } = RLBots; if (process.env.JTRACE) require(process.env.JTRACE);
 let seed = +(process.env.SEED || 7); const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 RLPhys.load().then((phys) => {
   phys.newMatch(1, 1, 1);
@@ -23,8 +23,9 @@ RLPhys.load().then((phys) => {
     for (let t = 0; t < 120 * 4; t++) {
       const S = phys.read(), pred = phys.predict(120, 3);
       const roles = teamRoles(S, pred, bots, 0, false);
-      const o = bots[0].think(S, pred, roles.get(bots[0]), 1 / 120); phys.control(0, o); phys.control(1, {});
-      if (t % 12 === 0) { const b = bots[0], c = S.cars[0]; acts.push(`${roles.get(b)}:${b.seq ? b.seq.kind : b.aer ? 'aer' : 'drv'}@${c.p.map(Math.round).join(',')}`); }
+      bots[0].dbg = null; const o = bots[0].think(S, pred, roles.get(bots[0]), 1 / 120); phys.control(0, o); phys.control(1, {});
+      if (k === +(process.env.TRACE ?? -1) && t % 6 === 0) { const b = bots[0], c = S.cars[0]; console.log((t / 120).toFixed(2), roles.get(b), b.seq ? b.seq.kind : b.aer ? 'aer' : b.dbg, 'car', c.p.map(Math.round).join(','), 'f', c.f.map((x) => x.toFixed(2)).join(','), 'v', Math.round(Math.hypot(...c.v)), 'ball', S.ball.p.map(Math.round).join(','), 'plan', b.kplan ? b.kplan.q.p.map(Math.round).join(',') + ' in ' + (b.kplan.tq - S.tick / 120).toFixed(2) : '-', 'ctl', o.throttle.toFixed(1), o.steer.toFixed(1), o.jump ? 'J' : '', o.boost ? 'B' : ''); }
+      if (t % 12 === 0) { const b = bots[0], c = S.cars[0]; acts.push(`${roles.get(b)}:${b.seq ? b.seq.kind : b.aer ? 'aer' : b.dbg || 'drv'}@${c.p.map(Math.round).join(',')}`); }
       phys.step(1); if (phys.goal() >= 0) { goal = true; break; }
     }
     n++; if (!goal) saved++;

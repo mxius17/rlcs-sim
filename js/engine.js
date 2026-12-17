@@ -60,17 +60,17 @@
      3v3 ~3.6 goals a game, 2v2 ~3.5, 1v1 ~3.7; ~22% overtime; ~35% shutouts; the stronger team scoring more freely in a
      lopsided game. The real RLCS 2027 Kick-Off (485 games) averaged 3.89 goals with 32% shutouts - the physics games
      land close to it. */
-  const GOAL_LEVELS = { tight: { name: 'Tight games', g: 2.4 }, normal: { name: 'Normal', g: 3.25 }, fest: { name: 'Goal fest', g: 4.6 } };
+  const GOAL_LEVELS = { tight: { name: 'Tight games', g: 2.4 }, normal: { name: 'Normal', g: 3.15 }, fest: { name: 'Goal fest', g: 4.6 } };
   /* Goal shape: chances 0 = Poisson goal counts (what the physics games show); gapBoost = more goals in all as the
      matchup gets lopsided. */
   const GOAL_SHAPE = { chances: 0, gapBoost: 0.4 };
-  const MODE_GOALS = { 1: 1.04, 2: 0.975, 3: 1 };
+  const MODE_GOALS = { 1: 1.04, 2: 0.88, 3: 1 };
   const MODE_DEMOS = { 1: 0.4, 2: 0.87, 3: 1 };
-  const MODE_SAVES = { 1: 0.62, 2: 0.82, 3: 1 };
+  const MODE_SAVES = { 1: 0.62, 2: 1, 3: 1 };
   /* Per-team box score, from the physics games with Rocket League's own rules (a shot is a touch sending the ball on
      its way into the goal, a save a touch on a ball that was going in): ~3.3 shots on target and ~1.35 saves a team in
      3v3, ~0.22 assists per goal, ~0.95 demos a team. */
-  const RLCS = { assist: 0.22, onTarget: 0.5, onTargetPerGoal: 0.45, saveShare: 0.87, wide: 2.2, demos: 0.95, goalKmh: 97, goalKmhSd: 22 };
+  const RLCS = { assist: 0.22, onTarget: 0.62, onTargetPerGoal: 0.45, saveShare: 0.87, wide: 2.2, demos: 0.95, goalKmh: 97, goalKmhSd: 22 };
   const PLAYSTYLES = {
     balanced: { name: 'Balanced', atk: 1, def: 1, str: 0, desc: 'No adjustments. Trust the rotation.' },
     aggressive: { name: 'Aggressive', atk: 1.18, def: 1.12, str: 0, desc: 'Push up, more shots for both sides.' },
