@@ -30,7 +30,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.4, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -88,7 +88,7 @@
     const fwdSpeed = dot(c.v, c.f);
     const want = (speed == null ? MAXV : speed) * (this.sk ? this.sk.pace : 1);
     if (Math.abs(ang) > P.slideAng && fwdSpeed > 700 && dist < 1500) out.handbrake = true; // powerslide only for a real turn-around
-    if (Math.abs(ang) > 2.5 && fwdSpeed < 650 && fwdSpeed > -300 && dist > 500 && c.onGround && Math.abs(c.u[2]) > 0.95 && (this.flipCd || 0) <= 0) {
+    if (Math.abs(ang) > 2.5 && fwdSpeed < P.hfMaxFwd && fwdSpeed > -900 && dist > 500 && c.onGround && Math.abs(c.u[2]) > 0.95 && (this.flipCd || 0) <= 0) {
       this.flipCd = 1.2; this.startSeq('halfflip', { roll: Math.sign(ang) || 1 }); // turn round fast, the way players do
     }
     if (want > fwdSpeed + 60) { out.throttle = 1; if (!noBoost && want > P.boostMinWant && want > fwdSpeed + P.boostMargin && Math.abs(ang) < P.boostAng && c.boost > 0 && c.onGround) out.boost = true; }
@@ -164,11 +164,14 @@
     if (q.kind === 'halfflip') {
       // the half-flip: back up, jump, backflip, cancel it (stick forward) and air-roll upright - facing the other way
       if (!q.f0) q.f0 = norm(flat(c.f));
-      if (q.t < 0.12) { out.throttle = -1; }
-      else if (q.t < 0.18) { out.jump = true; out.throttle = -1; }
-      else if (q.t < 0.22) { out.jump = false; }
-      else if (q.t < 0.26) { out.jump = true; out.pitch = 1; }
-      else if (q.t < P.hfCancel) { out.pitch = -1; out.roll = q.roll; out.throttle = 1; } // the cancel (stick forward) with the air roll started
+      // back up only while the car still rolls forward (a half-flip goes backwards), then the flip on a fixed clock
+      if (q.go == null) { if (dot(c.v, c.f) > 50 && q.t < 0.4) { out.throttle = -1; return true; } q.go = q.t; }
+      const t1 = q.go, t2 = t1 + P.hfJump, t3 = t2 + P.hfGap, t4 = t3 + 0.04, tc = t4 + P.hfCancel - 0.26;
+      if (q.t < t1) { out.throttle = -1; }
+      else if (q.t < t2) { out.jump = true; out.throttle = -1; }
+      else if (q.t < t3) { out.jump = false; }
+      else if (q.t < t4) { out.jump = true; out.pitch = 1; }
+      else if (q.t < tc) { out.pitch = -1; out.roll = q.roll; out.throttle = 1; } // the cancel (stick forward) with the air roll started
       else {
         // then turn the rest of the way in the air: wheels down, nose the way we came from (the air-turn controller)
         const back = mul(q.f0, -1), T = global.RLU.lookAt(back, [0, 0, 1]), r = global.RLU.reorient(c, T, q.ro || (q.ro = {}), dt);

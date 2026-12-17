@@ -11,7 +11,7 @@ RLPhys.load().then((phys) => {
   // ---- half-flip: from rest and from backing up; turned within 15 deg, on the ground, speed 1.0 / 1.5 s in
   if (part === 'all' || part === 'half') {
     const rows = [];
-    for (const [v0, roll] of [[0, 1], [0, -1], [-300, 1], [-600, -1]]) {
+    for (const [v0, roll] of [[0, 1], [80, 1], [-300, 1], [-600, -1], [-900, 1]]) {
       phys.newMatch(1, 0, 1); phys.setCar(0, { p: [0, 0, 17], f: [0, 1, 0], r: [-1, 0, 0], u: [0, 0, 1], v: [0, v0, 0], boost: 50 });
       const b = new Bot(0, 0, 92); b.startSeq('halfflip', { roll }); let tDone = null, s10 = 0, s15 = 0, landUp = null;
       for (let t = 1; t <= 180; t++) {
