@@ -121,7 +121,7 @@
     // the replay buffer: ball and cars 30 times a second, the last 7 s (what the goal of the tournament replays)
     if (this.tickN % 4 === 0) {
       const r2 = (x) => Math.round(x * 100) / 100, bp = toOurs(A.ball.p), fr = [Math.round(bp[0]), Math.round(bp[1]), Math.round(bp[2])];
-      A.cars.forEach((c) => { const p = toOurs(c.p), f = toOurs(c.f), u = toOurs(c.u); fr.push(Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), r2(f[0]), r2(f[1]), r2(f[2]), r2(u[0]), r2(u[1]), r2(u[2]), (c.boosting && !c.demoed ? 1 : 0) + (c.demoed ? 2 : 0)); });
+      A.cars.forEach((c) => { const p = toOurs(c.p), f = toOurs(c.f), u = toOurs(c.u); fr.push(Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), r2(f[0]), r2(f[1]), r2(f[2]), r2(u[0]), r2(u[1]), r2(u[2]), (c.boosting && !c.demoed ? 1 : 0) + (c.demoed ? 2 : 0) + 4 * Math.round(c.boost)); }); // flags: boosting 1, demoed 2, boost amount x4
       (this.reelBuf = this.reelBuf || []).push(fr); if (this.reelBuf.length > 210) this.reelBuf.shift();
     }
     // goals
@@ -153,7 +153,7 @@
       this.event({ type: 'goal', side, scorer: this.cars[scorerIdx].name, assist: assistIdx >= 0 ? this.cars[assistIdx].name : undefined, score: [g.ga, g.gb], speed: Math.round(len(A.ball.v) * KMH), style: st.style, facts: st.facts });
       // the last seconds as they happened, for the goal of the tournament (the app keeps only the best few)
       const ge = g.events[g.events.length - 1];
-      if (this.reelBuf && this.reelBuf.length > 30) (this.reels = this.reels || []).push({ event: ge, reel: { fps: 30, n: this.cars.length, sides: this.cars.map((k) => k.side), names: this.cars.map((k) => k.name), frames: this.reelBuf.slice() } });
+      if (this.reelBuf && this.reelBuf.length > 30) (this.reels = this.reels || []).push({ event: ge, reel: { fps: 30, boost: true, n: this.cars.length, sides: this.cars.map((k) => k.side), names: this.cars.map((k) => k.name), frames: this.reelBuf.slice() } });
       this.stat(scorerIdx, 'g', 1, 100); if (!(this.pendingShot && this.pendingShot.i === scorerIdx)) this.stat(scorerIdx, 'sh', 1, 20); if (assistIdx >= 0) this.stat(assistIdx, 'a', 1, 50);
       if (g.ot) g.otTime = Math.max(0.01, this.simT - 300);
     }
@@ -251,7 +251,7 @@
       const o = 3 + j * 10, f = nv([L(o + 3), L(o + 4), L(o + 5)]), u = nv([L(o + 6), L(o + 7), L(o + 8)]);
       const vx = (b[o] - a[o]) / dt, vy = (b[o + 1] - a[o + 1]) / dt;
       k.x = L(o); k.y = L(o + 1); k.z = L(o + 2); k.vz = (b[o + 2] - a[o + 2]) / dt; k.v = Math.hypot(vx, vy); k.hd = Math.atan2(f[1], f[0]);
-      const flags = a[o + 9]; k.boosting = !!(flags & 1); k.dead = flags & 2 ? 1 : 0; k.air = k.z > 40; k.wall = Math.abs(u[2]) < 0.7 && !k.air;
+      const flags = a[o + 9]; k.boosting = !!(flags & 1); if (R.boost) { const ba = a[o + 9] >> 2, bb = b[o + 9] >> 2; k.boost = Math.round(ba + (bb - ba) * w); } // the amount rides in the flags (older recordings have none) k.dead = flags & 2 ? 1 : 0; k.air = k.z > 40; k.wall = Math.abs(u[2]) < 0.7 && !k.air;
       k.rot = { f, u }; k.roll = 0; k.flip = null; k.nose = null;
     });
   };
