@@ -9,7 +9,7 @@ RLPhys.load().then((phys) => {
   phys.newMatch(1, 1, 1);
   const R = {}; let saved = 0, n = 0;
   for (let k = 0; k < +(process.argv[2] || 40); k++) {
-    const dist = 2000 + rnd() * 3000, ang = (rnd() - 0.5) * 1.6, spd = 1700 + rnd() * 1800, hi = rnd() < 0.4;
+    const dist = (process.env.CLOSE ? 2000 : 2000) + rnd() * (process.env.CLOSE ? 1000 : 3000), ang = (rnd() - 0.5) * 1.6, spd = 1700 + rnd() * 1800, hi = rnd() < 0.4;
     const bp = [Math.sin(ang) * dist, -5120 + Math.cos(ang) * dist, hi ? 300 : 93];
     const tgt = [(rnd() - 0.5) * 1500, -5300, hi ? 200 + rnd() * 350 : 93];
     const d = [tgt[0] - bp[0], tgt[1] - bp[1]], dl = Math.hypot(...d), T = dl / spd;
@@ -19,14 +19,16 @@ RLPhys.load().then((phys) => {
     phys.setCar(1, { p: [3500, 4000, 17], f: [0, 1, 0], r: [-1, 0, 0], u: [0, 0, 1], v: [0, 0, 0], boost: 0 });
     phys.setBall(bp, v);
     const bots = [new Bot(0, 0, 92), new Bot(1, 1, 60)]; bots[1].think = () => ({});
-    let goal = false; phys.goal();
+    let goal = false, acts = []; phys.goal(); const kx0 = phys.read().cars[0].p[0];
     for (let t = 0; t < 120 * 4; t++) {
       const S = phys.read(), pred = phys.predict(120, 3);
       const roles = teamRoles(S, pred, bots, 0, false);
-      phys.control(0, bots[0].think(S, pred, roles.get(bots[0]), 1 / 120)); phys.control(1, {});
+      const o = bots[0].think(S, pred, roles.get(bots[0]), 1 / 120); phys.control(0, o); phys.control(1, {});
+      if (t % 12 === 0) { const b = bots[0], c = S.cars[0]; acts.push(`${roles.get(b)}:${b.seq ? b.seq.kind : b.aer ? 'aer' : 'drv'}@${c.p.map(Math.round).join(',')}`); }
       phys.step(1); if (phys.goal() >= 0) { goal = true; break; }
     }
     n++; if (!goal) saved++;
+    if (process.env.LIST) { const tIn = (Math.abs(-5120 - bp[1]) / Math.abs(v[1])).toFixed(2), ex = Math.round(bp[0] + v[0] * (-5120 - bp[1]) / v[1]); console.log(k, goal ? 'GOAL ' : 'saved', 'tIn', tIn, 'entry x', ex, 'z', Math.round(tgt[2]), 'keeper x0', Math.round(kx0), 'spd', Math.round(spd), '|', acts.slice(0, 8).join(' ')); }
     const key = (dist < 3000 ? 'close' : 'far') + ' ' + (spd > 2600 ? 'fast' : 'slow') + ' ' + (hi ? 'high' : 'low');
     R[key] = R[key] || [0, 0]; R[key][0] += goal ? 0 : 1; R[key][1]++;
   }

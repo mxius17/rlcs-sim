@@ -29,7 +29,7 @@
     aerialMinZ: 260, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 600,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 90, padNeedAtk: 45,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 110, airShootDist: 2800, airLift: 0.3, aerialMaxT: 2.4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -350, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 2500, directMinY: -0.45, directSafeY: 1000, shootRange: 3800, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, saveJumpMinZ: 180, diveMaxZ: 220, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -180,6 +180,7 @@
       // in the air before the flip: yaw the nose onto the ball (air steering), and flip toward it
       const toB = this.ballP ? sub(this.ballP, c.p) : c.f, yawErr = Math.atan2(dot(toB, c.r), dot(toB, c.f));
       if (q.t > 0.05 && !q.flipped) out.yaw = clamp(yawErr * 3, -1, 1);
+      if (q.dbl && q.t > 0.22 && q.t < 0.3) { out.yaw = 0; out.pitch = 0; out.roll = 0; } // stick centred: the second press is a jump, not a dodge
       if (q.t > 0.2 && !q.flipped && q.dodgeAt && q.t >= q.dodgeAt) { out.jump = true; out.pitch = -1; out.yaw = clamp(yawErr * 2.5, -1, 1); q.flipped = true; }
       if (q.t > 1.3 || (c.onGround && q.t > 0.3)) this.seq = null;
       return true;
@@ -245,6 +246,24 @@
       if (cover >= d) { best = q; break; }
     }
     const dn = len(sub(ballNow, c.p));
+    if (c.onGround && P.saveReflex) {
+      // a jump that meets it now (the simulated jump against its path - the high ones)
+      const j = this.jumpMeet(c, path, P.saveJumpMinZ);
+      if (j) { this.startSeq('jumpshot', { dodgeAt: 0, dbl: j.dbl }); return out; }
+      // the dive: a dodge carries the car ~500 uu/s (plus what it's already doing) from 0.1 s, the body reaching ~140 past
+      // its centre. Go at the last moment it still gets there - earlier than that, driving closer only helps
+      let dv = null;
+      for (const q of path) {
+        if (this.sign * (q.p[1] - ownY) < 0) break;
+        if (q.t < 0.12 || q.p[2] > P.diveMaxZ) continue;
+        const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1) + P.diveReach - dd;
+        if (!dv || margin > dv.margin) dv = { q, rel, dd, margin };
+      }
+      if (dv && dv.margin >= -20 && dv.margin < P.diveLate) {
+        const fx = dot(dv.rel, c.f) / (dv.dd || 1), rx = dot(dv.rel, c.r) / (dv.dd || 1);
+        this.startSeq('dodge', { fx, rx }); return out;
+      }
+    }
     // a high ball on its way in: fly to it
     if (c.onGround && c.boost > 10 && (!best || best.p[2] > 420)) {
       const a = this.planAerial(c, path, S);
@@ -414,11 +433,12 @@
   };
 
   /** Would jumping now (single, else double) put the car on the ball? Simulates the jump against the predicted path: {t, dbl} or null. */
-  Bot.prototype.jumpMeet = function (c, pred) {
+  Bot.prototype.jumpMeet = function (c, pred, minZ) {
     const vx = c.v[0], vy = c.v[1];
     for (const dbl of [false, true]) {
       for (const q of pred) {
         if (q.t > (dbl ? 1.1 : 0.75)) break;
+        if (minZ && q.p[2] < minZ) continue;
         const zc = jumpZ(q.t, dbl), dz = q.p[2] - zc;
         if (dz < 20 || dz > 140) continue;
         const ex = q.p[0] - (c.p[0] + vx * q.t), ey = q.p[1] - (c.p[1] + vy * q.t);
@@ -513,9 +533,13 @@
     if (this.posT && this.posRole === role) { const k = Math.min(1, P.posSmooth / 120); this.posT = [this.posT[0] + (tgt[0] - this.posT[0]) * k, this.posT[1] + (tgt[1] - this.posT[1]) * k, 0]; tgt = this.posT; }
     else { this.posT = tgt.slice(); this.posRole = role; }
     // rotating: collect boost on the way (big pads when low), keep what you have for the play
-    let pad = this.padOnWay(c, S, tgt, P.padNeedPos);
+    // ... but not with the goal to mind: the last man stays in it (and the second man takes no big detour) while they
+    // have the ball or it is in our end
+    const danger = this.defending || this.sign * (ball[1] - own[1]) < P.dangerDist;
+    const noPads = P.guardGoal && danger && role !== 'support', noBig = P.guardGoal && danger && (role !== 'support' || P.guardGoal > 1);
+    let pad = noPads ? null : this.padOnWay(c, S, tgt, P.padNeedPos);
     // rotating back: swing through a big pad on our side (the back-corner / side boost) when under ~70, as players do
-    if (c.boost < P.bigPadNeed && this.sign * (c.p[1] - ball[1]) > -P.bigPadBehind) {
+    if (!noBig && c.boost < P.bigPadNeed && this.sign * (c.p[1] - ball[1]) > -P.bigPadBehind) {
       let bb = null, bd = 1e9;
       for (const pd of S.pads || []) {
         if (!pd.big || (!pd.active && pd.cooldown > 1.2)) continue;
