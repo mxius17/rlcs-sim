@@ -7,7 +7,7 @@ const { Bot } = RLBots; if (process.env.P_JSON) Object.assign(RLBots.P, JSON.par
 let seed = +(process.env.SEED || 5); const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const N = +(process.argv[2] || 40), TRACE = +(process.env.TRACE ?? -1);
 RLPhys.load().then((phys) => {
-  let touched = 0, goals = 0; const MISS = {}, ERR = { flip: [], noflip: [] }, VZ = []; const V = [], T = [], byZone = {};
+  let touched = 0, goals = 0; const VF = [], VN = []; const MISS = {}, ERR = { flip: [], noflip: [] }, VZ = []; const V = [], T = [], byZone = {};
   for (let i = 0; i < N; i++) {
     phys.newMatch(1, 0, 1);
     const bp = [(rnd() * 2 - 1) * 3000, 800 + rnd() * 3400, 93], bang = rnd() * 6.28, bs = rnd() * 500;
@@ -39,7 +39,7 @@ RLPhys.load().then((phys) => {
     if (hit) {
       touched++; z[1]++; phys.control(0, {});
       const flipping = phys.read().cars[0].isFlipping, aim = b.dbgShot;
-      for (let k = 0; k < 6; k++) phys.step(1); const bv = phys.read().ball.v; V.push(Math.hypot(...bv)); VZ.push(bv[2]);
+      const cv0 = Math.hypot(...phys.read().cars[0].v); for (let k = 0; k < 6; k++) phys.step(1); const bv = phys.read().ball.v; V.push(Math.hypot(...bv)); VZ.push(bv[2]); (flipping ? VF : VN).push([Math.hypot(...bv), cv0]);
       if (aim) { const e = Math.atan2(aim[0] * bv[1] - aim[1] * bv[0], aim[0] * bv[0] + aim[1] * bv[1]) * 57.3; ERR[flipping ? 'flip' : 'noflip'].push(e); }
       let kind = 'short / never reached the line', ex = 0;
       for (let k = 0; k < 360; k++) { phys.step(1); if (phys.goal() >= 0) { scored = true; break; } const B = phys.read().ball; if (B.p[1] > 4900 && kind.startsWith('short')) { ex = B.p[0]; kind = Math.abs(B.p[0]) > 880 ? 'wide' : B.p[2] > 600 ? 'over' : 'saved by post/bar?'; } }
@@ -51,5 +51,6 @@ RLPhys.load().then((phys) => {
   const pc = (a, q) => { a = a.slice().sort((x, y) => x - y); return Math.round(a[Math.floor(q * (a.length - 1))] * 100) / 100; };
   console.log(`touched ${touched}/${N} | scored with the first touch ${goals}/${N} (${(goals / Math.max(1, touched) * 100).toFixed(0)}% of touches) | time to touch 50% ${pc(T, 0.5)} | ball speed 50% ${Math.round(pc(V, 0.5))} | by zone [n, touched, goals] ${JSON.stringify(byZone)} | misses ${JSON.stringify(MISS)}`);
   for (const k of ['flip', 'noflip']) { const a = ERR[k].map(Math.abs); console.log(`  aim error (deg) ${k}: n ${a.length} |err| 50/75/90 ${[0.5, 0.75, 0.9].map((q) => Math.round(pc(a, q)))} mean signed ${Math.round(ERR[k].reduce((x, y) => x + y, 0) / Math.max(1, a.length))}`); }
+  for (const [k, a] of [['flip', VF], ['no flip', VN]]) { const r = a.map(([b, c]) => b / Math.max(1, c)); console.log(`  ${k}: n ${a.length} ball speed 50% ${Math.round(pc(a.map((x) => x[0]), 0.5))} car speed 50% ${Math.round(pc(a.map((x) => x[1]), 0.5))} ratio 50% ${pc(r, 0.5)}`); }
   console.log('  ball vz after 25/50/75', [0.25, 0.5, 0.75].map((q) => Math.round(pc(VZ, q))));
 });

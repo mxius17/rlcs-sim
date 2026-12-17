@@ -31,7 +31,7 @@ RLPhys.load().then((phys) => {
         if (c.hitTick >= 0 && c.hitTick !== lastHit[i]) {
           const fresh = c.hitTick - lastHit[i] > 12; lastHit[i] = c.hitTick;
           if (fresh) {
-            kickoff = false; touches.push({ i, side, t: simT }); if (touches.length > 40) touches.shift();
+            kickoff = false; touches.push({ i, side, t: simT, v: len(A.ball.v), z: A.ball.p[2], carV: len(c.v), flip: c.isFlipping, air: !c.onGround, defs: A.cars.map((q, j) => [q, j]).filter(([q]) => q.team !== side).map(([q, j]) => ({ r: roles && roles.get(bots[j]), d: Math.round(Math.hypot(q.p[0], q.p[1] - (side === 0 ? 1 : -1) * GOAL_Y)), dm: q.demoed, seq: bots[j].seq && bots[j].seq.kind, dbg: bots[j].dbg })) }); if (touches.length > 40) touches.shift();
             // as js/phys/physpitch.js: a save is a touch on a ball going into the toucher's goal, a shot a touch sending it in
             const dir = side === 0 ? 1 : -1, ps = pendingShot;
             const goingIn = pred && pred.some((q) => -dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643);
@@ -70,7 +70,8 @@ RLPhys.load().then((phys) => {
           else { const dt = touches[si].t - mate.t; A2.dts.push(+dt.toFixed(2) * (opp ? -1 : 1));
             if (!opp && dt < 5) A2.credited++; else if (!opp) A2.late++; else if (dt < 5) A2.broken++; else A2.brokenLate++; }
         }
-        if (pendingShot && pendingShot.side === side && !pendingShot.out) pendingShot.out = 'goal'; if (side === 0) st.ga++; else st.gb++; if (!(pendingShot && touches.length && pendingShot.i === touches[si >= 0 ? si : touches.length - 1].i)) st.sh[side]++; st.goalsAt.push(Math.round(simT));
+        if (pendingShot && pendingShot.side === side && !pendingShot.out) pendingShot.out = 'goal'; if (side === 0) st.ga++; else st.gb++; if (!(pendingShot && touches.length && pendingShot.i === touches[si >= 0 ? si : touches.length - 1].i)) st.sh[side]++; st.goalsAt.push(Math.round(simT)); (st.kmh = st.kmh || []).push(Math.round(len(A.ball.v) * 0.036)); { const T = si >= 0 ? touches[si] : null; if (process.env.SLOWLOG && T && simT - T.t > 2) { const D = A.cars.map((q, j) => [q, j]).filter(([q]) => q.team !== side).map(([q, j]) => `${roles && roles.get(bots[j])}/${bots[j].seq ? bots[j].seq.kind : bots[j].aer ? 'aer' : bots[j].dbg} d${Math.round(Math.hypot(q.p[0], q.p[1] - (side === 0 ? 1 : -1) * GOAL_Y))}${q.demoed ? ' DEMO' : ''}`); console.error(`slow goal ${(simT - T.t).toFixed(1)}s ${Math.round(len(A.ball.v) * 0.036)}kmh | at touch: ${T.defs.map((x) => `${x.r}/${x.seq || x.dbg} d${x.d}${x.dm ? ' DEMO' : ''}`).join(', ')} | at goal: ${D.join(', ')}`); }
+        (st.gt = st.gt || []).push(T ? { kmhTouch: Math.round(T.v * 0.036), dt: +(simT - T.t).toFixed(2), carV: Math.round(T.carV), flip: T.flip, air: T.air, z: Math.round(T.z) } : null); }
         if (simT > 300) { st.ot = true; st.otTime = Math.round(simT - 300); }
         pendingShot = null; touches = []; phys.kickoff(tickN); kickoff = true; roles = null; predRaw = null;
         lastHit = phys.read().cars.map((c) => c.hitTick);
