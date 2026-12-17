@@ -2039,7 +2039,7 @@
         ${hxSec('Competitions', compBody, compTools)}
         ${hxSec('Leagues', `<div class="hx-grid">${regionTiles.join('')}</div>`, seasonSeg())}
         ${hxSec('1v1 &amp; 2v2', `<div class="hx-grid two">${sideTiles.join('')}</div>`)}
-        ${HIST.length ? hxSec('Archive', `<div class="hx-grid">${archTiles.join('')}</div>`) : ''}
+        ${HIST.length ? hxSec('Archive', `<div class="hx-grid compact">${archTiles.join('')}</div>`) : ''}
         ${hxSec('More simulators', `<div class="hx-sims">${sims}<div class="hx-soon"><b>Online mode</b><small>Coming soon</small></div></div>`)}
         <div class="hx-about"><b>About the simulator</b><div><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="nav" data-v="studio">Theme studio</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>`;
     }
