@@ -57,14 +57,14 @@
      end in a shutout and 55% are decided by one goal; the most common scores are 2-1, 1-0, 3-2, 3-1 and 2-0. */
   /* Since the watched games are played out on the physics engine (js/phys), the quick engine is calibrated on those
      games so that unwatched results look the same (physics/validate/physgames.js + enginecmp.js, ~400 full physics games):
-     3v3 ~3.2 goals a game, 2v2 ~3.5, 1v1 ~3.5 between even teams (re-measured after the keeper rework and the longer
-     shooting range: 80-160 games a mode); ~22% overtime; ~35% shutouts; the stronger team scoring more freely in a lopsided game. The real RLCS 2027 Kick-Off (485 games) averaged 3.89 goals with 32% shutouts - the physics games
+     3v3 ~3.5 goals a game, 2v2 ~3.4, 1v1 ~3.5 between even teams (re-measured after the keeper rework, the longer
+     shooting range and the wrong-side rotation: 80-160 games a mode); ~22% overtime; ~35% shutouts; the stronger team scoring more freely in a lopsided game. The real RLCS 2027 Kick-Off (485 games) averaged 3.89 goals with 32% shutouts - the physics games
      land close to it. */
-  const GOAL_LEVELS = { tight: { name: 'Tight games', g: 2.4 }, normal: { name: 'Normal', g: 2.94 }, fest: { name: 'Goal fest', g: 4.6 } };
+  const GOAL_LEVELS = { tight: { name: 'Tight games', g: 2.4 }, normal: { name: 'Normal', g: 3.3 }, fest: { name: 'Goal fest', g: 4.6 } };
   /* Goal shape: chances 0 = Poisson goal counts (what the physics games show); gapBoost = more goals in all as the
      matchup gets lopsided. */
   const GOAL_SHAPE = { chances: 0, gapBoost: 0.4 };
-  const MODE_GOALS = { 1: 1.08, 2: 1.09, 3: 1 };
+  const MODE_GOALS = { 1: 0.96, 2: 0.945, 3: 1 };
   const MODE_DEMOS = { 1: 0.17, 2: 0.46, 3: 1 };
   const MODE_SAVES = { 1: 0.62, 2: 1, 3: 1 };
   /* Per-team box score, from the physics games with Rocket League's own rules (a shot is a touch sending the ball on

@@ -43,7 +43,16 @@ RLPhys.load().then((phys) => {
               pendingShot = null;
             }
             const pr = phys.predict(150, 4);
-            if (pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643)) {
+            const isShot = pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643);
+            { // where attacking touches happen and what they turn into (TZ)
+              const toGoal = Math.round(dir * (dir * GOAL_Y - A.ball.p[1])), zone = toGoal < 2500 ? 'z0-2500' : toGoal < 5000 ? 'z2500-5000' : toGoal < 7500 ? 'z5000-7500' : 'own';
+              const k = zone + ':' + (bots[i].seq ? bots[i].seq.kind : bots[i].aer ? 'aer' : String(bots[i].dbg || '-').replace(/\+.*/, '')) + ':' + (roles && roles.get(bots[i]));
+              const T = st.tz = st.tz || {}; const e = T[k] = T[k] || [0, 0]; e[0]++; if (isShot) e[1]++;
+              const away = Math.round(len(A.ball.v) && dir * A.ball.v[1] / len(A.ball.v) * 100) / 100; // ball heading toward their goal (1) or back (-1)
+              const Z = st.tzd = st.tzd || {}; const zz = Z[zone] = Z[zone] || { n: 0, shot: 0, fwd: 0, back: 0, side: 0 }; zz.n++; if (isShot) zz.shot++; else if (away > 0.5) zz.fwd++; else if (away < -0.3) zz.back++; else zz.side++;
+              if (!isShot) { const wrong = dir * (c.p[1] - A.ball.p[1]) > 0; zz.wrong = (zz.wrong || 0) + (wrong ? 1 : 0); const ang = Math.abs(Math.atan2(A.ball.p[0] - c.p[0], dir * (A.ball.p[1] - c.p[1]))) * 57.3; zz.angBig = (zz.angBig || 0) + (!wrong && ang > 45 ? 1 : 0); zz.air = (zz.air || 0) + (c.onGround ? 0 : 1); }
+            }
+            if (isShot) {
               if (!(pendingShot && pendingShot.i === i)) st.sh[side]++;
               if (pendingShot && !pendingShot.out) pendingShot.out = 'retouched';
               pendingShot = { i, side, t: simT, d: Math.round(Math.hypot(A.ball.p[0], A.ball.p[1] - dir * GOAL_Y)), v: Math.round(len(A.ball.v)), z: Math.round(A.ball.p[2]), defs: A.cars.map((q, j) => [q, j]).filter(([q]) => q.team !== side).map(([q, j]) => ({ role: roles && roles.get(bots[j]), dGoal: Math.round(Math.hypot(q.p[0], q.p[1] - dir * GOAL_Y)), goalSide: dir * (q.p[1] - A.ball.p[1]) > 0, boost: Math.round(q.boost), dbg: bots[j].dbg, seq: bots[j].seq && bots[j].seq.kind })) }; SL.push(pendingShot);
