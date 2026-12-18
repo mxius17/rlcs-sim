@@ -1888,6 +1888,16 @@
       <span class="gal-prev"><b>${esc(title)}</b><span class="gal-sw"><i style="background:${esc(t.a)}"></i><i style="background:${esc(t.b)}"></i><i style="background:${esc(t.c)}"></i></span></span>
       <span class="gal-meta"><b>${esc(t.name)}</b><small>${esc(sub)}</small></span></button>`;
   }
+  /** a host card with its intro button beside it (a button cannot hold another button) */
+  const galItem = (x, cls) => (x.kind === 'host' && window.RLCutscene ? `<div class="gal-item">${galCard(x, cls)}<button class="gal-play" data-action="gal-intro" data-v="${esc(x.k)}" aria-label="Play the ${esc(x.t.city || x.t.name)} intro">${window.RLIcon ? window.RLIcon('play') : '▶'} Intro</button></div>` : galCard(x, cls));
+  /** play a host city's intro: the broadcast opener in its colours, then the city reveal, with a sample field */
+  function playHostIntro(key) {
+    const t = THEMES[key]; if (!t || !t.city || !window.RLCutscene) return;
+    const field = rankedTeams(curSeason()).filter((x) => !x.custom).slice(0, 16).map((x) => ({ badge: badge(x, 'md'), name: x.name, short: x.tag || x.name, region: x.region }));
+    const flag = (DATA.flagFor && DATA.flagFor(t.country)) || '';
+    const kind = t.major ? 'Major' : t.worlds ? 'World Championship' : 'Major';
+    window.RLCutscene.play({ city: t.city, country: t.country, flag, palette: t, worlds: !t.major && !!t.worlds, kicker: `Intro preview · ${t.city} ${kind}`, chip: 'Preview', field, note: `This is the intro ${t.city} gets when it hosts a ${kind} in career mode. The teams are a sample: the 16 best of the current season.` }, () => { if (state.view === 'gallery') render(); });
+  }
   function renderGallery() {
     const ui = state.ui, all = galList(), kind = ui.galKind || 'all', reg = ui.galReg || 'all', q = (ui.galQ || '').trim().toLowerCase(), sort = ui.galSort || 'name';
     const hue = (hex) => { const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx === mn) return 400 + mx; const d = mx - mn; return (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; };
@@ -1898,13 +1908,13 @@
     const pick = ui.galPick && THEMES[ui.galPick] ? THEMES[ui.galPick] : null;
     app.innerHTML = `<div class="gal">
       <div class="page-head" data-crumb="Theme gallery"><button class="btn sm" data-action="nav" data-v="home">${window.RLIcon ? window.RLIcon('left') : ''} Main menu</button><h1>Theme gallery <span class="muted" style="font-size:.5em;font-family:var(--font)">· ${all.length} themes</span></h1><div class="head-actions"><button class="btn sm" data-action="nav" data-v="studio">${window.RLIcon ? window.RLIcon('edit') : ''} Make your own</button></div></div>
-      ${pick ? `<div class="gal-bar"><span>Previewing <b>${esc(pick.name)}</b> on the whole page</span><button class="btn sm primary" data-action="gal-use" data-v="${esc(ui.galPick)}">Use for a custom tournament</button><button class="btn sm" data-action="gal-pick" data-v="">Stop preview</button></div>` : '<p class="help gal-help">Click a theme to preview it on the whole page. Every host city has its own colours and its own backdrop pattern.</p>'}
+      ${pick ? `<div class="gal-bar"><span>Previewing <b>${esc(pick.name)}</b> on the whole page</span>${pick.city && window.RLCutscene ? `<button class="btn sm" data-action="gal-intro" data-v="${esc(ui.galPick)}">${window.RLIcon ? window.RLIcon('play') : '▶'} Play the intro</button>` : ''}<button class="btn sm primary" data-action="gal-use" data-v="${esc(ui.galPick)}">Use for a custom tournament</button><button class="btn sm" data-action="gal-pick" data-v="">Stop preview</button></div>` : '<p class="help gal-help">Click a theme to preview it on the whole page. Every host city has its own colours and its own backdrop pattern.</p>'}
       <div class="gal-tools"><input class="input" id="galQ" placeholder="Search a city, country or event" value="${esc(ui.galQ || '')}" aria-label="Search themes" />
         <div class="seg" role="group" aria-label="Kind">${GAL_KINDS.map(([k, n]) => `<button class="${k === kind ? 'active' : ''}" data-action="gal-kind" data-v="${k}">${n} <small>${cnt(k)}</small></button>`).join('')}</div>
         <div class="seg" role="group" aria-label="Region">${regs.map((r) => `<button class="${r === reg ? 'active' : ''}" data-action="gal-reg" data-v="${r}">${r === 'all' ? 'All regions' : r}</button>`).join('')}</div>
-        <label class="bt-inline">Sort<select class="select" id="galSort">${[['name', 'Name'], ['region', 'Region'], ['colour', 'Colour']].map(([k, n]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+        ${window.RLCutscene ? `<button class="btn sm" data-action="gal-intro" data-v="*random" title="A random host city's intro">${window.RLIcon ? window.RLIcon('play') : '▶'} Random intro</button>` : ''}<label class="bt-inline">Sort<select class="select" id="galSort">${[['name', 'Name'], ['region', 'Region'], ['colour', 'Colour']].map(([k, n]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <p class="muted gal-count">${list.length} theme${list.length === 1 ? '' : 's'}</p>
-      <div class="gal-grid">${list.map((x) => galCard(x)).join('') || '<p class="muted">No theme matches.</p>'}</div></div>`;
+      <div class="gal-grid">${list.map((x) => galItem(x)).join('') || '<p class="muted">No theme matches.</p>'}</div></div>`;
     const qi = $('#galQ'); if (qi) qi.addEventListener('input', () => { ui.galQ = qi.value; const pos = qi.selectionStart; render(); const n = $('#galQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const so = $('#galSort'); if (so) so.addEventListener('change', () => { ui.galSort = so.value; render(); });
   }
@@ -1913,7 +1923,7 @@
     const hosts = galList().filter((x) => x.kind === 'host'); if (!hosts.length) return '';
     const d = new Date(), seed = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
     const pick = Array.from({ length: Math.min(6, hosts.length) }, (_, i) => hosts[(seed * 37 + i * Math.floor(hosts.length / 6 + 1)) % hosts.length]);
-    return `<div class="gal-strip">${pick.map((x) => galCard(x, 'mini')).join('')}</div><div class="gal-more"><span class="muted">${galList().length} themes · ${hosts.length} host cities, each with its own colours and pattern</span><button class="btn sm primary" data-action="nav" data-v="gallery">Open the gallery</button></div>`;
+    return `<div class="gal-strip">${pick.map((x) => galItem(x, 'mini')).join('')}</div><div class="gal-more"><span class="muted">${galList().length} themes · ${hosts.length} host cities, each with its own colours and pattern</span><button class="btn sm primary" data-action="nav" data-v="gallery">Open the gallery</button></div>`;
   }
 
   /* ---------------- trophy room ----------------
@@ -3051,6 +3061,7 @@
       case 'hx-open': openTrophyRoom(); break;
       case 'gal-pick': if (state.view !== 'gallery') { state.ui.galPick = v || null; go('gallery'); window.scrollTo({ top: 0 }); break; } state.ui.galPick = v && v !== state.ui.galPick ? v : null; render(); break;
       case 'gal-kind': state.ui.galKind = v; render(); break;
+      case 'gal-intro': { let k = v; if (k === '*random') { const hs = galList().filter((x) => x.kind === 'host'); k = hs.length ? hs[Math.floor(Math.random() * hs.length)].k : null; } if (k) playHostIntro(k); break; }
       case 'gal-reg': state.ui.galReg = v; render(); break;
       case 'gal-use': if (THEMES[v]) { state.setup.theme = v; state.ui.galPick = null; save(); go('setup'); toast((THEMES[v].name || 'Theme') + ' set for your custom tournament.'); } break;
       case 'dr-open': openDraft(); break;

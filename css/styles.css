@@ -5872,3 +5872,9 @@ html.ev-pat:not(.ev-art):is([data-view="tournament"], [data-view="career"], [dat
 .gal-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .gal-card.mini .gal-prev { height: 86px; } .gal-card.mini .gal-prev b { font-size: 17px; }
 .gal-more { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+/* gallery: intro buttons on host cards */
+.gal-item { position: relative; display: grid; content-visibility: auto; contain-intrinsic-size: 200px 170px; }
+.gal-item .gal-card { content-visibility: visible; }
+.gal-play { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,.4); background: rgba(5,7,14,.55); color: #fff; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; backdrop-filter: blur(4px); opacity: .85; transition: opacity .15s, background .15s; }
+.gal-play .ic { width: 11px; height: 11px; }
+.gal-item:hover .gal-play, .gal-play:focus-visible { opacity: 1; background: rgba(5,7,14,.8); }
