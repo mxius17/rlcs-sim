@@ -2569,6 +2569,7 @@
 
   document.addEventListener('change', (ev) => {
     const el = ev.target;
+    if (el.dataset && el.dataset.careerRoll) { state.ui.roll = el.value; render(); return; }
     if (el.dataset && el.dataset.seasonSelect) {
       state.settings.season = el.value; save();
       if (el.dataset.seasonSelect === 'browse-season') openBrowse(); else render();

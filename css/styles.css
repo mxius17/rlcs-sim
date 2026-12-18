@@ -5618,3 +5618,16 @@ html:is([data-view="tournament"], [data-view="team"], [data-view="teams"], [data
 .cup-tick { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7); font-style: normal; font-size: 9px; line-height: 11px; text-align: center; }
 .cup-chip.pick.on .cup-tick, .cup-chip.pick.done .cup-tick { background: #fff; color: #111; border-color: #fff; }
 .btn.sm small, .btn small { font-size: 11px; opacity: .8; }
+
+/* Career: roll of honour */
+.rl-roll .rl-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.rl-roll .rl-top .help { margin: 2px 0 0; }
+.rl-pick { display: grid; gap: 4px; min-width: 240px; max-width: 100%; }
+.rl-pick .select { width: 100%; }
+.rl-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px; margin: 14px 0; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.08); }
+.rl-hero > div { display: grid; gap: 2px; padding: 10px 14px; background: linear-gradient(135deg, rgba(255,138,31,.14), rgba(15,23,42,.6)); }
+.rl-hero small { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.rl-hero b { font-size: 15px; }
+.rl-grid { align-items: start; }
+.rl-roll tr.hl td { background: rgba(255,138,31,.12); }
+.rl-roll .kv b small { font-weight: 400; }

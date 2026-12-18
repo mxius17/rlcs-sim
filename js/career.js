@@ -482,7 +482,7 @@
   }
 
   /* ---------------- persistence ---------------- */
-  function load() { loadSlots(); try { const raw = localStorage.getItem(KEY); C = raw ? JSON.parse(raw) : null; } catch (e) { C = null; } fixAges(); fixEconomy(); fixHosts(); fixSchedule(); fixScheduleEwc(); fixScheduleNations(); fixScheduleKickoff(); fixScheduleCups(); fixScheduleFeer(); if (C && !C.academyV1) { fixAcademy(); save(); } registerGenLogos(); if (C) { calSync(); if (fixOrphans()) save(); if (fixSolo()) { soloMarket(); save(); } } bump(); if (C && global.RLCareerX) { const fresh = !C.x; C.x = C.x || {}; global.RLCareerX.migrate(); if (fresh) save(); } if (C) { try { slots.list[slots.active] = Object.assign(slotMeta(), { at: (slots.list[slots.active] || {}).at || Date.now() }); saveSlots(); } catch (e) { /* meta is best effort */ } } }
+  function load() { loadSlots(); try { const raw = localStorage.getItem(KEY); C = raw ? JSON.parse(raw) : null; } catch (e) { C = null; } fixAges(); fixEconomy(); fixHosts(); fixSchedule(); fixScheduleEwc(); fixScheduleNations(); fixScheduleKickoff(); fixScheduleCups(); fixScheduleFeer(); if (C && !C.academyV1) { fixAcademy(); save(); } registerGenLogos(); if (C) { calSync(); if (fixOrphans()) save(); if (fixRoll()) save(); if (fixSolo()) { soloMarket(); save(); } } bump(); if (C && global.RLCareerX) { const fresh = !C.x; C.x = C.x || {}; global.RLCareerX.migrate(); if (fresh) save(); } if (C) { try { slots.list[slots.active] = Object.assign(slotMeta(), { at: (slots.list[slots.active] || {}).at || Date.now() }); saveSlots(); } catch (e) { /* meta is best effort */ } } }
   /** Saves from before the 1v1/2v2 Championships: Worlds and the review moved four steps later. */
   function fixSchedule() {
     if (!C || C.schedV2) return;
@@ -869,7 +869,7 @@
   /* ---------------- new career ---------------- */
   function newCareer(teamId, level, vreg, org) {
     const wid = worldId(), lib = libTeams();
-    C = { v: 1, viewer: (!teamId && !org) || undefined, vreg: teamId || org ? undefined : vreg || 'EU', diff: DIFF[level] ? level : 'normal', agesV2: true, econV2: true, hostsV2: true, schedV2: true, schedV3: true, schedV4: true, schedV5: true, schedV6: true, schedV7: true, rep: 0, season: 2027, step: 0, user: teamId ? 'c:' + teamId : null, teams: {}, players: {}, nextPid: 1, points: {}, results: {}, news: [], history: [], trophies: [], fa: [], seasonFin: { prize: 0, sponsor: 0, salaries: 0, transfers: 0 }, objectives: [], board: 60, stepNews: [] };
+    C = { v: 1, viewer: (!teamId && !org) || undefined, vreg: teamId || org ? undefined : vreg || 'EU', diff: DIFF[level] ? level : 'normal', agesV2: true, econV2: true, hostsV2: true, schedV2: true, schedV3: true, schedV4: true, schedV5: true, schedV6: true, schedV7: true, rep: 0, season: 2027, step: 0, user: teamId ? 'c:' + teamId : null, teams: {}, players: {}, nextPid: 1, points: {}, results: {}, news: [], history: [], trophies: [], fa: [], seasonFin: { prize: 0, sponsor: 0, salaries: 0, transfers: 0 }, objectives: [], board: 60, stepNews: [], roll: {} };
     lib.forEach((t) => {
       const cid = 'c:' + t.id;
       const roster = t.players.slice(0, 4).map((p, i) => {
@@ -1339,6 +1339,7 @@
     const entry = { title, champion: champ, runnerUp: T.runnerUp, top: list.slice(0, 8), me: me ? { place: me.place, label: placeLabel(me.place, list) } : null };
     if (kind === 'open' || kind === 'cup') { C.results[st.key] = C.results[st.key] || {}; C.results[st.key][region] = entry; }
     else C.results[st.key] = entry;
+    rollEvent(st, region, entry);
     if (champ === C.user) { if (rivalId() && T.runnerUp === rivalId()) clubEvent('⚔️', `Beat rivals <b>${esc(C.teams[rivalId()].name)}</b> in the ${esc(title)} final`); C.trophies.push({ season: C.season, title }); news('trophy', `🏆 <b>${esc(userTeam().name)}</b> win the ${esc(title)}!`, { ev: st.key, region, champ, place: 1 }); }
     else if (kind === 'cup' ? me || (cupById(region) || {}).region === homeReg() : kind !== 'open' || region === homeReg()) news('result', `<b>${esc(C.teams[champ].name)}</b> win the ${esc(title)}${me ? ` · you finished <b>${placeLabel(me.place, list)}</b>` : ''}.`, { ev: st.key, region, champ, mine: me ? placeLabel(me.place, list) : null });
     if (X()) X().onEvent(T, st, region, title, list);
@@ -1375,6 +1376,7 @@
     const me = V() ? null : list.find((x) => sideHas(x.id, C.user));
     const entry = { title, champion: champ, champName: co ? co.name : '?', champClub: sideHas(champ, C.user) ? C.user : sideClub(champ), runnerUp: T.runnerUp, top: list.slice(0, 8), me: me ? { place: me.place, label: placeLabel(me.place, list), name: entName(me.id) } : null, side: st.mode };
     if (st.type === 'side') { C.results[st.key] = C.results[st.key] || {}; C.results[st.key][region] = entry; } else C.results[st.key] = entry;
+    rollEvent(st, region, entry);
     const clubName = co && co.mixed ? sideClubs(champ).map((cid) => C.teams[cid].name).join(' / ') : C.teams[entry.champClub] ? C.teams[entry.champClub].name : 'free agent';
     if (!V() && entry.champClub === C.user) { C.trophies.push({ season: C.season, title: title + ' · ' + entry.champName }); news('trophy', `🏆 <b>${esc(entry.champName)}</b> ${st.mode === 1 ? 'wins' : 'win'} the ${esc(title)} for ${esc(userTeam().name)}!`, { ev: st.key, region, champ: C.user, place: 1 }); }
     else if (st.type === 'sidew' || st.type === 'show' || region === sideHome()) news('result', `<b>${esc(entry.champName)}</b> (${esc(clubName)}) ${st.mode === 1 ? 'wins' : 'win'} the ${esc(title)}${st.type === 'side' ? ` and ${st.mode === 1 ? 'qualifies' : 'qualify'} for the World Championship` : ''}${entry.me ? ` · ${esc(entry.me.name)} finished <b>${entry.me.label}</b>` : ''}.`, { ev: st.key, region, champ: entry.champClub, mine: entry.me ? entry.me.label : null });
@@ -1388,11 +1390,111 @@
     const mine = V() ? [] : userTeam().roster.map((pid) => C.players[pid]).filter((p) => p && list.some((x) => x.id === 'c:~n:' + p.country && nationPlayers(p.country).some((q) => q.id === p.id)));
     const placeOf = (country) => { const x = list.find((y) => y.id === 'c:~n:' + country); return x ? placeLabel(x.place, list) : '—'; };
     C.results[st.key] = { title, champion: champ, champName: co ? co.name : champ.slice(5), flag: co ? co.tag : '', runnerUp: T.runnerUp, top: list.slice(0, 8), me: null, duty: mine.map((p) => ({ name: p.name, country: p.country, place: placeOf(p.country) })) };
+    rollEvent(st, null, C.results[st.key]);
     mine.forEach((p) => { if (p.country === (co && co.name)) { p.intl = (p.intl || []).concat(title); } });
     const won = mine.filter((p) => co && p.country === co.name);
     news(won.length ? 'trophy' : 'result', `${co ? esc(co.tag) + ' ' : ''}<b>${esc(co ? co.name : '')}</b> win the ${esc(title)}${T.runnerUp && nationObj(T.runnerUp) ? `, beating ${esc(nationObj(T.runnerUp).name)} in the final` : ''}.${won.length ? ` Your ${won.map((p) => esc(p.name)).join(' and ')} ${won.length === 1 ? 'is a' : 'are'} national champion${won.length === 1 ? '' : 's'}!` : mine.length ? ` Your players on duty: ${mine.map((p) => esc(p.name) + ' (' + esc(p.country) + ', ' + placeOf(p.country) + ')').join(', ')}.` : ''}`, { ev: st.key, champ: null });
     if (X()) { const ro = T.runnerUp ? nationObj(T.runnerUp) : null; X().onNation(T, st, title, { champ: co ? co.name : '', champFlag: co ? co.tag : '', runner: ro ? ro.name : '', runnerFlag: ro ? ro.tag : '', champPs: co ? nationPlayers(co.name) : [], mine, won }); }
     if (P()) P().onNation(T, st, title, list);
+  }
+  /* ---------------- roll of honour ----------------
+     C.results is cleared every season, so each finished event also leaves a line in C.roll[competition]:
+     { s: season, e: edition label, w: winner, wid: club id, r: runner-up, c: club(s) behind a 1v1/2v2 winner, f: flag }.
+     Names are stored as they were that day, so renamed or folded clubs keep their old honours. */
+  function rollComp(st, region) {
+    const t = st.type;
+    if (t === 'open') return 'open:' + region;
+    if (t === 'cup') return 'cup:' + region;
+    if (t === 'side') return 'side' + st.mode + ':' + region;
+    if (t === 'sidew') return 'sidew' + st.mode;
+    if (t === 'show') return 'feer:' + st.key;
+    if (t === 'nation') return 'nat:' + st.key;
+    return t; // kickoff, major, ewc, worlds
+  }
+  const rollLabel = (title) => String(title || '').replace(/^RLCS \d{4}\s*·?\s*/, '').replace(/\s\d{4}(\s·|$)/, '$1').trim();
+  function rollRow(st, region, entry) {
+    if (!entry || !entry.champion) return null;
+    const club = (id) => (C.teams[id] ? C.teams[id].name : null);
+    if (st.type === 'nation') { const ro = entry.runnerUp ? nationObj(entry.runnerUp) : null; return { e: rollLabel(entry.title), w: entry.champName, f: entry.flag || '', r: ro ? ro.name : '', rf: ro ? ro.tag : '' }; }
+    if (entry.side || st.type === 'show') {
+      const co = sideObj(entry.champion), ro = entry.runnerUp ? sideObj(entry.runnerUp) : null;
+      const cl = co && co.mixed ? sideClubs(entry.champion).map(club).filter(Boolean).join(' / ') : club(entry.champClub) || (co && co.club) || '';
+      return { e: rollLabel(entry.title), w: entry.champName, wid: entry.champClub || null, c: cl, r: ro ? ro.name : '' };
+    }
+    return { e: rollLabel(entry.title), w: club(entry.champion) || '?', wid: entry.champion, r: club(entry.runnerUp) || '' };
+  }
+  function rollEvent(st, region, entry) {
+    try {
+      const row = rollRow(st, region, entry); if (!row) return;
+      const L = ((C.roll = C.roll || {})[rollComp(st, region)] = C.roll[rollComp(st, region)] || []);
+      if (L.some((x) => x.s === C.season && x.e === row.e)) return;
+      L.unshift(Object.assign({ s: C.season }, row));
+    } catch (e) { /* the roll of honour is best effort */ }
+  }
+  /** Saves from before the roll of honour: rebuild what we can from the season history and this season's results. */
+  function fixRoll() {
+    if (!C || C.roll) return false;
+    C.roll = {};
+    const add = (comp, row) => { if (row.w && row.w !== '—') (C.roll[comp] = C.roll[comp] || []).push(row); };
+    C.history.slice().reverse().forEach((h) => {
+      if (!h || !h.season) return;
+      add('worlds', { s: h.season, e: 'World Championship' + (h.wc ? ' · ' + h.wc : ''), w: h.champion, r: h.runnerUp && h.runnerUp !== '—' ? h.runnerUp : '' });
+      add('kickoff', { s: h.season, e: 'Kick-Off', w: h.ko });
+      add('major', { s: h.season, e: (h.m1c || 'Major 1') + (h.m1c ? ' Major' : ''), w: h.m1 });
+      add('major', { s: h.season, e: (h.m2c || 'Major 2') + (h.m2c ? ' Major' : ''), w: h.m2 });
+      add('ewc', { s: h.season, e: 'Esports World Cup', w: h.ewc });
+      add('sidew1', { s: h.season, e: '1v1 World Championship', w: h.d1 });
+      add('sidew2', { s: h.season, e: '2v2 World Championship', w: h.d2 });
+      [['enc', h.enc], ['fifae', h.fifae]].forEach(([k, v]) => { if (!v || v === '—') return; const m = String(v).match(/^(\S+)\s(.+)$/), flagged = m && !/[A-Za-z]/.test(m[1]); add('nat:' + k, { s: h.season, e: NATION_EVENTS[k].name, w: flagged ? m[2] : v, f: flagged ? m[1] : '' }); });
+    });
+    Object.keys(C.roll).forEach((k) => C.roll[k].reverse()); // newest first
+    SCHEDULE.forEach((st) => {
+      const r = C.results[st.key]; if (!r) return;
+      if (r.title) rollEvent(st, null, r);
+      else Object.keys(r).forEach((reg) => rollEvent(st, reg, r[reg]));
+    });
+    return true;
+  }
+  /** Every competition in the roll, grouped for the picker: [group, [[id, name], ...]]. */
+  function rollGroups() {
+    const R = C.roll || {}, has = (id) => R[id] && R[id].length, reg = (k) => api.regions[k] || k;
+    const g = [
+      ['RLCS', [['worlds', 'World Championship'], ['major', 'Majors'], ['kickoff', 'Kick-Off']].concat(REGIONS.map((k) => ['open:' + k, reg(k) + ' Opens']))],
+      ['1v1 and 2v2', [['sidew1', '1v1 World Championship'], ['sidew2', '2v2 World Championship']].concat(SIDE_REGIONS.map((k) => ['side1:' + k, reg(k) + ' 1v1 Open']), SIDE_REGIONS.map((k) => ['side2:' + k, reg(k) + ' 2v2 Open']), [['feer:fs1', 'Feer 1v1 Showmatch'], ['feer:fs2', 'Feer 1v1 Invitational']])],
+      ['Club events', [['ewc', 'Esports World Cup']]],
+      ['Off-season cups', CUPS.map((c) => ['cup:' + c.id, c.name + ' · ' + c.region])],
+      ['National teams', Object.keys(NATION_EVENTS).map((k) => ['nat:' + k, NATION_EVENTS[k].name])],
+    ];
+    const named = new Set(g.flatMap(([, xs]) => xs.map(([id]) => id)));
+    const odd = Object.keys(R).filter((id) => has(id) && !named.has(id)); // e.g. a Feer event added later
+    if (odd.length) g.push(['Other', odd.map((id) => [id, id])]);
+    return g.map(([n, xs]) => [n, xs.filter(([id]) => has(id))]).filter(([, xs]) => xs.length);
+  }
+  /** History tab: pick a competition, see every winner and the most successful names in it. */
+  function rollHTML() {
+    const groups = rollGroups(), all = groups.flatMap(([, xs]) => xs);
+    if (!all.length) return `<section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Roll of honour</h3><p class="muted" style="font-size:13px">Every competition's winners are listed here once its first event is played.</p></div></section>`;
+    const ui = api.state.ui, sel = all.some(([id]) => id === ui.roll) ? ui.roll : all[0][0], name = all.find(([id]) => id === sel)[1];
+    const L = C.roll[sel], side = /^side|^feer/.test(sel), nat = /^nat:/.test(sel), mine = !V() && C.user && C.teams[C.user] ? C.teams[C.user].name : null;
+    const cnt = {};
+    L.forEach((x) => { const k = x.w; const c = (cnt[k] = cnt[k] || { n: 0, last: x.s, f: x.f || '', c: x.c || '' }); c.n++; c.last = Math.max(c.last, x.s); });
+    const best = Object.entries(cnt).sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last).slice(0, 6);
+    const seasons = new Set(L.map((x) => x.s)).size;
+    const isMe = (x) => mine && (x.wid === C.user || (!x.wid && x.w === mine));
+    const rows = L.map((x) => `<tr class="${isMe(x) ? 'hl' : ''}"><td class="l"><b>${x.s}</b></td><td class="l">${esc(x.e || '')}</td><td class="l">🏆 ${x.f ? esc(x.f) + ' ' : ''}<b>${esc(x.w)}</b>${side && x.c ? ` <span class="muted">· ${esc(x.c)}</span>` : ''}</td><td class="l">${x.rf ? esc(x.rf) + ' ' : ''}${esc(x.r || '—')}</td></tr>`).join('');
+    const pick = `<label class="rl-pick"><span class="tile-kicker">Competition</span><select class="select" data-career-roll="1" aria-label="Competition">${groups.map(([g, xs]) => `<optgroup label="${esc(g)}">${xs.map(([id, n]) => `<option value="${esc(id)}" ${id === sel ? 'selected' : ''}>${esc(n)} (${C.roll[id].length})</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+    const lead = best[0];
+    return `<section class="fc-panel rl-roll"><div class="fc-panel-body"><div class="rl-top"><div><h3 class="fc-h">Roll of honour</h3><p class="help">Every winner of every competition in this career. Pick one to see its full history.</p></div>${pick}</div>
+      <div class="rl-hero"><div><small>${esc(name)}</small><b>${L.length} edition${L.length === 1 ? '' : 's'} · ${seasons} season${seasons === 1 ? '' : 's'}</b></div>${lead ? `<div><small>Most ${nat ? 'titles' : 'wins'}</small><b>${lead[1].f ? esc(lead[1].f) + ' ' : ''}${esc(lead[0])} · ${lead[1].n}</b></div>` : ''}<div><small>Holder</small><b>${L[0].f ? esc(L[0].f) + ' ' : ''}${esc(L[0].w)}</b></div></div>
+      <div class="fc-grid2 rl-grid"><div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th class="l">Event</th><th class="l">Winner</th><th class="l">Runner-up</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div><div class="tile-kicker">Most successful</div><div class="leader-list">${best.map(([n, c], i) => `<div class="leader"><span class="rk">${i + 1}</span><span class="who"><b>${c.f ? esc(c.f) + ' ' : ''}${esc(n)}</b><small>${side && c.c ? esc(c.c) + ' · ' : ''}last won ${c.last}</small></span><span class="val">${c.n}</span></div>`).join('')}</div>
+        ${mine ? clubHonours(mine) : ''}</div></div></div></section>`;
+  }
+  /** Your club's honours, counted from the roll of honour. */
+  function clubHonours(mine) {
+    const groups = rollGroups(), out = [];
+    groups.forEach(([, xs]) => xs.forEach(([id, n]) => { const w = C.roll[id].filter((x) => x.wid === C.user || (!x.wid && x.w === mine) || (x.c && x.c.split(' / ').includes(mine))); if (w.length) out.push([n, w.length, w.map((x) => x.s)]); }));
+    return `<div class="tile-kicker" style="margin-top:14px">${esc(mine)} honours</div>${out.length ? out.map(([n, k, ss]) => `<div class="kv"><span>${esc(n)}</span><b>${k}× <small class="muted">${[...new Set(ss)].sort().join(', ')}</small></b></div>`).join('') : '<p class="muted" style="font-size:13px">No titles yet.</p>'}`;
   }
   function runStep(userT) {
     const st = step();
@@ -3397,7 +3499,7 @@
         <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Season ${C.season} results</h3>
           <div class="table-wrap"><table class="st"><thead><tr><th class="l">Event</th><th class="l">Where</th><th>Your result</th></tr></thead><tbody>${evRows}</tbody></table></div>
           <div class="action-row"><button class="btn danger" data-action="career-quit">End career</button></div></div></section>`;
-    } else if (tab === 'history' && viewer) { body = viewerHistory() + (X() ? X().historyExtras() : '');
+    } else if (tab === 'history' && viewer) { body = viewerHistory() + rollHTML() + (X() ? X().historyExtras() : '');
     } else if (tab === 'history') {
       const H = C.history;
       const bestW = H.map((h) => h.worlds).filter((w) => w && w !== 'DNQ');
@@ -3405,7 +3507,7 @@
       const cabinet = C.trophies.length ? `<div class="hi-cab">${C.trophies.slice().reverse().map((x) => `<div class="hi-trophy"><span aria-hidden="true">🏆</span><b>${esc(x.title)}</b><small>${x.season}</small></div>`).join('')}</div>` : '<p class="muted" style="font-size:13px">No trophies yet. Win an Open, a Major or Worlds to fill the cabinet.</p>';
       body = `<section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Career history</h3>${historyHtml}</div></section>
         <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${cabinet}</div></section>
-          <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${X() ? X().historyExtras() : ''}`;
+          <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${rollHTML()}${X() ? X().historyExtras() : ''}`;
     }
     else if (tab === 'central') {
       const w = calWhat();
