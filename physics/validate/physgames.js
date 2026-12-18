@@ -46,7 +46,7 @@ RLPhys.load().then((phys) => {
             if (pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643)) {
               if (!(pendingShot && pendingShot.i === i)) st.sh[side]++;
               if (pendingShot && !pendingShot.out) pendingShot.out = 'retouched';
-              pendingShot = { i, side, t: simT, d: Math.round(Math.hypot(A.ball.p[0], A.ball.p[1] - dir * GOAL_Y)), v: Math.round(len(A.ball.v)), z: Math.round(A.ball.p[2]), defs: A.cars.map((q, j) => [q, j]).filter(([q]) => q.team !== side).map(([q, j]) => ({ role: roles && roles.get(bots[j]), dGoal: Math.round(Math.hypot(q.p[0], q.p[1] + dir * GOAL_Y)), goalSide: dir * (q.p[1] - A.ball.p[1]) > 0, boost: Math.round(q.boost), dbg: bots[j].dbg, seq: bots[j].seq && bots[j].seq.kind })) }; SL.push(pendingShot);
+              pendingShot = { i, side, t: simT, d: Math.round(Math.hypot(A.ball.p[0], A.ball.p[1] - dir * GOAL_Y)), v: Math.round(len(A.ball.v)), z: Math.round(A.ball.p[2]), defs: A.cars.map((q, j) => [q, j]).filter(([q]) => q.team !== side).map(([q, j]) => ({ role: roles && roles.get(bots[j]), dGoal: Math.round(Math.hypot(q.p[0], q.p[1] - dir * GOAL_Y)), goalSide: dir * (q.p[1] - A.ball.p[1]) > 0, boost: Math.round(q.boost), dbg: bots[j].dbg, seq: bots[j].seq && bots[j].seq.kind })) }; SL.push(pendingShot);
             }
           }
         }
