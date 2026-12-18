@@ -41,7 +41,13 @@
     const sysRM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     root.classList.toggle('rm', st.motion === 'reduced' || ((st.motion || 'system') === 'system' && sysRM));
     root.dataset.text = st.textSize || 'normal';
+    const ac = ACCENTS[st.accent] ? st.accent : 'vermilion';
+    ['--vermilion', '--orange', '--mn-hl', '--orange-soft', '--hl', '--hl-2'].forEach((k) => root.style.removeProperty(k));
+    if (ac !== 'vermilion') { const c = ACCENTS[ac].c; ['--vermilion', '--orange', '--mn-hl', '--hl'].forEach((k) => root.style.setProperty(k, c)); root.style.setProperty('--hl-2', 'color-mix(in srgb, ' + c + ' 72%, #fff)'); root.style.setProperty('--orange-soft', c + '29'); }
+    root.dataset.accent = ac;
   }
+  /** Accent colours for the whole site (Settings → Accent colour). */
+  const ACCENTS = { vermilion: { n: 'Vermilion', c: '#f2542d' }, azure: { n: 'Azure', c: '#1f8bff' }, lime: { n: 'Lime', c: '#7cc61a' }, teal: { n: 'Teal', c: '#14b8a6' }, violet: { n: 'Violet', c: '#8b5cf6' }, pink: { n: 'Pink', c: '#ec4899' }, gold: { n: 'Gold', c: '#e0a100' } };
   function load() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
@@ -829,6 +835,7 @@
         <h1>${themeOf(T.theme) && themeOf(T.theme).logo ? `<img class="ev-brand-logo" src="${themeOf(T.theme).logo}" alt="" />` : ''}${esc(T.title || E.FORMATS[T.format].name)} <span class="muted" style="font-size:.55em;font-family:var(--font)">· ${entrants(T)}</span></h1>
         <div class="head-actions">
           <div style="min-width:140px"><div class="progress" title="${pct}% complete"><i style="width:${pct}%"></i></div><div class="muted mono" style="font-size:11px;margin-top:4px">${played} series played · ${esc(cs.name)}</div></div>
+          ${pkEligible(T) ? (T.pick ? `<span class="pk-chip" title="Your pick’em">🎯 ${esc(getTeam(T.pick.champ).tag || getTeam(T.pick.champ).name)} over ${esc(getTeam(T.pick.final).tag || getTeam(T.pick.final).name)}${played ? '' : ' <button class="pk-edit" data-action="pk-open" aria-label="Change picks">Edit</button>'}</span>` : !played ? '<button class="btn sm" data-action="pk-open">🎯 Pick’em</button>' : '') : ''}
           <button class="btn sm" data-action="sim-day" ${ready.length && !isLive ? '' : 'disabled'}>Simulate ${cs.type === 'bracket' ? 'round' : 'matchday'}</button>
           <button class="btn sm orange" data-action="sim-all" ${ready.length && !isLive ? '' : 'disabled'}>Simulate all</button>
         </div>
@@ -1532,6 +1539,92 @@
     if (window.RL_PHOTOS) return go();
     let n = 0; const iv = setInterval(() => { if (window.RL_PHOTOS || ++n > 15) { clearInterval(iv); go(); } }, 100);
   }
+  /* ---------------- pick'em ----------------
+     Before a tournament's first series you can predict the champion and the runner-up. Picks are scored when it ends
+     (champion 3 points, runner-up 2, both finalists in either order +1) and kept in a running record (rlsim.pickem). */
+  const PK_KEY = 'rlsim.pickem';
+  function pkLoad() { try { const d = JSON.parse(localStorage.getItem(PK_KEY) || 'null'); if (d && Array.isArray(d.hist)) return d; } catch (e) { /* blocked */ } return { played: 0, champ: 0, final: 0, pts: 0, streak: 0, best: 0, hist: [] }; }
+  function pkSave(d) { try { localStorage.setItem(PK_KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ } }
+  const pkPlayed = (T) => T.order.some((id) => T.matches[id].result && !T.matches[id].result.bye);
+  const pkEligible = (T) => T && !(T.cfg && T.cfg.custom) && (T.teams || []).length >= 4 && !T.finished;
+  function openPick() {
+    const T = state.T; if (!pkEligible(T)) return;
+    if (pkPlayed(T)) { toast('Picks lock once the first series is played.'); return; }
+    const ids = T.teams.slice().sort((a, b) => (getTeam(b).ovr || 0) - (getTeam(a).ovr || 0));
+    const opt = (sel) => ids.map((id, i) => { const t = getTeam(id); return `<option value="${esc(id)}" ${id === sel ? 'selected' : ''}>${i + 1}. ${esc(t.name)} · ${t.ovr || '—'}</option>`; }).join('');
+    const pk = T.pick || {}, rec = pkLoad();
+    openModal(`${modalHead('Pick’em', esc(T.title || E.FORMATS[T.format].name) + ' · locks at the first series')}
+      <div class="modal-body pk"><p class="help">Champion right: <b>3 points</b>. Runner-up right: <b>2</b>. Both finalists in either order: <b>+1</b>. The list is sorted by team rating.</p>
+        <div class="field"><label for="pkC">Champion</label><select class="select" id="pkC">${opt(pk.champ || ids[0])}</select></div>
+        <div class="field"><label for="pkR">Runner-up</label><select class="select" id="pkR">${opt(pk.final || ids[1])}</select></div>
+        ${rec.played ? `<p class="help">Your record: ${rec.pts} points from ${rec.played} tournament${rec.played === 1 ? '' : 's'} · ${rec.champ} champion${rec.champ === 1 ? '' : 's'} called.</p>` : ''}</div>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="pk-save">Lock in picks</button></div>`, { size: 'sm' });
+  }
+  function savePick() {
+    const T = state.T; if (!pkEligible(T) || pkPlayed(T)) return;
+    const c = $('#pkC').value, r = $('#pkR').value;
+    if (c === r) { toast('Pick two different teams.'); return; }
+    T.pick = { champ: c, final: r }; save(); closeModal(); render(); toast('Picks locked: ' + getTeam(c).name + ' over ' + getTeam(r).name + '.');
+  }
+  /** Score the picks once the tournament is over (once). Returns the result, or null. */
+  function gradePick(T) {
+    if (!T.pick || !T.finished) return null;
+    if (T.pick.res) return T.pick.res;
+    const cOk = T.pick.champ === T.champion, rOk = !!T.runnerUp && T.pick.final === T.runnerUp;
+    const both = !!T.runnerUp && [T.champion, T.runnerUp].every((id) => id === T.pick.champ || id === T.pick.final);
+    const pts = (cOk ? 3 : 0) + (rOk ? 2 : 0) + (both ? 1 : 0);
+    const d = pkLoad();
+    d.played++; d.pts += pts; if (cOk) d.champ++; if (rOk) d.final++;
+    d.streak = cOk ? d.streak + 1 : 0; d.best = Math.max(d.best, d.streak);
+    d.hist.unshift({ at: Date.now(), t: T.title || E.FORMATS[T.format].name, pc: getTeam(T.pick.champ).name, pr: getTeam(T.pick.final).name, c: getTeam(T.champion).name, r: T.runnerUp ? getTeam(T.runnerUp).name : '', pts });
+    d.hist = d.hist.slice(0, 50); pkSave(d);
+    T.pick.res = { cOk, rOk, both, pts }; save();
+    return T.pick.res;
+  }
+  function openPickRecord() {
+    const d = pkLoad(), pct = d.played ? Math.round((d.champ / d.played) * 100) : 0;
+    openModal(`${modalHead('Pick’em record', d.played ? `${d.pts} points from ${d.played} tournament${d.played === 1 ? '' : 's'}` : 'No picks scored yet')}
+      <div class="modal-body pk">${d.played ? `<div class="pk-stats"><div><small>Points</small><b>${d.pts}</b></div><div><small>Champions called</small><b>${d.champ} <span class="muted">(${pct}%)</span></b></div><div><small>Runners-up called</small><b>${d.final}</b></div><div><small>Best streak</small><b>${d.best}</b></div></div>
+        <div class="table-wrap"><table class="st"><thead><tr><th class="l">Tournament</th><th class="l">Your pick</th><th class="l">Result</th><th>Pts</th></tr></thead><tbody>${d.hist.map((h) => `<tr><td class="l">${esc(h.t)}<br><small class="muted">${new Date(h.at).toLocaleDateString()}</small></td><td class="l">${esc(h.pc)} <span class="muted">over</span> ${esc(h.pr)}</td><td class="l">${h.pc === h.c ? '✅' : '❌'} ${esc(h.c)}${h.r ? ` <span class="muted">over</span> ${esc(h.r)}` : ''}</td><td><b>${h.pts}</b></td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="help">Start any tournament, then use the Pick’em button before the first series to predict the champion and runner-up.</p>'}</div>
+      <div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' });
+  }
+
+  /* ---------------- share card ----------------
+     A 1200×630 PNG of the champion: title, team, players, record and awards, in the team's colours. */
+  function shareCard() {
+    const T = state.T; if (!T || !T.champion) return;
+    const t = getTeam(T.champion), W = 1200, H = 630;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const x = cv.getContext('2d'); if (!x) { toast('Images are not supported in this browser.'); return; }
+    const col = /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#1f8bff';
+    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, col); g.addColorStop(0.55, '#0b1230'); g.addColorStop(1, '#050816');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.globalAlpha = 0.08; x.fillStyle = '#fff'; for (let i = -H; i < W; i += 46) { x.beginPath(); x.moveTo(i, H); x.lineTo(i + H, 0); x.lineTo(i + H + 18, 0); x.lineTo(i + 18, H); x.fill(); } x.globalAlpha = 1;
+    const acc = getComputedStyle(document.documentElement).getPropertyValue('--vermilion').trim() || '#f2542d';
+    x.fillStyle = acc; x.fillRect(0, H - 14, W, 14);
+    const font = (w, sz, fam) => `${w} ${sz}px ${fam || '"Barlow Condensed", "Chakra Petch", "Inter", sans-serif'}`;
+    const fit = (txt, w, sz, max) => { x.font = font(w, sz); while (x.measureText(txt).width > max && sz > 18) { sz -= 2; x.font = font(w, sz); } return sz; };
+    x.fillStyle = 'rgba(255,255,255,.75)'; fit((T.title || E.FORMATS[T.format].name).toUpperCase(), 700, 34, W - 120); x.fillText((T.title || E.FORMATS[T.format].name).toUpperCase(), 60, 82);
+    x.fillStyle = acc; x.font = font('italic 800', 30); x.fillText(T.cfg && T.cfg.custom ? 'MATCH WINNER' : 'CHAMPIONS', 60, 128);
+    // crest
+    x.beginPath(); x.arc(170, 300, 106, 0, Math.PI * 2); x.fillStyle = col; x.fill(); x.lineWidth = 8; x.strokeStyle = 'rgba(255,255,255,.85)'; x.stroke();
+    x.fillStyle = '#fff'; const tag = String(t.tag || t.name.slice(0, 3)).toUpperCase().slice(0, 4); fit(tag, 800, 70, 170); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(tag, 170, 304); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+    x.fillStyle = '#fff'; const sz = fit(t.name.toUpperCase(), 'italic 800', 96, W - 400); x.fillText(t.name.toUpperCase(), 320, 300);
+    x.fillStyle = 'rgba(255,255,255,.8)'; x.font = font(600, 30, '"Inter", sans-serif'); x.fillText((t.players || []).slice(0, 3).map((p) => p.name).join('  ·  '), 322, 300 + Math.max(40, sz * 0.5));
+    const rows = Object.values(T.stats || {}).filter((s) => s && s.name), mvp = rows.filter((s) => s.team === T.champion).sort((a, b) => b.score - a.score)[0];
+    const ms = T.order.map((id) => T.matches[id]).filter((m) => m.result && !m.result.bye && (m.a === T.champion || m.b === T.champion)), wins = ms.filter((m) => m.result.winner === T.champion).length;
+    const fin = ms[ms.length - 1], ru = T.runnerUp ? getTeam(T.runnerUp) : null;
+    const boxes = [['Record', `${wins}-${ms.length - wins} in series`], ru && fin ? ['Final', `${fin.result.winner === fin.a ? fin.result.sa + '-' + fin.result.sb : fin.result.sb + '-' + fin.result.sa} vs ${ru.name}`] : null, mvp ? ['MVP', `${mvp.name} · ${mvp.g} goals`] : null].filter(Boolean);
+    boxes.forEach(([k, v], i) => { const bx = 60 + i * 370, by = 470; x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(bx, by, 350, 100); x.fillStyle = acc; x.fillRect(bx, by, 6, 100); x.fillStyle = 'rgba(255,255,255,.65)'; x.font = font(700, 22); x.fillText(k.toUpperCase(), bx + 22, by + 36); x.fillStyle = '#fff'; fit(v, 700, 32, 310); x.fillText(v, bx + 22, by + 76); });
+    x.fillStyle = 'rgba(255,255,255,.55)'; x.font = font(600, 20, '"Inter", sans-serif'); x.textAlign = 'right'; x.fillText('RL Esports Simulator', W - 60, 82); x.textAlign = 'left';
+    const name = ((T.title || 'tournament') + '-' + t.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.png';
+    const fallback = () => { const url = cv.toDataURL('image/png'); openModal(`${modalHead('Champion card', 'Right-click or long-press the image to save it.')}<div class="modal-body"><img class="share-img" src="${url}" alt="${esc(t.name)} champion card" /></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' }); };
+    try {
+      cv.toBlob((b) => { if (!b) { fallback(); return; } const url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Champion card saved as ' + name + '.'); }, 'image/png');
+    } catch (e) { fallback(); }
+  }
+
   function openChampion(skipCeremony) {
     const T = state.T;
     if (!skipCeremony && !T.ceremonyShown && window.RLCeremony && state.settings.autoIntros !== false) { T.ceremonyShown = true; save(); closeModal(); playCeremony(T, () => { if (state.T === T) openChampion(true); }); return; }
@@ -1545,8 +1638,9 @@
     const award = (lbl, p, val) => p ? `<div class="award"><small>${lbl}</small><b>${esc(p.name)}</b><span class="muted">${esc(getTeam(p.team).name)} · ${val}</span></div>` : '';
     openModal(`${modalHead(T.cfg && T.cfg.custom ? 'Match winner' : 'Champions', esc(T.title || E.FORMATS[T.format].name) + ' · ' + entrants(T))}
       <div class="modal-body"><div class="champion"><div class="trophy">🏆</div>${badge(t, 'xl')}<h3>${esc(t.name)}</h3><p class="muted">${t.players.slice(0, 3).map((p) => (p.flag || '') + ' ' + esc(p.name)).join(' · ')}</p><p>${wins} series wins from ${ms.length}${T.runnerUp ? ' · beat ' + esc(getTeam(T.runnerUp).name) + ' in the final' : ''}.</p></div>
-        <div class="award-grid">${award('Tournament MVP', mvp, mvp && mvp.score + ' pts')}${award('Top scorer', topG, topG && topG.g + ' goals')}${award('Wall award', topSv, topSv && topSv.sv + ' saves')}</div></div>
-      <div class="modal-foot"><button class="btn" data-action="replay-ceremony"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Replay ceremony</button><button class="btn" data-action="export-results">Save tournament</button><button class="btn" data-action="champ-fixtures">View team fixtures</button>${T.career ? '<button class="btn primary" data-action="nav" data-v="career">Back to career <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>' : '<button class="btn primary" data-action="run-it-back">Run it back <svg class="ic ic-replay" aria-hidden="true"><use href="#i-replay"></use></svg></button>'}</div>`, { size: 'md' });
+        <div class="award-grid">${award('Tournament MVP', mvp, mvp && mvp.score + ' pts')}${award('Top scorer', topG, topG && topG.g + ' goals')}${award('Wall award', topSv, topSv && topSv.sv + ' saves')}</div>
+        ${(() => { const r = gradePick(T); if (!r) return ''; const rec = pkLoad(); return `<div class="pk-res ${r.cOk ? 'ok' : 'no'}"><b>${r.cOk ? '🎯 You called it!' : '❌ Pick’em miss'}</b><span>You picked ${esc(getTeam(T.pick.champ).name)} over ${esc(getTeam(T.pick.final).name)} · <b>${r.pts} point${r.pts === 1 ? '' : 's'}</b> · record ${rec.pts} pts from ${rec.played}</span><button class="btn sm" data-action="pk-record">Record</button></div>`; })()}</div>
+      <div class="modal-foot"><button class="btn" data-action="share-card">Download card</button><button class="btn" data-action="replay-ceremony"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Replay ceremony</button><button class="btn" data-action="export-results">Save tournament</button><button class="btn" data-action="champ-fixtures">View team fixtures</button>${T.career ? '<button class="btn primary" data-action="nav" data-v="career">Back to career <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>' : '<button class="btn primary" data-action="run-it-back">Run it back <svg class="ic ic-replay" aria-hidden="true"><use href="#i-replay"></use></svg></button>'}</div>`, { size: 'md' });
   }
 
   /* ---------------- Settings & guide ---------------- */
@@ -1569,6 +1663,7 @@
         <div class="field"><label for="setBgm">Background music</label><div class="sfx-row"><label class="sfx-switch"><input type="checkbox" id="setBgm" ${window.RLSfx && window.RLSfx.bgm ? 'checked' : ''} /> <span>Enabled</span></label><input type="range" id="setBVol" min="0" max="100" value="${Math.round((window.RLSfx ? window.RLSfx.bgmVolume : 0.4) * 100)}" aria-label="Background music volume" /></div><p class="help" style="margin:4px 0 0">A chill loop while you browse. It pauses during intros and ceremonies.</p></div>
         <div class="field"><label for="setMotion">Animations</label><select class="select" id="setMotion">${[['system', 'Follow my device'], ['full', 'Full'], ['reduced', 'Reduced (no menu motion)']].map(([k, v]) => `<option value="${k}" ${(st.motion || 'system') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
         <div class="field"><label>Text size</label><div class="seg" id="setText">${[['normal', 'Normal'], ['large', 'Large'], ['xl', 'Larger']].map(([k, v]) => `<button type="button" class="${(st.textSize || 'normal') === k ? 'active' : ''}" data-action="set-text" data-v="${k}">${v}</button>`).join('')}</div></div>
+        <div class="field"><label>Accent colour</label><div class="acc-row" role="radiogroup" aria-label="Accent colour">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" role="radio" aria-checked="${(st.accent || 'vermilion') === k}" class="acc-sw${(st.accent || 'vermilion') === k ? ' on' : ''}" style="--sw:${a.c}" data-action="set-accent" data-v="${k}" title="${a.n}"><i></i><span>${a.n}</span></button>`).join('')}</div></div>
         <div class="field"><label for="setIntros">Intros and ceremonies</label><label class="sfx-switch"><input type="checkbox" id="setIntros" ${st.autoIntros !== false ? 'checked' : ''} /> <span>Play automatically</span></label><p class="help" style="margin:4px 0 0">When off, Major intros and trophy ceremonies wait for you to start them (the Watch intro and Replay ceremony buttons).</p></div>
         <div class="field"><label for="setConfirm">Live matches</label><label class="sfx-switch"><input type="checkbox" id="setConfirm" ${st.confirmLeave !== false ? 'checked' : ''} /> <span>Ask before leaving a series mid-game</span></label></div>
         <hr class="divider" />
@@ -1903,6 +1998,7 @@
           live ? { t: 'Resume tournament', s: `${esc(T.title || E.FORMATS[T.format].name)} · ${played} series played`, m: 'LIVE', c: '#22c55e', a: 'resume', v: '' } : null,
           { t: 'How it works', s: 'About the simulator, ratings and formats.', m: '?', c: '#64748b', a: 'open-guide', v: '' },
           { t: 'Team rankings', s: 'Every team, rated.', m: 'TOP', c: '#60a5fa', a: 'nav', v: 'teams' },
+          (() => { const d = pkLoad(); return { t: 'Pick’em record', s: d.played ? `${d.pts} points · ${d.champ} of ${d.played} champions called` : 'Predict champions before a tournament starts.', m: '🎯', c: '#f43f5e', a: 'pk-record', v: '' }; })(),
           { t: 'Data: Liquipedia', s: 'Rosters and event data (CC-BY-SA 3.0).', m: 'LP', c: '#475569', href: 'https://liquipedia.net/rocketleague/Main_Page' },
         ].filter(Boolean) },
     };
@@ -2518,6 +2614,11 @@
       case 'save-settings': state.settings.speed = +$('#setSpeed').value; state.settings.mode = $('#setMode').value; if ($('#setMotion')) state.settings.motion = $('#setMotion').value; if ($('#setIntros')) state.settings.autoIntros = $('#setIntros').checked; if ($('#setConfirm')) state.settings.confirmLeave = $('#setConfirm').checked; if (window.RLSfx && $('#setSfx')) window.RLSfx.set({ on: $('#setSfx').checked, vol: +$('#setVol').value / 100, music: $('#setMusic').checked, mvol: +$('#setMVol').value / 100, bgm: $('#setBgm').checked, bvol: +$('#setBVol').value / 100 }); syncSfxBtn(); applyDisplay(); closeModal(); persistRender(); break;
       case 'sfx-toggle': if (window.RLSfx) { window.RLSfx.toggle(); syncSfxBtn(); toast(window.RLSfx.on ? 'Sound effects on' : 'Sound effects off'); if (state.view === 'home') renderHome(); } break;
       case 'jump': openJump(); break;
+      case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); } break;
+      case 'pk-open': openPick(); break;
+      case 'pk-save': savePick(); break;
+      case 'pk-record': openPickRecord(); break;
+      case 'share-card': shareCard(); break;
       case 'set-text': state.settings.textSize = v; el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === el)); applyDisplay(); save(); break;
       case 'backup-all': {
         const data = {};
@@ -2658,6 +2759,7 @@
     if (window.RLCareer.has()) [['central', 'Central'], ['season', 'Season'], ['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']].forEach(([k, l]) => add('Career', 'Career · ' + l, 'Career tab', () => { state.ui.ctab = k; go('career'); }));
     if (window.RLCareer.has()) [['news', 'News'], ['social', 'Social'], ['standings', 'Standings'], ['schedule', 'Season schedule']].forEach(([k, l]) => add('Career', 'Career · ' + l, 'Season view', () => { state.ui.ctab = 'season'; state.ui.cview = k; go('career'); }));
     add('Page', 'Teams & rankings', 'Every roster and rating', () => go('teams'));
+    add('Page', 'Pick’em record', 'Your tournament predictions', () => openPickRecord());
     add('Page', 'Custom tournament', 'Build your own event', () => go('setup'));
     add('Page', 'Theme studio', 'Themes, host cities, intros and music', () => go('studio'));
     add('Page', 'Custom worlds', 'Generated teams in every region, for your own career mode', () => go('world'));
