@@ -179,7 +179,7 @@
   })();
   (function registerHostThemes() {
     const T = (window.RL_EVENT_THEMES = window.RL_EVENT_THEMES || {});
-    Object.keys(HOST_PAL).forEach((city) => { const [country, a, b, c] = HOST_PAL[city]; T[hostKey(city)] = { name: city + ', ' + country, a, b, c, on: onColor(a), motif: city }; });
+    Object.keys(HOST_PAL).forEach((city) => { const [country, a, b, c] = HOST_PAL[city]; T[hostKey(city)] = { name: city + ', ' + country, a, b, c, on: onColor(a), motif: city, kind: 'host', city, country, region: CITY_REGION[city] || '', major: CITIES.includes(city), worlds: WORLDS_CITIES.includes(city) }; });
     T['enc'] = { name: 'Esports Nations Cup', a: '#2148FF', b: '#080C26', c: '#F2C14E', on: '#fff' };
     T['fifae'] = { name: 'FIFAe World Cup', a: '#00A3E0', b: '#06142B', c: '#FFFFFF', on: '#04121f' };
     T['kickoff'] = { name: 'RLCS Kick-Off', a: '#E11D48', b: '#0B0B16', c: '#FFFFFF', on: '#fff' }; // the season opener in London

@@ -1872,6 +1872,50 @@
       <div class="modal-foot"><button class="btn" data-action="share-card">Download card</button><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' });
   }
 
+  /* ---------------- theme gallery ----------------
+     Every theme in one place: the host cities (each with its palette and backdrop motif), events, leagues and cups.
+     Clicking a card previews it on the whole page; it can then be used for a custom tournament. */
+  const GAL_KINDS = [['all', 'All'], ['host', 'Host cities'], ['event', 'Events'], ['league', 'Leagues'], ['cup', 'Cups']];
+  const galKind = (k, t) => (t.kind === 'host' || k.startsWith('host-') ? 'host' : k.startsWith('region-') ? 'league' : k.startsWith('cup-') ? 'cup' : 'event');
+  function galList() {
+    return Object.entries(THEMES).filter(([, t]) => t && t.a && t.b && t.c).map(([k, t]) => ({ k, t, kind: galKind(k, t) }));
+  }
+  /** a theme's preview tile: its colours, its backdrop motif (host cities) and its name */
+  function galCard(x, cls) {
+    const t = x.t, pat = t.motif && window.RLMotif ? window.RLMotif.css(t.motif) : '';
+    const title = t.city || t.name, sub = t.kind === 'host' ? [t.country, t.region, t.major ? 'Majors' : '', t.worlds ? 'Worlds' : ''].filter(Boolean).join(' · ') : { event: 'Event', league: 'League', cup: 'Cup' }[x.kind] || '';
+    return `<button class="gal-card${cls ? ' ' + cls : ''}${state.ui.galPick === x.k ? ' on' : ''}" data-action="gal-pick" data-v="${esc(x.k)}" style="--e1:${esc(t.a)};--e2:${esc(t.b)};--e3:${esc(t.c)};--e-on:${esc(t.on || '#fff')}${pat ? `;--pat:${esc(pat)}` : ''}" title="${esc(t.name)}">
+      <span class="gal-prev"><b>${esc(title)}</b><span class="gal-sw"><i style="background:${esc(t.a)}"></i><i style="background:${esc(t.b)}"></i><i style="background:${esc(t.c)}"></i></span></span>
+      <span class="gal-meta"><b>${esc(t.name)}</b><small>${esc(sub)}</small></span></button>`;
+  }
+  function renderGallery() {
+    const ui = state.ui, all = galList(), kind = ui.galKind || 'all', reg = ui.galReg || 'all', q = (ui.galQ || '').trim().toLowerCase(), sort = ui.galSort || 'name';
+    const hue = (hex) => { const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx === mn) return 400 + mx; const d = mx - mn; return (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; };
+    let list = all.filter((x) => (kind === 'all' || x.kind === kind) && (reg === 'all' || x.t.region === reg) && (!q || (x.t.name + ' ' + (x.t.country || '') + ' ' + (x.t.region || '')).toLowerCase().includes(q)));
+    list.sort(sort === 'colour' ? (a, b) => hue(a.t.a) - hue(b.t.a) : sort === 'region' ? (a, b) => String(a.t.region || 'zz').localeCompare(String(b.t.region || 'zz')) || a.t.name.localeCompare(b.t.name) : (a, b) => a.t.name.localeCompare(b.t.name));
+    const regs = ['all', 'EU', 'NA', 'SAM', 'MENA', 'APAC', 'OCE', 'SSA'];
+    const cnt = (k) => all.filter((x) => k === 'all' || x.kind === k).length;
+    const pick = ui.galPick && THEMES[ui.galPick] ? THEMES[ui.galPick] : null;
+    app.innerHTML = `<div class="gal">
+      <div class="page-head" data-crumb="Theme gallery"><button class="btn sm" data-action="nav" data-v="home">${window.RLIcon ? window.RLIcon('left') : ''} Main menu</button><h1>Theme gallery <span class="muted" style="font-size:.5em;font-family:var(--font)">· ${all.length} themes</span></h1><div class="head-actions"><button class="btn sm" data-action="nav" data-v="studio">${window.RLIcon ? window.RLIcon('edit') : ''} Make your own</button></div></div>
+      ${pick ? `<div class="gal-bar"><span>Previewing <b>${esc(pick.name)}</b> on the whole page</span><button class="btn sm primary" data-action="gal-use" data-v="${esc(ui.galPick)}">Use for a custom tournament</button><button class="btn sm" data-action="gal-pick" data-v="">Stop preview</button></div>` : '<p class="help gal-help">Click a theme to preview it on the whole page. Every host city has its own colours and its own backdrop pattern.</p>'}
+      <div class="gal-tools"><input class="input" id="galQ" placeholder="Search a city, country or event" value="${esc(ui.galQ || '')}" aria-label="Search themes" />
+        <div class="seg" role="group" aria-label="Kind">${GAL_KINDS.map(([k, n]) => `<button class="${k === kind ? 'active' : ''}" data-action="gal-kind" data-v="${k}">${n} <small>${cnt(k)}</small></button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="Region">${regs.map((r) => `<button class="${r === reg ? 'active' : ''}" data-action="gal-reg" data-v="${r}">${r === 'all' ? 'All regions' : r}</button>`).join('')}</div>
+        <label class="bt-inline">Sort<select class="select" id="galSort">${[['name', 'Name'], ['region', 'Region'], ['colour', 'Colour']].map(([k, n]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <p class="muted gal-count">${list.length} theme${list.length === 1 ? '' : 's'}</p>
+      <div class="gal-grid">${list.map((x) => galCard(x)).join('') || '<p class="muted">No theme matches.</p>'}</div></div>`;
+    const qi = $('#galQ'); if (qi) qi.addEventListener('input', () => { ui.galQ = qi.value; const pos = qi.selectionStart; render(); const n = $('#galQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+    const so = $('#galSort'); if (so) so.addEventListener('change', () => { ui.galSort = so.value; render(); });
+  }
+  /** home page strip: a few host cities, a different set every day */
+  function galStrip() {
+    const hosts = galList().filter((x) => x.kind === 'host'); if (!hosts.length) return '';
+    const d = new Date(), seed = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
+    const pick = Array.from({ length: Math.min(6, hosts.length) }, (_, i) => hosts[(seed * 37 + i * Math.floor(hosts.length / 6 + 1)) % hosts.length]);
+    return `<div class="gal-strip">${pick.map((x) => galCard(x, 'mini')).join('')}</div><div class="gal-more"><span class="muted">${galList().length} themes · ${hosts.length} host cities, each with its own colours and pattern</span><button class="btn sm primary" data-action="nav" data-v="gallery">Open the gallery</button></div>`;
+  }
+
   /* ---------------- trophy room ----------------
      Every tournament you finish (not career events or single matches) is logged in rlsim.history, newest first. */
   const HX_KEY = 'rlsim.history';
@@ -2529,6 +2573,7 @@
         ${hxSec('Leagues', `<div class="hx-grid">${regionTiles.join('')}</div>`, seasonSeg())}
         ${hxSec('1v1 &amp; 2v2', `<div class="hx-grid two">${sideTiles.join('')}</div>`)}
         ${HIST.length ? hxSec('Archive', `<div class="hx-grid compact">${archTiles.join('')}</div>`) : ''}
+        ${hxSec('Theme gallery', galStrip())}
         ${hxSec('More simulators', `<div class="hx-sims">${sims}<div class="hx-soon"><b>Online mode</b><small>Coming soon</small></div></div>`)}
         <div class="hx-about"><b>About the simulator</b><div><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="nav" data-v="studio">Theme studio</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>`;
     }
@@ -2801,7 +2846,7 @@
     if (state.view === 'tournament' && !state.T) state.view = 'home';
     const th = state.view === 'tournament' && state.T ? themeOf(state.T.theme) : null;
     // whole-screen event palette: tournament theme, or the career hub's upcoming event
-    const pth = th || (state.view === 'setup' ? themeOf(state.setup.theme) : null) || (state.view === 'studio' && window.RLStudio ? themeOf(window.RLStudio.selected) : null) || (state.view === 'builder' && window.RLBuilder ? themeOf(window.RLBuilder.themeKey) : null) || (state.view === 'career' && window.RLCareer && window.RLCareer.theme ? window.RLCareer.theme() : null);
+    const pth = th || (state.view === 'setup' ? themeOf(state.setup.theme) : null) || (state.view === 'gallery' && state.ui.galPick ? themeOf(state.ui.galPick) : null) || (state.view === 'studio' && window.RLStudio ? themeOf(window.RLStudio.selected) : null) || (state.view === 'builder' && window.RLBuilder ? themeOf(window.RLBuilder.themeKey) : null) || (state.view === 'career' && window.RLCareer && window.RLCareer.theme ? window.RLCareer.theme() : null);
     // background music for where we are (js/bgm.js): the event's own track, or the house loop
     if (window.RLBgm) {
       const bk = state.view === 'tournament' && state.T ? state.T.theme : state.view === 'setup' ? state.setup.theme : state.view === 'studio' && window.RLStudio ? window.RLStudio.selected : state.view === 'career' && window.RLCareer && window.RLCareer.themeKey ? window.RLCareer.themeKey() : null;
@@ -2809,7 +2854,7 @@
       window.RLBgm.setContext({ key: bk || '', name: (bth && bth.name) || (state.view === 'tournament' && state.T ? state.T.title || '' : '') });
     }
     const root = document.documentElement;
-    { const tt = state.view === 'tournament' && state.T ? (state.T.title || E.FORMATS[state.T.format].name) : state.view === 'career' ? 'Career' : state.view === 'studio' ? 'Theme studio' : state.view === 'builder' ? 'Tournament builder' : state.view === 'world' ? 'Custom worlds' : state.view === 'setup' ? 'Custom tournament' : state.view === 'teams' ? 'Teams' : state.view === 'team' ? (getTeam(state.ui.teamId || '').name || 'Team') : '';
+    { const tt = state.view === 'tournament' && state.T ? (state.T.title || E.FORMATS[state.T.format].name) : state.view === 'career' ? 'Career' : state.view === 'studio' ? 'Theme studio' : state.view === 'gallery' ? 'Theme gallery' : state.view === 'builder' ? 'Tournament builder' : state.view === 'world' ? 'Custom worlds' : state.view === 'setup' ? 'Custom tournament' : state.view === 'teams' ? 'Teams' : state.view === 'team' ? (getTeam(state.ui.teamId || '').name || 'Team') : '';
       document.title = tt ? tt + ' · RL Esports Simulator' : 'RL Esports Simulator'; }
     root.classList.toggle('menu-home', state.view === 'home'); // the home menu carries its own top bar, tabs and credits
     root.dataset.view = state.view; // menu-styled pages (tournament, career) hook their look on this
@@ -2834,6 +2879,7 @@
     else if (state.view === 'studio' && window.RLStudio) window.RLStudio.render(app);
     else if (state.view === 'builder' && window.RLBuilder) window.RLBuilder.render(app);
     else if (state.view === 'world' && window.RLWorld) window.RLWorld.render(app);
+    else if (state.view === 'gallery') renderGallery();
     else { state.view = 'home'; renderHome(); }
     // page entrance animation: only when the page (or tournament / stage tab / archive season) changes.
     // Worked out after rendering (views pick defaults such as the stage tab while they render); the class is
@@ -3003,6 +3049,10 @@
       case 'reset-colours': state.settings.accent = 'vermilion'; state.settings.accentHex = null; state.settings.bg = null; applyDisplay(); save(); bindColourSync(); toast('Colours reset.'); break;
       case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); bindColourSync(); if (v !== 'vermilion') achUnlock('accent'); } break;
       case 'hx-open': openTrophyRoom(); break;
+      case 'gal-pick': if (state.view !== 'gallery') { state.ui.galPick = v || null; go('gallery'); window.scrollTo({ top: 0 }); break; } state.ui.galPick = v && v !== state.ui.galPick ? v : null; render(); break;
+      case 'gal-kind': state.ui.galKind = v; render(); break;
+      case 'gal-reg': state.ui.galReg = v; render(); break;
+      case 'gal-use': if (THEMES[v]) { state.setup.theme = v; state.ui.galPick = null; save(); go('setup'); toast((THEMES[v].name || 'Theme') + ' set for your custom tournament.'); } break;
       case 'dr-open': openDraft(); break;
       case 'fn-open': openFantasy(); break;
       case 'fn-toggle': fnToggle(v); break;
@@ -3167,6 +3217,7 @@
     add('Page', 'Teams & rankings', 'Every roster and rating', () => go('teams'));
     add('Page', 'Pick’em record', 'Your tournament predictions', () => openPickRecord());
     add('Page', 'Trophy room', 'Every tournament you finished', () => openTrophyRoom());
+    add('Page', 'Theme gallery', 'Every host city and event theme', () => go('gallery'));
     add('Page', 'Daily challenge', 'Today’s eight-team bracket', () => openDaily());
     add('Page', 'All-star draft', 'Draft against an AI rival', () => openDraft());
     add('Page', 'Achievements', 'Badges across the simulator', () => openAch());
@@ -3261,7 +3312,7 @@
     autoFill(false);
   }
   $('#dataStamp').textContent = dataStamp();
-  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h.startsWith('team/')) { state.ui.teamId = decodeURIComponent(h.slice(5)); return 'team'; } return h === 'studio' ? 'studio' : h === 'builder' ? 'builder' : h === 'world' ? 'world' : h === 'custom-tournament' ? 'setup' : h === 'tournament' && state.T ? 'tournament' : h === 'teams' ? 'teams' : h === 'career' ? 'career' : 'home'; };
+  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h.startsWith('team/')) { state.ui.teamId = decodeURIComponent(h.slice(5)); return 'team'; } return h === 'gallery' ? 'gallery' : h === 'studio' ? 'studio' : h === 'builder' ? 'builder' : h === 'world' ? 'world' : h === 'custom-tournament' ? 'setup' : h === 'tournament' && state.T ? 'tournament' : h === 'teams' ? 'teams' : h === 'career' ? 'career' : 'home'; };
   state.view = fromHash();
   const onHist = () => { const prevKey = scrollKey(), y0 = window.scrollY; const v = fromHash(); if (v === state.view && v !== 'team') return; scrollMem[prevKey] = y0; stopLive(); closeModal(); state.view = v; render(); const y = scrollMem[scrollKey()] || 0; window.scrollTo({ top: 0 }); if (y) requestAnimationFrame(() => window.scrollTo({ top: y })); };
   window.addEventListener('hashchange', onHist);

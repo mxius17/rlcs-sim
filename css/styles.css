@@ -5844,3 +5844,31 @@ button.pk-chip { color: inherit; font: inherit; font-size: 12px; cursor: pointer
 html.ev-pat:not(.ev-art) body::before { background: var(--ev-pat); }
 /* … and on menu-styled pages the dotted overlay becomes the city's motif (same fade mask) */
 html.ev-pat:not(.ev-art):is([data-view="tournament"], [data-view="career"], [data-view="setup"], [data-view="teams"], [data-view="team"]) body::after { background: var(--ev-pat); opacity: .9; }
+
+/* Theme gallery */
+.gal-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 4px; }
+.gal-tools .input { flex: 1 1 240px; min-width: 0; }
+.gal-tools .seg small { opacity: .6; font-size: 10px; margin-left: 2px; }
+.gal-help { margin: 4px 0 0; }
+.gal-count { font-size: 12px; margin: 4px 0 10px; }
+.gal-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--e1, var(--vermilion)) 22%, transparent); border: 1px solid color-mix(in srgb, var(--e3, #fff) 35%, transparent); }
+.gal-bar span { flex: 1; min-width: 200px; }
+.gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.gal-card { display: grid; padding: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--tile, #0f1c40); color: inherit; font: inherit; text-align: left; cursor: pointer; content-visibility: auto; contain-intrinsic-size: 200px 170px; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.gal-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--e1) 60%, transparent); box-shadow: 0 10px 24px -14px var(--e1); }
+.gal-card.on { border-color: var(--e3); box-shadow: 0 0 0 2px var(--e3); }
+.gal-card:focus-visible { outline: 2px solid var(--e3); outline-offset: 2px; }
+.gal-prev { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; height: 118px; padding: 12px; color: var(--e-on, #fff);
+  background: var(--pat, linear-gradient(transparent, transparent)), radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--e1) 85%, #fff 0%), transparent 70%), linear-gradient(140deg, var(--e1), var(--e2) 78%);
+  --ev-deep: var(--e2); }
+.gal-prev::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--e3); }
+.gal-prev b { position: relative; font-family: var(--cond, var(--display)); font-style: italic; font-weight: 800; font-size: 22px; line-height: 1; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0,0,0,.35); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.gal-sw { position: relative; display: flex; gap: 4px; }
+.gal-sw i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.55); }
+.gal-meta { display: grid; gap: 2px; padding: 8px 10px 10px; min-width: 0; }
+.gal-meta b, .gal-meta small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gal-meta b { font-size: 13px; } .gal-meta small { font-size: 11.5px; opacity: .65; }
+/* home page strip */
+.gal-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.gal-card.mini .gal-prev { height: 86px; } .gal-card.mini .gal-prev b { font-size: 17px; }
+.gal-more { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
