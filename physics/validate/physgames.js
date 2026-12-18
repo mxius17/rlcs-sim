@@ -31,6 +31,10 @@ RLPhys.load().then((phys) => {
         if (c.hitTick >= 0 && c.hitTick !== lastHit[i]) {
           const fresh = c.hitTick - lastHit[i] > 12; lastHit[i] = c.hitTick;
           if (fresh) {
+            { // air play: touches on a high ball, and air duels (the other team touched it high within 1 s before)
+              const AP = st.ap = st.ap || { high: 0, carAir: 0, duel: 0 }; const hi = A.ball.p[2] > 300;
+              if (hi) { AP.high++; if (!c.onGround) AP.carAir++; const prev = touches[touches.length - 1]; if (prev && prev.side !== side && simT - prev.t < 1 && prev.z > 250) AP.duel++; }
+            }
             kickoff = false; touches.push({ i, side, t: simT, v: len(A.ball.v), z: A.ball.p[2], carV: len(c.v), flip: c.isFlipping, air: !c.onGround, defs: A.cars.map((q, j) => [q, j]).filter(([q]) => q.team !== side).map(([q, j]) => ({ r: roles && roles.get(bots[j]), d: Math.round(Math.hypot(q.p[0], q.p[1] - (side === 0 ? 1 : -1) * GOAL_Y)), dm: q.demoed, seq: bots[j].seq && bots[j].seq.kind, dbg: bots[j].dbg })) }); if (touches.length > 40) touches.shift();
             // as js/phys/physpitch.js: a save is a touch on a ball going into the toucher's goal, a shot a touch sending it in
             const dir = side === 0 ? 1 : -1, ps = pendingShot;
