@@ -320,7 +320,7 @@
     if (Math.random() < (big ? 0.9 : 0.5)) interview(star, title, 'win');
     if (T.runnerUp && C().teams[T.runnerUp] && Math.random() < (big ? 0.6 : 0.25)) interview(C().teams[T.runnerUp].roster.map((id) => C().players[id]).filter(Boolean).sort((a, b) => b.rating - a.rating)[0], title, 'lose');
     if (big) { fiveThings(title, T, list, champ); rankingsStory(title); }
-    else if (st.key === 'o3' || st.key === 'o6') rankingsStory(st.name);
+    else if (st.lastOpen || (!K.C.sched && (st.key === 'o3' || st.key === 'o6'))) rankingsStory(st.name);
     // tactics: what the champions' style says about the meta
     if (Math.random() < (big ? 0.7 : 0.25)) { const sty = aiStyle(champ), S = STYLES[sty]; if (champ !== C().user) K.news('analysis', `<b>Tactics board:</b> ${esc(tname(champ))}'s ${esc(S.n.toLowerCase())} approach (${esc(S.d.toLowerCase())}) won the ${esc(title)}. ${fresh(['Expect copycats next event.', 'Is this the new meta?', 'Coaches will be studying the VODs all week.', 'The counter is out there, but nobody found it yet.'])}`, { champ }); }
     // rival managers under pressure

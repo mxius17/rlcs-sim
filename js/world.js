@@ -177,7 +177,8 @@
 
   /* ---------------- world rules ----------------
      Per-world settings a career in the world starts with (career.js reads them with RLWorld.rules(id)). */
-  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true };
+  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true, majors: 2, opens: 3, kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true };
+  const SEASON_KEYS = ['majors', 'opens', 'kickoff', 'ewc', 'nations', 'side', 'cups'];
   const RULE_OPTS = {
     year: { n: 'First season', o: Array.from({ length: 21 }, (_, i) => [2020 + i, String(2020 + i)]) },
     prize: { n: 'Prize money', o: [[0.25, '× 0.25 · grassroots'], [0.5, '× 0.5'], [1, '× 1 · RLCS'], [2, '× 2'], [5, '× 5 · mega money']] },
@@ -185,7 +186,57 @@
     retire: { n: 'Retirement', o: [[-3, 'Early (from 26)'], [0, 'Normal (from 29)'], [3, 'Late (from 32)'], [8, 'Very late (from 37)']] },
     slots: { n: 'Major & Worlds slots', o: [['rlcs', 'RLCS (EU 5, NA 4, SAM 2, MENA 2 …)'], ['equal', 'Equal regions'], ['big2', 'Big two (EU and NA)'], ['strength', 'By region strength']] },
     shifts: { n: 'Slots shift with results', o: [[true, 'Yes'], [false, 'No: fixed for good']] },
+    majors: { n: 'Majors (splits)', o: [[1, '1 Major'], [2, '2 Majors · RLCS'], [3, '3 Majors']] },
+    opens: { n: 'Regional Opens per split', o: [[1, '1 Open'], [2, '2 Opens'], [3, '3 Opens · RLCS'], [4, '4 Opens'], [5, '5 Opens']] },
+    kickoff: { n: 'Kick-Off', o: [[true, 'Yes · season opener'], [false, 'No Kick-Off']] },
+    ewc: { n: 'Esports World Cup', o: [['s1', 'After Major 1'], ['s2', 'After Major 2'], ['s3', 'After Major 3'], ['pre', 'Before Worlds · RLCS'], ['off', 'Not held']] },
+    nations: { n: 'National-team events', o: [['s1', 'After Major 1'], ['s2', 'After Major 2'], ['pre', 'Before Worlds'], ['post', 'Off-season · RLCS'], ['off', 'Not held']] },
+    side: { n: '1v1 & 2v2 Championships', o: [[true, 'Yes'], [false, 'Not held']] },
+    cups: { n: 'Off-season club cups', o: [[true, 'Yes'], [false, 'Not held']] },
   };
+  /* ---------------- season structure ----------------
+     The rules above build the season's steps (in career.js's SCHEDULE format) and their calendar dates.
+     With the RLCS defaults the career keeps its own fixed calendar; anything else uses this. */
+  const isDefaultSeason = (r) => SEASON_KEYS.every((k) => r[k] === RULE_DEF[k]);
+  function buildSeason(r) {
+    const M = r.majors, K = r.opens, out = [], add = (o) => out.push(Object.assign({ short: o.name }, o));
+    const ewcAt = r.ewc === 'off' ? null : r.ewc === 'pre' || +r.ewc.slice(1) > M ? 'pre' : r.ewc;
+    const natAt = r.nations === 'off' ? null : /^s\d$/.test(r.nations) && +r.nations.slice(1) > M ? 'pre' : r.nations;
+    const nations = () => { add({ key: 'enc', type: 'nation', name: 'Esports Nations Cup', short: 'Nations Cup' }); add({ key: 'fifae', type: 'nation', name: 'FIFAe World Cup', short: 'FIFAe WC' }); };
+    const ewc = () => add({ key: 'ewc', type: 'ewc', name: 'Esports World Cup', short: 'EWC' });
+    add({ key: 'pre', type: 'window', name: 'Pre-season transfer window', short: 'Window' });
+    if (r.kickoff) add({ key: 'ko', type: 'kickoff', name: 'Kick-Off', split: 1, short: 'Kick-Off' });
+    let o = 0;
+    for (let sp = 1; sp <= M; sp++) {
+      if (sp > 1) add({ key: sp === 2 ? 'mid' : 'mid' + sp, type: 'window', name: sp === 2 ? 'Mid-season transfer window' : 'Split ' + sp + ' transfer window', short: 'Window' });
+      if (sp === 2) add({ key: 'fs1', type: 'show', mode: 1, n: 2, name: 'Feer 1v1 Showmatch', short: 'Feer Show' });
+      for (let i = 1; i <= K; i++) { o++; add({ key: 'o' + o, type: 'open', name: 'Open ' + o, split: sp, lastOpen: i === K }); }
+      add({ key: 'm' + sp, type: 'major', name: 'Major ' + sp, split: sp });
+      if (M === 1) add({ key: 'fs1', type: 'show', mode: 1, n: 2, name: 'Feer 1v1 Showmatch', short: 'Feer Show' });
+      if (ewcAt === 's' + sp) ewc();
+      if (natAt === 's' + sp) nations();
+    }
+    if (r.side) { add({ key: 'd1', type: 'side', mode: 1, name: '1v1 Opens' }); add({ key: 'd2', type: 'side', mode: 2, name: '2v2 Opens' }); }
+    if (ewcAt === 'pre') ewc();
+    if (natAt === 'pre') nations();
+    if (r.side) { add({ key: 'wd1', type: 'sidew', mode: 1, name: '1v1 World Championship', short: 'Worlds 1v1' }); add({ key: 'wd2', type: 'sidew', mode: 2, name: '2v2 World Championship', short: 'Worlds 2v2' }); }
+    add({ key: 'w', type: 'worlds', name: 'World Championship', short: 'Worlds' });
+    if (r.cups) add({ key: 'cups', type: 'cup', name: 'Off-season cups', short: 'Cups' });
+    add({ key: 'fs2', type: 'show', mode: 1, n: 8, name: 'Feer 1v1 Invitational', short: 'Feer 1v1' });
+    if (natAt === 'post') nations();
+    add({ key: 'review', type: 'review', name: 'Season review', short: 'Review' });
+    // dates: 1 December (season - 1) to 30 November, each step its length, the free days shared out as gaps
+    const LEN = { window: 10, kickoff: 5, open: 4, major: 4, show: 1, side: 3, ewc: 4, sidew: 1, worlds: 4, cup: 4, nation: 4, review: 3 };
+    const len = (st) => (st.key === 'pre' ? 8 : st.key === 'fs2' ? 2 : LEN[st.type] || 3);
+    const tight = (i) => i > 0 && (out[i].type === 'sidew' || out[i].type === 'worlds') && out[i - 1].type === 'sidew'; // Worlds week runs back to back
+    const busy = out.reduce((a, st) => a + len(st), 0), gaps = out.filter((_, i) => i > 0 && !tight(i)).length;
+    const gap = Math.max(0, Math.floor((365 - busy) / Math.max(1, gaps)));
+    const md = (d) => { const x = new Date(Date.UTC(2001, 11, 1) + d * 86400000); return [x.getUTCMonth() + 1, x.getUTCDate()]; };
+    const cal = {}; let day = 0;
+    out.forEach((st, i) => { if (i > 0 && !tight(i)) day += gap; const end = Math.min(364, day + len(st) - 1); cal[st.key] = [md(day), md(end)]; day = end + 1; });
+    if (cal.review) cal.review = [md(362), md(364)];
+    return { steps: out, cal };
+  }
   const SLOT_PRESETS = {
     rlcs: { major: { EU: 5, NA: 4, SAM: 2, MENA: 2, OCE: 1, APAC: 1, SSA: 1 }, worlds: { EU: 6, NA: 5, SAM: 3, MENA: 3, OCE: 1, APAC: 1, SSA: 1 } },
     equal: { major: { EU: 3, NA: 3, SAM: 2, MENA: 2, OCE: 2, APAC: 2, SSA: 2 }, worlds: { EU: 4, NA: 4, SAM: 3, MENA: 3, OCE: 2, APAC: 2, SSA: 2 } },
@@ -213,7 +264,12 @@
     const sel = (k) => `<label class="wd-rule"><span>${RULE_OPTS[k].n}</span><select class="select" data-wd-rule="${k}">${RULE_OPTS[k].o.map(([v, l]) => `<option value="${esc(String(v))}" ${v === r[k] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     return `<details class="wd-ov wd-rules"${ui.rules ? ' open' : ''} data-wd-rules><summary><b>World rules</b><span class="muted">${changed ? changed + ' changed from RLCS · ' : 'RLCS defaults · '}first season ${r.year} · prize money × ${r.prize}</span></summary>
       <div class="wd-rules-body"><p class="help">Careers started in this world use these rules. Careers already running keep the rules they started with.</p>
-        <div class="wd-rule-grid">${Object.keys(RULE_OPTS).map(sel).join('')}</div>
+        <div class="wd-rule-grid">${Object.keys(RULE_OPTS).filter((k) => !SEASON_KEYS.includes(k)).map(sel).join('')}</div>
+        <div class="tile-kicker" style="margin-top:14px">Season structure</div>
+        <div class="wd-rule-grid">${SEASON_KEYS.map(sel).join('')}</div>
+        ${(() => { const b = buildSeason(r), C2 = { window: '#64748b', kickoff: '#8b5cf6', open: '#3b82f6', major: '#eab308', show: '#a855f7', side: '#14b8a6', ewc: '#10b981', sidew: '#14b8a6', worlds: '#ef4444', cup: '#f97316', nation: '#ec4899', review: '#94a3b8' };
+          const M2 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          return `<div class="wd-season"><small>${b.steps.filter((x) => x.type === 'open').length} Opens per region · ${b.steps.filter((x) => x.type === 'major').length} Major${r.majors === 1 ? '' : 's'} · ${b.steps.length} steps${isDefaultSeason(r) ? ' · the RLCS calendar' : ''}</small><ol>${b.steps.map((x) => `<li style="--sc:${C2[x.type] || '#64748b'}"><b>${esc(x.short || x.name)}</b><small>${b.cal[x.key][0][1]} ${M2[b.cal[x.key][0][0] - 1]}</small></li>`).join('')}</ol></div>`; })()}
         <div class="wd-slots"><div><small>Major slots (16)</small>${RK.map((k) => `<span>${k} <b>${sl.major[k]}</b></span>`).join('')}</div><div><small>Worlds slots (20)</small>${RK.map((k) => `<span>${k} <b>${sl.worlds[k]}</b></span>`).join('')}</div></div>
         <div class="bt-acts"><button class="btn sm" data-action="wd-rules-reset" ${changed ? '' : 'disabled'}>Reset to RLCS rules</button></div></div></details>`;
   }
@@ -406,6 +462,6 @@
 
   function attach(api) { K = api; D.list.forEach(registerLogos); }
   const isReal = (id) => { const w = get(id); return !!(w && w.real); };
-  const rules = (id) => { const w = get(id); return w ? Object.assign(rulesOf(w), { slotsM: slotsFor(w).major, slotsW: slotsFor(w).worlds }) : null; };
-  global.RLWorld = { attach, render, onAction, library, get, ready, isReal, rules, REGIONS, MIN, get list() { return D.list.map((w) => ({ id: w.id, name: w.name })); } };
+  const rules = (id) => { const w = get(id); if (!w) return null; const r = rulesOf(w); return Object.assign(r, { slotsM: slotsFor(w).major, slotsW: slotsFor(w).worlds, sched: isDefaultSeason(r) ? null : buildSeason(r) }); };
+  global.RLWorld = { attach, render, onAction, library, get, ready, isReal, rules, buildSeason, isDefaultSeason, RULE_DEF, REGIONS, MIN, get list() { return D.list.map((w) => ({ id: w.id, name: w.name })); } };
 })(window);

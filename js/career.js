@@ -24,7 +24,7 @@
   /** What the save list shows for the loaded career. */
   function slotMeta() {
     const t = C.user ? teamObj(C.user) : null;
-    return { name: t ? t.name : C.pro && C.players[C.pro.pid] ? C.players[C.pro.pid].name + ' (player)' : 'Neutral viewer', tag: t ? t.tag : 'GM', color: t ? t.color : '#8b5cf6', tid: C.user || '', viewer: !C.user, reg: C.vreg || '', season: C.season, step: SCHEDULE[C.step] ? SCHEDULE[C.step].name : '', trophies: (C.trophies || []).length, at: Date.now() };
+    return { name: t ? t.name : C.pro && C.players[C.pro.pid] ? C.players[C.pro.pid].name + ' (player)' : 'Neutral viewer', tag: t ? t.tag : 'GM', color: t ? t.color : '#8b5cf6', tid: C.user || '', viewer: !C.user, reg: C.vreg || '', season: C.season, step: SCH()[C.step] ? SCH()[C.step].name : '', trophies: (C.trophies || []).length, at: Date.now() };
   }
   let api, E, C = null, teamCache = {}, cacheVer = 0;
 
@@ -207,6 +207,13 @@
     { key: 'fifae', type: 'nation', name: 'FIFAe World Cup', short: 'FIFAe WC' },
     { key: 'review', type: 'review', name: 'Season review', short: 'Review' },
   ];
+  /** The season's steps: a custom world's own structure (C.sched), else the RLCS calendar above. */
+  const SCH = () => (C && C.sched) || SCHEDULE;
+  /** Number of splits (Majors) this season, at least 2 so older code paths keep their s1/s2 points. */
+  const nSplits = () => Math.max(2, ...SCH().map((x) => x.split || 0));
+  const freshPts = () => { const o = { season: 0 }; for (let i = 1; i <= nSplits(); i++) o['s' + i] = 0; return o; };
+  /** The split the season is in at step i (the last split seen up to it), as a points key. */
+  const splitKeyAt = (i) => { const xs = SCH().slice(0, i + 1).filter((x) => x.split); return 's' + (xs.length ? xs[xs.length - 1].split : 1); };
   /* 1v1 & 2v2 Championships (RLCS format): Opens in four regions after Major 2; each winner plays a four-entrant
      single-elimination World Championship during Worlds week ($85,000 for 1v1, $170,000 for 2v2). */
   const SIDE_REGIONS = ['NA', 'EU', 'SAM', 'MENA'];
@@ -643,7 +650,7 @@
   const V = () => !!(C && C.viewer);
   const homeReg = () => (V() ? C.vreg || 'EU' : userTeam().region);
   const regionTeams = (reg) => Object.keys(C.teams).filter((id) => C.teams[id].region === reg);
-  const step = () => SCHEDULE[C.step];
+  const step = () => SCH()[C.step];
   const isWindow = () => step().type === 'window';
 
   /* ---------- gamer tags ----------
@@ -889,7 +896,7 @@
       if (t.logoGen) { C.teams[cid].logoGen = true; C.teams[cid].logoSeed = t.logoSeed; }
       if (teamId && cid === 'c:' + teamId) C.teams[cid].budget = Math.round((C.teams[cid].budget * diff().start) / 1000) * 1000;
     });
-    if (wid && global.RLWorld.rules) { const R = global.RLWorld.rules(wid); if (R) { C.rules = { year: R.year, prize: R.prize, dev: R.dev, retire: R.retire, shifts: R.shifts, slots: R.slots, slotsM: R.slotsM, slotsW: R.slotsW }; C.season = R.year; } }
+    if (wid && global.RLWorld.rules) { const R = global.RLWorld.rules(wid); if (R) { C.rules = { year: R.year, prize: R.prize, dev: R.dev, retire: R.retire, shifts: R.shifts, slots: R.slots, slotsM: R.slotsM, slotsW: R.slotsW }; C.season = R.year; if (R.sched) { C.sched = R.sched.steps; C.cal = R.sched.cal; } } }
     if (wid) { C.world = wid; C.worldName = (global.RLWorld.get(wid) || {}).name || 'Custom world'; C.soloReal = !(global.RLWorld.isReal && global.RLWorld.isReal(wid)); C.talent0 = talentOf(lib); } // a custom world: its own star level; real 1v1 specialists only in a real-player world
     REGIONS.forEach((r) => { for (let i = 0; i < 6; i++) C.fa.push(makeRookie(r)); });
     seasonHosts(C.season);
@@ -922,7 +929,7 @@
     t.budget = Math.round((t.budget * diff().start) / 1000) * 1000;
     bump();
   }
-  function resetPoints() { C.points = {}; Object.keys(C.teams).forEach((id) => (C.points[id] = { s1: 0, s2: 0, season: 0 })); C.results = {}; C.seasonFin = { prize: 0, sponsor: 0, salaries: 0, transfers: 0 }; Object.values(C.players).forEach((p) => (p.stats = { gp: 0, g: 0, a: 0, sv: 0, score: 0 })); }
+  function resetPoints() { C.points = {}; Object.keys(C.teams).forEach((id) => (C.points[id] = freshPts())); C.results = {}; C.seasonFin = { prize: 0, sponsor: 0, salaries: 0, transfers: 0 }; Object.values(C.players).forEach((p) => (p.stats = { gp: 0, g: 0, a: 0, sv: 0, score: 0 })); }
   const esc = (s) => api.esc(s);
   function news(kind, html, meta) {
     if (C.newsN == null) { C.newsN = C.news.length; C.newsRead = C.news.length; }
@@ -961,7 +968,7 @@
     const big = reg === 'EU' || reg === 'NA';
     let obj;
     if (r <= (big ? 2 : 1)) obj = [{ k: 'worlds_top4', t: 'Finish top 4 at Worlds' }, { k: 'win_event', t: 'Win an Open or a Major' }];
-    else if (r <= (big ? 5 : 2)) obj = [{ k: 'worlds', t: 'Qualify for the World Championship' }, { k: 'majors2', t: 'Qualify for both Majors' }];
+    else if (r <= (big ? 5 : 2)) obj = [{ k: 'worlds', t: 'Qualify for the World Championship' }, (SCH().filter((x) => x.type === 'major').length >= 2 ? { k: 'majors2', t: SCH().filter((x) => x.type === 'major').length === 2 ? 'Qualify for both Majors' : 'Qualify for two Majors' } : { k: 'major1', t: 'Qualify for the Major' })];
     else if (r <= (big ? 10 : 5)) obj = [{ k: 'major1', t: 'Qualify for at least one Major' }, { k: 'open_top4', t: 'Reach an Open top 4' }];
     else obj = [{ k: 'open_top8', t: 'Reach an Open top 8' }, { k: 'region_top12', t: 'Finish top 12 in ' + api.regions[reg] + ' points' }];
     C.objectives = obj;
@@ -969,7 +976,7 @@
 
   /* ---------------- standings & fields ---------------- */
   function standings(reg, key) {
-    return regionTeams(reg).sort((a, b) => (C.points[b][key] - C.points[a][key]) || (ovr(b) - ovr(a)));
+    return regionTeams(reg).sort((a, b) => (((C.points[b] || {})[key] || 0) - ((C.points[a] || {})[key] || 0)) || (ovr(b) - ovr(a)));
   }
   function snake(ids, groupSize) {
     const G = ids.length / groupSize;
@@ -1258,18 +1265,28 @@
     C.hosts[season] = { m1, m2, w, ko, koDrawn: true };
     return C.hosts[season];
   }
-  const majorCity = (st) => seasonHosts(C.season)[st.split === 2 ? 'm2' : 'm1'];
+  const majorCity = (st) => { const H = seasonHosts(C.season), k = 'm' + (st.split || 1); if (!H[k]) { const taken = Object.values(H); H[k] = pick(CITIES.filter((c) => !taken.includes(c))) || pick(CITIES); } return H[k]; };
   const worldsCity = () => seasonHosts(C.season).w;
   const koCity = () => seasonHosts(C.season).ko || KO_CITY;
   /* Each host stays secret until its own draw: the Kick-Off's at the start of the season, a Major's before the
      Opens of its split, Worlds' after Major 2 and the 1v1 / 2v2 Opens. (The EWC is always in Riyadh.) */
-  const DRAWS = { ko: { at: 'pre', ev: 'ko', name: 'Club Championship Kick-Off' }, m1: { at: 'o1', ev: 'm1', name: 'Major 1' }, m2: { at: 'o4', ev: 'm2', name: 'Major 2' }, w: { at: 'ewc', ev: 'w', name: 'World Championship' } };
-  const sIdx = (key) => SCHEDULE.findIndex((x) => x.key === key);
-  const drawSlotOf = (st) => (st.type === 'kickoff' ? 'ko' : st.type === 'major' ? (st.split === 2 ? 'm2' : 'm1') : st.type === 'worlds' || st.type === 'sidew' ? 'w' : null);
-  const drawnSlot = (slot) => !slot || !C || C.step >= sIdx(DRAWS[slot].at);
+  const DRAWS0 = { ko: { at: 'pre', ev: 'ko', name: 'Club Championship Kick-Off' }, m1: { at: 'o1', ev: 'm1', name: 'Major 1' }, m2: { at: 'o4', ev: 'm2', name: 'Major 2' }, w: { at: 'ewc', ev: 'w', name: 'World Championship' } };
+  /** Host draws for this season's structure: a Major's before the first Open of its split, Worlds' after the last Major. */
+  function drawsFor() {
+    if (!C || !C.sched) return DRAWS0;
+    const S = C.sched, d = {};
+    if (S.some((x) => x.key === 'ko')) d.ko = { at: 'pre', ev: 'ko', name: 'Club Championship Kick-Off' };
+    S.filter((x) => x.type === 'major').forEach((m) => { const first = S.find((x) => x.type === 'open' && x.split === m.split); d['m' + m.split] = { at: first ? first.key : m.key, ev: m.key, name: 'Major ' + m.split }; });
+    const lastM = S.map((x) => x.type).lastIndexOf('major'), wAt = S[Math.min(S.length - 1, lastM + 1)];
+    d.w = { at: wAt && wAt.type !== 'worlds' ? wAt.key : 'w', ev: 'w', name: 'World Championship' };
+    return d;
+  }
+  const sIdx = (key) => SCH().findIndex((x) => x.key === key);
+  const drawSlotOf = (st) => (st.type === 'kickoff' ? 'ko' : st.type === 'major' ? 'm' + (st.split || 1) : st.type === 'worlds' || st.type === 'sidew' ? 'w' : null);
+  const drawnSlot = (slot) => !slot || !C || C.step >= sIdx(drawsFor()[slot].at);
   const shownHost = (st) => drawnSlot(drawSlotOf(st));
   /** The draw that belongs to the current step (from its draw until just before the event), if any. */
-  const drawNow = () => { if (!C) return null; const k = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step < sIdx(DRAWS[d].ev)); return k || null; };
+  const drawNow = () => { if (!C) return null; const k = Object.keys(drawsFor()).find((d) => C.step >= sIdx(drawsFor()[d].at) && C.step < sIdx(drawsFor()[d].ev)); return k || null; };
   const hostCity = (st) => (!shownHost(st) ? null : st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? koCity() : st.type === 'ewc' ? EWC_CITY : st.type === 'nation' ? nationHost(st.key, C.season).city : st.type === 'worlds' || st.type === 'sidew' ? worldsCity() : null);
   const themeKeyFor = (st) => { if (st.type === 'open') return C && (V() || userTeam()) ? regionKey(homeReg()) : null; if (st.type === 'side') return 'side-' + st.mode + 'v' + st.mode; if (st.type === 'ewc') return 'ewc'; if (st.type === 'show') return 'feer'; if (st.type === 'kickoff') return 'kickoff'; if (st.type === 'nation') return st.key; if (st.type === 'worlds' || st.type === 'sidew') return 'career-worlds'; const c = hostCity(st); return c && HOST_PAL[c] ? hostKey(c) : null; };
   const hostTheme = (st) => { const k = themeKeyFor(st); return k ? window.RL_EVENT_THEMES[k] || null : null; };
@@ -1328,7 +1345,7 @@
       if (id === C.user) C.seasonFin.prize += prize;
       if (kind !== 'worlds' && kind !== 'ewc' && kind !== 'cup') {
         const p = pts[place - 1] || 0;
-        C.points[id]['s' + st.split] += p; C.points[id].season += p;
+        C.points[id]['s' + st.split] = (C.points[id]['s' + st.split] || 0) + p; C.points[id].season += p;
       }
     });
     // player stats
@@ -1456,7 +1473,7 @@
       [['enc', h.enc], ['fifae', h.fifae]].forEach(([k, v]) => { if (!v || v === '—') return; const m = String(v).match(/^(\S+)\s(.+)$/), flagged = m && !/[A-Za-z]/.test(m[1]); add('nat:' + k, { s: h.season, e: NATION_EVENTS[k].name, w: flagged ? m[2] : v, f: flagged ? m[1] : '' }); });
     });
     Object.keys(C.roll).forEach((k) => C.roll[k].reverse()); // newest first
-    SCHEDULE.forEach((st) => {
+    SCH().forEach((st) => {
       const r = C.results[st.key]; if (!r) return;
       if (r.title) rollEvent(st, null, r);
       else Object.keys(r).forEach((reg) => rollEvent(st, reg, r[reg]));
@@ -1802,9 +1819,9 @@
 
   function advance() {
     C.step++;
-    if (C.step >= SCHEDULE.length) C.step = SCHEDULE.length - 1;
+    if (C.step >= SCH().length) C.step = SCH().length - 1;
     calSync(); delete C.calPending;
-    Object.keys(DRAWS).forEach((d) => { if (sIdx(DRAWS[d].at) === C.step) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${DRAWS[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
+    Object.keys(drawsFor()).forEach((d) => { if (sIdx(drawsFor()[d].at) === C.step) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${drawsFor()[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
     if (step().key === 'mid') sceneChanges('mid');
     if (X()) X().onStep();
     if (P()) P().onStep();
@@ -2404,7 +2421,7 @@
     let cid = o.cid && !C.teams[o.cid] ? o.cid : 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season, n = 2;
     while (C.teams[cid]) cid = 'c:x-' + orgNorm(o.name).slice(0, 24) + '-' + C.season + '-' + n++;
     C.teams[cid] = { id: cid, name: o.name, tag: o.tag, region, color: o.color, logoKey: o.logoKey, logoGen, logoSeed: o.logoSeed, logoOpt: o.logoOpt, sport: spo || undefined, roster: [], tier, budget: startBudget(tier, amb === 'super' ? 90 : amb === 'strong' ? 82 : 72), sceneSeason: C.season, sceneKind: o.kind, founded: o.kind === 'found' ? C.season : undefined };
-    C.points[cid] = { s1: 0, s2: 0, season: 0 };
+    C.points[cid] = freshPts();
     const back = [];
     // returning clubs first call their old players, if they are free
     (o.gen && o.gen.length ? [] : o.old || []).forEach((nm) => { const p = C.fa.map((id) => C.players[id]).find((x) => x && x.name === nm); if (p && C.teams[cid].roster.length < 3 && (p.region === region || C.teams[cid].roster.every((id) => !C.players[id] || C.players[id].region === region))) { joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2)); back.push(p.name); } /* at most one import (2/3 rule) */ });
@@ -2739,9 +2756,9 @@
     let majors = 0, worlds = null, bestOpen = 99, regRank = 0, objRes = [], salaries = 0, sponsor = 0, upkeep = 0;
     if (!V()) {
     // objectives
-    majors = ['m1', 'm2'].filter((k) => C.results[k] && C.results[k].me).length;
+    majors = SCH().filter((x) => x.type === 'major').map((x) => x.key).filter((k) => C.results[k] && C.results[k].me).length;
     worlds = C.results.w && C.results.w.me;
-    bestOpen = Math.min(...['o1', 'o2', 'o3', 'o4', 'o5', 'o6'].map((k) => (C.results[k] && C.results[k][me.region] && C.results[k][me.region].me ? C.results[k][me.region].me.place : 99)));
+    bestOpen = Math.min(99, ...SCH().filter((x) => x.type === 'open').map((x) => x.key).map((k) => (C.results[k] && C.results[k][me.region] && C.results[k][me.region].me ? C.results[k][me.region].me.place : 99)));
     const wonEvent = C.trophies.some((t) => t.season === C.season);
     regRank = standings(me.region, 'season').indexOf(C.user) + 1;
     const met = (k) => ({ worlds_top4: worlds && worlds.place <= 4, win_event: wonEvent, worlds: !!worlds, majors2: majors >= 2, major1: majors >= 1, open_top4: bestOpen <= 4, open_top8: bestOpen <= 8, region_top12: regRank <= 12 }[k]);
@@ -2832,8 +2849,8 @@
     const evWin = (k) => (C.results[k] && C.results[k].champion && C.teams[C.results[k].champion] ? C.teams[C.results[k].champion].name : '—');
     const sideWin = (k) => (C.results[k] && C.results[k].champName) || '—';
     const natWin = (k) => (C.results[k] ? ((C.results[k].flag ? C.results[k].flag + ' ' : '') + C.results[k].champName) : '—');
-    if (V()) C.history.unshift({ season: C.season, viewer: true, champion: evWin('w'), runnerUp: C.results.w && C.teams[C.results.w.runnerUp] ? C.teams[C.results.w.runnerUp].name : '—', ko: evWin('ko'), m1: evWin('m1'), m2: evWin('m2'), m1c: majorCity({ split: 1 }), m2c: majorCity({ split: 2 }), wc: worldsCity(), ewc: evWin('ewc'), enc: natWin('enc'), fifae: natWin('fifae'), d1: sideWin('wd1'), d2: sideWin('wd2'), mvp: mvp ? mvp.name : '—', topG: topG ? topG.name + ' (' + topG.stats.g + ')' : '—', leader: (() => { const id = standings(homeReg(), 'season')[0]; return id ? C.teams[id].name : '—'; })() });
-    else C.history.unshift({ season: C.season, worlds: worlds ? worlds.label : 'DNQ', majors, bestOpen: bestOpen < 99 ? E.ordinal(bestOpen) : '—', regRank, objectives: objRes, champion: champion && C.teams[champion] ? C.teams[champion].name : '—', mvp: mvp ? mvp.name : '—', points: C.points[C.user].season, ko: evWin('ko'), m1: evWin('m1'), m2: evWin('m2'), ewc: evWin('ewc'), enc: natWin('enc'), fifae: natWin('fifae'), d1: sideWin('wd1'), d2: sideWin('wd2') });
+    if (V()) C.history.unshift({ season: C.season, viewer: true, champion: evWin('w'), runnerUp: C.results.w && C.teams[C.results.w.runnerUp] ? C.teams[C.results.w.runnerUp].name : '—', ko: evWin('ko'), m1: evWin('m1'), m2: evWin('m2'), m1c: majorCity({ split: 1 }), m2c: majorCity({ split: 2 }), ...(SCH().some((x) => x.key === 'm3') ? { m3: evWin('m3'), m3c: majorCity({ split: 3 }) } : {}), wc: worldsCity(), ewc: evWin('ewc'), enc: natWin('enc'), fifae: natWin('fifae'), d1: sideWin('wd1'), d2: sideWin('wd2'), mvp: mvp ? mvp.name : '—', topG: topG ? topG.name + ' (' + topG.stats.g + ')' : '—', leader: (() => { const id = standings(homeReg(), 'season')[0]; return id ? C.teams[id].name : '—'; })() });
+    else C.history.unshift({ season: C.season, worlds: worlds ? worlds.label : 'DNQ', majors, bestOpen: bestOpen < 99 ? E.ordinal(bestOpen) : '—', regRank, objectives: objRes, champion: champion && C.teams[champion] ? C.teams[champion].name : '—', mvp: mvp ? mvp.name : '—', points: C.points[C.user].season, ko: evWin('ko'), m1: evWin('m1'), m2: evWin('m2'), ...(SCH().some((x) => x.key === 'm3') ? { m3: evWin('m3') } : {}), ewc: evWin('ewc'), enc: natWin('enc'), fifae: natWin('fifae'), d1: sideWin('wd1'), d2: sideWin('wd2') });
     try { gradePredictions(mvp); } catch (e) { /* best effort */ }
     C.review = { acLines, upkeep, objRes, salaries, sponsor, mvp: mvp && { name: mvp.name, team: mvp.team }, topG: topG && { name: topG.name, g: topG.stats.g }, devLines, retired: retired.filter((p) => p.team === C.user || p.rating >= 80).map((p) => p.name), expiring, champion, regRank };
     bump();
@@ -3562,7 +3579,7 @@
     const me = viewer ? { name: 'Neutral viewer', region: homeReg(), roster: [], budget: 0 } : userTeam();
     const t = viewer ? { id: 'viewer', name: 'Neutral viewer', tag: 'RLCS', color: '#1F8BFF', ovr: ovr(standings(homeReg(), 'season')[0]) || 0, players: [], region: homeReg() } : teamObj(C.user);
     const reg = me.region;
-    const splitKey = st.split ? 's' + st.split : (C.step <= 5 ? 's1' : 's2');
+    const splitKey = splitKeyAt(C.step);
     const table = standings(reg, st.type === 'worlds' || st.type === 'review' ? 'season' : splitKey);
     const slots = st.type === 'worlds' || st.type === 'review' ? slotW()[reg] : slotM()[reg];
     const T = api.state.T;
@@ -3602,7 +3619,7 @@
           ${activeEvent ? `<button class="btn primary" data-action="resume">Resume event <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button><button class="btn" data-action="career-sim-rest">Simulate the rest</button>` : `<button class="btn primary" data-action="career-play"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch event</button><button class="btn" data-action="career-sim">Simulate event</button>`}
         </div>${st.type === 'open' && !activeEvent ? regPick : ''}`;
     } else if (st.type === 'window') {
-      next = `<p>The transfer window is open. Sign players, extend contracts or sell, then close the window to start ${SCHEDULE[C.step + 1] ? (SCHEDULE[C.step + 1].type === 'kickoff' ? 'the ' : '') + esc(SCHEDULE[C.step + 1].name) : 'the next event'}. AI teams make their moves when the window closes.</p>
+      next = `<p>The transfer window is open. Sign players, extend contracts or sell, then close the window to start ${SCH()[C.step + 1] ? (SCH()[C.step + 1].type === 'kickoff' ? 'the ' : '') + esc(SCH()[C.step + 1].name) : 'the next event'}. AI teams make their moves when the window closes.</p>
         <div class="action-row"><button class="btn primary" data-action="career-market">Open transfer market</button><button class="btn" data-action="career-close-window">Close window <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>`;
     } else if (st.type === 'review') {
       if (!C.review) { seasonReview(); save(); }
@@ -3654,7 +3671,7 @@
     const tableHtml = `<div class="table-wrap"><table class="st"><thead><tr><th>#</th><th class="l">Team</th><th>OVR</th><th>Split 1</th><th>Split 2</th><th>Season</th></tr></thead><tbody>
       ${table.slice(0, 16).map((id, i) => { const tt = teamObj(id); return `<tr class="${i < slots ? 'q' : ''} ${id === C.user ? 'hl' : ''}"><td class="pos">${i + 1}</td><td class="l"><div class="tcell">${api.badge(tt, 'sm')}<span>${esc(tt.name)}</span></div></td><td>${tt.ovr}</td><td>${C.points[id].s1}</td><td>${C.points[id].s2}</td><td><b>${C.points[id].season}</b></td></tr>`; }).join('')}
       </tbody></table></div>`;
-    const timelineHtml = `<div class="timeline">${SCHEDULE.map((s, i) => { const res = myEventStatus(s); const hth = hostTheme(s); return `<div class="tl ${i < C.step ? 'done' : i === C.step ? 'now' : ''} ${s.type}${hth ? ' host' : ''}" style="${hostVars(hth)}"><b>${s.short}</b><small>${i < C.step ? (res || (s.type === 'window' ? 'Closed' : '✓')) : i === C.step ? 'Now' : (s.type === 'major' || s.type === 'worlds' || s.type === 'sidew' || s.type === 'kickoff') ? (shownHost(s) ? esc(hostCity(s)) : 'Host TBD') : ''}</small></div>`; }).join('')}</div>`;
+    const timelineHtml = `<div class="timeline">${SCH().map((s, i) => { const res = myEventStatus(s); const hth = hostTheme(s); return `<div class="tl ${i < C.step ? 'done' : i === C.step ? 'now' : ''} ${s.type}${hth ? ' host' : ''}" style="${hostVars(hth)}"><b>${s.short}</b><small>${i < C.step ? (res || (s.type === 'window' ? 'Closed' : '✓')) : i === C.step ? 'Now' : (s.type === 'major' || s.type === 'worlds' || s.type === 'sidew' || s.type === 'kickoff') ? (shownHost(s) ? esc(hostCity(s)) : 'Host TBD') : ''}</small></div>`; }).join('')}</div>`;
     const squadHtml = `<div class="leader-list">${roster.map((p, i) => `<div class="leader"><span class="rk">${i < 3 ? 'ST' : 'SUB'}</span><span class="who"><b>${p.flag || ''} ${esc(p.name)}</b><small>Age ${ageLabel(p)}${C.user && C.teams[C.user] && p.region && p.region !== C.teams[C.user].region ? ' · ' + esc(p.region) + ' player' : ''} · ${p.contract}y · ${money(p.salary)}/yr${p.stats.gp ? ' · ' + p.stats.g + 'G ' + p.stats.sv + 'Sv' : ''}</small></span><span class="val">${p.rating}</span></div>`).join('')}</div>`;
     const objHtml = C.objectives.map((o) => `<div class="kv"><span>${esc(o.t)}</span><span class="pill">${C.season}</span></div>`).join('');
     const trophyHtml = C.trophies.length ? C.trophies.slice().reverse().slice(0, 8).map((x) => `<div class="kv"><span>🏆 ${esc(x.title)}</span></div>`).join('') : '<p class="muted" style="font-size:13px">No trophies yet.</p>';
@@ -3676,7 +3693,7 @@
           <span class="fc-dots">${nS > 1 ? `<button class="fc-arrow" data-action="career-news" data-v="${(ni - 1 + nS) % nS}" aria-label="Previous slide">‹</button>` : ''}${slides.map((_, k) => `<button class="fc-dot ${k === ni ? 'on' : ''}" data-action="career-news" data-v="${k}" aria-label="Slide ${k + 1}"></button>`).join('')}${nS > 1 ? `<button class="fc-arrow" data-action="career-news" data-v="${(ni + 1) % nS}" aria-label="Next slide">›</button>` : ''}</span></div>
       </div>`;
     const VIEWS = [['calendar', 'Calendar', C.date ? fmtDate(C.date) : 'Season'], ['standings', 'Standings', api.regions[reg]], ['schedule', 'Season schedule', 'RLCS ' + C.season], viewer ? ['objectives', 'Power rankings', 'Top 16 worldwide'] : ['objectives', 'Objectives', C.objectives.length + (C.objectives.length === 1 ? ' goal' : ' goals')], ['news', 'News', newsList.length + (newsList.length === 1 ? ' story' : ' stories')], ['social', 'Social', X() ? ((C.x.social || []).length + ' posts') : '']].filter(([k]) => k !== 'social' || X());
-    const mainView = view === 'standings' ? `<div class="fc-panel-body"><h3 class="fc-h">${esc(api.regions[reg])} standings</h3><p class="help">${st.type === 'worlds' || st.type === 'review' ? 'Season points · top ' + slots + ' reach Worlds' : 'Split ' + (splitKey === 's1' ? 1 : 2) + ' points · top ' + slots + ' reach the Major'}</p>${tableHtml}</div>`
+    const mainView = view === 'standings' ? `<div class="fc-panel-body"><h3 class="fc-h">${esc(api.regions[reg])} standings</h3><p class="help">${st.type === 'worlds' || st.type === 'review' ? 'Season points · top ' + slots + ' reach Worlds' : 'Split ' + splitKey.slice(1) + ' points · top ' + slots + ' reach the Major'}</p>${tableHtml}</div>`
       : view === 'schedule' ? `<div class="fc-panel-body"><h3 class="fc-h">Season ${C.season}</h3>${timelineHtml}</div>`
       : view === 'objectives' && viewer ? `<div class="fc-panel-body"><h3 class="fc-h">Power rankings</h3><p class="help">The 16 strongest teams in the world by team rating, with this season's circuit points.</p>${powerHtml()}</div>`
       : view === 'objectives' ? `<div class="fc-panel-body"><h3 class="fc-h">Board objectives</h3>${objHtml}<h3 class="fc-h" style="margin-top:18px">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${trophyHtml}</div>`
@@ -3686,11 +3703,11 @@
       : feature;
     // ---- next-up side card (all the season actions live here) ----
     const sideCard = `<aside class="fc-side">
-        <div class="fc-side-head"><h2>${esc(st.name)}</h2><small>RLCS ${C.season}${hostCity(st) ? ' · ' + esc(hostCity(st)) + (HOST_PAL[hostCity(st)] ? ', ' + esc(HOST_PAL[hostCity(st)][0]) : '') : ''} · step ${C.step + 1} of ${SCHEDULE.length}</small></div>
+        <div class="fc-side-head"><h2>${esc(st.name)}</h2><small>RLCS ${C.season}${hostCity(st) ? ' · ' + esc(hostCity(st)) + (HOST_PAL[hostCity(st)] ? ', ' + esc(HOST_PAL[hostCity(st)][0]) : '') : ''} · step ${C.step + 1} of ${SCH().length}</small></div>
         <div class="fc-side-row"><span class="fc-day">${C.step + 1}</span><span><small>${esc(st.type === 'window' ? 'Transfer window' : st.type === 'review' ? 'Season review' : st.type === 'open' ? 'Regional Open' : st.type === 'major' ? 'Major' : st.type === 'kickoff' ? 'Season opener' : st.type === 'ewc' ? 'Club event · not RLCS' : st.type === 'nation' ? 'Off-season · national teams' : st.type === 'cup' ? 'Off-season · club cups' : st.type === 'show' ? 'Feer · 1v1 show event' : st.type === 'side' ? (st.mode === 1 ? '1v1' : '2v2') + ' Championship' : st.type === 'sidew' ? 'Worlds week' : 'World Championship')}</small><b>${esc(st.short || st.name)}</b></span><span class="fc-ico" aria-hidden="true">${st.type === 'window' ? '⇄' : st.type === 'review' ? '★' : '🏆'}</span></div>
         <div class="fc-side-mid"><small>${P() ? esc(P().name()) + ' · ' + (C.players[C.pro.pid].team ? esc(C.teams[C.players[C.pro.pid].team].name) : 'free agent') + ' · ' + esc(api.regions[reg]) : viewer ? 'Neutral viewer · home region ' + esc(api.regions[reg]) : esc(t.name) + ' · ' + regionRankLabel() + ' in ' + esc(api.regions[reg])}</small>
-          <div class="fc-rings">${P() ? (() => { const pp = C.players[C.pro.pid]; return ring(pp.rating - 60, 39, 'Your rating', `<span data-count="${pp.rating}">${pp.rating}</span>`, '◆') + ring(C.pro.morale, 100, 'Morale', `<span data-count="${C.pro.morale}">${C.pro.morale}</span>`, '☺'); })() : viewer ? (() => { const n88 = Object.values(C.players).filter((p) => p.team && p.rating >= 88).length, base = (C.base || talentBase()).n88; return ring(t.ovr - 60, 40, 'Region leader', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆') + ring(n88, Math.round(base * 1.5), 'Stars 88+', `<span data-count="${n88}">${n88}</span>`, '★'); })() : ring(t.ovr - 60, 40, 'Team rating', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆')}${viewer ? '' : ring(C.board, 100, 'Board', `<span data-count="${C.board}" data-suf="%">${C.board}%</span>`, '☺')}${ring(C.step + 1, SCHEDULE.length, 'Season', (C.step + 1) + '/' + SCHEDULE.length, '▶')}</div></div>
-        <div class="fc-next">${calNextHTML()}${P() ? P().nextHTML() : ''}${next}${clubActionsHTML()}${ffHtml(activeEvent)}${C.step === 0 && sceneEntries(C.season).length ? `<button class="fc-intro" data-action="career-scene">${global.RLIcon ? global.RLIcon('play') : ''} Who joined and who left</button>` : ''}${drawNow() ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${esc(DRAWS[drawNow()].name)} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
+          <div class="fc-rings">${P() ? (() => { const pp = C.players[C.pro.pid]; return ring(pp.rating - 60, 39, 'Your rating', `<span data-count="${pp.rating}">${pp.rating}</span>`, '◆') + ring(C.pro.morale, 100, 'Morale', `<span data-count="${C.pro.morale}">${C.pro.morale}</span>`, '☺'); })() : viewer ? (() => { const n88 = Object.values(C.players).filter((p) => p.team && p.rating >= 88).length, base = (C.base || talentBase()).n88; return ring(t.ovr - 60, 40, 'Region leader', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆') + ring(n88, Math.round(base * 1.5), 'Stars 88+', `<span data-count="${n88}">${n88}</span>`, '★'); })() : ring(t.ovr - 60, 40, 'Team rating', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆')}${viewer ? '' : ring(C.board, 100, 'Board', `<span data-count="${C.board}" data-suf="%">${C.board}%</span>`, '☺')}${ring(C.step + 1, SCH().length, 'Season', (C.step + 1) + '/' + SCH().length, '▶')}</div></div>
+        <div class="fc-next">${calNextHTML()}${P() ? P().nextHTML() : ''}${next}${clubActionsHTML()}${ffHtml(activeEvent)}${C.step === 0 && sceneEntries(C.season).length ? `<button class="fc-intro" data-action="career-scene">${global.RLIcon ? global.RLIcon('play') : ''} Who joined and who left</button>` : ''}${drawNow() ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${esc(drawsFor()[drawNow()].name)} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
       </aside>`;
     const tiles = `<nav class="fc-tiles" aria-label="Career hub">${VIEWS.map(([k, l, sub]) => `<button class="fc-tile ${k === view && tab === 'season' ? 'on' : ''}" data-action="career-view" data-v="${k}"><b>${l}</b><small>${esc(sub)}</small><span class="fc-tile-ico" aria-hidden="true">${{ calendar: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', next: '<svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg>', standings: '<svg class="ic ic-list" aria-hidden="true"><use href="#i-list"></use></svg>', schedule: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', objectives: '<svg class="ic ic-goal" aria-hidden="true"><use href="#i-goal"></use></svg>', news: '<svg class="ic ic-news" aria-hidden="true"><use href="#i-news"></use></svg>', social: '<svg class="ic ic-hash" aria-hidden="true"><use href="#i-hash"></use></svg>' }[k]}</span></button>`).join('')}</nav>`;
     // ---- tabs ----
@@ -3741,7 +3758,7 @@
     else if (tab === 'transfers') body = transferHub(st, me, roster, salaries);
     else if (tab === 'teams') body = (X() ? X().powerHTML() : '') + teamsPage(reg);
     else if (tab === 'office') {
-      const evRows = SCHEDULE.filter((x) => x.type === 'open' || x.type === 'kickoff' || x.type === 'major' || x.type === 'ewc' || x.type === 'worlds' || x.type === 'nation' || x.type === 'cup').map((x) => { const i = SCHEDULE.indexOf(x); const res = myEventStatus(x); const where = x.type === 'open' ? api.regions[reg] : x.type === 'cup' ? (cupHome() || {}).name : hostCity(x); const th = hostTheme(x); return `<tr class="${i === C.step ? 'hl' : ''}"><td class="l"><span class="of-dot" style="background:${th ? th.a : 'var(--line-strong)'}"></span>${esc(x.name)}</td><td class="l muted">${esc(where || '')}</td><td>${res ? esc(res) : i === C.step ? '<b>Next</b>' : i < C.step ? '—' : '<span class="muted">Upcoming</span>'}</td></tr>`; }).join('');
+      const evRows = SCH().filter((x) => x.type === 'open' || x.type === 'kickoff' || x.type === 'major' || x.type === 'ewc' || x.type === 'worlds' || x.type === 'nation' || x.type === 'cup').map((x) => { const i = SCH().indexOf(x); const res = myEventStatus(x); const where = x.type === 'open' ? api.regions[reg] : x.type === 'cup' ? (cupHome() || {}).name : hostCity(x); const th = hostTheme(x); return `<tr class="${i === C.step ? 'hl' : ''}"><td class="l"><span class="of-dot" style="background:${th ? th.a : 'var(--line-strong)'}"></span>${esc(x.name)}</td><td class="l muted">${esc(where || '')}</td><td>${res ? esc(res) : i === C.step ? '<b>Next</b>' : i < C.step ? '—' : '<span class="muted">Upcoming</span>'}</td></tr>`; }).join('');
       const mood = C.board >= 75 ? 'The board is delighted with the direction of the club.' : C.board >= 60 ? 'The board is happy. Keep hitting the season objectives.' : C.board >= 40 ? 'The board is getting nervous. Results need to improve.' : 'The board is close to losing patience. Your job is at risk.';
       body = `${X() ? X().managerHTML() : ''}<section class="fc-panel of-logo"><div class="fc-panel-body"><div class="of-logo-row">${api.badge(teamObj(C.user), 'xl')}${shirt(me, me.kit, me.color, me.color2 || '#f8fafc', (me.tag || '').slice(0, 4), 'of-kit')}<div><h3 class="fc-h">${esc(me.name)} <small class="muted">${esc(me.tag || '')}</small></h3>${me.details && (me.details.nick || me.details.motto || me.details.arena) ? `<p class="of-det">${me.details.nick ? `<b>“${esc(me.details.nick)}”</b>` : ''}${me.details.motto ? `<i>${esc(me.details.motto)}</i>` : ''}${me.details.arena ? `<span>🏟️ ${esc(me.details.arena)}</span>` : ''}</p>` : ''}<p class="help">${(me.formerly || []).length ? 'Formerly ' + me.formerly.slice(-3).reverse().map(esc).join(', ') + '. ' : ''}${me.logoCustom ? 'Your club uses a custom logo.' : 'Give the club a new look: rename it, design a logo, change its colour or upload your own image.'}</p><p class="help of-reg">Plays in <b>${esc(api.regions[me.region])}</b>${ruleRegion(C.user) !== me.region ? ` · the 2/3 rule moves you to <b>${esc(api.regions[ruleRegion(C.user)])}</b> when the window closes` : ''}${C.userMove ? ' · ' + regionPlanLine() : ''}</p></div><div class="of-logo-btns"><button class="btn" data-action="career-details">${global.RLIcon ? global.RLIcon('hash') : ''} Club details</button><button class="btn" data-action="career-region">${global.RLIcon ? global.RLIcon('swap') : ''} Change region</button><button class="btn" data-action="career-rename">${global.RLIcon ? global.RLIcon('edit') : ''} Rename club</button><button class="btn" data-action="career-colours"><span class="co-dot" style="--tc:${me.color || '#3b82f6'};--tc2:${me.color2 || me.color || '#3b82f6'}" aria-hidden="true"></span> Club colours</button><button class="btn" data-action="career-editlogo">${global.RLIcon ? global.RLIcon('star') : ''} Edit logo</button></div></div></div></section>${officeExtras()}<div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Finances</h3>
           <div class="fc-stats"><div><small>Fans</small><b>${fmtFans(fansOf(C.user))}</b></div><div><small>Budget</small><b data-count="${me.budget}" data-fmt="money">${money(me.budget)}</b></div><div><small>Salaries / season</small><b data-count="${salaries}" data-fmt="money">${money(salaries)}</b></div>
@@ -3797,7 +3814,7 @@
     const cutKey = C.season + '|' + (week ? 'week' : st.key);
     const autoI = api.state.settings.autoIntros !== false;
     // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
-    const dn = Object.keys(DRAWS).find((d) => C.step >= sIdx(DRAWS[d].at) && C.step <= sIdx(DRAWS[d].ev));
+    const dn = Object.keys(drawsFor()).find((d) => C.step >= sIdx(drawsFor()[d].at) && C.step <= sIdx(drawsFor()[d].ev));
     let drawing = false;
     if (C.step === 0 && tab === 'central' && !activeEvent && !(C.cutSeen || []).includes('scene|' + C.season) && sceneEntries(C.season).length) {
       C.cutSeen = (C.cutSeen || []).concat('scene|' + C.season).slice(-40); save();
@@ -3839,9 +3856,9 @@
 
   /** One event's host draw: a reel of candidate cities spinning down to the host, then the season's hosts so far. */
   function playHostDraw(slot, after) {
-    if (!C || !DRAWS[slot]) return;
+    if (!C || !drawsFor()[slot]) return;
     const old = document.querySelector('.hdraw'); if (old) old.remove();
-    const H = seasonHosts(C.season), TH = window.RL_EVENT_THEMES || {}, D = DRAWS[slot];
+    const H = seasonHosts(C.season), TH = window.RL_EVENT_THEMES || {}, D = drawsFor()[slot];
     const city = slot === 'ko' ? koCity() : H[slot];
     const country = (HOST_PAL[city] || [''])[0];
     const flagOf = (c) => (c ? global.RL_DATA.flagFor(c === 'United Kingdom' ? (city === 'Edinburgh' ? 'Scotland' : 'England') : c) || '' : '');
@@ -3852,9 +3869,9 @@
     const when = { ko: `Season opener · ${KO_VENUES[city] || city}`, m1: 'Split 1 Major · after Opens 1–3', m2: 'Split 2 Major · after Opens 4–6', w: 'Worlds Week · the season finale' }[slot];
     const intro = { ko: 'The season opener has a new home every year. Twenty-four clubs from all seven regions will travel to…', m1: 'The Split 1 Opens are about to start. The sixteen best teams of the split will meet at the Major in…', m2: 'Split 2 is about to start. The second Major of the season will be played in…', w: 'Both Majors and the 1v1 and 2v2 Opens are done. Worlds Week, the season finale, will be held in…' }[slot];
     // the season so far: hosts already drawn, this one, and those still to come
-    const order = ['ko', 'm1', 'm2', 'w'];
+    const order = Object.keys(drawsFor());
     const chip = (d) => { const c = d === 'ko' ? koCity() : H[d], known = d !== slot && drawnSlot(d) && !(d === 'ko' && false);
-      return `<span class="hd-chip${d === slot ? ' cur' : ''}${known ? ' known' : ''}"><small>${esc(DRAWS[d].name.replace('Club Championship ', ''))}</small><b>${d === slot ? '<i class="hd-q">?</i><i class="hd-a">' + esc(c) + '</i>' : known ? esc(c) : 'To be drawn'}</b></span>`; };
+      return `<span class="hd-chip${d === slot ? ' cur' : ''}${known ? ' known' : ''}"><small>${esc(drawsFor()[d].name.replace('Club Championship ', ''))}</small><b>${d === slot ? '<i class="hd-q">?</i><i class="hd-a">' + esc(c) + '</i>' : known ? esc(c) : 'To be drawn'}</b></span>`; };
     const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = document.createElement('div');
     el.className = 'hdraw one' + (reduce ? ' still' : '');
@@ -3890,7 +3907,7 @@
     if (!window.RLCutscene || !C) return;
     const wc = st.type === 'worlds' || st.type === 'sidew';
     const cur = st;
-    if (wc) st = SCHEDULE.find((x) => x.type === 'worlds');
+    if (wc) st = SCH().find((x) => x.type === 'worlds');
     const ewc = st.type === 'ewc', ko = st.type === 'kickoff';
     const city = wc ? worldsCity() : ewc ? EWC_CITY : ko ? koCity() : majorCity(st), pal = HOST_PAL[city], th = hostTheme(st) || { a: '#1f8bff', b: '#121A2E', c: '#d4a017' };
     const country = pal ? pal[0] : '';
@@ -3922,13 +3939,13 @@
   /** Viewer: champions of every season, and the clubs with the most titles. */
   function viewerHistory() {
     const H = C.history.filter((h) => h.viewer || h.m1);
-    const rows = H.map((h) => `<tr><td class="l"><b>${h.season}</b></td><td class="l">🏆 ${esc(h.champion || '—')}${h.wc ? ` <span class="muted">· ${esc(h.wc)}</span>` : ''}</td><td class="l">${esc(h.runnerUp || '—')}</td><td class="l">${esc(h.ko || '—')}</td><td class="l">${esc(h.m1 || '—')}${h.m1c ? ` <span class="muted">· ${esc(h.m1c)}</span>` : ''}</td><td class="l">${esc(h.m2 || '—')}${h.m2c ? ` <span class="muted">· ${esc(h.m2c)}</span>` : ''}</td><td class="l">${esc(h.ewc || '—')}</td><td class="l">${esc(h.d1 || '—')}</td><td class="l">${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')}</td><td class="l">${esc(h.fifae || '—')}</td><td class="l">${esc(h.mvp || '—')}</td><td class="l">${esc(h.topG || '—')}</td></tr>`).join('');
+    const rows = H.map((h) => `<tr><td class="l"><b>${h.season}</b></td><td class="l">🏆 ${esc(h.champion || '—')}${h.wc ? ` <span class="muted">· ${esc(h.wc)}</span>` : ''}</td><td class="l">${esc(h.runnerUp || '—')}</td><td class="l">${esc(h.ko || '—')}</td><td class="l">${esc(h.m1 || '—')}${h.m1c ? ` <span class="muted">· ${esc(h.m1c)}</span>` : ''}</td><td class="l">${esc(h.m2 || '—')}${h.m2c ? ` <span class="muted">· ${esc(h.m2c)}</span>` : ''}</td>${H.some((x) => x.m3) ? `<td class="l">${esc(h.m3 || '—')}${h.m3c ? ` <span class="muted">· ${esc(h.m3c)}</span>` : ''}</td>` : ''}<td class="l">${esc(h.ewc || '—')}</td><td class="l">${esc(h.d1 || '—')}</td><td class="l">${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')}</td><td class="l">${esc(h.fifae || '—')}</td><td class="l">${esc(h.mvp || '—')}</td><td class="l">${esc(h.topG || '—')}</td></tr>`).join('');
     const count = {};
     H.forEach((h) => { [['w', h.champion], ['m', h.m1], ['m', h.m2]].forEach(([k, n]) => { if (!n || n === '—') return; count[n] = count[n] || { w: 0, m: 0 }; count[n][k]++; }); });
     const fame = Object.entries(count).sort((a, b) => b[1].w - a[1].w || b[1].m - a[1].m).slice(0, 10);
     const stars = Object.values(C.players).filter((p) => p.team).sort((a, b) => b.rating - a.rating).slice(0, 8);
     return `<section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Champions</h3>
-        ${H.length ? `<div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th class="l">World champion</th><th class="l">Runner-up</th><th class="l">Kick-Off</th><th class="l">Major 1</th><th class="l">Major 2</th><th class="l">EWC</th><th class="l">1v1</th><th class="l">2v2</th><th class="l">Nations Cup</th><th class="l">FIFAe WC</th><th class="l">MVP</th><th class="l">Top scorer</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted" style="font-size:13px">Finished seasons and their champions will appear here.</p>'}</div></section>
+        ${H.length ? `<div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th class="l">World champion</th><th class="l">Runner-up</th><th class="l">Kick-Off</th><th class="l">Major 1</th><th class="l">Major 2</th>${H.some((h) => h.m3) ? '<th class="l">Major 3</th>' : ''}<th class="l">EWC</th><th class="l">1v1</th><th class="l">2v2</th><th class="l">Nations Cup</th><th class="l">FIFAe WC</th><th class="l">MVP</th><th class="l">Top scorer</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted" style="font-size:13px">Finished seasons and their champions will appear here.</p>'}</div></section>
       <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Most titles</h3>
           ${fame.length ? `<div class="leader-list">${fame.map(([n, c], i) => `<div class="leader"><span class="rk">${i + 1}</span><span class="who"><b>${esc(n)}</b><small>${c.w} World title${c.w === 1 ? '' : 's'} · ${c.m} Major${c.m === 1 ? '' : 's'}</small></span><span class="val">${c.w + c.m}</span></div>`).join('')}</div>` : '<p class="muted" style="font-size:13px">No titles awarded yet.</p>'}</div></section>
         <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Best players right now</h3>
@@ -3945,7 +3962,7 @@
       const where = st.type === 'open' ? api.regions[reg] : hostCity(st);
       nextUp = { kind: 'next', tag: 'Next up', html: `Next: <b>${esc(eventTitle(st, reg))}</b> · ${st.type === 'open' ? '16 teams, Swiss stage then an eight-team playoff' : st.type === 'major' ? '16 teams, groups then the Final Eight' : st.type === 'kickoff' ? '24 clubs in London open the season' : st.type === 'ewc' ? '16 clubs in Riyadh, outside the RLCS' : st.type === 'nation' ? 'national teams in Riyadh' : '20 teams, four groups then an eight-team knockout'}.`, meta: { stepKey: st.key, where, label: st.name } };
     } else if (st.type === 'window') {
-      nextUp = { kind: 'next', tag: 'Transfer window', html: `The <b>${esc(st.name.toLowerCase())}</b> is open. Clubs make their moves when you close it.`, meta: { window: true, where: 'Transfer window', label: SCHEDULE[C.step + 1] ? 'Then ' + SCHEDULE[C.step + 1].name : '' } };
+      nextUp = { kind: 'next', tag: 'Transfer window', html: `The <b>${esc(st.name.toLowerCase())}</b> is open. Clubs make their moves when you close it.`, meta: { window: true, where: 'Transfer window', label: SCH()[C.step + 1] ? 'Then ' + SCH()[C.step + 1].name : '' } };
     }
     // spotlight: your star player
     const roster = V() ? Object.values(C.players).filter((p) => p.team && C.teams[p.team].region === reg) : me.roster.map((id) => C.players[id]).filter(Boolean);
@@ -3990,7 +4007,7 @@
       return { tc: ct ? ct.color : t.color, cls: 'fs-academy', html: `<span class="fs-word">Academy</span>${p ? `<div class="fs-stats"><span><small>Age</small><b>${p.age}</b></span><span><small>OVR</small><b>${p.rating}</b></span><span><small>Potential</small><b>${p.academy === C.user || p.team === C.user ? potRange(p) : '?'}</b></span><span><small>From</small><b>${esc(p.region)}</b></span></div><span class="fs-kid">${esc(initialsOf(p.name))}</span>` : ''}${ct ? api.badge(ct, 'lg') : ''}` };
     }
     if (sl.kind === 'trophy' || sl.kind === 'result') {
-      const stp = SCHEDULE.find((x) => x.key === m.ev);
+      const stp = SCH().find((x) => x.key === m.ev);
       const th = stp ? (stp.type === 'open' ? window.RL_EVENT_THEMES[regionKey(m.region || homeReg())] : hostTheme(stp)) : null;
       const champ = m.champ || storySubjects(sl).teams[0];
       const ct = champ && teamObj(champ);
@@ -3999,7 +4016,7 @@
       return { tc: th ? th.a : (ct && ct.color) || t.color, vars, cls: 'fs-result', html: `${ct ? api.badge(ct, 'xl') : ''}<span class="fs-stamp">Champions</span>${m.mine ? `<span class="fs-you"><small>You</small>${esc(m.mine)}</span>` : ''}` };
     }
     if (sl.kind === 'next') {
-      const stp = m.stepKey && SCHEDULE.find((x) => x.key === m.stepKey);
+      const stp = m.stepKey && SCH().find((x) => x.key === m.stepKey);
       const th = stp ? hostTheme(stp) : null;
       return { tc: th ? th.a : t.color, vars: th ? `--s1:${th.a};--s2:${th.b};--s3:${th.c}` : '', cls: 'fs-next' + (m.window ? ' fs-window' : ''), html: `<span class="fs-label">${esc(m.label || '')}</span><span class="fs-city">${esc(m.where || '')}</span>${m.window ? '<span class="fs-swap" aria-hidden="true">⇄</span>' : ''}` };
     }
@@ -4024,8 +4041,8 @@
   function openMarket() { try { api.closeModal(); } catch (e) { /* no modal */ } api.state.ui.ctab = 'transfers'; api.render(); }
 
   function nextWindowLabel() {
-    const k = SCHEDULE.findIndex((x, i) => i > C.step && x.type === 'window');
-    return k > 0 ? SCHEDULE[k].name.toLowerCase() : 'the next pre-season';
+    const k = SCH().findIndex((x, i) => i > C.step && x.type === 'window');
+    return k > 0 ? SCH()[k].name.toLowerCase() : 'the next pre-season';
   }
   function scoutNote(p) {
     if (V()) { const club = p.team && C.teams[p.team]; return `${club ? esc(club.name) + ' value' : 'As a free agent,'} <b>${esc(p.name)}</b> ${club ? 'at about <b>' + money(valueFor(p)) + '</b>' : 'would cost no fee'}. ${p.pot - p.rating >= 5 ? `Scouts expect growth towards ~${p.pot}.` : p.age >= 27 ? 'At this age, decline is closer than growth.' : 'Close to the expected peak.'}${p.wonder ? ' One of the wonderkids of this generation.' : ''}${club && p.contract <= 1 ? ' The contract ends this season.' : ''}`; }
@@ -4106,7 +4123,7 @@
     const spent = (C.seasonFin && C.seasonFin.transfers) || 0;
     const moves = C.news.filter((n) => n.kind === 'transfer');
     const stats = `<div class="th-stats">
-        <div class="th-stat ${open ? 'live' : ''}"><small>Transfer window</small><b>${open ? 'Open' : 'Closed'}</b><span>${open ? 'Closes when you continue to ' + esc(SCHEDULE[C.step + 1] ? SCHEDULE[C.step + 1].name : 'the next event') : 'Reopens at the ' + esc(nextWindowLabel())}</span></div>
+        <div class="th-stat ${open ? 'live' : ''}"><small>Transfer window</small><b>${open ? 'Open' : 'Closed'}</b><span>${open ? 'Closes when you continue to ' + esc(SCH()[C.step + 1] ? SCH()[C.step + 1].name : 'the next event') : 'Reopens at the ' + esc(nextWindowLabel())}</span></div>
         ${V() ? (() => { const ds = (C.deals || []).filter((d) => d.season === C.season), top = ds.slice().sort((a, b) => b.fee - a.fee)[0], wk = C.fa.map((id) => C.players[id]).filter((p) => p && p.wonder).length;
           return `<div class="th-stat"><small>Paid deals ${C.season}</small><b>${ds.length}</b><span>${ds.filter((d) => d.rating >= 88).length} involving 88+ players</span></div><div class="th-stat"><small>Record fee ${C.season}</small><b>${top ? money(top.fee) : '—'}</b><span>${top ? esc(top.name) + ' → ' + esc(top.to) : 'No paid deals yet'}</span></div><div class="th-stat"><small>Free agents</small><b>${C.fa.length}</b><span>${wk} wonderkid${wk === 1 ? '' : 's'} available</span></div>`; })() : `<div class="th-stat"><small>Transfer budget</small><b>${money(me.budget)}</b><span>${esc(tierName(tierOf(C.user)))} org · ${money(spent)} spent</span></div>
         ${(() => { const cur = userTeam().region, nx = ruleRegion(C.user), st = startersOf(C.user).map((q) => q.region);
@@ -4249,7 +4266,7 @@
     wd1: [[9, 8], [9, 8]], wd2: [[9, 9], [9, 9]], w: [[9, 10], [9, 13]], cups: [[10, 8], [10, 11]], fs2: [[10, 24], [10, 25]], enc: [[11, 5], [11, 8]], fifae: [[11, 19], [11, 22]], review: [[11, 28], [11, 30]] };
   const pad2 = (n) => String(n).padStart(2, '0');
   const isoOf = (season, md) => (md[0] === 12 ? season - 1 : season) + '-' + pad2(md[0]) + '-' + pad2(md[1]);
-  const calRange = (st, season) => { const c = CAL[st.key]; return c ? [isoOf(season || C.season, c[0]), isoOf(season || C.season, c[1])] : null; };
+  const calRange = (st, season) => { const c = ((C && C.cal) || CAL)[st.key]; return c ? [isoOf(season || C.season, c[0]), isoOf(season || C.season, c[1])] : null; };
   const dayMs = 86400000;
   const toD = (iso) => new Date(iso + 'T12:00:00Z');
   const addDays = (iso, n) => new Date(toD(iso).getTime() + n * dayMs).toISOString().slice(0, 10);
@@ -4261,7 +4278,7 @@
   function calSync() {
     if (!C) return;
     const r = calRange(step()); if (!r) return;
-    const prev = SCHEDULE[C.step - 1] && calRange(SCHEDULE[C.step - 1]);
+    const prev = SCH()[C.step - 1] && calRange(SCH()[C.step - 1]);
     // a new save starts on the step's first day; afterwards the date only moves past what has already happened,
     // so the days between events still pass one by one on the Advance strip
     if (!C.date) C.date = prev ? addDays(prev[1], 1) : r[0];
@@ -4328,7 +4345,7 @@
   }
   /** Everything on the calendar this season: events, windows and your results. */
   function calItems(season) {
-    return SCHEDULE.map((st, i) => { const r = calRange(st, season); return r ? { st, i, from: r[0], to: r[1], type: calTypeOf(st) } : null; }).filter(Boolean);
+    return SCH().map((st, i) => { const r = calRange(st, season); return r ? { st, i, from: r[0], to: r[1], type: calTypeOf(st) } : null; }).filter(Boolean);
   }
   function myFixtures() {
     const out = (C.fixtures || []).filter((f) => f.season === C.season).slice();
@@ -4627,7 +4644,7 @@
   function ffHtml(activeEvent) {
     const st = step();
     if (activeEvent || st.type === 'review' || C.sacked) return '';
-    const opts = Object.entries(FF).filter(([, [, f]]) => SCHEDULE.slice(C.step + 1).some(f) || (f(st) && false));
+    const opts = Object.entries(FF).filter(([, [, f]]) => SCH().slice(C.step + 1).some(f) || (f(st) && false));
     if (!opts.length) return '';
     return `<div class="ff-row"><small>Fast-forward</small>${opts.map(([k, [l]]) => `<button class="btn sm" data-action="career-ff" data-v="${k}" title="Simulate every step until the ${esc(l.toLowerCase())}"><svg class="ic ic-ff" aria-hidden="true"><use href="#i-ff"></use></svg> ${esc(l)}</button>`).join('')}</div>`;
   }
@@ -4938,7 +4955,7 @@
     init(a) {
       api = a; E = a.E;
       if (global.RLPro) global.RLPro.attach({
-        get C() { return C; }, api: () => api, esc: (s) => api.esc(s), news, teamObj, ovr, step, REGIONS, ROOKIE_COUNTRIES, SCHEDULE, money, salaryFor, valueFor, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, addPlayer, placeLabel, nationPlayers, newCareer, eventCfg,
+        get C() { return C; }, api: () => api, esc: (s) => api.esc(s), news, teamObj, ovr, step, REGIONS, ROOKIE_COUNTRIES, get SCHEDULE() { return SCH(); }, money, salaryFor, valueFor, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, addPlayer, placeLabel, nationPlayers, newCareer, eventCfg,
         X: () => X(), render: () => api.render(),
       });
       if (global.RLCareerX) global.RLCareerX.attach({
@@ -4977,7 +4994,7 @@
     /** Delete the current career (home screen "Start new career"). */
     end: () => { C = null; save(); resetUi(); },
     teamObj: (id) => (C ? teamObj(id) : null),
-    summary: () => (C ? { team: V() ? { name: 'Neutral viewer' } : teamObj(C.user), season: C.season, step: SCHEDULE[C.step].name, stepNo: C.step, steps: SCHEDULE.length } : null),
+    summary: () => (C ? { team: V() ? { name: 'Neutral viewer' } : teamObj(C.user), season: C.season, step: SCH()[C.step].name, stepNo: C.step, steps: SCH().length } : null),
     canAdvance: canAdvanceCheck,
     money,
   };
