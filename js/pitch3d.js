@@ -654,6 +654,7 @@
       const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
       const m = new T.Mesh(new T.BoxGeometry(l * SC, h * SC, 0.12), new T.MeshBasicMaterial({ color: hexNum(col), transparent: true, opacity: op == null ? 0.9 : op }));
       m.position.set(((x1 + x2) / 2) * SC, z * SC, ((y1 + y2) / 2) * SC); m.rotation.y = -Math.atan2(dy, dx); sc.add(m);
+      (this.strips = this.strips || []).push({ m, col: m.material.color.getHex(), op: m.material.opacity });
     };
     runs.forEach((r) => { for (let i = 0; i < r.length - 1; i++) { const [x1, y1] = r[i], [x2, y2] = r[i + 1], col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, R, 26, col, 0.95); strip(x1, y1, x2, y2, CEIL - 512, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); } });
     // goals: frame, glowing mouth, nets
@@ -912,7 +913,7 @@
     const G = this.goalInfo;
     if (G && !G.done) {
       if (!G.boom && P.hidden) { G.boom = this.real; G.clock = this.clock; this.goalBoom(G); }
-      if (G.boom && !this.replay && this.cam.replays && G.speed <= 4 && this.real - G.boom > 1.25 && this.snaps.length > 10) {
+      if (G.boom && !this.replay && this.cam.replays && G.speed <= 4 && this.real - G.boom > 1.8 && this.snaps.length > 10) {
         const from = Math.max(this.snaps[0].t, G.clock - REPLAY_PRE), to = Math.min(this.clock, G.clock + REPLAY_POST);
         this.replay = { t: from, from, to, start: this.real, rate: this.replayRate(G.speed), side: G.side, e: G.e, boomed: false };
         this.trail = [];
@@ -941,6 +942,7 @@
     if (!this.visible || this.lost) return; // scrolled away (or the GPU dropped us): keep the logic, skip the drawing
     this.adapt();
     if (this.composer && this.qual.bloom) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    this.pulseStrips();
     this.drawHud(state, countdown, dt);
   };
 
@@ -950,6 +952,23 @@
     this.shake = Math.max(this.shake, 0.7);
     const b = this.pitch.ball, col = hexNum(G.side === 'A' ? BLUE : ORANGE);
     this.flash.color.setHex(col); this.flash.position.set(b.x * SC, 4, b.y * SC); this.flashT = 1;
+    // the scorer's card on screen, the arena's light strips pulsing in the scorer's colour, streamers out of the goal mouth
+    this.goalCard = { at: this.real, e: G.e || {}, side: G.side };
+    const s = G.side === 'A' ? 1 : -1, c3 = parseColor(G.side === 'A' ? BLUE : ORANGE);
+    for (let i = 0; i < 160; i++) {
+      const y = rnd(-GW, GW), up = rnd(14, 30), out = -s * rnd(2, 9), white = i % 3 === 0;
+      this.parts.add(s * L * SC, rnd(0.4, GH * SC), y * SC, out, up, rnd(-4, 4), white ? [1, 1, 1, 1] : [c3[0], c3[1], c3[2], 1], rnd(0.18, 0.36), rnd(1.4, 2.4));
+    }
+  };
+  /** The arena's light strips pulse in the scoring team's colour for a moment after a goal, then go back. */
+  View3D.prototype.pulseStrips = function () {
+    const C = this.goalCard, on = C && this.real - C.at < 2.4;
+    if (!this.strips) return;
+    if (on) {
+      const p = this.real - C.at, k = (0.55 + 0.45 * Math.sin(p * 14)) * (p < 1.8 ? 1 : (2.4 - p) / 0.6), col = hexNum(C.side === 'A' ? BLUE : ORANGE);
+      this.strips.forEach((S) => { S.m.material.color.setHex(col); S.m.material.opacity = Math.min(1, S.op * 0.4 + k); });
+      this.stripsLit = true;
+    } else if (this.stripsLit) { this.strips.forEach((S) => { S.m.material.color.setHex(S.col); S.m.material.opacity = S.op; }); this.stripsLit = false; }
   };
   View3D.prototype.boomAt = function (b, side) {
     const col = parseColor(side === 'A' ? BLUE : ORANGE);
@@ -1296,6 +1315,22 @@
       g.font = '900 20px "Inter Tight", Inter, sans-serif'; g.fillText(I.sa + ' - ' + I.sb, VW / 2, 34);
       g.font = '700 11px Inter, system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText(I.clock || '', VW / 2, 48);
       g.restore();
+    }
+    // the scorer's card: slides in after the goal, until the replay takes over
+    const GC = this.goalCard;
+    if (GC && !this.replay && this.real - GC.at < 2.6) {
+      const p = this.real - GC.at, e = GC.e, col = GC.side === 'A' ? BLUE : ORANGE, slide = Math.min(1, p / 0.25), fade = p > 2.3 ? (2.6 - p) / 0.3 : 1;
+      g.save(); g.globalAlpha = fade; g.scale(K, K);
+      const y0 = (VH / K) - 150, x0 = 24 - (1 - slide) * 420, name = String(e.scorer || '').toUpperCase(), sub = [e.assist ? 'Assist ' + e.assist : 'Solo goal', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join('  ·  ');
+      g.font = '900 italic 40px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; const nw = g.measureText(name).width;
+      g.font = '700 14px Inter, system-ui, sans-serif'; const sw = g.measureText(sub).width, w = Math.max(nw, sw) + 150;
+      g.fillStyle = 'rgba(8,12,24,0.86)'; g.fillRect(x0, y0, w, 76);
+      g.fillStyle = col; g.fillRect(x0, y0, 112, 76);
+      g.fillStyle = '#ff8a1f'; g.fillRect(x0, y0 + 76, w, 4);
+      g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '900 italic 34px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; g.fillText('GOAL!', x0 + 56, y0 + 50);
+      g.textAlign = 'left'; g.font = '900 italic 40px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; g.fillText(name, x0 + 128, y0 + 42);
+      g.font = '700 14px Inter, system-ui, sans-serif'; g.fillStyle = 'rgba(235,242,255,0.85)'; g.fillText(sub, x0 + 130, y0 + 64);
+      g.restore(); g.textAlign = 'center';
     }
     // replay banner
     if (this.replay) {
