@@ -2024,7 +2024,7 @@
       const sim = (t, s, a, v, extra) => `<button class="hx-sim" type="button" data-action="${a}" data-v="${v || ''}">${extra || ''}<b>${t}</b><small>${s}</small></button>`;
       const sims = [
         sim('128-team knockout', "Every region's best in one enormous bracket.", 'mega', '', '<span class="hx-sim-n">128</span>'),
-        sim('Custom tournament', 'Build the field and control the format.', 'nav', 'setup'),
+        sim('Custom tournament', 'Build the field and control the format.', 'custom-tourn'),
         sim('Custom match', 'One series between any two teams.', 'custom-match'),
         sim('Build a league', 'Pick a field and play a full round-robin season.', 'build-league'),
         sim('Head to head', 'Compare two teams with simulated odds.', 'h2h'),
@@ -2397,8 +2397,9 @@
         state.setup = Object.assign(defaultSetup(), { format: 'leaguePlayoffs', size: 10, quickFill: v, teams: ids, title: REGIONS[v] + ' League', theme: 'region-' + v.toLowerCase() });
         go('setup'); toast(REGIONS[v] + ' League loaded — adjust anything, then start.'); break;
       }
-      case 'mega': state.setup = Object.assign(defaultSetup(), { format: 'knockout', size: 128, quickFill: 'top', title: '128-team knockout' }); state.setup.teams = rankedTeams().slice(0, 128).map((t) => t.id); go('setup'); break;
-      case 'build-league': state.setup = Object.assign(defaultSetup(), { format: 'league', size: 10, legs: 2, quickFill: 'top', title: null }); go('setup'); toast('Pick a field with Add teams or Auto-fill, then start the season.'); break;
+      case 'custom-tourn': if (state.setup && state.setup.preset) state.setup = defaultSetup(); go('setup'); break; // (a preset left behind - 128-team knockout, a league - is not a custom tournament: start fresh)
+      case 'mega': state.setup = Object.assign(defaultSetup(), { format: 'knockout', size: 128, quickFill: 'top', title: '128-team knockout', preset: 'mega' }); state.setup.teams = rankedTeams().slice(0, 128).map((t) => t.id); go('setup'); break;
+      case 'build-league': state.setup = Object.assign(defaultSetup(), { format: 'league', size: 10, legs: 2, quickFill: 'top', title: null, preset: 'league' }); go('setup'); toast('Pick a field with Add teams or Auto-fill, then start the season.'); break;
       case 'custom-match': openCustomMatch(); break;
       case 'h2h': openH2H(el.dataset.id || null, null); break;
       case 'h2h-swap': { const a = state.ui.h2hA; state.ui.h2hA = state.ui.h2hB; state.ui.h2hB = a; openH2H(); break; }
