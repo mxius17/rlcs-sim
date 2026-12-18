@@ -142,6 +142,71 @@
     fixDupes(w);
     return left;
   }
+  /* ---------------- organisation worlds ----------------
+     A world built from real organisations: the current RLCS teams, organisations that played Rocket League before,
+     and sports clubs, region by region (strongest current teams first, then former organisations, newest first, then
+     sports clubs by size). Generated teams fill a region up to its size. With real players, current teams keep their
+     rosters and every other current player of the region is dealt onto the remaining teams, best to the biggest
+     organisations; when the real players run out, the rest are generated. */
+  const SIZES = { std: { n: 'Standard', d: 'EU 32 · NA 28 · SAM/MENA 20 · OCE/APAC/SSA 16', f: (r) => DEF_N[r] }, large: { n: 'Large', d: 'Twice the standard field', f: (r) => DEF_N[r] * 2 }, all: { n: 'Everyone', d: 'Every organisation you picked', f: () => 999 } };
+  const SPORT_LV = [0, 66, 70, 74, 78, 81];
+  const hasLogo = (name) => !!(global.RL_LOGOS && global.RL_LOGOS[name]);
+  function orgTeam(src, o, region) {
+    const t = { id: Math.random().toString(36).slice(2, 9), name: o.name, tag: String(o.tag || o.name.slice(0, 3)).toUpperCase().slice(0, 4), color: okHex(o.color) ? o.color : hsl(ri(0, 359), 70, 48), seed: ri(1, 9999), players: [], src, realLogo: hasLogo(o.name) };
+    if (o.players) t.base = o.players.slice(0, 4).map((p) => ({ name: p.name, country: p.country, rating: clamp(Math.round(+p.rating || 70), 40, 99) }));
+    t.level = t.base && t.base.length ? t.base.slice(0, 3).reduce((a, p) => a + p.rating, 0) / Math.min(3, t.base.length) : src === 'sport' ? SPORT_LV[o.tier || 2] + rnd(-2, 2) : 72;
+    return t;
+  }
+  /** pick each region's organisations; returns { region: [team, ...] } with players still empty */
+  function pickOrgs(w, o) {
+    const cur = o.cur && K && K.realTeams ? K.realTeams() : [], former = o.former && K && K.formerTeams ? K.formerTeams() : [], sport = o.sport ? (global.RL_SPORT_CLUBS || []).map(([name, tag, color, region, tier]) => ({ name, tag, color, region, tier })) : [];
+    const out = {}, used = new Set();
+    RK.forEach((r) => {
+      const n = (SIZES[o.size] || SIZES.std).f(r), list = [];
+      const src = { cur: cur.slice().sort((a, b) => b.ovr - a.ovr), former, sport: sport.slice().sort((a, b) => b.tier - a.tier) };
+      const take = (k, xs, cap) => { let got = 0; xs.forEach((x) => { if (list.length >= n || got >= cap || x.region !== r) return; const nk = x.name.toLowerCase(); if (used.has(nk)) return; used.add(nk); list.push(orgTeam(k, x, r)); got++; }); };
+      // a mix when several kinds are picked: about half current teams, a third former organisations, the rest sports
+      // clubs; places a kind cannot fill pass on to the others
+      const on = ['cur', 'former', 'sport'].filter((k) => o[k]), W = { cur: 0.5, former: 0.3, sport: 0.2 }, tw = on.reduce((a, k) => a + W[k], 0);
+      if (n < 999) on.forEach((k) => take(k, src[k], Math.round((n * W[k]) / tw)));
+      on.forEach((k) => take(k, src[k], 999));
+      out[r] = list;
+    });
+    return out;
+  }
+  /** (re)fill every organisation team with players: real (current rosters, then the region's other current players) or generated */
+  function staffOrgs(w, real) {
+    const avoid = new Set(), pools = {};
+    if (real) RK.forEach((r) => { const onCur = new Set(); (w.regions[r] || []).forEach((t) => { if (t.src === 'cur' && t.base) t.base.forEach((p) => onCur.add(p.name.toLowerCase())); }); pools[r] = jitterSort(realPool(r).filter((p) => !onCur.has(p.name.toLowerCase()))); });
+    RK.forEach((r) => (w.regions[r] || []).forEach((t) => { if (real && t.src === 'cur' && t.base) t.base.forEach((p) => avoid.add(p.name.toLowerCase())); }));
+    RK.forEach((r) => {
+      const teams = (w.regions[r] || []).slice().sort((a, b) => (a.src === 'cur' ? 0 : 1) - (b.src === 'cur' ? 0 : 1) || (b.level || 0) - (a.level || 0));
+      teams.forEach((t) => {
+        if (!t.src) return; // a team added by hand keeps its players
+        const lv = t.level || 72, ps = [];
+        if (real && t.src === 'cur' && t.base) t.base.forEach((p) => ps.push(Object.assign({ real: true }, p)));
+        else if (real) { const pool = pools[r] || []; while (ps.length < 4 && pool.length) { const p = pool.shift(); if (avoid.has(p.name.toLowerCase())) continue; avoid.add(p.name.toLowerCase()); ps.push(p); } }
+        while (ps.length < 4) ps.push(genPlayer(r, lv + rnd(-3, 3) - (ps.length === 3 ? 4 : 0), avoid));
+        t.players = ps;
+      });
+    });
+    fixDupes(w);
+  }
+  function newOrgWorld(real, o) {
+    const w = { id: 'w' + Date.now().toString(36), name: 'Organisations world ' + (D.list.length + 1), regions: {}, top: {}, created: Date.now(), real: !!real, style: 'balanced', orgs: { cur: !!o.cur, former: !!o.former, sport: !!o.sport, size: o.size } };
+    const picked = pickOrgs(w, o);
+    RK.forEach((r) => {
+      w.regions[r] = picked[r];
+      const n = Math.max(MIN, (SIZES[o.size] || SIZES.std).f(r) === 999 ? picked[r].length : (SIZES[o.size] || SIZES.std).f(r));
+      const lo = picked[r].length ? Math.min(...picked[r].map((t) => t.level || 70)) : DEF_TOP[r];
+      for (let i = picked[r].length; i < n; i++) { const g = genTeam(w, r, clamp(lo - 1 - (i - picked[r].length) * 0.4 + rnd(-2, 2), 55, 95)); g.src = 'gen'; g.level = ovrOf(g); w.regions[r].push(g); }
+      w.top[r] = Math.max(...w.regions[r].map((t) => Math.round(t.level || ovrOf(t))));
+    });
+    staffOrgs(w, real);
+    D.list.unshift(w); D.cur = w.id; ui.reg = 'EU';
+    persist(); registerLogos(w);
+    return w;
+  }
   function newWorld(real, style) {
     const w = { id: 'w' + Date.now().toString(36), name: (real ? 'Real-player world ' : 'My world ') + (D.list.length + 1), regions: {}, top: {}, created: Date.now(), real: !!real, style: STYLES[style] ? style : 'balanced' };
     const tops = {}; RK.forEach((r) => { tops[r] = w.style === 'wild' ? ri(80, 95) : DEF_TOP[r]; });
@@ -163,14 +228,14 @@
     RK.forEach((r) => (w.regions[r] || []).forEach((t) => {
       const players = t.players.map((p) => ({ name: p.name, country: p.country, flag: flagOf(p.country), rating: clamp(+p.rating || 70, 40, 99), age: p.age || undefined, pot: p.pot || undefined }));
       const ovr = Math.round(players.slice(0, 3).reduce((s, p) => s + p.rating, 0) / Math.max(1, Math.min(3, players.length)));
-      out.push({ id: tid(w, t), name: t.name, tag: t.tag, region: r, color: t.color, logoGen: true, logoSeed: t.seed, players, ovr, season: 'world' });
+      out.push({ id: tid(w, t), name: t.name, tag: t.tag, region: r, color: t.color, logoGen: !t.realLogo, logoSeed: t.seed, players, ovr, season: 'world' });
     }));
     return out;
   }
   function registerLogos(w) {
     const L = (global.RL_LOGOS = global.RL_LOGOS || {});
     if (!global.RLGen) return;
-    RK.forEach((r) => (w.regions[r] || []).forEach((t) => { L['world:' + tid(w, t)] = L[t.name] = global.RLGen.logo(t.name, t.color, t.tag, t.seed); }));
+    RK.forEach((r) => (w.regions[r] || []).forEach((t) => { if (t.realLogo && L[t.name]) { L['world:' + tid(w, t)] = L[t.name]; return; } L['world:' + tid(w, t)] = L[t.name] = global.RLGen.logo(t.name, t.color, t.tag, t.seed); }));
   }
   const ready = (w) => RK.every((r) => (w.regions[r] || []).length >= MIN);
   const ovrOf = (t) => Math.round(t.players.slice(0, 3).reduce((s, p) => s + (+p.rating || 0), 0) / 3);
@@ -465,7 +530,7 @@
         <div class="bt-acts"><button class="btn sm primary" data-action="wd-add">+ Add team</button><button class="btn sm" data-action="wd-add" data-v="5">+ Add 5</button>
           <label class="bt-inline">Best team rating<select class="select" id="wdTop">${(() => { const tv = w.top[reg] || DEF_TOP[reg]; return Array.from(new Set([70, 74, 78, 80, 82, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 98, tv])).sort((x, y) => x - y).map((n) => `<option value="${n}" ${n === tv ? 'selected' : ''}>${n}</option>`).join(''); })()}</select></label>
           <button class="btn sm" data-action="wd-regen">${ic('replay')} Regenerate ${esc(reg)}</button></div>
-        <div class="bt-teams wd-teams">${sorted.map(({ t, i }, k) => `<button class="bt-team" data-action="wd-team" data-v="${i}" style="--tc:${t.color}"><span class="wd-rank">${k + 1}</span>${K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: 'world:' + tid(w, t) }, 'md')}<span><b>${esc(t.name)}</b><small>${esc(t.tag)} · OVR ${ovrOf(t)}</small><em>${t.players.slice(0, 3).map((p) => esc(p.name)).join(' · ')}</em>${w.real ? (() => { const n = t.players.filter((p) => p.real).length; return `<i class="wd-realn${n ? '' : ' gen'}">${n ? n + ' real' : 'generated'}</i>`; })() : ''}</span></button>`).join('')}</div>
+        <div class="bt-teams wd-teams">${sorted.map(({ t, i }, k) => `<button class="bt-team" data-action="wd-team" data-v="${i}" style="--tc:${t.color}"><span class="wd-rank">${k + 1}</span>${K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: 'world:' + tid(w, t) }, 'md')}<span><b>${esc(t.name)}</b><small>${esc(t.tag)} · OVR ${ovrOf(t)}${t.src && t.src !== 'gen' ? ` · <i class="wd-src s-${t.src}">${{ cur: 'Current', former: 'Former', sport: 'Sports club' }[t.src]}</i>` : ''}</small><em>${t.players.slice(0, 3).map((p) => esc(p.name)).join(' · ')}</em>${w.real ? (() => { const n = t.players.filter((p) => p.real).length; return `<i class="wd-realn${n ? '' : ' gen'}">${n ? n + ' real' : 'generated'}</i>`; })() : ''}</span></button>`).join('')}</div>
       </section></div>`;
     const nm = app.querySelector('#wdName'); if (nm) nm.addEventListener('change', () => { w.name = nm.value.trim().slice(0, 40) || w.name; done(); });
     const rd = app.querySelector('[data-wd-rules]'); if (rd) rd.addEventListener('toggle', () => { ui.rules = rd.open; });
@@ -530,8 +595,22 @@
     if (!a.startsWith('wd-')) return false;
     const w = cur(), reg = ui.reg;
     switch (a) {
-      case 'wd-newpick': ui.style = ui.style || 'balanced'; K.openModal(`${K.modalHead('New world', 'Generated teams in every region, all of them editable. Pick a style, then who plays for them.')}<div class="modal-body wd-style"><span class="wd-mode-l">Style</span><div class="wd-styles" role="radiogroup" aria-label="World style">${Object.entries(STYLES).map(([k, x]) => `<button role="radio" aria-checked="${k === ui.style}" class="wd-sty${k === ui.style ? ' on' : ''}" data-action="wd-style" data-v="${k}"><span aria-hidden="true">${x.i}</span><b>${x.n}</b><small>${x.d}</small></button>`).join('')}</div></div><div class="modal-body wd-pick"><button class="bt-chip" data-action="wd-new" style="--a:#3b82f6;--b:#0b1226"><span class="wd-globe" aria-hidden="true">🎲</span><span><b>Generated players</b><small>Every player is made up: names, nations, ratings, ages.</small></span></button><button class="bt-chip" data-action="wd-new" data-v="real" style="--a:#f59e0b;--b:#2a1606"><span class="wd-globe" aria-hidden="true">⭐</span><span><b>Real players</b><small>Every real RLCS player is dealt onto the generated teams, the best to the strongest. More teams than they can fill get generated players.</small></span></button></div>`, { size: 'sm' }); return true;
-      case 'wd-new': K.closeModal(); newWorld(v === 'real', ui.style); K.render(); window.scrollTo({ top: 0 }); K.toast(STYLES[ui.style || 'balanced'].n + ' world created.'); return true;
+      case 'wd-newpick': ui.style = ui.style || 'balanced'; ui.tm = ui.tm || 'gen'; ui.orgs = ui.orgs || { cur: true, former: true, sport: true, size: 'std' }; K.openModal(`${K.modalHead('New world', 'Pick the teams, then who plays for them. Everything stays editable.')}<div class="modal-body wd-style"><span class="wd-mode-l">Teams</span><div class="seg wd-tm" role="radiogroup" aria-label="Teams"><button role="radio" aria-checked="${ui.tm === 'gen'}" class="${ui.tm === 'gen' ? 'active' : ''}" data-action="wd-tm" data-v="gen">Generated teams</button><button role="radio" aria-checked="${ui.tm === 'org'}" class="${ui.tm === 'org' ? 'active' : ''}" data-action="wd-tm" data-v="org">Real organisations</button></div>
+          <div class="wd-orgs"${ui.tm === 'org' ? '' : ' hidden'}>${[['cur', 'Current RLCS teams', 'Every team of this season, strongest first'], ['former', 'Former Rocket League organisations', 'Organisations from earlier seasons, most recent first'], ['sport', 'Sports clubs', 'Football, NFL, NHL and MLB clubs entering Rocket League']].map(([k, n, d]) => `<label class="wd-org"><input type="checkbox" data-wd-org="${k}" ${ui.orgs[k] ? 'checked' : ''} /><span><b>${n}</b><small>${d}</small></span></label>`).join('')}
+            <label class="bt-inline">Teams per region<select class="select" id="wdOrgSize">${Object.entries(SIZES).map(([k, x]) => `<option value="${k}" ${ui.orgs.size === k ? 'selected' : ''}>${x.n} · ${x.d}</option>`).join('')}</select></label>
+            <p class="help" style="margin:6px 0 0">With several kinds picked, each region gets about half current teams, a third former organisations and the rest sports clubs; generated teams fill any places left. With real players, current teams keep their rosters and the region's other current players are dealt onto the other organisations. When the real players run out, the rest are generated.</p></div></div>
+          <div class="modal-body wd-style wd-gen-only"${ui.tm === 'org' ? ' hidden' : ''}><span class="wd-mode-l">Style</span><div class="wd-styles" role="radiogroup" aria-label="World style">${Object.entries(STYLES).map(([k, x]) => `<button role="radio" aria-checked="${k === ui.style}" class="wd-sty${k === ui.style ? ' on' : ''}" data-action="wd-style" data-v="${k}"><span aria-hidden="true">${x.i}</span><b>${x.n}</b><small>${x.d}</small></button>`).join('')}</div></div><div class="modal-body wd-pick"><button class="bt-chip" data-action="wd-new" style="--a:#3b82f6;--b:#0b1226"><span class="wd-globe" aria-hidden="true">🎲</span><span><b>Generated players</b><small>Every player is made up: names, nations, ratings, ages.</small></span></button><button class="bt-chip" data-action="wd-new" data-v="real" style="--a:#f59e0b;--b:#2a1606"><span class="wd-globe" aria-hidden="true">⭐</span><span><b>Real players</b><small>Every real RLCS player is dealt onto the generated teams, the best to the strongest. More teams than they can fill get generated players.</small></span></button></div>`, { size: 'sm' }); return true;
+      case 'wd-new': {
+        if (ui.tm === 'org') {
+          const o = Object.assign({}, ui.orgs); document.querySelectorAll('[data-wd-org]').forEach((el) => { o[el.dataset.wdOrg] = el.checked; }); const sz = document.getElementById('wdOrgSize'); if (sz) o.size = sz.value; ui.orgs = o;
+          if (!o.cur && !o.former && !o.sport) { K.toast('Pick at least one kind of organisation.'); return true; }
+          K.closeModal(); const nw = newOrgWorld(v === 'real', o); K.render(); window.scrollTo({ top: 0 });
+          const cnt = (src) => RK.reduce((a, r) => a + nw.regions[r].filter((t) => t.src === src).length, 0), rp = RK.reduce((a, r) => a + nw.regions[r].reduce((b, t) => b + t.players.filter((p) => p.real).length, 0), 0);
+          K.toast(`${cnt('cur')} current, ${cnt('former')} former, ${cnt('sport')} sports clubs, ${cnt('gen')} generated${v === 'real' ? ` · ${rp} real players` : ''}.`); return true;
+        }
+        K.closeModal(); newWorld(v === 'real', ui.style); K.render(); window.scrollTo({ top: 0 }); K.toast(STYLES[ui.style || 'balanced'].n + ' world created.'); return true;
+      }
+      case 'wd-tm': ui.tm = v === 'org' ? 'org' : 'gen'; document.querySelectorAll('#modalRoot .wd-tm button').forEach((b) => { const on = b.dataset.v === ui.tm; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); }); { const og = document.querySelector('#modalRoot .wd-orgs'), gn = document.querySelector('#modalRoot .wd-gen-only'); if (og) og.hidden = ui.tm !== 'org'; if (gn) gn.hidden = ui.tm === 'org'; } return true;
       case 'wd-style': if (STYLES[v]) { ui.style = v; document.querySelectorAll('#modalRoot .wd-sty').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); } return true;
       case 'wd-rules-reset': w.rules = {}; done(); K.toast('Back to the RLCS rules.'); return true;
       case 'wd-order-on': { const r = rulesOf(w); w.rules = Object.assign({}, w.rules || {}, { order: toOrder(buildSeason(r).steps) }); done(); K.toast('Now arrange every event freely.'); return true; }
@@ -569,6 +648,7 @@
       case 'wd-regen': K.confirm('Regenerate ' + REGIONS[reg] + '?', 'Every team and player in ' + REGIONS[reg] + ' is replaced by new generated ones (' + Math.max(MIN, (w.regions[reg] || []).length) + ' teams, best rated about ' + (w.top[reg] || DEF_TOP[reg]) + ').', 'Regenerate', () => { genRegion(w, reg, Math.max(MIN, (w.regions[reg] || []).length), w.top[reg] || DEF_TOP[reg]); if (w.real) { dealRegion(w, reg); fixDupes(w); } K.closeModal(); done(); }); return true;
       case 'wd-real': {
         const on = v === '1'; if (!!w.real === on) return true;
+        if (w.orgs) { K.confirm(on ? 'Use the real players?' : 'Use generated players only?', on ? 'Current teams get their real rosters back and every other current player is dealt onto the other organisations, best to the biggest. Your player edits are replaced.' : 'Every organisation gets generated players of about its level. Your player edits are replaced.', on ? 'Use real players' : 'Use generated players', () => { w.real = on; staffOrgs(w, on); K.closeModal(); done(); }); return true; }
         if (on) K.confirm('Use the real players?', 'Every real RLCS player is dealt onto this world’s teams, the best to the strongest teams. Regions with fewer teams than the real scene get new teams so every real player has one. Teams they can’t fill keep generated players. Existing team names, tags and logos stay as they are.', 'Deal real players', () => { w.real = true; const left = dealAll(w, true); K.closeModal(); done(); K.toast(left ? left + ' real players have no team yet: add teams to place them.' : 'Real players dealt onto the teams.'); });
         else K.confirm('Use generated players only?', 'Every real player is replaced by a generated player of about the same level.', 'Use generated players', () => { w.real = false; const { p } = allNames(w); RK.forEach((r) => (w.regions[r] || []).forEach((t) => { t.players = t.players.map((x, k) => x.real ? genPlayer(r, x.rating + rnd(-2, 2), p) : x); })); K.closeModal(); done(); });
         return true;

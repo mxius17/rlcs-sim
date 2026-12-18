@@ -5831,3 +5831,11 @@ button.pk-chip { color: inherit; font: inherit; font-size: 12px; cursor: pointer
 .wd-ord-b { display: inline-flex; gap: 4px; }
 .wd-ord-b .btn { padding: 2px 8px; min-width: 0; }
 @media (max-width: 560px) { .wd-ord { grid-template-columns: 14px minmax(0, 1fr) auto; } .wd-ord small { display: none; } }
+/* world builder: organisation worlds */
+.wd-tm { margin: 6px 0 10px; }
+.wd-orgs { display: grid; gap: 6px; }
+.wd-orgs[hidden], .wd-gen-only[hidden] { display: none; }
+.wd-org { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.03); cursor: pointer; }
+.wd-org input { margin-top: 3px; } .wd-org span { display: grid; gap: 1px; } .wd-org small { font-size: 12px; opacity: .7; }
+.wd-src { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.08); }
+.wd-src.s-cur { background: color-mix(in srgb, #22c55e 22%, transparent); } .wd-src.s-former { background: color-mix(in srgb, #a855f7 22%, transparent); } .wd-src.s-sport { background: color-mix(in srgb, #3b82f6 22%, transparent); }

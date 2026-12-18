@@ -3237,6 +3237,8 @@
   if (window.RLWorld) {
     window.RLWorld.attach({ E, esc, badge, toast, openModal, closeModal, modalHead, render: () => render(), go,
       realTeams: () => rankedTeams(HAS27 ? '2027' : '2026').filter((t) => !t.custom),
+      /** organisations from earlier seasons that are not in the current one, newest appearance first */
+      formerTeams: () => { const cur = new Set(rankedTeams(SEASON_KEYS[0]).map((t) => t.name.toLowerCase())), seen = new Set(), out = []; SEASON_KEYS.slice(1).forEach((se) => rankedTeams(se).filter((t) => !t.custom).forEach((t) => { const k = t.name.toLowerCase(); if (cur.has(k) || seen.has(k)) return; seen.add(k); out.push(Object.assign({ last: se }, t)); })); return out; },
       libraryNames: () => allTeams().map((t) => String(t.name).toLowerCase()),
       confirm: (title, sub, btn, fn) => { openModal(`${modalHead(title, sub)}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" id="wdConfirm">${esc(btn)}</button></div>`, { size: 'sm' }); $('#wdConfirm').onclick = fn; },
       startCareer: (id) => { state.ui.cworld = id; state.ui.cmode = null; state.ui.cpick = null; go('career'); window.scrollTo({ top: 0 }); } });
