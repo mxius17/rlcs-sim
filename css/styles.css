@@ -5607,3 +5607,14 @@ html body .cs h2, html body .cs h3, html body .cs-exp b, html body .cs-viewer-t 
    (they sat against the panel edge since panels gained a background), and panel headings the orange marker ---- */
 html:is([data-view="tournament"], [data-view="team"], [data-view="teams"]) body .tile:not(.mc), html:is([data-view="tournament"], [data-view="team"], [data-view="teams"]) body .tile.grow:not(.mc) { padding: 18px 18px 16px; } /* (the match card keeps its own spacing) */
 html:is([data-view="tournament"], [data-view="team"], [data-view="teams"], [data-view="setup"]) body .tile-head h2::before, html:is([data-view="tournament"], [data-view="team"], [data-view="teams"], [data-view="setup"]) body .tile-head h3::before { content: ""; display: inline-block; width: 5px; height: .78em; margin-right: 10px; vertical-align: -.04em; background: var(--mn-orange, #ff8a1f); transform: skewX(-12deg); }
+
+/* Off-season cups: the neutral viewer's cup picker */
+.cup-chip.pick { position: relative; text-align: left; font: inherit; cursor: pointer; padding: 6px 10px 6px 30px; opacity: .55; filter: saturate(.6); transition: opacity .15s, filter .15s, box-shadow .15s; }
+.cup-chip.pick:hover:not([disabled]) { opacity: .85; }
+.cup-chip.pick.on, .cup-chip.pick.done { opacity: 1; filter: none; box-shadow: 0 0 0 2px var(--accent, #ff8a1f) inset; }
+.cup-chip.pick.done { box-shadow: 0 0 0 2px rgba(255,255,255,.45) inset; cursor: default; }
+.cup-chip.pick[disabled]:not(.done) { cursor: not-allowed; }
+.cup-chip.pick:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.cup-tick { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7); font-style: normal; font-size: 9px; line-height: 11px; text-align: center; }
+.cup-chip.pick.on .cup-tick, .cup-chip.pick.done .cup-tick { background: #fff; color: #111; border-color: #fff; }
+.btn.sm small, .btn small { font-size: 11px; opacity: .8; }

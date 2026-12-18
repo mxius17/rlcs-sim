@@ -319,7 +319,17 @@
   /** The cup a club plays in (your club by default), or null. */
   const cupOf = (cid) => { const f = cupFields(); return CUPS.find((c) => f[c.id] && f[c.id].includes(cid)) || null; };
   /** The cup the hub follows: your club's, else the biggest one in your home region. */
-  const cupHome = () => (!V() && cupOf(C.user)) || cupsHeld().filter((c) => c.region === homeReg()).sort((a, b) => b.top - a.top)[0] || null;
+  const cupBig = () => cupsHeld().filter((c) => c.region === homeReg()).sort((a, b) => b.top - a.top)[0] || null;
+  /* A neutral viewer picks which cups to watch (C.cupWatch, default: the biggest in the home region). Watched cups are
+     played one after another; C.cupDone lists the ones already finished this off-season, the rest are simulated at the end. */
+  const cupDone = () => (C.cupDone && C.cupDone.season === C.season ? C.cupDone.ids : []);
+  function cupWatch() {
+    if (!V()) { const c = cupOf(C.user) || cupBig(); return c ? [c] : []; }
+    if (!C.cupWatch) { const b = cupBig(); return b ? [b] : []; }
+    return cupsHeld().filter((c) => C.cupWatch.includes(c.id));
+  }
+  /** The cup the hub follows: your club's, else the next watched cup not played yet. */
+  const cupHome = () => (!V() && cupOf(C.user)) || cupWatch().find((c) => !cupDone().includes(c.id)) || (V() ? null : cupBig());
   const cupPrizes = (c, n) => Array.from({ length: n }, (_, i) => Math.round(c.top * (i === 0 ? 1 : i === 1 ? 0.5 : i < 4 ? 0.25 : i < 8 ? 0.1 : 0.05) / 100) * 100);
   const cupPool = (c) => cupPrizes(c, (cupFields()[c.id] || []).length).reduce((a, b) => a + b, 0);
   const POINTS = {
@@ -1394,8 +1404,16 @@
       advance(); return;
     }
     if (st.type === 'cup') {
-      const mine = cupHome();
-      cupsHeld().forEach((c) => { const cs = Object.assign({}, st, { prizes: cupPrizes(c, cupFields()[c.id].length) }), title = eventTitle(st, c.id); if (userT && mine && c.id === mine.id) applyEvent(userT, cs, c.id, title); else applyEvent(simInstant(eventCfg(st, c.id).cfg, st.type), cs, c.id, title); });
+      const mine = userT ? cupById(userT.career.cup) || cupHome() : null, cs = (c) => Object.assign({}, st, { prizes: cupPrizes(c, cupFields()[c.id].length) });
+      if (V() && userT && mine) {
+        // one watched cup finished: record it, and stay on this step while other watched cups are still to come
+        applyEvent(userT, cs(mine), mine.id, eventTitle(st, mine.id));
+        C.cupDone = { season: C.season, ids: cupDone().concat(mine.id) };
+        if (cupHome()) return;
+      }
+      const done = V() ? cupDone() : [];
+      cupsHeld().forEach((c) => { if (done.includes(c.id)) return; const title = eventTitle(st, c.id); if (userT && mine && c.id === mine.id) applyEvent(userT, cs(c), c.id, title); else applyEvent(simInstant(eventCfg(st, c.id).cfg, st.type), cs(c), c.id, title); });
+      delete C.cupDone;
       if (!V() && !cupOf(C.user)) news('info', `${esc(userTeam().name)} had no off-season cup to play: ${clubCountry(C.user) ? 'there is none for their country' : 'their starting three have no shared nationality'} and they missed their region’s invitationals.`);
       advance(); return;
     }
@@ -3130,7 +3148,30 @@
     const why = V() ? '' : mine ? `<p class="help">${c.inv ? `${esc(userTeam().name)} are invited as one of ${esc(api.regions[c.region])}’s best clubs.` : c.countries ? `${esc(userTeam().name)} play here because their starting three are mostly from ${esc(nat)}.` : `${esc(userTeam().name)} play their region’s cup.`} No RLCS points, but prize money and form are on the line.</p>`
       : `<p class="help">${esc(userTeam().name)} are not in a cup this year: ${nat ? `there is no cup for ${esc(nat)} clubs in ${esc(api.regions[userTeam().region])}` : 'their starting three have no shared nationality (a national cup needs two of three)'}${c ? ', so you can watch the ' + esc(c.name) : ''}.</p>`;
     const chips = ids.map((id, i) => { const t = C.teams[id], cc = clubCountry(id); return `<span class="sf-chip${id === C.user ? ' me' : ''}"><i>${i + 1}</i><span><b>${esc(t.name)}</b><small>${cc ? esc((global.RL_DATA.flagFor && global.RL_DATA.flagFor(cc)) || '') + ' ' : ''}OVR ${ovr(id)}</small></span></span>`; }).join('');
-    const list = (xs) => xs.map((x) => `<span class="cup-chip" style="--a:${x.a};--b:${x.b}"><b>${esc(x.name)}</b><small>${esc(x.region)} · ${cupFields()[x.id].length} clubs · ${money(cupPool(x))}</small></span>`).join('');
+    const W = V() ? cupWatch().map((x) => x.id) : [], D = V() ? cupDone() : [];
+    const list = (xs) => xs.map((x) => {
+      const sub = `${esc(x.region)} · ${cupFields()[x.id].length} clubs · ${money(cupPool(x))}`;
+      if (!V()) return `<span class="cup-chip" style="--a:${x.a};--b:${x.b}"><b>${esc(x.name)}</b><small>${sub}</small></span>`;
+      const done = D.includes(x.id), on = W.includes(x.id);
+      return `<button type="button" class="cup-chip pick${on ? ' on' : ''}${done ? ' done' : ''}" style="--a:${x.a};--b:${x.b}" data-action="career-cupw" data-v="${x.id}" aria-pressed="${on}" ${done || activeEvent ? 'disabled' : ''}><i class="cup-tick" aria-hidden="true">${done ? '✓' : on ? '●' : ''}</i><b>${esc(x.name)}</b><small>${done ? 'Watched · ' + (C.results[st.key] && C.results[st.key][x.id] ? esc((C.teams[C.results[st.key][x.id].champion] || {}).name || '') + ' won' : 'done') : sub}</small></button>`;
+    }).join('');
+    if (V()) {
+      const held = cupsHeld(), home = held.filter((x) => x.region === homeReg()), away = held.filter((x) => x.region !== homeReg()), left = W.filter((id) => !D.includes(id));
+      const nAway = away.filter((x) => W.includes(x.id)).length;
+      const pick = `<div class="tile-kicker" style="margin-top:12px">Choose the cups to watch</div>
+        <p class="help">Tap a cup to add or remove it. You watch them one after another; the ones you leave out are simulated. ${W.length ? `<b>${left.length}</b> of ${W.length} still to watch.` : 'Nothing picked: every cup will be simulated.'}</p>
+        <div class="action-row" style="margin:4px 0 0"><button class="btn sm" data-action="career-cupw" data-v="*home" ${activeEvent ? 'disabled' : ''}>All in ${esc(homeReg())}</button><button class="btn sm" data-action="career-cupw" data-v="*all" ${activeEvent ? 'disabled' : ''}>All ${held.length}</button><button class="btn sm" data-action="career-cupw" data-v="*none" ${activeEvent ? 'disabled' : ''}>None</button></div>
+        ${home.length ? `<div class="tile-kicker" style="margin-top:8px">${esc(api.regions[homeReg()])}</div><div class="cup-list">${list(home)}</div>` : ''}
+        ${away.length ? `<details class="cup-more"${nAway ? ' open' : ''}><summary>${away.length} cups in other regions${nAway ? ` · ${nAway} picked` : ''}</summary><div class="cup-list">${list(away)}</div></details>` : ''}`;
+      const head = c ? `<div class="cup-head" style="--a:${c.a};--b:${c.b};--c:${c.c}"><small>${D.length ? 'Up next' : 'Off-season cup'} · ${esc(api.regions[c.region])}</small><b>${esc(eventTitle(st, c.id))}</b><span>${esc(c.blurb)} · ${ids.length} clubs, single elimination · ${money(cupPool(c))}, no RLCS points</span></div>`
+        : `<p><b>Off-season cups ${C.season}</b> · ${D.length ? 'you have watched every cup you picked.' : 'no cup picked to watch.'}</p>`;
+      return `${head}
+      <p class="help">Between Worlds and the national-team events, countries and regions hold their own club cups. National cups take the clubs whose starting three are mostly from that country.</p>
+      ${ids.length ? `<div class="tile-kicker" style="margin-top:6px">The field</div><div class="sf-grid">${chips}</div>` : ''}
+      ${pick}
+      <div class="action-row">${activeEvent ? `<button class="btn primary" data-action="resume">Resume event <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button><button class="btn" data-action="career-sim-rest">Simulate the rest</button>`
+        : `${c ? `<button class="btn primary" data-action="career-play"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(c.name)}${left.length > 1 ? ` <small>(1 of ${left.length})</small>` : ''}</button>` : ''}<button class="btn ${c ? '' : 'primary'}" data-action="career-sim">${D.length ? 'Simulate the other cups' : 'Simulate the cups'}</button>`}</div>`;
+    }
     return `${c ? `<div class="cup-head" style="--a:${c.a};--b:${c.b};--c:${c.c}"><small>Off-season cup · ${esc(api.regions[c.region])}</small><b>${esc(eventTitle(st, c.id))}</b><span>${esc(c.blurb)} · ${ids.length} clubs, single elimination · ${money(cupPool(c))}, no RLCS points</span></div>` : `<p><b>Off-season cups ${C.season}</b> · no cup in ${esc(api.regions[homeReg()])} this year.</p>`}
       <p class="help">Between Worlds and the national-team events, countries and regions hold their own club cups. National cups take the clubs whose starting three are mostly from that country.</p>${why}
       ${ids.length ? `<div class="tile-kicker" style="margin-top:6px">The field</div><div class="sf-grid">${chips}</div>` : ''}
@@ -4263,7 +4304,7 @@
       const ev = eventCfg(st, c.id);
       ev.cfg.managed = !V() && ev.cfg.teams.includes(C.user) ? C.user : null;
       save();
-      api.launch(ev.cfg, eventTitle(st, c.id), Object.assign({ career: { season: C.season, step: C.step } }, { theme: 'cup-' + c.id }, ev.cfg.managed && X() ? X().tacticFor('open') : {}));
+      api.launch(ev.cfg, eventTitle(st, c.id), Object.assign({ career: { season: C.season, step: C.step, cup: c.id } }, { theme: 'cup-' + c.id }, ev.cfg.managed && X() ? X().tacticFor('open') : {}));
       return;
     }
     if (st.type === 'side' || st.type === 'sidew' || st.type === 'show') {
@@ -4340,6 +4381,17 @@
       case 'career-intro': { const st = step(); if (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') playMajorIntro(st); else if (st.type === 'nation') playNationIntro(st); return true; }
       case 'career-vpick': api.state.ui.vreg = v; api.render(); return true;
       case 'career-vmarket': api.state.ui.ctab = 'transfers'; api.state.ui.thTab = 'activity'; api.state.ui.thSel = null; api.render(); window.scrollTo({ top: 0 }); return true;
+      case 'career-cupw': if (C && V() && step().type === 'cup') {
+          const held = cupsHeld(), done = cupDone();
+          let w = cupWatch().map((x) => x.id);
+          if (v === '*all') w = held.map((x) => x.id);
+          else if (v === '*home') w = held.filter((x) => x.region === homeReg()).map((x) => x.id);
+          else if (v === '*none') w = [];
+          else if (held.some((x) => x.id === v) && !done.includes(v)) w = w.includes(v) ? w.filter((x) => x !== v) : w.concat(v);
+          done.forEach((x) => { if (!w.includes(x)) w.push(x); }); // finished cups stay on the list
+          C.cupWatch = held.map((x) => x.id).filter((x) => w.includes(x)); // keep the hub's order: invitationals, national, regional
+          save(); api.render();
+        } return true;
       case 'career-vreg': if (C && V() && REGIONS.includes(v)) { C.vreg = v; bump(); save(); api.render(); } return true;
       case 'career-diff': api.state.ui.cdiff = v; api.render(); return true;
       case 'career-setdiff': if (C && DIFF[v]) { C.diff = v; save(); api.toast('Difficulty set to ' + DIFF[v].name + '. It applies from now on.'); api.render(); } return true;
