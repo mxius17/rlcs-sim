@@ -5725,3 +5725,16 @@ html:is([data-view="tournament"], [data-view="team"], [data-view="teams"], [data
 .acc-sw { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .acc-sw i { width: 16px; height: 16px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
 .acc-sw.on { border-color: var(--sw); box-shadow: 0 0 0 1px var(--sw) inset; }
+
+/* Trophy room and achievements */
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.tr-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--tc); margin-right: 6px; vertical-align: middle; }
+.tr-room .table-wrap { max-height: 360px; overflow: auto; }
+.ach-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; margin-bottom: 14px; }
+.ach-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--vermilion), var(--gold)); border-radius: 4px; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.ach { position: relative; display: grid; gap: 3px; align-content: start; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.02); opacity: .55; filter: grayscale(.8); }
+.ach.on { opacity: 1; filter: none; border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 12%, transparent), transparent); }
+.ach-ic { font-size: 24px; line-height: 1; }
+.ach b { font-size: 14px; } .ach small { font-size: 12px; opacity: .75; line-height: 1.35; }
+.ach em { font-style: normal; font-size: 11px; opacity: .6; }

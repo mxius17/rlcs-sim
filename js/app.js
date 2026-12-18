@@ -1311,6 +1311,7 @@
   function finishLive() {
     if (live && live.phys && !live.done && live.res.games[live.gi] && live.res.games[live.gi].phys) { if (live.playingOut) return; live.done = true; if (physPlayOut(true, finishLive)) return; live.phys = false; }
     const T = state.T; const mid = live.mid; const res = live.res;
+    achUnlock('live'); if (live.phys) achUnlock('live3d');
     stopLive();
     applyResult(T.matches[mid], res);
     render();
@@ -1357,6 +1358,7 @@
     if (T.career && T.finished && !T.career.recorded) { window.RLCareer.recordFromT(T); save(); }
     if (T.side && T.finished) recordSide(T);
     if (T.managed && T.eliminated[T.managed] && !T.managedOutShown) { T.managedOutShown = true; save(); openTeamOut(); return; }
+    if (T.finished) logFinished(T);
     if (T.finished && !T.championShown) { T.championShown = true; save(); openChampion(); }
   }
 
@@ -1578,6 +1580,7 @@
     d.streak = cOk ? d.streak + 1 : 0; d.best = Math.max(d.best, d.streak);
     d.hist.unshift({ at: Date.now(), t: T.title || E.FORMATS[T.format].name, pc: getTeam(T.pick.champ).name, pr: getTeam(T.pick.final).name, c: getTeam(T.champion).name, r: T.runnerUp ? getTeam(T.runnerUp).name : '', pts });
     d.hist = d.hist.slice(0, 50); pkSave(d);
+    if (cOk) achUnlock('pick1'); if (pts >= 6) achUnlock('pick6'); if (d.champ >= 5) achUnlock('pick5');
     T.pick.res = { cOk, rOk, both, pts }; save();
     return T.pick.res;
   }
@@ -1588,6 +1591,93 @@
         <div class="table-wrap"><table class="st"><thead><tr><th class="l">Tournament</th><th class="l">Your pick</th><th class="l">Result</th><th>Pts</th></tr></thead><tbody>${d.hist.map((h) => `<tr><td class="l">${esc(h.t)}<br><small class="muted">${new Date(h.at).toLocaleDateString()}</small></td><td class="l">${esc(h.pc)} <span class="muted">over</span> ${esc(h.pr)}</td><td class="l">${h.pc === h.c ? '✅' : '❌'} ${esc(h.c)}${h.r ? ` <span class="muted">over</span> ${esc(h.r)}` : ''}</td><td><b>${h.pts}</b></td></tr>`).join('')}</tbody></table></div>`
         : '<p class="help">Start any tournament, then use the Pick’em button before the first series to predict the champion and runner-up.</p>'}</div>
       <div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' });
+  }
+
+  /* ---------------- trophy room ----------------
+     Every tournament you finish (not career events or single matches) is logged in rlsim.history, newest first. */
+  const HX_KEY = 'rlsim.history';
+  function hxLoad() { try { const d = JSON.parse(localStorage.getItem(HX_KEY) || 'null'); if (Array.isArray(d)) return d; } catch (e) { /* blocked */ } return []; }
+  function hxSave(d) { try { localStorage.setItem(HX_KEY, JSON.stringify(d.slice(0, 300))); } catch (e) { /* storage full */ } }
+  /** The champion's run: series played and won. */
+  function champRun(T) { const ms = T.order.map((id) => T.matches[id]).filter((m) => m.result && !m.result.bye && (m.a === T.champion || m.b === T.champion)); return { ms, wins: ms.filter((m) => m.result.winner === T.champion).length }; }
+  function logFinished(T) {
+    if (!T || !T.finished || T.logged || T.career || (T.cfg && T.cfg.custom) || !T.champion) return;
+    T.logged = true; save();
+    const c = getTeam(T.champion), rows = Object.values(T.stats || {}).filter((x) => x && x.name);
+    const mvp = rows.filter((x) => x.team === T.champion).sort((a, b) => b.score - a.score)[0];
+    const sc = rows.slice().sort((a, b) => b.g - a.g).slice(0, 8).map((x) => [x.name, getTeam(x.team).name, x.g]);
+    const { ms, wins } = champRun(T), ids = T.teams || [];
+    const rank = ids.slice().sort((a, b) => (getTeam(b).ovr || 0) - (getTeam(a).ovr || 0)).indexOf(T.champion) + 1;
+    const d = hxLoad();
+    d.unshift({ at: Date.now(), t: T.title || E.FORMATS[T.format].name, f: T.format, n: ids.length, c: c.name, cc: c.color || '', r: T.runnerUp ? getTeam(T.runnerUp).name : '', mvp: mvp ? [mvp.name, getTeam(mvp.team).name] : null, sc, rank, w: wins, l: ms.length - wins, side: !!T.side || /^(x[12]:|c:~[12]:)/.test(ids[0] || '') });
+    hxSave(d);
+    // achievements from the finished event
+    achUnlock('first');
+    if (d.length >= 10) achUnlock('ten');
+    if (d.length >= 25) achUnlock('twentyfive');
+    if (ids.length >= 128) achUnlock('mega');
+    if (T.format === 'league') achUnlock('league');
+    if (d[0].side) achUnlock('side');
+    if (rank > ids.length / 2 && ids.length >= 8) achUnlock('upset');
+    if (ms.length >= 3 && wins === ms.length) achUnlock('flawless');
+  }
+  function openTrophyRoom() {
+    const d = hxLoad();
+    const count = (f) => { const o = {}; d.forEach((x) => { const k = f(x); if (k) o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+    const titles = count((x) => x.c), mvps = count((x) => x.mvp && x.mvp[0] + '|' + x.mvp[1]);
+    const goals = {}; d.forEach((x) => (x.sc || []).forEach(([n, t, g]) => { const k = n + '|' + t; goals[k] = (goals[k] || 0) + g; }));
+    const gl = Object.entries(goals).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const ups = d.filter((x) => x.n >= 8 && x.rank > x.n / 2).sort((a, b) => b.rank / b.n - a.rank / a.n)[0];
+    const lead = (rows, fmt) => rows.length ? `<div class="leader-list">${rows.slice(0, 8).map(([k, v], i) => { const [a, b] = k.split('|'); return `<div class="leader"><span class="rk">${i + 1}</span><span class="who"><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</span><span class="val">${fmt(v)}</span></div>`; }).join('')}</div>` : '<p class="muted" style="font-size:13px">Nothing yet.</p>';
+    openModal(`${modalHead('Trophy room', d.length ? `${d.length} tournament${d.length === 1 ? '' : 's'} finished in this browser` : 'Every tournament you finish is kept here')}
+      <div class="modal-body tr-room">${d.length ? `
+        <div class="pk-stats"><div><small>Tournaments</small><b>${d.length}</b></div><div><small>Different champions</small><b>${titles.length}</b></div><div><small>Most titles</small><b>${esc(titles[0][0])} · ${titles[0][1]}</b></div>${ups ? `<div><small>Biggest upset</small><b>${esc(ups.c)} <span class="muted">(${E.ordinal(ups.rank)} of ${ups.n})</span></b></div>` : ''}</div>
+        <div class="tr-grid"><div><div class="tile-kicker">Most titles</div>${lead(titles, (v) => v + '🏆')}</div><div><div class="tile-kicker">Most MVP awards</div>${lead(mvps, (v) => v)}</div><div><div class="tile-kicker">Most goals</div>${lead(gl, (v) => v)}</div></div>
+        <div class="tile-kicker" style="margin-top:14px">Recent tournaments</div>
+        <div class="table-wrap"><table class="st"><thead><tr><th class="l">Tournament</th><th class="l">Champion</th><th class="l">Runner-up</th><th class="l">MVP</th><th>Run</th></tr></thead><tbody>${d.slice(0, 40).map((x) => `<tr><td class="l">${esc(x.t)}<br><small class="muted">${new Date(x.at).toLocaleDateString()} · ${x.n} ${x.side ? 'entrants' : 'teams'}</small></td><td class="l"><span class="tr-sw" style="--tc:${/^#[0-9a-f]{6}$/i.test(x.cc) ? x.cc : '#64748b'}"></span><b>${esc(x.c)}</b>${x.rank > x.n / 2 && x.n >= 8 ? ' <span class="tag-hot">Upset</span>' : ''}</td><td class="l">${esc(x.r || '—')}</td><td class="l">${x.mvp ? esc(x.mvp[0]) : '—'}</td><td>${x.w}-${x.l}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="help">Finish a tournament (any format, outside career mode) and it shows up here with its champion, MVP and top scorers.</p>'}</div>
+      <div class="modal-foot">${d.length ? '<button class="btn danger" data-action="hx-clear" style="margin-right:auto">Clear history</button>' : ''}<button class="btn" data-action="ach-open">Achievements</button><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'lg' });
+  }
+
+  function confirmBox(title, sub, btn, fn) {
+    openModal(`${modalHead(title, sub)}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" id="cbGo">${esc(btn)}</button></div>`, { size: 'sm' });
+    const b = document.getElementById('cbGo'); if (b) b.onclick = () => { closeModal(); fn(); };
+  }
+  /* ---------------- achievements ----------------
+     Site-wide badges (rlsim.ach: id -> unlock time), unlocked by what you do anywhere in the simulator. */
+  const ACH = [
+    ['first', '🏆', 'First champion', 'Finish a tournament.'],
+    ['ten', '🎖️', 'Seasoned organiser', 'Finish 10 tournaments.'],
+    ['twentyfive', '🏟️', 'Tournament addict', 'Finish 25 tournaments.'],
+    ['mega', '🌐', 'Go big', 'Finish a tournament with 128 teams.'],
+    ['league', '📅', 'The long haul', 'Finish a full league season.'],
+    ['side', '🥇', 'Solo act', 'Finish a 1v1 or 2v2 tournament.'],
+    ['upset', '🐴', 'Cinderella story', 'See a team from the bottom half of the field win it all.'],
+    ['flawless', '💎', 'Flawless', 'See a champion win every series it played (3 or more).'],
+    ['live', '📺', 'Front row seat', 'Watch a whole series live.'],
+    ['live3d', '🚗', 'In the arena', 'Watch a whole series in the 3D physics view.'],
+    ['pick1', '🎯', 'Called it', 'Get a Pick’em champion right.'],
+    ['pick6', '🔮', 'Perfect prediction', 'Get both the champion and the runner-up right.'],
+    ['pick5', '🧠', 'Oracle', 'Call 5 Pick’em champions.'],
+    ['card', '🖼️', 'Poster maker', 'Download a champion card.'],
+    ['accent', '🎨', 'Make it yours', 'Change the accent colour.'],
+    ['world', '🌍', 'World builder', 'Create a custom world.'],
+    ['career', '📋', 'In the dugout', 'Start a career.'],
+  ];
+  const ACH_KEY = 'rlsim.ach';
+  function achLoad() { try { const d = JSON.parse(localStorage.getItem(ACH_KEY) || 'null'); if (d && typeof d === 'object') return d; } catch (e) { /* blocked */ } return {}; }
+  function achUnlock(id) {
+    const a = ACH.find((x) => x[0] === id); if (!a) return;
+    const d = achLoad(); if (d[id]) return;
+    d[id] = Date.now(); try { localStorage.setItem(ACH_KEY, JSON.stringify(d)); } catch (e) { return; }
+    setTimeout(() => toast(a[1] + ' Achievement unlocked: ' + a[2]), 400);
+  }
+  function openAch() {
+    const d = achLoad(), n = ACH.filter((a) => d[a[0]]).length;
+    openModal(`${modalHead('Achievements', `${n} of ${ACH.length} unlocked`)}
+      <div class="modal-body"><div class="ach-bar"><i style="width:${Math.round((n / ACH.length) * 100)}%"></i></div>
+        <div class="ach-grid">${ACH.map(([id, ic2, t, s]) => `<div class="ach${d[id] ? ' on' : ''}"><span class="ach-ic" aria-hidden="true">${d[id] ? ic2 : '🔒'}</span><b>${esc(t)}</b><small>${esc(s)}</small>${d[id] ? `<em>${new Date(d[id]).toLocaleDateString()}</em>` : ''}</div>`).join('')}</div></div>
+      <div class="modal-foot"><button class="btn" data-action="hx-open">Trophy room</button><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'lg' });
   }
 
   /* ---------------- share card ----------------
@@ -1621,7 +1711,7 @@
     const name = ((T.title || 'tournament') + '-' + t.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.png';
     const fallback = () => { const url = cv.toDataURL('image/png'); openModal(`${modalHead('Champion card', 'Right-click or long-press the image to save it.')}<div class="modal-body"><img class="share-img" src="${url}" alt="${esc(t.name)} champion card" /></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' }); };
     try {
-      cv.toBlob((b) => { if (!b) { fallback(); return; } const url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Champion card saved as ' + name + '.'); }, 'image/png');
+      cv.toBlob((b) => { if (!b) { fallback(); return; } const url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Champion card saved as ' + name + '.'); achUnlock('card'); }, 'image/png');
     } catch (e) { fallback(); }
   }
 
@@ -1998,6 +2088,8 @@
           live ? { t: 'Resume tournament', s: `${esc(T.title || E.FORMATS[T.format].name)} · ${played} series played`, m: 'LIVE', c: '#22c55e', a: 'resume', v: '' } : null,
           { t: 'How it works', s: 'About the simulator, ratings and formats.', m: '?', c: '#64748b', a: 'open-guide', v: '' },
           { t: 'Team rankings', s: 'Every team, rated.', m: 'TOP', c: '#60a5fa', a: 'nav', v: 'teams' },
+          (() => { const d = hxLoad(); return { t: 'Trophy room', s: d.length ? `${d.length} tournament${d.length === 1 ? '' : 's'} finished · your champions, MVPs and scorers` : 'Every tournament you finish, kept here.', m: '🏆', c: '#eab308', a: 'hx-open', v: '' }; })(),
+          (() => { const d = achLoad(), n = ACH.filter((x) => d[x[0]]).length; return { t: 'Achievements', s: `${n} of ${ACH.length} unlocked`, m: '🎖️', c: '#a855f7', a: 'ach-open', v: '' }; })(),
           (() => { const d = pkLoad(); return { t: 'Pick’em record', s: d.played ? `${d.pts} points · ${d.champ} of ${d.played} champions called` : 'Predict champions before a tournament starts.', m: '🎯', c: '#f43f5e', a: 'pk-record', v: '' }; })(),
           { t: 'Data: Liquipedia', s: 'Rosters and event data (CC-BY-SA 3.0).', m: 'LP', c: '#475569', href: 'https://liquipedia.net/rocketleague/Main_Page' },
         ].filter(Boolean) },
@@ -2476,6 +2568,8 @@
     const s = state.setup;
     if (a.startsWith('sd-') && window.RLStudio && window.RLStudio.onAction(a, v, el)) return;
     if (a.startsWith('bt-') && window.RLBuilder && window.RLBuilder.onAction(a, v, el)) return;
+    if (a === 'wd-new') achUnlock('world');
+    if (a === 'career-viewer' || a === 'career-pick' || a === 'career-orggo' || a === 'pro-start') setTimeout(() => { try { if (Object.keys(localStorage).some((k) => /^rlsim\.career\.v1/.test(k))) achUnlock('career'); } catch (e) { /* storage */ } }, 300);
     if (a.startsWith('wd-') && window.RLWorld && window.RLWorld.onAction(a, v, el)) return;
     if ((a.startsWith('career-') || a.startsWith('mk-') || a.startsWith('th-') || a.startsWith('x-') || a.startsWith('pro-')) && a !== 'career-out-sim' && window.RLCareer.onAction(a, el)) return;
     switch (a) {
@@ -2614,7 +2708,10 @@
       case 'save-settings': state.settings.speed = +$('#setSpeed').value; state.settings.mode = $('#setMode').value; if ($('#setMotion')) state.settings.motion = $('#setMotion').value; if ($('#setIntros')) state.settings.autoIntros = $('#setIntros').checked; if ($('#setConfirm')) state.settings.confirmLeave = $('#setConfirm').checked; if (window.RLSfx && $('#setSfx')) window.RLSfx.set({ on: $('#setSfx').checked, vol: +$('#setVol').value / 100, music: $('#setMusic').checked, mvol: +$('#setMVol').value / 100, bgm: $('#setBgm').checked, bvol: +$('#setBVol').value / 100 }); syncSfxBtn(); applyDisplay(); closeModal(); persistRender(); break;
       case 'sfx-toggle': if (window.RLSfx) { window.RLSfx.toggle(); syncSfxBtn(); toast(window.RLSfx.on ? 'Sound effects on' : 'Sound effects off'); if (state.view === 'home') renderHome(); } break;
       case 'jump': openJump(); break;
-      case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); } break;
+      case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); if (v !== 'vermilion') achUnlock('accent'); } break;
+      case 'hx-open': openTrophyRoom(); break;
+      case 'ach-open': openAch(); break;
+      case 'hx-clear': confirmBox('Clear your tournament history?', 'The trophy room is emptied. Achievements stay unlocked.', 'Clear', () => { hxSave([]); openTrophyRoom(); }); break;
       case 'pk-open': openPick(); break;
       case 'pk-save': savePick(); break;
       case 'pk-record': openPickRecord(); break;
@@ -2760,6 +2857,8 @@
     if (window.RLCareer.has()) [['news', 'News'], ['social', 'Social'], ['standings', 'Standings'], ['schedule', 'Season schedule']].forEach(([k, l]) => add('Career', 'Career · ' + l, 'Season view', () => { state.ui.ctab = 'season'; state.ui.cview = k; go('career'); }));
     add('Page', 'Teams & rankings', 'Every roster and rating', () => go('teams'));
     add('Page', 'Pick’em record', 'Your tournament predictions', () => openPickRecord());
+    add('Page', 'Trophy room', 'Every tournament you finished', () => openTrophyRoom());
+    add('Page', 'Achievements', 'Badges across the simulator', () => openAch());
     add('Page', 'Custom tournament', 'Build your own event', () => go('setup'));
     add('Page', 'Theme studio', 'Themes, host cities, intros and music', () => go('studio'));
     add('Page', 'Custom worlds', 'Generated teams in every region, for your own career mode', () => go('world'));
