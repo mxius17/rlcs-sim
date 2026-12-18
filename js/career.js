@@ -1277,8 +1277,10 @@
     const S = C.sched, d = {};
     if (S.some((x) => x.key === 'ko')) d.ko = { at: 'pre', ev: 'ko', name: 'Club Championship Kick-Off' };
     S.filter((x) => x.type === 'major').forEach((m) => { const first = S.find((x) => x.type === 'open' && x.split === m.split); d['m' + m.split] = { at: first ? first.key : m.key, ev: m.key, name: m.name }; });
-    const lastM = S.map((x) => x.type).lastIndexOf('major'), wAt = S[Math.min(S.length - 1, lastM + 1)];
-    d.w = { at: wAt && wAt.type !== 'worlds' ? wAt.key : 'w', ev: 'w', name: 'World Championship' };
+    // Worlds' host is drawn right after the last Major before it (or with the pre-season when no Major comes first)
+    const wi = S.findIndex((x) => x.type === 'worlds'), lastM = S.slice(0, Math.max(0, wi)).map((x) => x.type).lastIndexOf('major');
+    const wAt = lastM >= 0 ? S[lastM + 1] : S[0];
+    d.w = { at: wAt && wi >= 0 && S.indexOf(wAt) <= wi ? wAt.key : 'pre', ev: 'w', name: 'World Championship' };
     return d;
   }
   const sIdx = (key) => SCH().findIndex((x) => x.key === key);
