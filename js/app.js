@@ -111,7 +111,7 @@
   }
   const teamMap = () => { const m = {}; allTeams().forEach((t) => (m[t.id] = t)); return m; };
   let tmap = null;
-  function getTeam(id) { if (typeof id === 'string' && /^xn:/.test(id)) { const nt = nationTeam(id); if (nt) return nt; } if (typeof id === 'string' && /^x[12]:/.test(id)) { const st = sideTeam(id); if (st) return st; } if (typeof id === 'string' && id.startsWith('c:') && window.RLCareer) { const ct = window.RLCareer.teamObj(id); if (ct) return ct; } if (!tmap) tmap = teamMap(); return tmap[id] || { id, name: 'Unknown', tag: '??', color: '#555', players: [{ name: 'P1', rating: 60 }, { name: 'P2', rating: 60 }, { name: 'P3', rating: 60 }], region: 'EU' }; }
+  function getTeam(id) { if (typeof id === 'string' && id.startsWith('dr:')) { const dt = draftTeam(id); if (dt) return dt; } if (typeof id === 'string' && /^xn:/.test(id)) { const nt = nationTeam(id); if (nt) return nt; } if (typeof id === 'string' && /^x[12]:/.test(id)) { const st = sideTeam(id); if (st) return st; } if (typeof id === 'string' && id.startsWith('c:') && window.RLCareer) { const ct = window.RLCareer.teamObj(id); if (ct) return ct; } if (!tmap) tmap = teamMap(); return tmap[id] || { id, name: 'Unknown', tag: '??', color: '#555', players: [{ name: 'P1', rating: 60 }, { name: 'P2', rating: 60 }, { name: 'P3', rating: 60 }], region: 'EU' }; }
   function invalidateTeams() { teamCache = null; tmap = null; sideCache = {}; natCache = {}; natPool = {}; }
 
   /* ---------------- national teams (Esports Nations Cup, FIFAe World Cup) ----------------
@@ -1618,6 +1618,145 @@
       <div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' });
   }
 
+  /* ---------------- all-star draft ----------------
+     You and an AI rival take turns (snake order) picking players from every roster of a season, then play a series with
+     the two drafted teams ("dr:you" / "dr:ai", resolved by getTeam). Saved in rlsim.draft. */
+  const DR_KEY = 'rlsim.draft';
+  let DR = (() => { try { return JSON.parse(localStorage.getItem(DR_KEY) || 'null'); } catch (e) { return null; } })();
+  function drSave() { try { if (DR) localStorage.setItem(DR_KEY, JSON.stringify(DR)); else localStorage.removeItem(DR_KEY); } catch (e) { /* storage */ } }
+  function draftTeam(id) {
+    if (!DR) return null;
+    const side = id === 'dr:you' ? 'you' : id === 'dr:ai' ? 'ai' : null; if (!side) return null;
+    const ps = DR.picks[side].map((p) => Object.assign({}, p));
+    while (ps.length < 3) ps.push({ name: 'Stand-in ' + (ps.length + 1), rating: 60 });
+    const t = { id, name: side === 'you' ? DR.name : DR.aiName, tag: side === 'you' ? DR.tag : 'AI', color: side === 'you' ? accentHex(state.settings) : '#64748b', region: 'EU', players: ps, draft: true };
+    t.ovr = Math.round(E.teamStrength(t));
+    return t;
+  }
+  function drPool() {
+    const seen = new Set(), out = [];
+    rankedTeams(DR.season).filter((t) => !t.custom).forEach((t) => t.players.forEach((p) => { if (!p || !p.name) return; const k = p.name.toLowerCase(); if (seen.has(k)) return; seen.add(k); out.push({ name: p.name, country: p.country || '', flag: p.flag || '', rating: +p.rating || 60, club: t.name, region: t.region }); }));
+    return out.sort((a, b) => b.rating - a.rating);
+  }
+  const drTaken = () => new Set(DR.picks.you.concat(DR.picks.ai).map((p) => p.name.toLowerCase()));
+  const drTotal = () => DR.rounds * 2, drMade = () => DR.picks.you.length + DR.picks.ai.length;
+  /** who picks at pick k (snake order) */
+  const drWho = (k) => { const r = Math.floor(k / 2), first = k % 2 === 0; const a = DR.first, b = a === 'you' ? 'ai' : 'you'; return (r % 2 === 0) === first ? a : b; };
+  function drAiPicks() {
+    const out = [];
+    while (drMade() < drTotal() && drWho(drMade()) === 'ai') {
+      const taken = drTaken(), pool = drPool().filter((p) => !taken.has(p.name.toLowerCase())).slice(0, 12);
+      if (!pool.length) break;
+      const p = pool.map((x) => ({ x, k: x.rating + Math.random() * (DR.ai === 'chaos' ? 12 : 3) })).sort((a, b) => b.k - a.k)[0].x;
+      DR.picks.ai.push(p); out.push(p.name);
+    }
+    return out;
+  }
+  function openDraft() {
+    if (!DR) {
+      const seasons = SEASON_KEYS.slice(0, 8);
+      openModal(`${modalHead('All-star draft', 'You and an AI rival draft players from every roster, then play a series.')}
+        <div class="modal-body dr"><div class="field"><label for="drName">Your team name</label><input class="input" id="drName" maxlength="24" value="My All-Stars" /></div>
+          <div class="dr-row"><div class="field"><label for="drSeason">Player pool</label><select class="select" id="drSeason">${seasons.map((k) => `<option value="${esc(k)}" ${k === curSeason() ? 'selected' : ''}>RLCS ${esc(k)} rosters</option>`).join('')}</select></div>
+          <div class="field"><label for="drRounds">Rounds</label><select class="select" id="drRounds"><option value="3">3 · starters only</option><option value="4">4 · with a substitute</option></select></div></div>
+          <div class="dr-row"><div class="field"><label for="drFirst">First pick</label><select class="select" id="drFirst"><option value="you">You</option><option value="ai">AI rival</option><option value="coin">Coin toss</option></select></div>
+          <div class="field"><label for="drAi">AI rival</label><select class="select" id="drAi"><option value="smart">Smart · takes the best player</option><option value="chaos">Chaotic · surprising picks</option></select></div></div>
+          <p class="help">Snake order: whoever picks second in a round picks first in the next. Team rating comes from your three starters.</p></div>
+        <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="dr-start">Start the draft</button></div>`, { size: 'md' });
+      return;
+    }
+    const done = drMade() >= drTotal(), you = draftTeam('dr:you'), ai = draftTeam('dr:ai');
+    const roster = (t, side) => `<div class="dr-team${!done && drWho(drMade()) === side ? ' turn' : ''}" style="--tc:${t.color}"><div class="dr-th"><b>${esc(t.name)}</b><span>${DR.picks[side].length ? 'OVR ' + t.ovr : '—'}</span></div>${Array.from({ length: DR.rounds }, (_, i) => { const p = DR.picks[side][i]; return `<div class="dr-slot${p ? '' : ' empty'}"><small>${i < 3 ? 'Starter' : 'Sub'}</small>${p ? `<span>${esc(p.flag || '')} <b>${esc(p.name)}</b></span><em>${p.rating}</em>` : '<span class="muted">—</span>'}</div>`; }).join('')}</div>`;
+    let body;
+    if (done) {
+      body = `<p class="dr-verdict">${you.ovr > ai.ovr ? `Your team is rated higher (${you.ovr} vs ${ai.ovr}). Now prove it.` : you.ovr < ai.ovr ? `The AI drafted the stronger team (${ai.ovr} vs ${you.ovr}). Time for an upset.` : `Dead even at ${you.ovr}. It comes down to the series.`}</p>`;
+    } else {
+      const taken = drTaken(), q = (state.ui.drQ || '').toLowerCase(), rg = state.ui.drReg || 'all';
+      const list = drPool().filter((p) => !taken.has(p.name.toLowerCase()) && (rg === 'all' || p.region === rg) && (!q || p.name.toLowerCase().includes(q) || p.club.toLowerCase().includes(q))).slice(0, 40);
+      const regs = ['all'].concat(Array.from(new Set(drPool().map((p) => p.region))).filter(Boolean));
+      body = `<div class="dr-turn">Pick ${drMade() + 1} of ${drTotal()} · <b>your pick</b></div>
+        <div class="dr-tools"><input class="input" id="drQ" placeholder="Search a player or club" value="${esc(state.ui.drQ || '')}" aria-label="Search players" /><div class="seg">${regs.map((r) => `<button class="${r === rg ? 'active' : ''}" data-action="dr-reg" data-v="${esc(r)}">${r === 'all' ? 'All' : esc(r)}</button>`).join('')}</div></div>
+        <div class="dr-list">${list.map((p) => `<button class="dr-p" data-action="dr-pick" data-v="${esc(p.name)}"><span class="dr-r">${p.rating}</span><span class="dr-n">${esc(p.flag || '')} <b>${esc(p.name)}</b><small>${esc(p.club)} · ${esc(p.region || '')}</small></span><span class="dr-go">Draft</span></button>`).join('') || '<p class="muted">No player matches.</p>'}</div>`;
+    }
+    openModal(`${modalHead('All-star draft', `RLCS ${esc(DR.season)} pool · ${DR.rounds} rounds · ${done ? 'draft complete' : 'snake order'}`)}
+      <div class="modal-body dr"><div class="dr-teams">${roster(you, 'you')}<span class="dr-vs">VS</span>${roster(ai, 'ai')}</div>${body}</div>
+      <div class="modal-foot"><button class="btn danger" data-action="dr-reset" style="margin-right:auto">${done ? 'New draft' : 'Start over'}</button>${done ? '<button class="btn" data-action="dr-play" data-v="5">Play Bo5</button><button class="btn primary" data-action="dr-play" data-v="7">Play the Bo7</button>' : '<button class="btn" data-action="close-modal">Close</button>'}</div>`, { size: 'lg' });
+    const qi = $('#drQ'); if (qi) { qi.addEventListener('input', () => { state.ui.drQ = qi.value; const pos = qi.selectionStart; openDraft(); const n = $('#drQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }); }
+  }
+  function drStart() {
+    const name = ($('#drName').value || '').trim().slice(0, 24) || 'My All-Stars';
+    const first = $('#drFirst').value === 'coin' ? (Math.random() < 0.5 ? 'you' : 'ai') : $('#drFirst').value;
+    DR = { season: $('#drSeason').value, rounds: +$('#drRounds').value === 4 ? 4 : 3, first, ai: $('#drAi').value, name, tag: name.split(/\s+/).map((w) => w[0] || '').join('').toUpperCase().slice(0, 4) || 'YOU', aiName: ['Rival All-Stars', 'Algorithm XI', 'The Machine', 'Bot Squad'][Math.floor(Math.random() * 4)], picks: { you: [], ai: [] } };
+    state.ui.drQ = ''; state.ui.drReg = 'all';
+    const ai = drAiPicks(); drSave(); invalidateTeams(); openDraft();
+    toast((first === 'you' ? 'You have the first pick.' : 'The AI picks first') + (ai.length ? ': ' + ai.join(', ') + '.' : ''));
+  }
+  function drPick(name) {
+    if (!DR || drMade() >= drTotal() || drWho(drMade()) !== 'you') return;
+    const p = drPool().find((x) => x.name === name); if (!p || drTaken().has(p.name.toLowerCase())) return;
+    DR.picks.you.push(p);
+    const ai = drAiPicks(); drSave(); openDraft();
+    toast('You drafted ' + p.name + '.' + (ai.length ? ' The AI took ' + ai.join(' and ') + '.' : ''));
+    if (drMade() >= drTotal()) achUnlock('draft');
+  }
+
+  /* ---------------- daily challenge ----------------
+     Each day a seeded eight-team knockout from the current rosters: pick the champion, then reveal the result. The
+     field and the result are the same every time for that date (the simulation runs on a seeded random generator). */
+  const DY_KEY = 'rlsim.daily';
+  const dyToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dySeed = (date, k) => { let h = 2166136261 ^ (k || 0); for (const ch of 'rlsim|' + date) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function withSeed(seed, fn) { const orig = Math.random; Math.random = mulberry(seed); try { return fn(); } finally { Math.random = orig; } }
+  function dyLoad() { try { const d = JSON.parse(localStorage.getItem(DY_KEY) || 'null'); if (d && d.days) return d; } catch (e) { /* blocked */ } return { days: {}, played: 0, wins: 0, streak: 0, best: 0, last: null }; }
+  function dySave(d) { try { localStorage.setItem(DY_KEY, JSON.stringify(d)); } catch (e) { /* storage */ } }
+  function dyField(date) {
+    const se = SEASON_KEYS[0], pool = rankedTeams(se).filter((t) => !t.custom && t.players && t.players.length >= 3).slice(0, 48).map((t) => t.id);
+    const rng = mulberry(dySeed(date, 1)), ids = pool.slice();
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    return ids.slice(0, 8).sort((a, b) => getTeam(b).ovr - getTeam(a).ovr);
+  }
+  function dyCfg(ids) { return Object.assign(defaultSetup(), { format: 'knockout', size: 8, teams: ids.slice(), seriesBo: 'default', finalBo: 'default', thirdPlace: false, simStyle: 'standard' }); }
+  function dyRun(date) {
+    const ids = dyField(date);
+    return withSeed(dySeed(date, 2), () => {
+      const T = E.buildTournament(dyCfg(ids), getTeam); E.refresh(T);
+      for (let g = 0; g < 200; g++) { const r = E.readyMatches(T); if (!r.length) break; r.forEach((m) => { if (E.isReady(m)) E.commitResult(T, m, E.simSeries(T, m, getTeam)); }); E.refresh(T); }
+      return T;
+    });
+  }
+  function openDaily() {
+    const date = dyToday(), d = dyLoad(), day = d.days[date], ids = dyField(date);
+    const nm = (id) => getTeam(id).name;
+    let body;
+    if (!day || !day.champ) {
+      const sel = state.ui.dyPick && ids.includes(state.ui.dyPick) ? state.ui.dyPick : null;
+      body = `<p class="help">Eight teams, one knockout. Pick who lifts the trophy, then reveal today’s result. Everyone gets the same field and the same result today.</p>
+        <div class="dy-grid">${ids.map((id, i) => { const t = getTeam(id); return `<button class="dy-t${sel === id ? ' on' : ''}" data-action="dy-pick" data-v="${esc(id)}" style="--tc:${esc(t.color || '#2f8cff')}"><span class="dy-seed">${i + 1}</span>${badge(t, 'sm')}<b>${esc(t.name)}</b><em>${t.ovr}</em></button>`; }).join('')}</div>`;
+    } else {
+      const T = dyRun(date), ms = T.order.map((id) => T.matches[id]).filter((m) => m.result && !m.result.bye);
+      const byRound = {}; ms.forEach((m) => { (byRound[m.roundName || m.label || 'Match'] = byRound[m.roundName || m.label || 'Match'] || []).push(m); });
+      body = `<div class="pk-res ${day.ok ? 'ok' : 'no'}"><b>${day.ok ? '🎯 You called it!' : '❌ Not today'}</b><span>You picked ${esc(nm(day.pick))} · champion <b>${esc(nm(day.champ))}</b></span></div>
+        <div class="dy-rounds">${Object.entries(byRound).map(([r, xs]) => `<div><div class="tile-kicker">${esc(r)}</div>${xs.map((m) => { const wa = m.result.winner === m.a; return `<div class="dy-m"><span class="${wa ? 'w' : ''}">${esc(nm(m.a))}</span><b>${m.result.sa}-${m.result.sb}</b><span class="${wa ? '' : 'w'}">${esc(nm(m.b))}</span></div>`; }).join('')}</div>`).join('')}</div>
+        <p class="help">A new challenge starts at midnight.</p>`;
+    }
+    const stats = `<div class="pk-stats"><div><small>Played</small><b>${d.played}</b></div><div><small>Called</small><b>${d.wins}</b></div><div><small>Day streak</small><b>${d.streak}</b></div><div><small>Best streak</small><b>${d.best}</b></div></div>`;
+    openModal(`${modalHead('Daily challenge', new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))}
+      <div class="modal-body dy">${stats}${body}</div>
+      <div class="modal-foot">${day && day.champ ? '<button class="btn" data-action="dy-play">Play it out yourself</button><button class="btn primary" data-action="close-modal">Done</button>' : `<button class="btn" data-action="close-modal">Later</button><button class="btn primary" data-action="dy-reveal" ${state.ui.dyPick && ids.includes(state.ui.dyPick) ? '' : 'disabled'}>Lock in and reveal</button>`}</div>`, { size: 'md' });
+  }
+  function dyReveal() {
+    const date = dyToday(), d = dyLoad(); if (d.days[date] && d.days[date].champ) { openDaily(); return; }
+    const pick = state.ui.dyPick; if (!pick || !dyField(date).includes(pick)) return;
+    const T = dyRun(date), ok = T.champion === pick;
+    const y = new Date(); y.setDate(y.getDate() - 1); const yk = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+    d.days[date] = { pick, champ: T.champion, ok }; d.played++; if (ok) d.wins++;
+    d.streak = d.last === yk ? d.streak + 1 : 1; d.best = Math.max(d.best, d.streak); d.last = date;
+    const keys = Object.keys(d.days).sort(); while (keys.length > 120) delete d.days[keys.shift()];
+    dySave(d); achUnlock('daily'); if (ok) achUnlock('dailyok');
+    openDaily();
+  }
+
   /* ---------------- trophy room ----------------
      Every tournament you finish (not career events or single matches) is logged in rlsim.history, newest first. */
   const HX_KEY = 'rlsim.history';
@@ -1688,6 +1827,9 @@
     ['accent', '🎨', 'Make it yours', 'Change the accent colour.'],
     ['world', '🌍', 'World builder', 'Create a custom world.'],
     ['career', '📋', 'In the dugout', 'Start a career.'],
+    ['draft', '📝', 'Draft day', 'Finish an all-star draft.'],
+    ['daily', '📆', 'Daily habit', 'Play a daily challenge.'],
+    ['dailyok', '🗓️', 'Daily winner', 'Call a daily challenge champion.'],
   ];
   const ACH_KEY = 'rlsim.ach';
   function achLoad() { try { const d = JSON.parse(localStorage.getItem(ACH_KEY) || 'null'); if (d && typeof d === 'object') return d; } catch (e) { /* blocked */ } return {}; }
@@ -2116,6 +2258,8 @@
           live ? { t: 'Resume tournament', s: `${esc(T.title || E.FORMATS[T.format].name)} · ${played} series played`, m: 'LIVE', c: '#22c55e', a: 'resume', v: '' } : null,
           { t: 'How it works', s: 'About the simulator, ratings and formats.', m: '?', c: '#64748b', a: 'open-guide', v: '' },
           { t: 'Team rankings', s: 'Every team, rated.', m: 'TOP', c: '#60a5fa', a: 'nav', v: 'teams' },
+          (() => { const d = dyLoad(), day = d.days[dyToday()]; return { t: 'Daily challenge', s: day && day.champ ? (day.ok ? '🎯 Called today’s champion' : 'Played today · back tomorrow') + (d.streak > 1 ? ` · ${d.streak}-day streak` : '') : 'A new eight-team bracket every day. Pick the champion.', m: 'DAY', c: '#06b6d4', a: 'dy-open', v: '', big: !(day && day.champ) }; })(),
+          { t: 'All-star draft', s: DR ? (drMade() >= drTotal() ? 'Draft complete: play the series' : `Draft in progress · pick ${drMade() + 1} of ${drTotal()}`) : 'Draft players from every roster against an AI rival, then play.', m: 'DFT', c: '#f97316', a: 'dr-open', v: '' },
           (() => { const d = hxLoad(); return { t: 'Trophy room', s: d.length ? `${d.length} tournament${d.length === 1 ? '' : 's'} finished · your champions, MVPs and scorers` : 'Every tournament you finish, kept here.', m: '🏆', c: '#eab308', a: 'hx-open', v: '' }; })(),
           (() => { const d = achLoad(), n = ACH.filter((x) => d[x[0]]).length; return { t: 'Achievements', s: `${n} of ${ACH.length} unlocked`, m: '🎖️', c: '#a855f7', a: 'ach-open', v: '' }; })(),
           (() => { const d = pkLoad(); return { t: 'Pick’em record', s: d.played ? `${d.pts} points · ${d.champ} of ${d.played} champions called` : 'Predict champions before a tournament starts.', m: '🎯', c: '#f43f5e', a: 'pk-record', v: '' }; })(),
@@ -2740,6 +2884,16 @@
       case 'reset-colours': state.settings.accent = 'vermilion'; state.settings.accentHex = null; state.settings.bg = null; applyDisplay(); save(); bindColourSync(); toast('Colours reset.'); break;
       case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); bindColourSync(); if (v !== 'vermilion') achUnlock('accent'); } break;
       case 'hx-open': openTrophyRoom(); break;
+      case 'dr-open': openDraft(); break;
+      case 'dr-start': drStart(); break;
+      case 'dr-pick': drPick(v); break;
+      case 'dr-reg': state.ui.drReg = v; openDraft(); break;
+      case 'dr-reset': DR = null; drSave(); invalidateTeams(); openDraft(); break;
+      case 'dr-play': if (DR && drMade() >= drTotal()) { closeModal(); invalidateTeams(); const bo = +v === 5 ? 5 : 7; launch(Object.assign(defaultSetup(), { format: 'knockout', size: 2, teams: ['dr:you', 'dr:ai'], seriesBo: bo, finalBo: bo, simStyle: 'standard', custom: true }), 'All-Star Draft'); } break;
+      case 'dy-open': openDaily(); break;
+      case 'dy-pick': state.ui.dyPick = v; openDaily(); break;
+      case 'dy-reveal': dyReveal(); break;
+      case 'dy-play': { const ids = dyField(dyToday()); closeModal(); launch(dyCfg(ids), 'Daily challenge · ' + new Date().toLocaleDateString()); break; }
       case 'ach-open': openAch(); break;
       case 'hx-clear': confirmBox('Clear your tournament history?', 'The trophy room is emptied. Achievements stay unlocked.', 'Clear', () => { hxSave([]); openTrophyRoom(); }); break;
       case 'pk-open': openPick(); break;
@@ -2888,6 +3042,8 @@
     add('Page', 'Teams & rankings', 'Every roster and rating', () => go('teams'));
     add('Page', 'Pick’em record', 'Your tournament predictions', () => openPickRecord());
     add('Page', 'Trophy room', 'Every tournament you finished', () => openTrophyRoom());
+    add('Page', 'Daily challenge', 'Today’s eight-team bracket', () => openDaily());
+    add('Page', 'All-star draft', 'Draft against an AI rival', () => openDraft());
     add('Page', 'Achievements', 'Badges across the simulator', () => openAch());
     add('Page', 'Custom tournament', 'Build your own event', () => go('setup'));
     add('Page', 'Theme studio', 'Themes, host cities, intros and music', () => go('studio'));

@@ -79,7 +79,7 @@
     demo: { name: 'Demo heavy', atk: 1.05, def: 1.0, str: 0.5, desc: 'Bump everything. More demos, a little extra pressure.' },
   };
 
-  const rnd = Math.random;
+  const rnd = () => Math.random(); // looked up on each call, so a seeded generator can stand in (daily challenge)
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
