@@ -1124,6 +1124,14 @@
     return '';
   }
 
+  /** The commentary context for the game being shown (js/commentary.js), made fresh for each game. */
+  function liveComm(A, B) {
+    if (!window.RLComm) return null;
+    if (!live.comm || live.comm.gi !== live.gi) { live.comm = window.RLComm.start(A, B); live.comm.gi = live.gi; }
+    return live.comm;
+  }
+  /** The call for a game event: the commentary's (varied, aware of the score and the game so far), else the plain line. */
+  function liveLine(e, A, B) { const c = liveComm(A, B); return c ? window.RLComm.event(c, e) : eventText(e, A, B); }
   function showGoalFlash() {
     if (!live || !live.flashSide) return;
     const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = `<div class="goal-flash ${live.flashSide === 'A' ? 'blue' : 'orange'}">GOAL!</div>`;
@@ -1144,7 +1152,7 @@
     if (live.flashSide && !(live.pitch && live.pitch.pendingGoal)) showGoalFlash(); // the shot that was still being played out is in
     // a goal still being played out (the shot is on its way in): the kickoff waits for the ball to go in
     if (live.needKick && live.pitch && live.pitch.pendingGoal && now + 60 >= live.kickAt) { const cd = Math.max(900, live.pauseUntil - live.kickAt); live.kickAt = now + 60; live.pauseUntil = live.kickAt + cd; }
-    if (live.needKick && now >= live.kickAt) { live.needKick = false; if (live.pitch) live.pitch.kickoff(); live.cdStart = now; live.cdEnd = live.pauseUntil; }
+    if (live.needKick && now >= live.kickAt) { live.needKick = false; if (live.pitch) live.pitch.kickoff(); live.cdStart = now; live.cdEnd = live.pauseUntil; const cm = liveComm(A, B), c = $('#commentary'); if (cm && c) c.textContent = window.RLComm.kickoff(cm, live.t); }
     if (live.playing && now > live.pauseUntil) {
       let rate = live.speed; // 1x = real time (a game lasts 5:00)
       if (state.settings.mode === 'highlights') {
@@ -1156,7 +1164,7 @@
       // consume events
       while (live.ei < g.events.length && g.events[live.ei].t <= live.t) {
         const e = g.events[live.ei++];
-        const txt = eventText(e, A, B);
+        const txt = liveLine(e, A, B);
         live.feed.unshift({ t: e.t, txt, goal: e.type === 'goal', side: e.side });
         const c = $('#commentary'); if (c) c.textContent = txt;
         if (e.type === 'goal') {
@@ -1172,6 +1180,9 @@
         renderFeed();
         refreshLiveStats();
       }
+      // colour in the quiet spells: the clock, the score, who is pinned back (not at high speed: lines would flash by)
+      { const cm = liveComm(A, B);
+        if (cm && live.speed <= 2 && window.RLComm.quiet(cm, live.t) > 7) { const line = window.RLComm.color(cm, live.t, live.pitch); const c = $('#commentary'); if (line && c) c.textContent = line; } }
       if (live.t >= 300 && g.ot && !live.otAnnounced) {
         // tied at 0:00: play stops, then overtime starts with a fresh kickoff (as in Rocket League)
         live.otAnnounced = true;
@@ -1275,7 +1286,7 @@
         if (!all) {
           live.t = g.ot ? 300 + g.otTime : 300;
           const upto = g.events.filter((e) => e.t < live.t - 0.01).length;
-          for (let i = live.ei; i < upto; i++) { const e = g.events[i]; live.feed.unshift({ t: e.t, txt: eventText(e, A, B), goal: e.type === 'goal', side: e.side }); }
+          for (let i = live.ei; i < upto; i++) { const e = g.events[i]; live.feed.unshift({ t: e.t, txt: liveLine(e, A, B), goal: e.type === 'goal', side: e.side }); }
           live.ei = upto; live.playingOut = false; live.playing = true; live.pauseUntil = 0; renderFeed();
           if (then) then(); return;
         }
