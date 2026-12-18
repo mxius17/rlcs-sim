@@ -41,10 +41,35 @@
     const sysRM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     root.classList.toggle('rm', st.motion === 'reduced' || ((st.motion || 'system') === 'system' && sysRM));
     root.dataset.text = st.textSize || 'normal';
-    const ac = ACCENTS[st.accent] ? st.accent : 'vermilion';
+    const ac = accentHex(st);
     ['--vermilion', '--orange', '--mn-hl', '--orange-soft', '--hl', '--hl-2'].forEach((k) => root.style.removeProperty(k));
-    if (ac !== 'vermilion') { const c = ACCENTS[ac].c; ['--vermilion', '--orange', '--mn-hl', '--hl'].forEach((k) => root.style.setProperty(k, c)); root.style.setProperty('--hl-2', 'color-mix(in srgb, ' + c + ' 72%, #fff)'); root.style.setProperty('--orange-soft', c + '29'); }
-    root.dataset.accent = ac;
+    if (ac.toLowerCase() !== ACCENTS.vermilion.c) { ['--vermilion', '--orange', '--mn-hl', '--hl'].forEach((k) => root.style.setProperty(k, ac)); root.style.setProperty('--hl-2', 'color-mix(in srgb, ' + ac + ' 72%, #fff)'); root.style.setProperty('--orange-soft', ac + '29'); }
+    root.dataset.accent = ACCENTS[st.accent] ? st.accent : 'custom';
+    if (window.RLPalette) window.RLPalette.apply(okColor(st.bg) ? st.bg : null);
+  }
+  const okColor = (h) => /^#[0-9a-f]{6}$/i.test(h || '');
+  /** The accent in use: a preset, or any colour picked freely. */
+  const accentHex = (st) => (st.accent === 'custom' && okColor(st.accentHex) ? st.accentHex : (ACCENTS[st.accent] || ACCENTS.vermilion).c);
+  const BG_PRESETS = { navy: ['Navy', '#070d1f'], midnight: ['Midnight', '#06070b'], purple: ['Purple night', '#140a2a'], forest: ['Forest', '#06180f'], crimson: ['Crimson', '#1e070b'], ocean: ['Ocean', '#041a22'], slate: ['Slate', '#151a22'], coffee: ['Coffee', '#1a1209'] };
+  /** Settings: live colour pickers for the accent and the background (bound each time the settings open). */
+  function bindColourSync() {
+    const st = state.settings, ac = $('#setAccentC'), bg = $('#setBgC');
+    document.querySelectorAll('#modalRoot .acc-sw[data-action="set-accent"]').forEach((b) => { const on = st.accent === b.dataset.v || (!st.accent && b.dataset.v === 'vermilion'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    document.querySelectorAll('#modalRoot .acc-sw[data-action="set-bg"]').forEach((b) => { const on = (st.bg || BG_PRESETS.navy[1]).toLowerCase() === b.dataset.c.toLowerCase(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    const n = $('#bgNote'); if (n) { const p = window.RLPalette && okColor(st.bg) ? window.RLPalette.palette(st.bg) : null; n.textContent = p && p.toned ? 'Very light colours are toned down so white text stays readable.' : ''; }
+    if (ac) ac.value = accentHex(st); if (bg) bg.value = okColor(st.bg) ? st.bg : BG_PRESETS.navy[1];
+  }
+  function bindColourPickers() {
+    const st = state.settings, ac = $('#setAccentC'), bg = $('#setBgC');
+    const sync = () => {
+      document.querySelectorAll('#modalRoot .acc-sw[data-action="set-accent"]').forEach((b) => { const on = st.accent === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      document.querySelectorAll('#modalRoot .acc-sw[data-action="set-bg"]').forEach((b) => { const on = (st.bg || BG_PRESETS.navy[1]).toLowerCase() === b.dataset.c; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      const n = $('#bgNote'); if (n) { const p = window.RLPalette && okColor(st.bg) ? window.RLPalette.palette(st.bg) : null; n.textContent = p && p.toned ? 'Very light colours are toned down so white text stays readable.' : ''; }
+      if (ac) ac.value = accentHex(st); if (bg) bg.value = okColor(st.bg) ? st.bg : BG_PRESETS.navy[1];
+    };
+    if (ac) { ac.addEventListener('input', () => { st.accent = 'custom'; st.accentHex = ac.value; applyDisplay(); sync(); }); ac.addEventListener('change', () => { save(); achUnlock('accent'); }); }
+    if (bg) { bg.addEventListener('input', () => { st.bg = bg.value; applyDisplay(); sync(); }); bg.addEventListener('change', () => save()); }
+    sync();
   }
   /** Accent colours for the whole site (Settings → Accent colour). */
   const ACCENTS = { vermilion: { n: 'Vermilion', c: '#f2542d' }, azure: { n: 'Azure', c: '#1f8bff' }, lime: { n: 'Lime', c: '#7cc61a' }, teal: { n: 'Teal', c: '#14b8a6' }, violet: { n: 'Violet', c: '#8b5cf6' }, pink: { n: 'Pink', c: '#ec4899' }, gold: { n: 'Gold', c: '#e0a100' } };
@@ -1753,7 +1778,9 @@
         <div class="field"><label for="setBgm">Background music</label><div class="sfx-row"><label class="sfx-switch"><input type="checkbox" id="setBgm" ${window.RLSfx && window.RLSfx.bgm ? 'checked' : ''} /> <span>Enabled</span></label><input type="range" id="setBVol" min="0" max="100" value="${Math.round((window.RLSfx ? window.RLSfx.bgmVolume : 0.4) * 100)}" aria-label="Background music volume" /></div><p class="help" style="margin:4px 0 0">A chill loop while you browse. It pauses during intros and ceremonies.</p></div>
         <div class="field"><label for="setMotion">Animations</label><select class="select" id="setMotion">${[['system', 'Follow my device'], ['full', 'Full'], ['reduced', 'Reduced (no menu motion)']].map(([k, v]) => `<option value="${k}" ${(st.motion || 'system') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
         <div class="field"><label>Text size</label><div class="seg" id="setText">${[['normal', 'Normal'], ['large', 'Large'], ['xl', 'Larger']].map(([k, v]) => `<button type="button" class="${(st.textSize || 'normal') === k ? 'active' : ''}" data-action="set-text" data-v="${k}">${v}</button>`).join('')}</div></div>
-        <div class="field"><label>Accent colour</label><div class="acc-row" role="radiogroup" aria-label="Accent colour">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" role="radio" aria-checked="${(st.accent || 'vermilion') === k}" class="acc-sw${(st.accent || 'vermilion') === k ? ' on' : ''}" style="--sw:${a.c}" data-action="set-accent" data-v="${k}" title="${a.n}"><i></i><span>${a.n}</span></button>`).join('')}</div></div>
+        <div class="field"><label for="setAccentC">Accent colour</label><div class="acc-row" role="radiogroup" aria-label="Accent colour">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" role="radio" aria-checked="${(st.accent || 'vermilion') === k}" class="acc-sw${(st.accent || 'vermilion') === k ? ' on' : ''}" style="--sw:${a.c}" data-action="set-accent" data-v="${k}" title="${a.n}"><i></i><span>${a.n}</span></button>`).join('')}<label class="acc-pick" title="Any colour"><input type="color" id="setAccentC" value="${accentHex(st)}" /><span>Any colour</span></label></div></div>
+        <div class="field"><label for="setBgC">Background colour</label><div class="acc-row" role="radiogroup" aria-label="Background colour">${Object.entries(BG_PRESETS).map(([k, [n, c]]) => `<button type="button" role="radio" aria-checked="false" class="acc-sw bg-sw" style="--sw:${c}" data-action="set-bg" data-c="${c}" title="${n}"><i></i><span>${n}</span></button>`).join('')}<label class="acc-pick" title="Any colour"><input type="color" id="setBgC" value="${okColor(st.bg) ? st.bg : BG_PRESETS.navy[1]}" /><span>Any colour</span></label></div><p class="help" id="bgNote" style="margin:4px 0 0"></p>
+          <button type="button" class="btn sm" data-action="reset-colours" style="margin-top:6px">Reset colours</button></div>
         <div class="field"><label for="setIntros">Intros and ceremonies</label><label class="sfx-switch"><input type="checkbox" id="setIntros" ${st.autoIntros !== false ? 'checked' : ''} /> <span>Play automatically</span></label><p class="help" style="margin:4px 0 0">When off, Major intros and trophy ceremonies wait for you to start them (the Watch intro and Replay ceremony buttons).</p></div>
         <div class="field"><label for="setConfirm">Live matches</label><label class="sfx-switch"><input type="checkbox" id="setConfirm" ${st.confirmLeave !== false ? 'checked' : ''} /> <span>Ask before leaving a series mid-game</span></label></div>
         <hr class="divider" />
@@ -1762,6 +1789,7 @@
         <button class="btn danger" data-action="reset-all">Reset all saved data</button>
       </div>
       <div class="modal-foot"><button class="btn primary" data-action="save-settings">Save</button></div>`, { size: 'sm' });
+    bindColourPickers();
   }
   const SHORTCUTS = [
     ['Anywhere', [['Ctrl + K', 'Jump to a team, event or page'], ['?', 'Show this help'], ['/', 'Search this page'], ['M', 'Sound effects on / off'], ['Alt + H', 'Main menu'], ['Esc', 'Close a pop-up']]],
@@ -2528,7 +2556,7 @@
     ['--e1', '--e2', '--e3', '--e-on'].forEach((k, i) => (pth ? root.style.setProperty(k, [pth.a, pth.b, pth.c, pth.on || '#fff'][i]) : root.style.removeProperty(k)));
     if (pth) root.style.setProperty('--e3-on', lightHex(pth.c) ? '#0b1022' : '#fff'); else root.style.removeProperty('--e3-on');
     // strict event palettes: the menu's highlight colour becomes the event's own (its accent, or its main colour when the accent is too pale)
-    if (pth) root.style.setProperty('--mn-hl', lightHex(pth.c) ? pth.a : pth.c); else root.style.removeProperty('--mn-hl');
+    if (pth) root.style.setProperty('--mn-hl', lightHex(pth.c) ? pth.a : pth.c); else if (accentHex(state.settings).toLowerCase() !== ACCENTS.vermilion.c) root.style.setProperty('--mn-hl', accentHex(state.settings)); else root.style.removeProperty('--mn-hl');
     if (pth && pth.art) root.style.setProperty('--ev-art', `url(${pth.art})`); else root.style.removeProperty('--ev-art');
     app.classList.toggle('event-theme', !!th);
     app.classList.toggle('has-art', !!(th && th.art));
@@ -2708,7 +2736,9 @@
       case 'save-settings': state.settings.speed = +$('#setSpeed').value; state.settings.mode = $('#setMode').value; if ($('#setMotion')) state.settings.motion = $('#setMotion').value; if ($('#setIntros')) state.settings.autoIntros = $('#setIntros').checked; if ($('#setConfirm')) state.settings.confirmLeave = $('#setConfirm').checked; if (window.RLSfx && $('#setSfx')) window.RLSfx.set({ on: $('#setSfx').checked, vol: +$('#setVol').value / 100, music: $('#setMusic').checked, mvol: +$('#setMVol').value / 100, bgm: $('#setBgm').checked, bvol: +$('#setBVol').value / 100 }); syncSfxBtn(); applyDisplay(); closeModal(); persistRender(); break;
       case 'sfx-toggle': if (window.RLSfx) { window.RLSfx.toggle(); syncSfxBtn(); toast(window.RLSfx.on ? 'Sound effects on' : 'Sound effects off'); if (state.view === 'home') renderHome(); } break;
       case 'jump': openJump(); break;
-      case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); if (v !== 'vermilion') achUnlock('accent'); } break;
+      case 'set-bg': { const c = el.dataset.c; if (okColor(c)) { state.settings.bg = c.toLowerCase() === BG_PRESETS.navy[1] ? null : c; applyDisplay(); save(); bindColourSync(); } break; }
+      case 'reset-colours': state.settings.accent = 'vermilion'; state.settings.accentHex = null; state.settings.bg = null; applyDisplay(); save(); bindColourSync(); toast('Colours reset.'); break;
+      case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); bindColourSync(); if (v !== 'vermilion') achUnlock('accent'); } break;
       case 'hx-open': openTrophyRoom(); break;
       case 'ach-open': openAch(); break;
       case 'hx-clear': confirmBox('Clear your tournament history?', 'The trophy room is emptied. Achievements stay unlocked.', 'Clear', () => { hxSave([]); openTrophyRoom(); }); break;
