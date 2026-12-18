@@ -1211,10 +1211,15 @@
         fov = 62;
       } else {
       const nar = clamp(1.7 / (this.camera.aspect || 1.7), 1, 1.35); // narrow screens: step back so the field still fits
-      const dist = lerp(54, 44, close) * nar, hgt = lerp(19, 15, close) * (0.85 + 0.15 * nar); // RLCS-style framing: close enough that cars read, high enough to see the play
-      pos.set(bx * 0.88, hgt + bz * 0.3, W * SC + dist - 40 + by * 0.45);
-      look.set(bx * 0.96, Math.max(1, bz * 0.55 + 1), by * 0.75);
-      fov = lerp(40, 36, close);
+      // inside the near wall (never out behind the glass, looking in over the ramp): it slides across with the ball,
+      // keeping it a steady way off, and climbs when the ball comes near its side so the view looks down onto the play
+      // a ball close to its side: it moves along the wall (toward the middle) rather than up, so it keeps the same angle
+      const want = lerp(38, 31, close) * nar, zIn = W * SC - 3, zc = Math.min(zIn, by + want), gap = zc - by;
+      const slide = gap < want ? Math.sqrt(want * want - gap * gap) * -(Math.sign(bx) || 1) : 0;
+      const hgt = lerp(17, 14, close) * (0.9 + 0.1 * nar);
+      pos.set(clamp(bx * 0.9 + slide, -(L - C - 400) * SC, (L - C - 400) * SC), hgt + bz * 0.3, zc); // (clear of the corner glass)
+      look.set(bx * 0.97, Math.max(1, bz * 0.55 + 1), by * 0.85);
+      fov = lerp(42, 37, close);
       }
       if (this.cam.mode === 'auto' && G && G.boom && !G.done && !this.replay) { // celebration: push in on the goal that was scored
         const s = G.side === 'A' ? 1 : -1;
