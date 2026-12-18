@@ -43,11 +43,28 @@
   /* ---------------- generation ---------------- */
   function countriesFor(region) { const R = global.RLGen && global.RLGen.countries; return (R && R[region]) || ['England', 'France', 'Germany', 'Spain']; }
   function allNames(w) { const n = new Set(), p = new Set(); RK.forEach((r) => (w.regions[r] || []).forEach((t) => { n.add(t.name.toLowerCase()); t.players.forEach((x) => p.add(String(x.name).toLowerCase())); })); return { n, p }; }
-  function genPlayer(region, rating, avoid) {
-    const country = pick(countriesFor(region)), age = ri(17, 27);
+  /* World styles: how talent is spread when a region is generated. */
+  const STYLES = {
+    balanced: { n: 'Balanced', i: '⚖️', d: 'A natural ladder from a few title contenders down to the amateurs.' },
+    super: { n: 'Superteam era', i: '👑', d: 'One or two stacked teams per region, then a big gap to the chasing pack.' },
+    parity: { n: 'Parity', i: '🤝', d: 'Ratings bunched tightly together: any team can win any series.' },
+    young: { n: 'Young guns', i: '🌱', d: 'A scene of teenagers: lower ratings today, huge potential for the seasons ahead.' },
+    wild: { n: 'Wild card', i: '🎲', d: 'Random region strengths: Oceania or Sub-Saharan Africa may be the best region in the world.' },
+  };
+  const styleOf = (w) => (w && STYLES[w.style] ? w.style : 'balanced');
+  /** rating of the i-th of n teams in a region whose best team is about `top` */
+  function ladder(style, top, i, n) {
+    const q = i / Math.max(1, n - 1);
+    if (style === 'super') return i === 0 ? top + 2 : i === 1 ? top - 3 : (top - 8) - (top - 8 - 60) * q;
+    if (style === 'parity') return top - 1 - 9 * q;
+    if (style === 'young') return top - 4 - (top - 4 - 58) * q;
+    return top - (top - 62) * q;
+  }
+  function genPlayer(region, rating, avoid, young) {
+    const country = pick(countriesFor(region)), age = young ? ri(16, 20) : ri(17, 27);
     const name = global.RLGen ? global.RLGen.name(country, region, avoid) : 'Player' + ri(100, 999);
     avoid.add(name.toLowerCase());
-    return { name, country, rating: clamp(Math.round(rating), 40, 99), age, pot: clamp(Math.round(rating + Math.max(0, 23 - age) * rnd(0.6, 1.8) + rnd(0, 3)), Math.round(rating), 99) };
+    return { name, country, rating: clamp(Math.round(rating), 40, 99), age, pot: clamp(Math.round(rating + Math.max(0, 23 - age) * rnd(0.6, 1.8) * (young ? 1.5 : 1) + rnd(0, 3)), Math.round(rating), 99) };
   }
   function genTeam(w, region, level) {
     const { n, p } = allNames(w), lib = K ? new Set(K.libraryNames()) : new Set();
@@ -55,13 +72,13 @@
     if (global.RLClubName) { const taken = new Set([...n, ...lib]), cores = new Set([...n].map(global.RLClubName.core)); ({ name, tag } = global.RLClubName.unique(region, taken, cores)); }
     else { for (let k = 0; k < 80 && (!name || n.has(name.toLowerCase()) || lib.has(name.toLowerCase())); k++) name = pick(ADJ) + ' ' + pick(NOUN) + pick(SUFFIX); tag = name.split(' ').map((x) => x[0]).join('').toUpperCase().slice(0, 4); }
     const t = { id: Math.random().toString(36).slice(2, 9), name, tag, color: hsl(ri(0, 359), ri(60, 85), ri(40, 56)), seed: ri(1, 9999), players: [] };
-    t.players = [0, 1, 2, 3].map((i) => genPlayer(region, level + rnd(-3, 3) - (i === 3 ? 4 : 0), p));
+    t.players = [0, 1, 2, 3].map((i) => genPlayer(region, level + rnd(-3, 3) - (i === 3 ? 4 : 0), p, styleOf(w) === 'young'));
     return t;
   }
   /** a region's teams from its top level down to about 62 */
   function genRegion(w, region, n, top) {
     w.regions[region] = [];
-    for (let i = 0; i < n; i++) w.regions[region].push(genTeam(w, region, top - ((top - 62) * i) / Math.max(1, n - 1) + rnd(-1.5, 1.5)));
+    for (let i = 0; i < n; i++) w.regions[region].push(genTeam(w, region, ladder(styleOf(w), top, i, n) + rnd(-1.5, 1.5)));
     w.top[region] = top;
   }
   /* ---------------- real players ---------------- */
@@ -125,9 +142,10 @@
     fixDupes(w);
     return left;
   }
-  function newWorld(real) {
-    const w = { id: 'w' + Date.now().toString(36), name: (real ? 'Real-player world ' : 'My world ') + (D.list.length + 1), regions: {}, top: {}, created: Date.now(), real: !!real };
-    RK.forEach((r) => genRegion(w, r, real ? Math.max(MIN, Math.ceil(realPools().by[r].length / 3)) : DEF_N[r], DEF_TOP[r]));
+  function newWorld(real, style) {
+    const w = { id: 'w' + Date.now().toString(36), name: (real ? 'Real-player world ' : 'My world ') + (D.list.length + 1), regions: {}, top: {}, created: Date.now(), real: !!real, style: STYLES[style] ? style : 'balanced' };
+    const tops = {}; RK.forEach((r) => { tops[r] = w.style === 'wild' ? ri(80, 95) : DEF_TOP[r]; });
+    RK.forEach((r) => genRegion(w, r, real ? Math.max(MIN, Math.ceil(realPools().by[r].length / 3)) : DEF_N[r], tops[r]));
     if (real) dealAll(w, true);
     D.list.unshift(w); D.cur = w.id; ui.reg = 'EU';
     persist(); registerLogos(w);
@@ -157,10 +175,66 @@
   const ready = (w) => RK.every((r) => (w.regions[r] || []).length >= MIN);
   const ovrOf = (t) => Math.round(t.players.slice(0, 3).reduce((s, p) => s + (+p.rating || 0), 0) / 3);
 
+  /* ---------------- import ---------------- */
+  /** A world from a shared file, checked and cleaned: only known fields, sane values, fresh ids. */
+  function cleanWorld(x) {
+    if (!x || typeof x !== 'object' || !x.regions || typeof x.regions !== 'object') return null;
+    const str = (v, n, d) => { const t = String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, '').trim().slice(0, n); return t || d; };
+    const num = (v, a, b, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? clamp(n, a, b) : d; };
+    const w = { id: 'w' + Date.now().toString(36), name: str(x.name, 40, 'Imported world'), regions: {}, top: {}, created: Date.now(), real: !!x.real, style: STYLES[x.style] ? x.style : 'balanced' };
+    let teams = 0;
+    RK.forEach((r) => {
+      w.top[r] = num(x.top && x.top[r], 60, 99, DEF_TOP[r]);
+      w.regions[r] = (Array.isArray(x.regions[r]) ? x.regions[r] : []).slice(0, 80).map((t) => {
+        if (!t || !Array.isArray(t.players)) return null;
+        const players = t.players.slice(0, 4).map((p) => { if (!p) return null; const rating = num(p.rating, 40, 99, 70), o = { name: str(p.name, 16, 'Player'), country: str(p.country, 40, 'England'), rating, age: num(p.age, 15, 40, 21), pot: num(p.pot, rating, 99, rating) }; if (p.real) o.real = true; return o; }).filter(Boolean);
+        if (players.length < 3) return null;
+        teams++;
+        const name = str(t.name, 32, 'Team');
+        return { id: Math.random().toString(36).slice(2, 9), name, tag: str(t.tag, 4, name.slice(0, 3)).toUpperCase(), color: okHex(t.color) ? t.color : hsl(ri(0, 359), 70, 48), seed: num(t.seed, 1, 9999, ri(1, 9999)), players };
+      }).filter(Boolean);
+    });
+    return teams ? w : null;
+  }
+
+  /* ---------------- overview and search ---------------- */
+  function overviewHTML(w) {
+    const all = [], teams = [];
+    RK.forEach((r) => (w.regions[r] || []).forEach((t, i) => { teams.push({ t, r, i, o: ovrOf(t) }); t.players.forEach((p, k) => all.push({ p, t, r, i, start: k < 3 })); }));
+    if (!teams.length) return '';
+    const str = RK.map((r) => { const xs = (w.regions[r] || []).map(ovrOf).sort((a, b) => b - a).slice(0, 8); return [r, xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0, (w.regions[r] || []).length]; }).sort((a, b) => b[1] - a[1]);
+    const lo = Math.min(...str.map((x) => x[1])) - 4, hi = Math.max(...str.map((x) => x[1]));
+    const topT = teams.sort((a, b) => b.o - a.o).slice(0, 8), topP = all.slice().sort((a, b) => b.p.rating - a.p.rating).slice(0, 8);
+    const wk = all.filter((x) => (x.p.age || 30) <= 20 && (x.p.pot || 0) >= 88).sort((a, b) => b.p.pot - a.p.pot);
+    const nat = {}; all.forEach((x) => { nat[x.p.country] = (nat[x.p.country] || 0) + 1; });
+    const nats = Object.entries(nat).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const ages = all.filter((x) => x.p.age).map((x) => x.p.age), avgAge = ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '—';
+    const flag = (c) => flagOf(c);
+    const go = (x) => `data-action="wd-find" data-v="${x.r}:${x.i}"`;
+    return `<details class="wd-ov"${ui.ov ? ' open' : ''} data-wd-ov><summary><b>World overview</b><span class="muted">${teams.length} teams · ${all.length} players · avg age ${avgAge} · ${esc(STYLES[styleOf(w)].i + ' ' + STYLES[styleOf(w)].n)}</span></summary>
+      <div class="wd-ov-grid">
+        <div><div class="tile-kicker">Region strength <small class="muted">(top 8 average)</small></div>${str.map(([r, v, n]) => `<button class="wd-bar" data-action="wd-reg" data-v="${r}"><span>${r}</span><i style="--w:${Math.max(4, ((v - lo) / Math.max(1, hi - lo)) * 100).toFixed(0)}%"></i><b>${v.toFixed(1)}</b><small>${n}</small></button>`).join('')}</div>
+        <div><div class="tile-kicker">Best teams</div>${topT.map((x, k) => `<button class="wd-li" ${go(x)}><span class="wd-rank">${k + 1}</span><span class="wd-sw" style="--tc:${x.t.color}"></span><b>${esc(x.t.name)}</b><small>${x.r}</small><em>${x.o}</em></button>`).join('')}</div>
+        <div><div class="tile-kicker">Best players</div>${topP.map((x, k) => `<button class="wd-li" ${go(x)}><span class="wd-rank">${k + 1}</span>${flag(x.p.country)}<b>${esc(x.p.name)}</b><small>${esc(x.t.name)}</small><em>${x.p.rating}</em></button>`).join('')}</div>
+        <div><div class="tile-kicker">Wonderkids <small class="muted">(20 or under, potential 88+)</small></div>${wk.length ? wk.slice(0, 8).map((x) => `<button class="wd-li" ${go(x)}>${flag(x.p.country)}<b>${esc(x.p.name)}</b><small>${x.p.age} · ${esc(x.t.name)}</small><em>${x.p.rating}→${x.p.pot}</em></button>`).join('') : '<p class="muted" style="font-size:13px">None yet. Raise a young player’s potential in the team editor.</p>'}
+          <div class="tile-kicker" style="margin-top:10px">Nations</div><div class="wd-nats">${nats.map(([c, n]) => `<span>${flag(c)} ${esc(c)} <b>${n}</b></span>`).join('')}</div></div>
+      </div></details>`;
+  }
+  function searchHTML(w) {
+    const q = (ui.q || '').trim().toLowerCase();
+    let res = '';
+    if (q.length >= 2) {
+      const hits = [];
+      RK.forEach((r) => (w.regions[r] || []).forEach((t, i) => { if (t.name.toLowerCase().includes(q) || String(t.tag).toLowerCase() === q) hits.push({ r, i, t, p: null }); t.players.forEach((p) => { if (String(p.name).toLowerCase().includes(q)) hits.push({ r, i, t, p }); }); }));
+      res = `<div class="wd-hits">${hits.slice(0, 12).map((x) => `<button class="wd-li" data-action="wd-find" data-v="${x.r}:${x.i}">${x.p ? flagOf(x.p.country) + `<b>${esc(x.p.name)}</b><small>${esc(x.t.name)} · ${x.r}</small><em>${x.p.rating}</em>` : `<span class="wd-sw" style="--tc:${x.t.color}"></span><b>${esc(x.t.name)}</b><small>team · ${x.r}</small><em>${ovrOf(x.t)}</em>`}</button>`).join('') || '<p class="muted" style="font-size:13px">No team or player matches.</p>'}${hits.length > 12 ? `<p class="help">${hits.length - 12} more: type more of the name.</p>` : ''}</div>`;
+    }
+    return `<div class="wd-search"><input class="input" id="wdQ" placeholder="Find a team or player anywhere in this world" value="${esc(ui.q || '')}" aria-label="Find a team or player" />${res}</div>`;
+  }
+
   /* ---------------- view ---------------- */
   function render(app) {
     const w = cur();
-    const head = `<div class="page-head" data-crumb="Custom worlds"><button class="btn sm" data-action="nav" data-v="home">${ic('left')} Main menu</button><h1>Custom worlds</h1><div class="head-actions"><button class="btn sm primary" data-action="wd-newpick">${ic('edit')} New world</button></div></div>`;
+    const head = `<div class="page-head" data-crumb="Custom worlds"><button class="btn sm" data-action="nav" data-v="home">${ic('left')} Main menu</button><h1>Custom worlds</h1><div class="head-actions"><button class="btn sm" data-action="wd-import">Import world</button><button class="btn sm primary" data-action="wd-newpick">${ic('edit')} New world</button></div></div>`;
     const chips = D.list.length ? `<div class="bt-saved">${D.list.map((x) => { const n = RK.reduce((s, r) => s + (x.regions[r] || []).length, 0); return `<button class="bt-chip${w && x.id === w.id ? ' on' : ''}" data-action="wd-open" data-v="${x.id}" style="--a:#3b82f6;--b:#0b1226"><span class="wd-globe" aria-hidden="true">🌍</span><span><b>${esc(x.name)}</b><small>${n} teams · ${x.real ? 'real players' : 'generated players'}</small></span></button>`; }).join('')}</div>` : '';
     if (!w) {
       app.innerHTML = `<div class="bt wd">${head}${chips}<div class="bt-empty"><span class="wd-big" aria-hidden="true">🌍</span><h2>Build your own Rocket League world</h2><p>Every region filled with generated teams and players, and every one of them yours to change: names, tags, colours, logos, nations, ratings, ages and potential. Add as many teams as you like, then start a career in it. Real organisations can still join and return during the career.</p><div class="bt-acts wd-newbtns"><button class="btn primary" data-action="wd-new">${ic('edit')} Generated players</button><button class="btn primary" data-action="wd-new" data-v="real">${ic('edit')} Real players</button></div><p class="help">With real players, every real RLCS player is dealt onto the generated teams. Add more teams than they can fill and the rest get generated players.</p></div></div>`;
@@ -172,10 +246,11 @@
     const sorted = teams.map((t, i) => ({ t, i })).sort((a, b) => ovrOf(b.t) - ovrOf(a.t));
     app.innerHTML = `<div class="bt wd">${head}${chips}
       <div class="wd-top"><label class="wd-name">World name<input class="input" id="wdName" maxlength="40" value="${esc(w.name)}" /></label>
-        <div class="bt-acts"><button class="btn primary" data-action="wd-career" ${short.length ? 'disabled' : ''}>${ic('right')} Start a career in this world</button><button class="btn danger" data-action="wd-delete">Delete world</button></div>
+        <div class="bt-acts"><button class="btn primary" data-action="wd-career" ${short.length ? 'disabled' : ''}>${ic('right')} Start a career in this world</button><button class="btn" data-action="wd-dup">Duplicate</button><button class="btn" data-action="wd-export">Export</button><button class="btn danger" data-action="wd-delete">Delete world</button></div>
         ${short.length ? `<p class="co-bad wd-warn">Every region needs at least ${MIN} teams for its Opens. Too few in: ${short.map((r) => `${r} (${(w.regions[r] || []).length})`).join(', ')}.</p>` : `<p class="help wd-warn">${RK.reduce((s, r) => s + (w.regions[r] || []).length, 0)} teams across 7 regions. Real organisations (former and current RLCS clubs, and orgs new to Rocket League) can still enter and return during the career.</p>`}</div>
       <div class="wd-mode"><span class="wd-mode-l">Players</span><div class="seg" role="group" aria-label="Players"><button class="${w.real ? '' : 'active'}" aria-pressed="${!w.real}" data-action="wd-real" data-v="0">Generated</button><button class="${w.real ? 'active' : ''}" aria-pressed="${!!w.real}" data-action="wd-real" data-v="1">Real players</button></div>
         ${w.real ? (() => { const all = RK.reduce((s, r) => s + realPool(r).length, 0), left = RK.reduce((s, r) => s + unusedReal(w, r).length, 0); return `<span class="help">${all - left} of ${all} real players are on teams${left ? ` · ${left} without a team (add teams to place them)` : ''}. Teams beyond them get generated players.</span><button class="btn sm" data-action="wd-redeal">${ic('replay')} Re-deal real players</button>`; })() : `<span class="help">Every player is generated. Switch to real players to deal the real RLCS players onto these teams.</span>`}</div>
+      ${overviewHTML(w)}${searchHTML(w)}
       ${tabs}
       <section class="co-step wd-region"><h3>${esc(REGIONS[reg])} <span class="muted bt-opt">${teams.length} teams · click a team to edit it</span></h3>
         <div class="bt-acts"><button class="btn sm primary" data-action="wd-add">+ Add team</button><button class="btn sm" data-action="wd-add" data-v="5">+ Add 5</button>
@@ -184,6 +259,8 @@
         <div class="bt-teams wd-teams">${sorted.map(({ t, i }, k) => `<button class="bt-team" data-action="wd-team" data-v="${i}" style="--tc:${t.color}"><span class="wd-rank">${k + 1}</span>${K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: 'world:' + tid(w, t) }, 'md')}<span><b>${esc(t.name)}</b><small>${esc(t.tag)} · OVR ${ovrOf(t)}</small><em>${t.players.slice(0, 3).map((p) => esc(p.name)).join(' · ')}</em>${w.real ? (() => { const n = t.players.filter((p) => p.real).length; return `<i class="wd-realn${n ? '' : ' gen'}">${n ? n + ' real' : 'generated'}</i>`; })() : ''}</span></button>`).join('')}</div>
       </section></div>`;
     const nm = app.querySelector('#wdName'); if (nm) nm.addEventListener('change', () => { w.name = nm.value.trim().slice(0, 40) || w.name; done(); });
+    const ov = app.querySelector('[data-wd-ov]'); if (ov) ov.addEventListener('toggle', () => { ui.ov = ov.open; });
+    const qi = app.querySelector('#wdQ'); if (qi) qi.addEventListener('input', () => { ui.q = qi.value; const pos = qi.selectionStart; K.render(); const n = document.getElementById('wdQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const tp = app.querySelector('#wdTop'); if (tp) tp.addEventListener('change', () => { w.top[reg] = +tp.value; done(); });
   }
   let rt = 0;
@@ -229,8 +306,22 @@
     if (!a.startsWith('wd-')) return false;
     const w = cur(), reg = ui.reg;
     switch (a) {
-      case 'wd-newpick': K.openModal(`${K.modalHead('New world', 'Generated teams in every region, all of them editable. Who plays for them?')}<div class="modal-body wd-pick"><button class="bt-chip" data-action="wd-new" style="--a:#3b82f6;--b:#0b1226"><span class="wd-globe" aria-hidden="true">🎲</span><span><b>Generated players</b><small>Every player is made up: names, nations, ratings, ages.</small></span></button><button class="bt-chip" data-action="wd-new" data-v="real" style="--a:#f59e0b;--b:#2a1606"><span class="wd-globe" aria-hidden="true">⭐</span><span><b>Real players</b><small>Every real RLCS player is dealt onto the generated teams, the best to the strongest. More teams than they can fill get generated players.</small></span></button></div>`, { size: 'sm' }); return true;
-      case 'wd-new': K.closeModal(); newWorld(v === 'real'); K.render(); window.scrollTo({ top: 0 }); return true;
+      case 'wd-newpick': ui.style = ui.style || 'balanced'; K.openModal(`${K.modalHead('New world', 'Generated teams in every region, all of them editable. Pick a style, then who plays for them.')}<div class="modal-body wd-style"><span class="wd-mode-l">Style</span><div class="wd-styles" role="radiogroup" aria-label="World style">${Object.entries(STYLES).map(([k, x]) => `<button role="radio" aria-checked="${k === ui.style}" class="wd-sty${k === ui.style ? ' on' : ''}" data-action="wd-style" data-v="${k}"><span aria-hidden="true">${x.i}</span><b>${x.n}</b><small>${x.d}</small></button>`).join('')}</div></div><div class="modal-body wd-pick"><button class="bt-chip" data-action="wd-new" style="--a:#3b82f6;--b:#0b1226"><span class="wd-globe" aria-hidden="true">🎲</span><span><b>Generated players</b><small>Every player is made up: names, nations, ratings, ages.</small></span></button><button class="bt-chip" data-action="wd-new" data-v="real" style="--a:#f59e0b;--b:#2a1606"><span class="wd-globe" aria-hidden="true">⭐</span><span><b>Real players</b><small>Every real RLCS player is dealt onto the generated teams, the best to the strongest. More teams than they can fill get generated players.</small></span></button></div>`, { size: 'sm' }); return true;
+      case 'wd-new': K.closeModal(); newWorld(v === 'real', ui.style); K.render(); window.scrollTo({ top: 0 }); K.toast(STYLES[ui.style || 'balanced'].n + ' world created.'); return true;
+      case 'wd-style': if (STYLES[v]) { ui.style = v; document.querySelectorAll('#modalRoot .wd-sty').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); } return true;
+      case 'wd-dup': { const c = JSON.parse(JSON.stringify(w)); c.id = 'w' + Date.now().toString(36); c.name = (w.name + ' (copy)').slice(0, 40); c.created = Date.now(); RK.forEach((r) => (c.regions[r] || []).forEach((t) => { t.id = Math.random().toString(36).slice(2, 9); })); D.list.unshift(c); D.cur = c.id; persist(); registerLogos(c); K.render(); K.toast('Copied: you are now editing ' + c.name + '.'); return true; }
+      case 'wd-export': { const fn = String(w.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'world';
+        const out = { kind: 'rlsim-world', v: 1, world: { name: w.name, real: !!w.real, style: styleOf(w), top: w.top, regions: w.regions } };
+        K.openModal(`${K.modalHead('Export ' + w.name, 'Share this world: download the file or copy the text, then use Import world on any copy of the simulator.')}<div class="modal-body"><textarea class="input mono" id="jsonOut" rows="8" style="width:100%;font-size:12px" readonly>${esc(JSON.stringify(out))}</textarea></div><div class="modal-foot"><button class="btn" data-action="copy-json">Copy</button><button class="btn primary" data-action="dl-json" data-v="${esc(fn)}.rlworld.json">Download file</button></div>`, { size: 'md' });
+        return true; }
+      case 'wd-import': K.openModal(`${K.modalHead('Import a world', 'Choose a world file someone shared, or paste its text. It is added next to your other worlds.')}<div class="modal-body"><div class="field"><label for="wdImpFile">World file</label><input class="input" type="file" id="wdImpFile" accept="application/json,.json" /></div><textarea class="input mono" id="wdImpText" rows="6" style="width:100%;font-size:12px" placeholder='{"kind":"rlsim-world", ...}'></textarea></div><div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="wd-import-go">Import</button></div>`, { size: 'md' });
+        { const f = document.getElementById('wdImpFile'); if (f) f.addEventListener('change', (e) => { const x = e.target.files[0]; if (x) x.text().then((t) => { const ta = document.getElementById('wdImpText'); if (ta) ta.value = t; }); }); }
+        return true;
+      case 'wd-import-go': { let b; try { b = JSON.parse((document.getElementById('wdImpText') || {}).value || ''); } catch (e) { b = null; }
+        const nw = b && b.kind === 'rlsim-world' ? cleanWorld(b.world) : null;
+        if (!nw) { K.toast('That is not a world file.'); return true; }
+        D.list.unshift(nw); D.cur = nw.id; ui.reg = 'EU'; persist(); registerLogos(nw); K.closeModal(); K.render(); K.toast(nw.name + ' imported: ' + RK.reduce((n, r) => n + nw.regions[r].length, 0) + ' teams.'); return true; }
+      case 'wd-find': { const [r, i] = String(v).split(':'); if (RK.includes(r) && w.regions[r] && w.regions[r][+i]) { ui.reg = r; ui.q = ''; K.render(); openTeam(+i); } return true; }
       case 'wd-open': D.cur = v; persist(); K.render(); return true;
       case 'wd-reg': ui.reg = v; K.render(); return true;
       case 'wd-add': { const n = +v || 1, list = (w.regions[reg] = w.regions[reg] || []), lo = Math.min(...list.map(ovrOf).concat([70])); let real = 0;
