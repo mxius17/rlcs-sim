@@ -1,3 +1,4 @@
+// (SET=1: the keeper already set on its line where the ball comes in, still, facing out)
 // long-shot save bench, match-like: the keeper is somewhere in front of its goal and on the move (rotating back or
 // out of position), the shot comes from 4000-7000 out. usage: node longsave.js [n] (SEED, P_JSON, LIST, TRACE env)
 global.window = globalThis;
@@ -18,7 +19,9 @@ RLPhys.load().then((phys) => {
     const v = [d[0] / T, d[1] / T, hi ? (tgt[2] - bp[2] + 0.5 * 650 * T * T) / T : 0];
     // keeper: 1000-4000 out, anywhere across, moving 0-1800 in a random direction
     const kp = [(rnd() - 0.5) * 5000, -5120 + 1000 + rnd() * 3000, 17], h = rnd() * 6.28, f = [Math.cos(h), Math.sin(h), 0], ks = rnd() * 1800;
-    phys.setCar(0, { p: kp, f, r: [-f[1], f[0], 0], u: [0, 0, 1], v: [f[0] * ks, f[1] * ks, 0], boost: 20 + rnd() * 60 });
+    if (+process.env.SET === 1) { kp[0] = tgt[0] * 0.95; kp[1] = -4950; f[0] = 0; f[1] = 1; }
+    if (+process.env.SET === 2) { kp[0] = (rnd() - 0.5) * 1600; kp[1] = -5120 + 300 + rnd() * 700; } // (SET=2: near the goal, any heading, moving a little)
+    phys.setCar(0, { p: kp, f, r: [-f[1], f[0], 0], u: [0, 0, 1], v: +process.env.SET === 1 ? [0, 0, 0] : +process.env.SET === 2 ? [f[0] * ks * 0.35, f[1] * ks * 0.35, 0] : [f[0] * ks, f[1] * ks, 0], boost: 20 + rnd() * 60 });
     phys.setCar(1, { p: [3500, 4500, 17], f: [0, 1, 0], r: [-1, 0, 0], u: [0, 0, 1], v: [0, 0, 0], boost: 0 });
     phys.setBall(bp, v);
     const bots = [new Bot(0, 0, 88), new Bot(1, 1, 60)];
