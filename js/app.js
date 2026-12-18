@@ -861,6 +861,7 @@
         <div class="head-actions">
           <div style="min-width:140px"><div class="progress" title="${pct}% complete"><i style="width:${pct}%"></i></div><div class="muted mono" style="font-size:11px;margin-top:4px">${played} series played · ${esc(cs.name)}</div></div>
           ${pkEligible(T) ? (T.pick ? `<span class="pk-chip" title="Your pick’em">🎯 ${esc(getTeam(T.pick.champ).tag || getTeam(T.pick.champ).name)} over ${esc(getTeam(T.pick.final).tag || getTeam(T.pick.final).name)}${played ? '' : ' <button class="pk-edit" data-action="pk-open" aria-label="Change picks">Edit</button>'}</span>` : !played ? '<button class="btn sm" data-action="pk-open">🎯 Pick’em</button>' : '') : ''}
+          ${fnEligible(T) || (T.fantasy && T.fantasy.lock && !T.finished) ? (T.fantasy && T.fantasy.lock ? `<button class="pk-chip fn-chip" data-action="fn-open" title="Your fantasy lineup">🧩 Fantasy: ${T.fantasy.picks.length} picked</button>` : !played ? '<button class="btn sm" data-action="fn-open">🧩 Fantasy</button>' : '') : ''}
           <button class="btn sm" data-action="sim-day" ${ready.length && !isLive ? '' : 'disabled'}>Simulate ${cs.type === 'bracket' ? 'round' : 'matchday'}</button>
           <button class="btn sm orange" data-action="sim-all" ${ready.length && !isLive ? '' : 'disabled'}>Simulate all</button>
         </div>
@@ -1757,6 +1758,120 @@
     openDaily();
   }
 
+  /* ---------------- fantasy ----------------
+     Before a tournament's first series, pick three starters under a 100-credit cap (price from rating). They score from
+     their real tournament stats: goal 3, assist 2, save 1, plus a point per 100 score points and 5 each for the
+     champions. At the end your total is set against the best lineup that fitted the cap. Record in rlsim.fantasy. */
+  const FN_KEY = 'rlsim.fantasy', FN_CAP = 100;
+  const fnPrice = (r) => Math.max(5, Math.round(((+r || 60) - 65) * 1.6));
+  function fnLoad() { try { const d = JSON.parse(localStorage.getItem(FN_KEY) || 'null'); if (d && Array.isArray(d.hist)) return d; } catch (e) { /* blocked */ } return { played: 0, total: 0, best: 0, hist: [] }; }
+  function fnSave(d) { try { localStorage.setItem(FN_KEY, JSON.stringify(d)); } catch (e) { /* storage */ } }
+  const fnEligible = (T) => pkEligible(T) && !T.side && !/^(x[12]:|c:~[12]:)/.test((T.teams || [])[0] || '');
+  /** every starter in the tournament: { key: team|name, name, team, rating, price } */
+  function fnPool(T) {
+    const out = [];
+    T.teams.forEach((id) => { const t = getTeam(id); (t.players || []).slice(0, 3).forEach((p) => out.push({ key: id + '|' + p.name, name: p.name, flag: p.flag || '', team: id, club: t.name, rating: +p.rating || 60, price: fnPrice(p.rating) })); });
+    return out.sort((a, b) => b.price - a.price || a.name.localeCompare(b.name));
+  }
+  function fnPoints(T, key) {
+    const st = T.stats[key]; if (!st) return { pts: 0, g: 0, a: 0, sv: 0, champ: false };
+    const champ = st.team === T.champion;
+    return { pts: st.g * 3 + st.a * 2 + st.sv + Math.round(st.score / 100) + (champ ? 5 : 0), g: st.g, a: st.a, sv: st.sv, champ };
+  }
+  function openFantasy() {
+    const T = state.T; if (!T || !fnEligible(T) && !(T.fantasy && T.fantasy.lock)) return;
+    const pool = fnPool(T), pick = (T.fantasy && T.fantasy.picks) || [];
+    state.ui.fnPick = pick.slice();
+    const locked = !!(T.fantasy && T.fantasy.lock), played = pkPlayed(T);
+    const chosen = pick.map((k) => pool.find((p) => p.key === k)).filter(Boolean), spent = chosen.reduce((a, p) => a + p.price, 0);
+    const q = (state.ui.fnQ || '').toLowerCase();
+    const fit = !!state.ui.fnFit, left = FN_CAP - spent;
+    const list = pool.filter((p) => (!q || p.name.toLowerCase().includes(q) || p.club.toLowerCase().includes(q)) && (!fit || pick.includes(p.key) || p.price <= left)).slice(0, 200);
+    const slot = (i) => { const p = chosen[i]; return `<div class="fn-slot${p ? '' : ' empty'}">${p ? `<b>${esc(p.flag)} ${esc(p.name)}</b><small>${esc(p.club)} · ${p.rating}</small><em>${p.price}</em>${locked ? '' : `<button class="fn-x" data-action="fn-toggle" data-v="${esc(p.key)}" aria-label="Remove ${esc(p.name)}">×</button>`}` : '<span class="muted">Empty slot</span>'}</div>`; };
+    openModal(`${modalHead('Fantasy lineup', esc(T.title || E.FORMATS[T.format].name) + ` · ${FN_CAP} credits · ${locked ? 'locked in' : 'locks at the first series'}`)}
+      <div class="modal-body fn"><div class="fn-head"><div class="fn-slots">${[0, 1, 2].map(slot).join('')}</div>
+        <div class="fn-budget"><small>Credits left</small><b class="${spent > FN_CAP ? 'bad' : ''}">${FN_CAP - spent}</b><i><span style="width:${Math.min(100, spent)}%"></span></i></div></div>
+        <p class="help">Goal 3 · assist 2 · save 1 · +1 per 100 score · +5 if they win the tournament. Starters only.</p>
+        ${locked ? '' : `<div class="dr-tools"><input class="input" id="fnQ" placeholder="Search a player or team" value="${esc(state.ui.fnQ || '')}" aria-label="Search players" /><label class="sfx-switch"><input type="checkbox" data-action="fn-fit" ${fit ? 'checked' : ''} /> <span>Only players I can afford</span></label></div>
+        <div class="dr-list fn-list">${list.map((p) => { const on = pick.includes(p.key), cant = !on && (pick.length >= 3 || spent + p.price > FN_CAP); return `<button class="dr-p${on ? ' on' : ''}" data-action="fn-toggle" data-v="${esc(p.key)}" ${cant ? 'disabled' : ''}><span class="dr-r">${p.price}</span><span class="dr-n"><b>${esc(p.flag)} ${esc(p.name)}</b><small>${esc(p.club)} · rating ${p.rating}</small></span><span class="dr-go">${on ? 'Remove' : 'Add'}</span></button>`; }).join('')}</div>`}</div>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Close</button>${locked || played ? '' : `<button class="btn primary" data-action="fn-lock" ${chosen.length === 3 && spent <= FN_CAP ? '' : 'disabled'}>Lock lineup</button>`}</div>`, { size: 'lg' });
+    const qi = $('#fnQ'); if (qi) qi.addEventListener('input', () => { state.ui.fnQ = qi.value; const pos = qi.selectionStart; openFantasy(); const n = $('#fnQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+  }
+  function fnToggle(key) {
+    const T = state.T; if (!T || (T.fantasy && T.fantasy.lock) || pkPlayed(T)) return;
+    const pool = fnPool(T), p = pool.find((x) => x.key === key); if (!p) return;
+    const pick = (state.ui.fnPick || []).slice(), i = pick.indexOf(key);
+    if (i >= 0) pick.splice(i, 1);
+    else { const spent = pick.map((k) => pool.find((x) => x.key === k)).filter(Boolean).reduce((a, x) => a + x.price, 0); if (pick.length >= 3 || spent + p.price > FN_CAP) { toast('That does not fit: 3 players and ' + FN_CAP + ' credits.'); return; } pick.push(key); }
+    state.ui.fnPick = pick; T.fantasy = { picks: pick }; openFantasy();
+  }
+  function fnLock() {
+    const T = state.T; if (!T || pkPlayed(T)) return;
+    const pick = state.ui.fnPick || []; if (pick.length !== 3) return;
+    T.fantasy = { picks: pick.slice(), lock: true }; save(); closeModal(); render(); toast('Fantasy lineup locked.');
+  }
+  /** Score the lineup once the tournament is over, against the best lineup under the cap. */
+  function fnGrade(T) {
+    if (!T.fantasy || !T.fantasy.lock || !T.finished) return null;
+    if (T.fantasy.res) return T.fantasy.res;
+    const pool = fnPool(T).map((p) => Object.assign(p, fnPoints(T, p.key)));
+    const mine = T.fantasy.picks.map((k) => pool.find((p) => p.key === k)).filter(Boolean), pts = mine.reduce((a, p) => a + p.pts, 0);
+    const top = pool.slice().sort((a, b) => b.pts - a.pts).slice(0, 40);
+    let best = { pts: -1, set: [] };
+    for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) for (let k = j + 1; k < top.length; k++) { const c = top[i].price + top[j].price + top[k].price; if (c > FN_CAP) continue; const v = top[i].pts + top[j].pts + top[k].pts; if (v > best.pts) best = { pts: v, set: [top[i], top[j], top[k]] }; }
+    const res = { pts, best: best.pts, mine: mine.map((p) => ({ name: p.name, club: p.club, price: p.price, pts: p.pts, g: p.g, a: p.a, sv: p.sv, champ: p.champ })), perfect: best.set.map((p) => ({ name: p.name, club: p.club, price: p.price, pts: p.pts })) };
+    T.fantasy.res = res; save();
+    const d = fnLoad(); d.played++; d.total += pts; d.best = Math.max(d.best, pts); d.hist.unshift({ at: Date.now(), t: T.title || E.FORMATS[T.format].name, pts, best: best.pts }); d.hist = d.hist.slice(0, 50); fnSave(d);
+    achUnlock('fantasy'); if (best.pts > 0 && pts >= best.pts * 0.8) achUnlock('fantasy80');
+    return res;
+  }
+  function openFantasyResult() {
+    const T = state.T, r = T && fnGrade(T); if (!r) return;
+    const d = fnLoad(), row = (p) => `<tr><td class="l"><b>${esc(p.name)}</b><br><small class="muted">${esc(p.club)} · ${p.price} cr</small></td>${p.g != null ? `<td>${p.g}</td><td>${p.a}</td><td>${p.sv}</td><td>${p.champ ? '🏆' : '—'}</td>` : '<td colspan="4"></td>'}<td><b>${p.pts}</b></td></tr>`;
+    openModal(`${modalHead('Fantasy result', `${r.pts} points · the best possible lineup scored ${r.best}`)}
+      <div class="modal-body fn"><div class="pk-stats"><div><small>Your score</small><b>${r.pts}</b></div><div><small>Perfect lineup</small><b>${r.best}</b></div><div><small>Efficiency</small><b>${r.best > 0 ? Math.round((r.pts / r.best) * 100) : 0}%</b></div><div><small>Best ever</small><b>${d.best}</b></div></div>
+        <div class="tile-kicker">Your lineup</div><div class="table-wrap"><table class="st"><thead><tr><th class="l">Player</th><th>G</th><th>A</th><th>SV</th><th>Won</th><th>Pts</th></tr></thead><tbody>${r.mine.map(row).join('')}</tbody></table></div>
+        <div class="tile-kicker" style="margin-top:12px">Perfect lineup under ${FN_CAP} credits</div><div class="table-wrap"><table class="st"><tbody>${r.perfect.map(row).join('')}</tbody></table></div></div>
+      <div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' });
+  }
+
+  /* ---------------- tournament recap ----------------
+     A short newspaper-style report written from the finished tournament: the final, the champion's path, the
+     favourite's fate, upsets, overtime drama and the standout players. */
+  function recapHTML(T) {
+    const nm = (id) => getTeam(id).name, ttl = T.title || E.FORMATS[T.format].name, C = T.champion, R = T.runnerUp;
+    const all = T.order.map((id) => T.matches[id]).filter((m) => m.result && !m.result.bye);
+    const mine = all.filter((m) => m.a === C || m.b === C), fin = mine[mine.length - 1];
+    const sc = (m, id) => (m.a === id ? m.result.sa + '-' + m.result.sb : m.result.sb + '-' + m.result.sa);
+    const wins = mine.filter((m) => m.result.winner === C).length;
+    const gw = mine.reduce((a, m) => a + (m.a === C ? m.result.sa : m.result.sb), 0), gl = mine.reduce((a, m) => a + (m.a === C ? m.result.sb : m.result.sa), 0);
+    const ranked = (T.teams || []).slice().sort((a, b) => (getTeam(b).ovr || 0) - (getTeam(a).ovr || 0)), fav = ranked[0], cRank = ranked.indexOf(C) + 1;
+    const finSc = fin && R ? sc(fin, C) : '', [fw, fl] = finSc.split('-').map(Number), sweep = fin && fl === 0, close = fin && fw - fl === 1;
+    const head = cRank > Math.max(2, ranked.length / 2) ? `${nm(C)} stun the field to win the ${ttl}` : sweep ? `${nm(C)} sweep their way to the ${ttl} title` : close ? `${nm(C)} survive a thriller to take the ${ttl}` : cRank === 1 ? `Favourites ${nm(C)} deliver at the ${ttl}` : `${nm(C)} are champions of the ${ttl}`;
+    const paras = [];
+    paras.push(fin && R ? `${nm(C)} beat ${nm(R)} ${finSc} in the ${(fin.label || fin.roundName || 'final').toLowerCase()} to lift the trophy, ${sweep ? 'without dropping a single game' : close ? 'needing every game to get there' : 'in control for most of the series'}.` : `${nm(C)} finished top of the ${ttl}.`);
+    const beaten = mine.filter((m) => m.result.winner === C).map((m) => nm(m.a === C ? m.b : m.a));
+    paras.push(`Their run: ${wins} series won${mine.length - wins ? ` and ${mine.length - wins} lost along the way` : ' without a defeat'}, ${gw} games to ${gl}.${beaten.length > 1 ? ` On the road to the title they got past ${beaten.slice(0, -1).join(', ')} and ${beaten[beaten.length - 1]}.` : ''}${cRank > 1 ? ` They came in as the ${E.ordinal(cRank)}-rated team of ${ranked.length}.` : ' They came in as the top-rated team and played like it.'}`);
+    if (fav && fav !== C) {
+      const out = all.filter((m) => (m.a === fav || m.b === fav) && m.result.loser === fav).pop();
+      paras.push(out ? `The pre-tournament favourites ${nm(fav)} went out in the ${(out.roundName || out.label || 'bracket').toLowerCase()}, beaten ${sc(out, out.result.winner)} by ${nm(out.result.winner)}.` : `Favourites ${nm(fav)} could not convert their rating into the title.`);
+    }
+    const ups = all.filter((m) => m.result.upset), ot = all.reduce((a, m) => a + m.result.games.filter((g) => g.ot).length, 0), games = all.reduce((a, m) => a + m.result.games.length, 0);
+    const big = ups.map((m) => ({ m, gap: (getTeam(m.result.loser).ovr || 0) - (getTeam(m.result.winner).ovr || 0) })).sort((a, b) => b.gap - a.gap)[0];
+    paras.push(`${games} games were played across ${all.length} series${ot ? `, ${ot} of them decided in overtime` : ''}.${ups.length ? ` The bracket produced ${ups.length} upset${ups.length === 1 ? '' : 's'}${big ? `, the biggest when ${nm(big.m.result.winner)} knocked out ${nm(big.m.result.loser)} ${sc(big.m, big.m.result.winner)} despite ${/^(8|11|18)/.test(String(big.gap)) ? 'an' : 'a'} ${big.gap}-point rating gap` : ''}.` : ' The higher-rated team won almost every time.'}`);
+    const rows = Object.values(T.stats || {}).filter((x) => x && x.name && x.gp);
+    const mvp = rows.filter((x) => x.team === C).sort((a, b) => b.score - a.score)[0], tg = rows.slice().sort((a, b) => b.g - a.g)[0], sv = rows.slice().sort((a, b) => b.sv - a.sv)[0];
+    if (mvp) paras.push(`${mvp.name} was the player of the tournament for ${nm(C)}: ${mvp.g} goals, ${mvp.a} assists and ${mvp.sv} saves in ${mvp.gp} games.${tg && tg.name !== mvp.name ? ` ${tg.name} (${nm(tg.team)}) finished as top scorer with ${tg.g} goals.` : ''}${sv && sv.sv ? ` ${sv.name} (${nm(sv.team)}) made the most saves, ${sv.sv}.` : ''}`);
+    return { head, paras };
+  }
+  function openRecap() {
+    const T = state.T; if (!T || !T.finished || !T.champion) return;
+    const r = recapHTML(T), t = getTeam(T.champion);
+    openModal(`${modalHead('Tournament recap', esc(T.title || E.FORMATS[T.format].name) + ' · ' + new Date().toLocaleDateString())}
+      <div class="modal-body rc"><article class="rc-art" style="--tc:${esc(t.color || '#2f8cff')}"><div class="rc-kicker">Report</div><h3>${esc(r.head)}</h3>${r.paras.map((p, i) => `<p${i === 0 ? ' class="rc-lede"' : ''}>${esc(p)}</p>`).join('')}</article></div>
+      <div class="modal-foot"><button class="btn" data-action="share-card">Download card</button><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' });
+  }
+
   /* ---------------- trophy room ----------------
      Every tournament you finish (not career events or single matches) is logged in rlsim.history, newest first. */
   const HX_KEY = 'rlsim.history';
@@ -1830,6 +1945,8 @@
     ['draft', '📝', 'Draft day', 'Finish an all-star draft.'],
     ['daily', '📆', 'Daily habit', 'Play a daily challenge.'],
     ['dailyok', '🗓️', 'Daily winner', 'Call a daily challenge champion.'],
+    ['fantasy', '🧩', 'Fantasy manager', 'Score a fantasy lineup.'],
+    ['fantasy80', '💯', 'Sharp eye', 'Score 80% of the perfect fantasy lineup.'],
   ];
   const ACH_KEY = 'rlsim.ach';
   function achLoad() { try { const d = JSON.parse(localStorage.getItem(ACH_KEY) || 'null'); if (d && typeof d === 'object') return d; } catch (e) { /* blocked */ } return {}; }
@@ -1896,8 +2013,9 @@
     openModal(`${modalHead(T.cfg && T.cfg.custom ? 'Match winner' : 'Champions', esc(T.title || E.FORMATS[T.format].name) + ' · ' + entrants(T))}
       <div class="modal-body"><div class="champion"><div class="trophy">🏆</div>${badge(t, 'xl')}<h3>${esc(t.name)}</h3><p class="muted">${t.players.slice(0, 3).map((p) => (p.flag || '') + ' ' + esc(p.name)).join(' · ')}</p><p>${wins} series wins from ${ms.length}${T.runnerUp ? ' · beat ' + esc(getTeam(T.runnerUp).name) + ' in the final' : ''}.</p></div>
         <div class="award-grid">${award('Tournament MVP', mvp, mvp && mvp.score + ' pts')}${award('Top scorer', topG, topG && topG.g + ' goals')}${award('Wall award', topSv, topSv && topSv.sv + ' saves')}</div>
+        ${(() => { const r = fnGrade(T); return r ? `<div class="pk-res ${r.best > 0 && r.pts >= r.best * 0.8 ? 'ok' : ''} fn-res"><b>🧩 Fantasy: ${r.pts} pts</b><span>Perfect lineup ${r.best} · ${r.best > 0 ? Math.round((r.pts / r.best) * 100) : 0}% · top scorer of yours: ${esc(r.mine.slice().sort((a, b) => b.pts - a.pts)[0].name)}</span><button class="btn sm" data-action="fn-result">Details</button></div>` : ''; })()}
         ${(() => { const r = gradePick(T); if (!r) return ''; const rec = pkLoad(); return `<div class="pk-res ${r.cOk ? 'ok' : 'no'}"><b>${r.cOk ? '🎯 You called it!' : '❌ Pick’em miss'}</b><span>You picked ${esc(getTeam(T.pick.champ).name)} over ${esc(getTeam(T.pick.final).name)} · <b>${r.pts} point${r.pts === 1 ? '' : 's'}</b> · record ${rec.pts} pts from ${rec.played}</span><button class="btn sm" data-action="pk-record">Record</button></div>`; })()}</div>
-      <div class="modal-foot"><button class="btn" data-action="share-card">Download card</button><button class="btn" data-action="replay-ceremony"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Replay ceremony</button><button class="btn" data-action="export-results">Save tournament</button><button class="btn" data-action="champ-fixtures">View team fixtures</button>${T.career ? '<button class="btn primary" data-action="nav" data-v="career">Back to career <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>' : '<button class="btn primary" data-action="run-it-back">Run it back <svg class="ic ic-replay" aria-hidden="true"><use href="#i-replay"></use></svg></button>'}</div>`, { size: 'md' });
+      <div class="modal-foot"><button class="btn" data-action="recap-open">Read the recap</button><button class="btn" data-action="share-card">Download card</button><button class="btn" data-action="replay-ceremony"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Replay ceremony</button><button class="btn" data-action="export-results">Save tournament</button><button class="btn" data-action="champ-fixtures">View team fixtures</button>${T.career ? '<button class="btn primary" data-action="nav" data-v="career">Back to career <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>' : '<button class="btn primary" data-action="run-it-back">Run it back <svg class="ic ic-replay" aria-hidden="true"><use href="#i-replay"></use></svg></button>'}</div>`, { size: 'md' });
   }
 
   /* ---------------- Settings & guide ---------------- */
@@ -2885,6 +3003,12 @@
       case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); bindColourSync(); if (v !== 'vermilion') achUnlock('accent'); } break;
       case 'hx-open': openTrophyRoom(); break;
       case 'dr-open': openDraft(); break;
+      case 'fn-open': openFantasy(); break;
+      case 'fn-toggle': fnToggle(v); break;
+      case 'fn-lock': fnLock(); break;
+      case 'fn-fit': state.ui.fnFit = !state.ui.fnFit; openFantasy(); break;
+      case 'fn-result': openFantasyResult(); break;
+      case 'recap-open': openRecap(); break;
       case 'dr-start': drStart(); break;
       case 'dr-pick': drPick(v); break;
       case 'dr-reg': state.ui.drReg = v; openDraft(); break;
