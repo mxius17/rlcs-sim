@@ -1429,6 +1429,7 @@
       const L = ((C.roll = C.roll || {})[rollComp(st, region)] = C.roll[rollComp(st, region)] || []);
       if (L.some((x) => x.s === C.season && x.e === row.e)) return;
       L.unshift(Object.assign({ s: C.season }, row));
+      rollStreakNews(st, region, L);
     } catch (e) { /* the roll of honour is best effort */ }
   }
   /** Saves from before the roll of honour: rebuild what we can from the season history and this season's results. */
@@ -1481,20 +1482,134 @@
     const best = Object.entries(cnt).sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last).slice(0, 6);
     const seasons = new Set(L.map((x) => x.s)).size;
     const isMe = (x) => mine && (x.wid === C.user || (!x.wid && x.w === mine));
-    const rows = L.map((x) => `<tr class="${isMe(x) ? 'hl' : ''}"><td class="l"><b>${x.s}</b></td><td class="l">${esc(x.e || '')}</td><td class="l">🏆 ${x.f ? esc(x.f) + ' ' : ''}<b>${esc(x.w)}</b>${side && x.c ? ` <span class="muted">· ${esc(x.c)}</span>` : ''}</td><td class="l">${x.rf ? esc(x.rf) + ' ' : ''}${esc(x.r || '—')}</td></tr>`).join('');
+    const rows = L.map((x) => `<tr class="${isMe(x) ? 'hl' : ''}"><td class="l"><b>${x.s}</b></td><td class="l">${esc(x.e || '')}</td><td class="l">🏆 ${x.f ? esc(x.f) + ' ' : ''}${x.wid && C.teams[x.wid] && !side ? `<button class="pd-link" data-action="career-club" data-id="${esc(x.wid)}">${esc(x.w)}</button>` : `<b>${esc(x.w)}</b>`}${side && x.c ? ` <span class="muted">· ${esc(x.c)}</span>` : ''}</td><td class="l">${x.rf ? esc(x.rf) + ' ' : ''}${esc(x.r || '—')}</td></tr>`).join('');
     const pick = `<label class="rl-pick"><span class="tile-kicker">Competition</span><select class="select" data-career-roll="1" aria-label="Competition">${groups.map(([g, xs]) => `<optgroup label="${esc(g)}">${xs.map(([id, n]) => `<option value="${esc(id)}" ${id === sel ? 'selected' : ''}>${esc(n)} (${C.roll[id].length})</option>`).join('')}</optgroup>`).join('')}</select></label>`;
     const lead = best[0];
     return `<section class="fc-panel rl-roll"><div class="fc-panel-body"><div class="rl-top"><div><h3 class="fc-h">Roll of honour</h3><p class="help">Every winner of every competition in this career. Pick one to see its full history.</p></div>${pick}</div>
-      <div class="rl-hero"><div><small>${esc(name)}</small><b>${L.length} edition${L.length === 1 ? '' : 's'} · ${seasons} season${seasons === 1 ? '' : 's'}</b></div>${lead ? `<div><small>Most ${nat ? 'titles' : 'wins'}</small><b>${lead[1].f ? esc(lead[1].f) + ' ' : ''}${esc(lead[0])} · ${lead[1].n}</b></div>` : ''}<div><small>Holder</small><b>${L[0].f ? esc(L[0].f) + ' ' : ''}${esc(L[0].w)}</b></div></div>
+      <div class="rl-hero"><div><small>${esc(name)}</small><b>${L.length} edition${L.length === 1 ? '' : 's'} · ${seasons} season${seasons === 1 ? '' : 's'}</b></div>${lead ? `<div><small>Most ${nat ? 'titles' : 'wins'}</small><b>${lead[1].f ? esc(lead[1].f) + ' ' : ''}${esc(lead[0])} · ${lead[1].n}</b></div>` : ''}<div><small>Holder</small><b>${L[0].f ? esc(L[0].f) + ' ' : ''}${esc(L[0].w)}${rollStreak(L) >= 2 ? ` · ${rollStreak(L)} in a row` : ''}</b></div>${(() => { let bi = 0, bn = 0; for (let i = 0; i < L.length; i++) { if (i && L[i].w === L[i - 1].w) continue; const n = rollStreak(L, i); if (n > bn) { bn = n; bi = i; } } return bn >= 2 ? `<div><small>Longest run</small><b>${esc(L[bi].w)} · ${bn} straight</b></div>` : ''; })()}</div>
       <div class="fc-grid2 rl-grid"><div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th class="l">Event</th><th class="l">Winner</th><th class="l">Runner-up</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div><div class="tile-kicker">Most successful</div><div class="leader-list">${best.map(([n, c], i) => `<div class="leader"><span class="rk">${i + 1}</span><span class="who"><b>${c.f ? esc(c.f) + ' ' : ''}${esc(n)}</b><small>${side && c.c ? esc(c.c) + ' · ' : ''}last won ${c.last}</small></span><span class="val">${c.n}</span></div>`).join('')}</div>
         ${mine ? clubHonours(mine) : ''}</div></div></div></section>`;
   }
+  /** A club's honours from the roll of honour: [[competition, wins, seasons]], 3v3 titles first. */
+  function honoursOf(cid, name) {
+    const out = [];
+    rollGroups().forEach(([, xs]) => xs.forEach(([id, n]) => { const w = C.roll[id].filter((x) => x.wid === cid || (!x.wid && x.w === name) || (x.c && x.c.split(' / ').includes(name))); if (w.length) out.push([n, w.length, w.map((x) => x.s), /^(side|feer|nat)/.test(id)]); }));
+    return out;
+  }
+  const honoursRows = (out) => out.map(([n, k, ss]) => `<div class="kv"><span>${esc(n)}</span><b>${k}× <small class="muted">${[...new Set(ss)].sort().join(', ')}</small></b></div>`).join('');
   /** Your club's honours, counted from the roll of honour. */
   function clubHonours(mine) {
-    const groups = rollGroups(), out = [];
-    groups.forEach(([, xs]) => xs.forEach(([id, n]) => { const w = C.roll[id].filter((x) => x.wid === C.user || (!x.wid && x.w === mine) || (x.c && x.c.split(' / ').includes(mine))); if (w.length) out.push([n, w.length, w.map((x) => x.s)]); }));
-    return `<div class="tile-kicker" style="margin-top:14px">${esc(mine)} honours</div>${out.length ? out.map(([n, k, ss]) => `<div class="kv"><span>${esc(n)}</span><b>${k}× <small class="muted">${[...new Set(ss)].sort().join(', ')}</small></b></div>`).join('') : '<p class="muted" style="font-size:13px">No titles yet.</p>'}`;
+    const out = honoursOf(C.user, mine);
+    return `<div class="tile-kicker" style="margin-top:14px">${esc(mine)} honours</div>${out.length ? honoursRows(out) : '<p class="muted" style="font-size:13px">No titles yet.</p>'}`;
+  }
+  /** The run a competition's holder is on: how many editions in a row the same name has won. */
+  const rollStreak = (L, i) => { let n = 0; i = i || 0; while (L[i + n] && L[i + n].w === L[i].w) n++; return n; };
+  /** Dynasties: news when a club wins the same competition three or more times running, or ends such a run. */
+  function rollStreakNews(st, region, L) {
+    const n = rollStreak(L), prev = L[1] && L[1].w !== L[0].w ? rollStreak(L, 1) : 0;
+    const global3 = ['worlds', 'major', 'kickoff', 'ewc', 'sidew', 'nation', 'show'].includes(st.type);
+    const local = st.type === 'open' ? region === homeReg() : st.type === 'side' ? region === sideHome() : st.type === 'cup' ? (cupById(region) || {}).region === homeReg() : false;
+    const mine = !V() && L[0].wid === C.user;
+    if (!global3 && !local && !mine) return;
+    const cid = rollComp(st, region), named = rollGroups().flatMap(([, xs]) => xs).find(([x]) => x === cid);
+    const comp = (named ? named[1] : rollLabel(L[0].e)).replace(/\s·\s[A-Z]+$/, '');
+    const covered = ['open', 'major', 'worlds', 'kickoff', 'ewc'].includes(st.type); // js/careerx.js already reports these runs
+    if (n >= 3 && !covered) news(mine ? 'trophy' : 'result', `👑 <b>${esc(L[0].w)}</b> win the ${esc(comp)} for the ${E.ordinal(n)} time in a row. ${n >= 5 ? 'A full-blown dynasty.' : n === 3 ? 'A hat-trick of titles.' : 'Nobody can stop them.'}`, { ev: st.key });
+    else if (prev >= 3) news('result', `💥 <b>${esc(L[0].w)}</b> end ${esc(L[1].w)}’s run of ${prev} straight ${esc(comp)} titles.`, { ev: st.key });
+  }
+
+  /* ---------------- club season log and club profiles ---------------- */
+  /** End of season: one line per club in C.seasonLog[id] — region rank, points, Worlds finish, 3v3 titles. */
+  function logClubSeason() {
+    C.seasonLog = C.seasonLog || {};
+    const wTop = (C.results.w && C.results.w.top) || [];
+    const titles = {};
+    Object.entries(C.roll || {}).forEach(([k, rows]) => { if (/^(side|feer|nat)/.test(k)) return; rows.forEach((x) => { if (x.s === C.season && x.wid) titles[x.wid] = (titles[x.wid] || 0) + 1; }); });
+    REGIONS.forEach((r) => standings(r, 'season').forEach((id, i, all) => {
+      const L = (C.seasonLog[id] = C.seasonLog[id] || []);
+      if (L[0] && L[0].s === C.season) return;
+      const w = wTop.find((x) => x.id === id);
+      L.unshift({ s: C.season, rr: i + 1, of: all.length, pts: (C.points[id] || {}).season || 0, w: w ? placeLabel(w.place, wTop) : '', t: titles[id] || 0, ovr: ovr(id) });
+      if (L.length > 40) L.length = 40;
+    }));
+  }
+  function openClub(id) {
+    const tm = C.teams[id]; if (!tm) return;
+    const to = teamObj(id), L = (C.seasonLog || {})[id] || [], hon = honoursOf(id, tm.name);
+    const ps = tm.roster.map((pid) => C.players[pid]).filter(Boolean);
+    const t3 = hon.filter((x) => !x[3]).reduce((a, x) => a + x[1], 0), side = hon.filter((x) => x[3]).reduce((a, x) => a + x[1], 0);
+    const wc = (C.roll && C.roll.worlds || []).filter((x) => x.wid === id || (!x.wid && x.w === tm.name)).length;
+    const rank = standings(tm.region, 'season').indexOf(id) + 1, pts = (C.points[id] || {}).season || 0;
+    const best = L.length ? Math.min(...L.map((x) => x.rr)) : 0;
+    const h = !V() && id !== C.user && C.h2h && C.h2h[id];
+    const rival = !V() && rivalId() === id;
+    const runs = Object.entries(C.roll || {}).map(([k, rows]) => [k, rows]).filter(([, rows]) => rows[0] && (rows[0].wid === id || rows[0].w === tm.name)).map(([k, rows]) => [rollGroups().flatMap(([, xs]) => xs).find(([x]) => x === k), rollStreak(rows)]).filter(([c, n]) => c && n >= 2);
+    const stat = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
+    const logRows = [`<tr class="hl"><td class="l"><b>${C.season}</b> <span class="muted">now</span></td><td>${rank ? E.ordinal(rank) : '—'}</td><td>${pts}</td><td>—</td><td>—</td><td>${ovr(id)}</td></tr>`].concat(L.map((x) => `<tr><td class="l"><b>${x.s}</b></td><td>${E.ordinal(x.rr)}${x.rr === 1 ? ' 🥇' : ''}</td><td>${x.pts}</td><td>${x.w ? (x.w === '1st' ? '🏆 Champions' : esc(x.w)) : '—'}</td><td>${x.t || '—'}</td><td>${x.ovr || '—'}</td></tr>`)).join('');
+    api.openModal(`${api.modalHead(tm.name, `${esc(api.regions[tm.region] || tm.region)} · ${esc(tierName(tierOf(id)))} · OVR ${to.ovr}${rival ? ' · ⚔️ your rivals' : ''}`)}
+      <div class="modal-body cp">
+        <div class="cp-head" style="--tc:${tm.color || '#1F8BFF'}">${api.badge(to, 'xl')}<div class="fc-stats cp-stats">${stat('3v3 titles', t3)}${stat('World titles', wc)}${stat('1v1/2v2 titles', side)}${stat('Best region finish', best ? E.ordinal(Math.min(best, rank || 99)) : rank ? E.ordinal(rank) : '—')}</div></div>
+        ${runs.length ? `<p class="cp-runs">${runs.map(([c, n]) => `👑 ${n} straight <b>${esc(c[1])}</b>`).join(' · ')}</p>` : ''}
+        <div class="fc-grid2 cp-grid"><div><div class="tile-kicker">Honours</div>${hon.length ? honoursRows(hon) : '<p class="muted" style="font-size:13px">No titles in this career yet.</p>'}
+          ${h ? `<div class="tile-kicker" style="margin-top:14px">Against ${esc(userTeam().name)}</div><div class="kv"><span>Series</span><b>${h.l}–${h.w} <small class="muted">(their wins first)</small></b></div><div class="kv"><span>Games</span><b>${h.gl}–${h.gw}</b></div>` : ''}</div>
+          <div><div class="tile-kicker">Squad</div>${ps.map((p, i) => `<div class="kv"><span>${p.flag || ''} ${esc(p.name)} <small class="muted">${i < 3 ? 'starter' : 'sub'} · ${ageLabel(p)}</small></span><b>${p.rating}</b></div>`).join('') || '<p class="muted">No players.</p>'}</div></div>
+        <div class="tile-kicker" style="margin-top:14px">Season by season</div>
+        <div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th>Region</th><th>Points</th><th>Worlds</th><th>Titles</th><th>OVR</th></tr></thead><tbody>${logRows}</tbody></table></div>
+        ${L.length ? '' : '<p class="help">Finishes are logged at the end of each season.</p>'}
+      </div>
+      <div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md' });
+  }
+
+  /* ---------------- pre-season predictions ----------------
+     At the start of every season the pundits name a world champion, an MVP, a breakout player and each region's top three
+     (team rating with a little noise, so they are often wrong). The season review marks every call. */
+  function makePredictions() {
+    const ok = (id) => C.teams[id] && C.teams[id].roster.length >= 3;
+    const score = {}; Object.keys(C.teams).filter(ok).forEach((id) => (score[id] = ovr(id) + rnd(-2.5, 2.5)));
+    const by = (a, b) => score[b] - score[a];
+    const regions = {}; REGIONS.forEach((r) => { regions[r] = regionTeams(r).filter(ok).sort(by).slice(0, 3); });
+    const champ = Object.keys(score).sort(by)[0];
+    const live = Object.values(C.players).filter((p) => p.team && !p.retired && !p.solo);
+    const pk = {}; live.forEach((p) => (pk[p.id] = p.rating + rnd(0, 2.5)));
+    const mvp = live.slice().sort((a, b) => pk[b.id] - pk[a.id])[0];
+    const yk = {}; live.forEach((p) => (yk[p.id] = (p.age <= 20 ? 1 : -99) + ((p.pot || p.rating) - p.rating) * 0.8 + p.rating * 0.25 + rnd(0, 2)));
+    const young = live.slice().sort((a, b) => yk[b.id] - yk[a.id])[0];
+    let me = 0;
+    if (!V() && C.user && C.teams[C.user]) { const rr = regionTeams(C.teams[C.user].region).filter((id) => ok(id) || id === C.user); score[C.user] = score[C.user] || ovr(C.user); me = rr.sort(by).indexOf(C.user) + 1; }
+    C.pred = { season: C.season, champ, regions, mvp: mvp ? { id: mvp.id, name: mvp.name } : null, young: young ? { id: young.id, name: young.name, r: young.rating } : null, me, reg: !V() && C.user ? C.teams[C.user].region : null };
+  }
+  /** Season review: mark every call and report how the pundits did. */
+  function gradePredictions(mvp) {
+    const P0 = C.pred; if (!P0 || P0.season !== C.season || P0.graded) return;
+    const g = { champ: !!(C.results.w && C.results.w.champion === P0.champ), regions: {} };
+    REGIONS.forEach((r) => { const act = standings(r, 'season').slice(0, 3); g.regions[r] = { win: act[0] === (P0.regions[r] || [])[0], hits: (P0.regions[r] || []).filter((id) => act.includes(id)).length, act }; });
+    g.mvp = !!(mvp && P0.mvp && mvp.id === P0.mvp.id); g.mvpName = mvp ? mvp.name : '';
+    const yp = P0.young && C.players[P0.young.id]; g.youngGain = yp ? yp.rating - P0.young.r : 0; g.young = g.youngGain >= 3;
+    if (P0.me && C.user && C.teams[C.user]) g.meAct = standings(C.teams[C.user].region, 'season').indexOf(C.user) + 1;
+    const calls = [g.champ, g.mvp, g.young].concat(REGIONS.map((r) => g.regions[r].win)), right = calls.filter(Boolean).length;
+    g.right = right; g.total = calls.length; P0.graded = g;
+    const meTxt = g.meAct ? (g.meAct < P0.me ? ` They had ${esc(userTeam().name)} ${E.ordinal(P0.me)} in ${esc(api.regions[P0.reg])}: you finished <b>${E.ordinal(g.meAct)}</b> and proved them wrong.` : g.meAct > P0.me ? ` They had ${esc(userTeam().name)} ${E.ordinal(P0.me)}; you finished ${E.ordinal(g.meAct)}.` : ` They called your ${E.ordinal(g.meAct)} place exactly.`) : '';
+    news('info', `🎙️ The pundits got <b>${right} of ${g.total}</b> pre-season calls right${g.champ ? ', including the world champion' : ''}.${meTxt}`);
+  }
+  function predHTML() {
+    const P0 = C.pred; if (!P0 || P0.season !== C.season) return '';
+    const g = P0.graded, nm = (id) => (C.teams[id] ? C.teams[id].name : '—');
+    const mark = (ok) => (g ? `<i class="pd-mk ${ok ? 'ok' : 'no'}" aria-label="${ok ? 'right' : 'wrong'}">${ok ? '✓' : '✗'}</i>` : '');
+    const club = (id) => C.teams[id] ? `<button class="pd-club" data-action="career-club" data-id="${esc(id)}">${api.badge(teamObj(id), 'sm')}<span>${esc(nm(id))}</span></button>` : '—';
+    const hr = homeReg(), regs = [hr].concat(REGIONS.filter((r) => r !== hr));
+    const regCard = (r) => `<div class="pd-reg"><small>${esc(api.regions[r])}${g ? ` · ${g.regions[r].hits}/3` : ''}</small><ol>${(P0.regions[r] || []).map((id, i) => `<li>${club(id)}${i === 0 ? mark(g && g.regions[r].win) : ''}</li>`).join('')}</ol>${g ? `<span class="muted pd-act">Actual: ${g.regions[r].act.map((id) => esc(nm(id))).join(', ')}</span>` : ''}</div>`;
+    return `<section class="fc-panel pd"><div class="fc-panel-body"><h3 class="fc-h">🎙️ Pundits’ predictions ${C.season}${g ? ` <span class="pill">${g.right}/${g.total} right</span>` : ''}</h3>
+      <p class="help">${g ? 'The season is over: here is how the pre-season calls held up.' : 'Made before a ball was kicked. Marked at the season review.'}</p>
+      <div class="pd-top">
+        <div class="pd-pick"><small>World champion</small>${club(P0.champ)}${mark(g && g.champ)}${g && !g.champ && C.results.w ? `<span class="muted pd-act">Won by ${esc(nm(C.results.w.champion))}</span>` : ''}</div>
+        <div class="pd-pick"><small>Season MVP</small><b>${esc(P0.mvp ? P0.mvp.name : '—')}</b>${mark(g && g.mvp)}${g && !g.mvp && g.mvpName ? `<span class="muted pd-act">It was ${esc(g.mvpName)}</span>` : ''}</div>
+        <div class="pd-pick"><small>Breakout player</small><b>${esc(P0.young ? P0.young.name : '—')}</b>${mark(g && g.young)}${P0.young ? `<span class="muted pd-act">${P0.young.r}${g ? ' → ' + (P0.young.r + g.youngGain) : ' rating now'}</span>` : ''}</div>
+        ${P0.me ? `<div class="pd-pick"><small>${esc(userTeam().name)}</small><b>${E.ordinal(P0.me)} in ${esc(P0.reg)}</b>${g && g.meAct ? `<span class="muted pd-act">Finished ${E.ordinal(g.meAct)}</span>` : ''}</div>` : ''}
+      </div>
+      <div class="pd-regs">${regs.slice(0, 2).map(regCard).join('')}</div>
+      <details class="cup-more"><summary>Other regions</summary><div class="pd-regs">${regs.slice(2).map(regCard).join('')}</div></details>
+    </div></section>`;
   }
   function runStep(userT) {
     const st = step();
@@ -2486,6 +2601,7 @@
 
   /* ---------------- season review ---------------- */
   function seasonReview() {
+    try { logClubSeason(); } catch (e) { /* the season log is best effort */ }
     const me = userTeam();
     let majors = 0, worlds = null, bestOpen = 99, regRank = 0, objRes = [], salaries = 0, sponsor = 0, upkeep = 0;
     if (!V()) {
@@ -2581,6 +2697,7 @@
     const natWin = (k) => (C.results[k] ? ((C.results[k].flag ? C.results[k].flag + ' ' : '') + C.results[k].champName) : '—');
     if (V()) C.history.unshift({ season: C.season, viewer: true, champion: evWin('w'), runnerUp: C.results.w && C.teams[C.results.w.runnerUp] ? C.teams[C.results.w.runnerUp].name : '—', ko: evWin('ko'), m1: evWin('m1'), m2: evWin('m2'), m1c: majorCity({ split: 1 }), m2c: majorCity({ split: 2 }), wc: worldsCity(), ewc: evWin('ewc'), enc: natWin('enc'), fifae: natWin('fifae'), d1: sideWin('wd1'), d2: sideWin('wd2'), mvp: mvp ? mvp.name : '—', topG: topG ? topG.name + ' (' + topG.stats.g + ')' : '—', leader: (() => { const id = standings(homeReg(), 'season')[0]; return id ? C.teams[id].name : '—'; })() });
     else C.history.unshift({ season: C.season, worlds: worlds ? worlds.label : 'DNQ', majors, bestOpen: bestOpen < 99 ? E.ordinal(bestOpen) : '—', regRank, objectives: objRes, champion: champion && C.teams[champion] ? C.teams[champion].name : '—', mvp: mvp ? mvp.name : '—', points: C.points[C.user].season, ko: evWin('ko'), m1: evWin('m1'), m2: evWin('m2'), ewc: evWin('ewc'), enc: natWin('enc'), fifae: natWin('fifae'), d1: sideWin('wd1'), d2: sideWin('wd2') });
+    try { gradePredictions(mvp); } catch (e) { /* best effort */ }
     C.review = { acLines, upkeep, objRes, salaries, sponsor, mvp: mvp && { name: mvp.name, team: mvp.team }, topG: topG && { name: topG.name, g: topG.stats.g }, devLines, retired: retired.filter((p) => p.team === C.user || p.rating >= 80).map((p) => p.name), expiring, champion, regRank };
     bump();
   }
@@ -2603,6 +2720,7 @@
     sceneChanges('pre');
     bump();
     setObjectives();
+    makePredictions();
     if (X()) X().onNewSeason();
     if (P()) P().onNewSeason();
     news('career', `The ${C.season} season begins. The pre-season transfer window is open.`);
@@ -3512,7 +3630,8 @@
     else if (tab === 'central') {
       const w = calWhat();
       const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${matchTile() || notifTile()}${standTile(reg, table, slots, st.type === 'worlds' || st.type === 'review' ? 'season' : splitKey)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
-      body = `${hub}${tiles}`;
+      if ((!C.pred || C.pred.season !== C.season) && C.step <= 1) { makePredictions(); save(); }
+      body = `${hub}${predHTML()}${tiles}`;
     }
     else if (tab === 'season') body = `${(() => { const w = calWhat(); return w ? `<div class="fc-season-adv">${advanceStrip(w.what)}</div>` : ''; })()}<div class="fc-central"><section class="fc-panel fc-main">${view === 'next' ? calendarHTML() : mainView}</section>${sideCard}</div>${tiles}`;
     app.innerHTML = `
@@ -3810,7 +3929,7 @@
       return `<article class="tm-card${mine ? ' mine' : ''}" style="--tc:${tm.color || 'var(--azure)'}">
         <header class="tm-head">${api.badge(to, 'md')}<span class="tm-name"><b>${esc(tm.name)}${mine ? ' <span class="pill">You</span>' : ''}</b><small>${esc(api.regions[tm.region] || tm.region)} · ${esc(tierName(tierOf(id)))} · ${E.ordinal(rank[id])} · ${pts(id)} pts</small></span><span class="tm-ovr"><b>${to.ovr}</b><small>OVR</small></span><button class="tm-edit" data-action="career-edit-team" data-id="${esc(id)}" title="Edit ${esc(tm.name)}" aria-label="Edit ${esc(tm.name)}">${global.RLIcon ? global.RLIcon('edit') : '✎'}</button></header>
         <div class="tm-list">${rows}${empty}</div>
-        <footer class="tm-foot"><span>Squad value <b>${money(val(id))}</b></span>${(C.academy && (C.academy[id] || []).length) ? `<span>Academy <b>${C.academy[id].length}</b>${C.academy[id].some((x) => C.players[x] && C.players[x].wonder) ? ' <span class="tag-hot">★</span>' : ''}</span>` : ''}<span>Avg age <b>${ps.length ? (ps.reduce((x, p) => x + p.age, 0) / ps.length).toFixed(1) : '—'}</b></span></footer></article>`;
+        <footer class="tm-foot"><button class="btn sm tm-prof" data-action="career-club" data-id="${esc(id)}">Club profile</button><span>Squad value <b>${money(val(id))}</b></span>${(C.academy && (C.academy[id] || []).length) ? `<span>Academy <b>${C.academy[id].length}</b>${C.academy[id].some((x) => C.players[x] && C.players[x].wonder) ? ' <span class="tag-hot">★</span>' : ''}</span>` : ''}<span>Avg age <b>${ps.length ? (ps.reduce((x, p) => x + p.age, 0) / ps.length).toFixed(1) : '—'}</b></span></footer></article>`;
     }).join('');
     const regBar = `<div class="seg th-reg">${[['all', 'All'], ...REGIONS.map((k) => [k, k])].map(([k, v]) => `<button class="${k === reg ? 'active' : ''}" data-action="career-teams-reg" data-v="${k}">${v}</button>`).join('')}</div>`;
     return `<section class="fc-panel"><div class="fc-panel-body">
@@ -4483,6 +4602,7 @@
       case 'career-intro': { const st = step(); if (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') playMajorIntro(st); else if (st.type === 'nation') playNationIntro(st); return true; }
       case 'career-vpick': api.state.ui.vreg = v; api.render(); return true;
       case 'career-vmarket': api.state.ui.ctab = 'transfers'; api.state.ui.thTab = 'activity'; api.state.ui.thSel = null; api.render(); window.scrollTo({ top: 0 }); return true;
+      case 'career-club': if (C && id) openClub(id); return true;
       case 'career-cupw': if (C && V() && step().type === 'cup') {
           const held = cupsHeld(), done = cupDone();
           let w = cupWatch().map((x) => x.id);

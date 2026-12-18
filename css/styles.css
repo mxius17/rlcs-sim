@@ -5631,3 +5631,27 @@ html:is([data-view="tournament"], [data-view="team"], [data-view="teams"], [data
 .rl-grid { align-items: start; }
 .rl-roll tr.hl td { background: rgba(255,138,31,.12); }
 .rl-roll .kv b small { font-weight: 400; }
+
+/* Career: club profile */
+.cp-head { display: flex; gap: 16px; align-items: center; padding: 14px; border-radius: 12px; background: linear-gradient(120deg, color-mix(in srgb, var(--tc) 30%, transparent), rgba(15,23,42,.4)); border: 1px solid rgba(255,255,255,.08); }
+.cp-head .cp-stats { flex: 1; margin: 0; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.cp-runs { margin: 10px 0 0; font-size: 13px; }
+.cp-grid { margin-top: 14px; align-items: start; }
+.cp .table-wrap { max-height: 320px; overflow: auto; }
+.tm-foot .tm-prof { margin-right: auto; }
+@media (max-width: 560px) { .cp-head { flex-direction: column; align-items: stretch; } .cp-head > :first-child { align-self: center; } }
+
+/* Career: pundits' predictions */
+.pd-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+.pd-pick { position: relative; display: grid; gap: 4px; align-content: start; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.pd-pick > small, .pd-reg > small { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.pd-act { font-size: 12px; }
+.pd-regs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.pd-reg { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); }
+.pd-reg ol { margin: 6px 0 4px; padding-left: 20px; display: grid; gap: 4px; }
+.pd-club, .pd-link { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.pd-club:hover span, .pd-link:hover { text-decoration: underline; }
+.pd-club .badge { flex: none; }
+.pd-mk { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border-radius: 50%; font-style: normal; font-size: 11px; font-weight: 800; vertical-align: middle; }
+.pd-pick .pd-mk { position: absolute; top: 8px; right: 8px; margin: 0; }
+.pd-mk.ok { background: #16a34a; color: #fff; } .pd-mk.no { background: #b91c1c; color: #fff; }
