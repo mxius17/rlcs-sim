@@ -733,10 +733,16 @@
   const LEVEL = {afrobeat: 0.96, afroperu: 0.8, alpine: 0.91, amapiano: 0.81, andes: 0.75, aotearoa: 0.68, ardah: 0.56, aussie: 1.0, auvergne: 1.49, bavaria: 0.94, belgium: 1.04, benga: 1.05, bluegrass: 1.43, blues: 1.31, bohemia: 1.16, bollywood: 1.0, boombap: 1.17, bossa: 1.8, british: 0.95, caipira: 0.89, candombe: 0.87, canton: 0.92, celticpunk: 0.6, china: 0.87, chopin: 1.15, country: 1.15, cueca: 0.87, cumbia: 0.88, dance: 0.93, danish: 0.97, dutch: 1.22, edo: 0.79, egypt: 0.63, fado: 1.51, finland: 1.04, flamenco: 0.97, gamelan: 1.16, gnawa: 1.06, goema: 0.99, goral: 0.96, greek: 0.98, grunge: 0.75, hanse: 1.06, hardstyle: 0.54, highlife: 1.61, hungary: 1.4, indiefolk: 1.24, irish: 1.05, italy: 1.13, karneval: 1.18, khaleeji: 0.8, korea: 0.6, kulintang: 1.13, levant: 0.72, lioncity: 0.93, maghreb: 0.81, malay: 1.14, mariachi: 1.25, maskandi: 0.84, metal: 0.8, musette: 0.89, naniwa: 0.7, norteno: 0.92, norway: 1.02, opera: 0.82, orchestral: 0.94, philly: 0.89, provence: 0.89, pubrock: 0.85, quebec: 1.07, reggaeton: 0.56, rock: 0.9, romania: 0.88, rumba: 1.11, salsa: 1.21, samba: 0.73, samul: 0.8, scottish: 0.86, swedish: 1.06, synthwave: 1.25, taiwan: 1.06, tango: 0.87, techno: 0.65, thai: 1.12, trap: 0.61, urban: 0.64, valencia: 0.86, vienna: 1.1, western: 1.0, worlds: 0.71};
   const HIGH = ['bell', 'kalimba', 'carillon', 'ranat', 'kulintang', 'bonang', 'gender', 'epiano', 'synth', 'pluck', 'saw'];
   let cur = null;
-  function start(o, seed) {
+  let gen = 0; // bumped by every start / stop, so a start that waits for the audio is dropped once something newer happened
+  function start(o, seed, retried) {
     stop(0.2);
+    const my = ++gen;
     const A = global.RLSfx && global.RLSfx.audio && global.RLSfx.audio();
-    if (!A) return;
+    if (!A) {
+      // audio still suspended (an intro started from the very click that unlocks it): start as soon as it runs
+      if (!retried && global.RLSfx && global.RLSfx.whenReady) global.RLSfx.whenReady(() => { if (gen === my) start(o, seed, true); });
+      return;
+    }
     if (typeof o === 'string') o = { city: seed || o, country: '' };
     const P = compose(o.city || 'City', o.country || '', !!o.worlds);
     const { ctx, out, noise } = A;
@@ -794,6 +800,7 @@
     cur = { timer, bus, ctx, hit, info: { city: o.city, style: P.style, flavour: P.fname, scale: P.scaleName, bpm: P.bpm, key: P.key, lead: P.lead, second: A2.second, ost: A2.ost, drums: P.drums, comp: P.comp, hit: sty.hit, sig: sty.sig.join(':') } };
   }
   function stop(fade) {
+    gen++;
     if (!cur) return;
     const { timer, bus, ctx } = cur; cur = null;
     clearInterval(timer);

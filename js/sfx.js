@@ -153,6 +153,9 @@
     set(o) { Object.assign(cfg, o); if (master) master.gain.value = cfg.vol; if (musicBus) musicBus.gain.value = cfg.mvol * 0.6; if (bgmBus) bgmBus.gain.value = cfg.bvol * 0.6; if (global.RLBgm) global.RLBgm.sync(); if (cfg.on) unlock(); saveCfg(); if ((!cfg.on || !cfg.music) && global.RLMusic) global.RLMusic.stop(0.3); },
     /** Audio context and the music bus for js/music.js, or null when muted, music is off or audio is not ready. */
     audio() { if (!cfg.on || !cfg.music || !init() || ctx.state === 'suspended') return null; return { ctx, out: musicBus, noise: noiseBuf }; },
+    /** Call fn once the audio is running (resuming it if the browser still holds it suspended), when sound and intro
+        music are on. Starting music from the very click that unlocks audio would otherwise stay silent. */
+    whenReady(fn) { if (!cfg.on || !cfg.music || !init()) return false; if (ctx.state === 'running') { fn(); return true; } ctx.resume().then(() => { if (ctx.state === 'running') fn(); }).catch(() => {}); return true; },
     get bgm() { return cfg.bgm; },
     get bgmVolume() { return cfg.bvol; },
     /** The background-music bus for js/bgm.js, or null when muted, background music is off or audio is not ready. */
