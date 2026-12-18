@@ -175,6 +175,49 @@
   const ready = (w) => RK.every((r) => (w.regions[r] || []).length >= MIN);
   const ovrOf = (t) => Math.round(t.players.slice(0, 3).reduce((s, p) => s + (+p.rating || 0), 0) / 3);
 
+  /* ---------------- world rules ----------------
+     Per-world settings a career in the world starts with (career.js reads them with RLWorld.rules(id)). */
+  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true };
+  const RULE_OPTS = {
+    year: { n: 'First season', o: Array.from({ length: 21 }, (_, i) => [2020 + i, String(2020 + i)]) },
+    prize: { n: 'Prize money', o: [[0.25, '× 0.25 · grassroots'], [0.5, '× 0.5'], [1, '× 1 · RLCS'], [2, '× 2'], [5, '× 5 · mega money']] },
+    dev: { n: 'Player development', o: [[0.6, 'Slow'], [1, 'Normal'], [1.5, 'Fast'], [2.2, 'Very fast']] },
+    retire: { n: 'Retirement', o: [[-3, 'Early (from 26)'], [0, 'Normal (from 29)'], [3, 'Late (from 32)'], [8, 'Very late (from 37)']] },
+    slots: { n: 'Major & Worlds slots', o: [['rlcs', 'RLCS (EU 5, NA 4, SAM 2, MENA 2 …)'], ['equal', 'Equal regions'], ['big2', 'Big two (EU and NA)'], ['strength', 'By region strength']] },
+    shifts: { n: 'Slots shift with results', o: [[true, 'Yes'], [false, 'No: fixed for good']] },
+  };
+  const SLOT_PRESETS = {
+    rlcs: { major: { EU: 5, NA: 4, SAM: 2, MENA: 2, OCE: 1, APAC: 1, SSA: 1 }, worlds: { EU: 6, NA: 5, SAM: 3, MENA: 3, OCE: 1, APAC: 1, SSA: 1 } },
+    equal: { major: { EU: 3, NA: 3, SAM: 2, MENA: 2, OCE: 2, APAC: 2, SSA: 2 }, worlds: { EU: 4, NA: 4, SAM: 3, MENA: 3, OCE: 2, APAC: 2, SSA: 2 } },
+    big2: { major: { EU: 6, NA: 5, SAM: 1, MENA: 1, OCE: 1, APAC: 1, SSA: 1 }, worlds: { EU: 7, NA: 6, SAM: 2, MENA: 2, OCE: 1, APAC: 1, SSA: 1 } },
+  };
+  const rulesOf = (w) => { const r = Object.assign({}, RULE_DEF, (w && w.rules) || {}); Object.keys(RULE_OPTS).forEach((k) => { if (!RULE_OPTS[k].o.some(([v]) => v === r[k])) r[k] = RULE_DEF[k]; }); return r; };
+  /** n slots over the regions by weight (largest remainder), at least one each */
+  function share(n, wt) {
+    const tot = RK.reduce((s, r) => s + wt[r], 0), out = {}, rem = [];
+    let left = n - RK.length;
+    RK.forEach((r) => { const x = (left * wt[r]) / tot; out[r] = 1 + Math.floor(x); rem.push([r, x - Math.floor(x)]); });
+    let used = RK.reduce((s, r) => s + out[r], 0);
+    rem.sort((a, b) => b[1] - a[1]).forEach(([r]) => { if (used < n) { out[r]++; used++; } });
+    return out;
+  }
+  function regionPower(w) { const o = {}; RK.forEach((r) => { const xs = (w.regions[r] || []).map(ovrOf).sort((a, b) => b - a).slice(0, 8); const v = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 60; o[r] = Math.pow(Math.max(1, v - 62), 2); }); return o; }
+  /** the qualification slots a career in this world starts with */
+  function slotsFor(w) {
+    const r = rulesOf(w);
+    if (r.slots === 'strength') { const wt = regionPower(w); return { major: share(16, wt), worlds: share(20, wt) }; }
+    const p = SLOT_PRESETS[r.slots] || SLOT_PRESETS.rlcs; return { major: Object.assign({}, p.major), worlds: Object.assign({}, p.worlds) };
+  }
+  function rulesHTML(w) {
+    const r = rulesOf(w), sl = slotsFor(w), changed = Object.keys(RULE_DEF).filter((k) => r[k] !== RULE_DEF[k]).length;
+    const sel = (k) => `<label class="wd-rule"><span>${RULE_OPTS[k].n}</span><select class="select" data-wd-rule="${k}">${RULE_OPTS[k].o.map(([v, l]) => `<option value="${esc(String(v))}" ${v === r[k] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    return `<details class="wd-ov wd-rules"${ui.rules ? ' open' : ''} data-wd-rules><summary><b>World rules</b><span class="muted">${changed ? changed + ' changed from RLCS · ' : 'RLCS defaults · '}first season ${r.year} · prize money × ${r.prize}</span></summary>
+      <div class="wd-rules-body"><p class="help">Careers started in this world use these rules. Careers already running keep the rules they started with.</p>
+        <div class="wd-rule-grid">${Object.keys(RULE_OPTS).map(sel).join('')}</div>
+        <div class="wd-slots"><div><small>Major slots (16)</small>${RK.map((k) => `<span>${k} <b>${sl.major[k]}</b></span>`).join('')}</div><div><small>Worlds slots (20)</small>${RK.map((k) => `<span>${k} <b>${sl.worlds[k]}</b></span>`).join('')}</div></div>
+        <div class="bt-acts"><button class="btn sm" data-action="wd-rules-reset" ${changed ? '' : 'disabled'}>Reset to RLCS rules</button></div></div></details>`;
+  }
+
   /* ---------------- import ---------------- */
   /** A world from a shared file, checked and cleaned: only known fields, sane values, fresh ids. */
   function cleanWorld(x) {
@@ -194,6 +237,7 @@
         return { id: Math.random().toString(36).slice(2, 9), name, tag: str(t.tag, 4, name.slice(0, 3)).toUpperCase(), color: okHex(t.color) ? t.color : hsl(ri(0, 359), 70, 48), seed: num(t.seed, 1, 9999, ri(1, 9999)), players };
       }).filter(Boolean);
     });
+    if (x.rules && typeof x.rules === 'object') { const rr = {}; Object.keys(RULE_OPTS).forEach((k) => { const v = x.rules[k]; if (RULE_OPTS[k].o.some(([o]) => o === v)) rr[k] = v; }); w.rules = rr; }
     return teams ? w : null;
   }
 
@@ -250,7 +294,7 @@
         ${short.length ? `<p class="co-bad wd-warn">Every region needs at least ${MIN} teams for its Opens. Too few in: ${short.map((r) => `${r} (${(w.regions[r] || []).length})`).join(', ')}.</p>` : `<p class="help wd-warn">${RK.reduce((s, r) => s + (w.regions[r] || []).length, 0)} teams across 7 regions. Real organisations (former and current RLCS clubs, and orgs new to Rocket League) can still enter and return during the career.</p>`}</div>
       <div class="wd-mode"><span class="wd-mode-l">Players</span><div class="seg" role="group" aria-label="Players"><button class="${w.real ? '' : 'active'}" aria-pressed="${!w.real}" data-action="wd-real" data-v="0">Generated</button><button class="${w.real ? 'active' : ''}" aria-pressed="${!!w.real}" data-action="wd-real" data-v="1">Real players</button></div>
         ${w.real ? (() => { const all = RK.reduce((s, r) => s + realPool(r).length, 0), left = RK.reduce((s, r) => s + unusedReal(w, r).length, 0); return `<span class="help">${all - left} of ${all} real players are on teams${left ? ` · ${left} without a team (add teams to place them)` : ''}. Teams beyond them get generated players.</span><button class="btn sm" data-action="wd-redeal">${ic('replay')} Re-deal real players</button>`; })() : `<span class="help">Every player is generated. Switch to real players to deal the real RLCS players onto these teams.</span>`}</div>
-      ${overviewHTML(w)}${searchHTML(w)}
+      ${rulesHTML(w)}${overviewHTML(w)}${searchHTML(w)}
       ${tabs}
       <section class="co-step wd-region"><h3>${esc(REGIONS[reg])} <span class="muted bt-opt">${teams.length} teams · click a team to edit it</span></h3>
         <div class="bt-acts"><button class="btn sm primary" data-action="wd-add">+ Add team</button><button class="btn sm" data-action="wd-add" data-v="5">+ Add 5</button>
@@ -259,6 +303,11 @@
         <div class="bt-teams wd-teams">${sorted.map(({ t, i }, k) => `<button class="bt-team" data-action="wd-team" data-v="${i}" style="--tc:${t.color}"><span class="wd-rank">${k + 1}</span>${K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: 'world:' + tid(w, t) }, 'md')}<span><b>${esc(t.name)}</b><small>${esc(t.tag)} · OVR ${ovrOf(t)}</small><em>${t.players.slice(0, 3).map((p) => esc(p.name)).join(' · ')}</em>${w.real ? (() => { const n = t.players.filter((p) => p.real).length; return `<i class="wd-realn${n ? '' : ' gen'}">${n ? n + ' real' : 'generated'}</i>`; })() : ''}</span></button>`).join('')}</div>
       </section></div>`;
     const nm = app.querySelector('#wdName'); if (nm) nm.addEventListener('change', () => { w.name = nm.value.trim().slice(0, 40) || w.name; done(); });
+    const rd = app.querySelector('[data-wd-rules]'); if (rd) rd.addEventListener('toggle', () => { ui.rules = rd.open; });
+    app.querySelectorAll('[data-wd-rule]').forEach((el) => el.addEventListener('change', () => {
+      const k = el.dataset.wdRule, o = RULE_OPTS[k] && RULE_OPTS[k].o.find(([v]) => String(v) === el.value); if (!o) return;
+      w.rules = Object.assign({}, w.rules || {}, { [k]: o[0] }); done(); K.toast(RULE_OPTS[k].n + ': ' + o[1] + '.');
+    }));
     const ov = app.querySelector('[data-wd-ov]'); if (ov) ov.addEventListener('toggle', () => { ui.ov = ov.open; });
     const qi = app.querySelector('#wdQ'); if (qi) qi.addEventListener('input', () => { ui.q = qi.value; const pos = qi.selectionStart; K.render(); const n = document.getElementById('wdQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const tp = app.querySelector('#wdTop'); if (tp) tp.addEventListener('change', () => { w.top[reg] = +tp.value; done(); });
@@ -309,9 +358,10 @@
       case 'wd-newpick': ui.style = ui.style || 'balanced'; K.openModal(`${K.modalHead('New world', 'Generated teams in every region, all of them editable. Pick a style, then who plays for them.')}<div class="modal-body wd-style"><span class="wd-mode-l">Style</span><div class="wd-styles" role="radiogroup" aria-label="World style">${Object.entries(STYLES).map(([k, x]) => `<button role="radio" aria-checked="${k === ui.style}" class="wd-sty${k === ui.style ? ' on' : ''}" data-action="wd-style" data-v="${k}"><span aria-hidden="true">${x.i}</span><b>${x.n}</b><small>${x.d}</small></button>`).join('')}</div></div><div class="modal-body wd-pick"><button class="bt-chip" data-action="wd-new" style="--a:#3b82f6;--b:#0b1226"><span class="wd-globe" aria-hidden="true">🎲</span><span><b>Generated players</b><small>Every player is made up: names, nations, ratings, ages.</small></span></button><button class="bt-chip" data-action="wd-new" data-v="real" style="--a:#f59e0b;--b:#2a1606"><span class="wd-globe" aria-hidden="true">⭐</span><span><b>Real players</b><small>Every real RLCS player is dealt onto the generated teams, the best to the strongest. More teams than they can fill get generated players.</small></span></button></div>`, { size: 'sm' }); return true;
       case 'wd-new': K.closeModal(); newWorld(v === 'real', ui.style); K.render(); window.scrollTo({ top: 0 }); K.toast(STYLES[ui.style || 'balanced'].n + ' world created.'); return true;
       case 'wd-style': if (STYLES[v]) { ui.style = v; document.querySelectorAll('#modalRoot .wd-sty').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); } return true;
+      case 'wd-rules-reset': w.rules = {}; done(); K.toast('Back to the RLCS rules.'); return true;
       case 'wd-dup': { const c = JSON.parse(JSON.stringify(w)); c.id = 'w' + Date.now().toString(36); c.name = (w.name + ' (copy)').slice(0, 40); c.created = Date.now(); RK.forEach((r) => (c.regions[r] || []).forEach((t) => { t.id = Math.random().toString(36).slice(2, 9); })); D.list.unshift(c); D.cur = c.id; persist(); registerLogos(c); K.render(); K.toast('Copied: you are now editing ' + c.name + '.'); return true; }
       case 'wd-export': { const fn = String(w.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'world';
-        const out = { kind: 'rlsim-world', v: 1, world: { name: w.name, real: !!w.real, style: styleOf(w), top: w.top, regions: w.regions } };
+        const out = { kind: 'rlsim-world', v: 1, world: { name: w.name, real: !!w.real, style: styleOf(w), rules: rulesOf(w), top: w.top, regions: w.regions } };
         K.openModal(`${K.modalHead('Export ' + w.name, 'Share this world: download the file or copy the text, then use Import world on any copy of the simulator.')}<div class="modal-body"><textarea class="input mono" id="jsonOut" rows="8" style="width:100%;font-size:12px" readonly>${esc(JSON.stringify(out))}</textarea></div><div class="modal-foot"><button class="btn" data-action="copy-json">Copy</button><button class="btn primary" data-action="dl-json" data-v="${esc(fn)}.rlworld.json">Download file</button></div>`, { size: 'md' });
         return true; }
       case 'wd-import': K.openModal(`${K.modalHead('Import a world', 'Choose a world file someone shared, or paste its text. It is added next to your other worlds.')}<div class="modal-body"><div class="field"><label for="wdImpFile">World file</label><input class="input" type="file" id="wdImpFile" accept="application/json,.json" /></div><textarea class="input mono" id="wdImpText" rows="6" style="width:100%;font-size:12px" placeholder='{"kind":"rlsim-world", ...}'></textarea></div><div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="wd-import-go">Import</button></div>`, { size: 'md' });
@@ -356,5 +406,6 @@
 
   function attach(api) { K = api; D.list.forEach(registerLogos); }
   const isReal = (id) => { const w = get(id); return !!(w && w.real); };
-  global.RLWorld = { attach, render, onAction, library, get, ready, isReal, REGIONS, MIN, get list() { return D.list.map((w) => ({ id: w.id, name: w.name })); } };
+  const rules = (id) => { const w = get(id); return w ? Object.assign(rulesOf(w), { slotsM: slotsFor(w).major, slotsW: slotsFor(w).worlds }) : null; };
+  global.RLWorld = { attach, render, onAction, library, get, ready, isReal, rules, REGIONS, MIN, get list() { return D.list.map((w) => ({ id: w.id, name: w.name })); } };
 })(window);

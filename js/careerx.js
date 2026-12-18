@@ -628,7 +628,7 @@
     const ratio = (r) => ((x.intl && x.intl[r]) || 0) / Math.max(1, sm[r]);
     const order = REG.slice().sort((a, b) => ratio(b) - ratio(a));
     const up = order[0], down = order.slice().reverse().find((r) => sm[r] > 1 && r !== up);
-    if (up && down && ratio(up) - ratio(down) >= 6 && sm[up] < 6) {
+    if (up && down && ratio(up) - ratio(down) >= 6 && sm[up] < 6 && !(C().rules && C().rules.shifts === false)) {
       sm[up]++; sm[down]--; sw[up]++; sw[down] = Math.max(1, sw[down] - 1);
       if (Object.values(sw).reduce((s, v) => s + v, 0) > 20) sw[up]--;
       x.slotsNext = { major: sm, worlds: sw };

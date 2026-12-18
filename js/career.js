@@ -331,7 +331,7 @@
   /** The cup the hub follows: your club's, else the next watched cup not played yet. */
   const cupHome = () => (!V() && cupOf(C.user)) || cupWatch().find((c) => !cupDone().includes(c.id)) || (V() ? null : cupBig());
   const cupPrizes = (c, n) => Array.from({ length: n }, (_, i) => Math.round(c.top * (i === 0 ? 1 : i === 1 ? 0.5 : i < 4 ? 0.25 : i < 8 ? 0.1 : 0.05) / 100) * 100);
-  const cupPool = (c) => cupPrizes(c, (cupFields()[c.id] || []).length).reduce((a, b) => a + b, 0);
+  const cupPool = (c) => Math.round(cupPrizes(c, (cupFields()[c.id] || []).length).reduce((a, b) => a + b, 0) * prizeScale());
   const POINTS = {
     open: [12, 10, 8, 8, 6, 6, 6, 6, 3, 3, 3, 3, 1, 1, 1, 1],
     major: [30, 24, 18, 18, 12, 12, 8, 8, 5, 5, 5, 5, 3, 3, 3, 3],
@@ -356,6 +356,10 @@
     { name: 'Major', start: 550000, sponsor: 330000 },
     { name: 'Elite', start: 1000000, sponsor: 520000 },
   ];
+  /** World rules (custom worlds): prize money scale, development speed, retirement age shift. */
+  const prizeScale = () => (C && C.rules && +C.rules.prize) || 1;
+  const devScale = () => (C && C.rules && +C.rules.dev) || 1;
+  const retireShift = () => (C && C.rules && +C.rules.retire) || 0;
   const PRIZE_SHARE = 0.2; // the organisation's cut of prize money (Hard)
   /* Difficulty only changes your own club: start budget, sponsorship, prize share, how forgiving the board is,
      how much stars ask from a smaller org, and how quickly the club grows. Hard is the original balance. */
@@ -885,6 +889,7 @@
       if (t.logoGen) { C.teams[cid].logoGen = true; C.teams[cid].logoSeed = t.logoSeed; }
       if (teamId && cid === 'c:' + teamId) C.teams[cid].budget = Math.round((C.teams[cid].budget * diff().start) / 1000) * 1000;
     });
+    if (wid && global.RLWorld.rules) { const R = global.RLWorld.rules(wid); if (R) { C.rules = { year: R.year, prize: R.prize, dev: R.dev, retire: R.retire, shifts: R.shifts, slots: R.slots, slotsM: R.slotsM, slotsW: R.slotsW }; C.season = R.year; } }
     if (wid) { C.world = wid; C.worldName = (global.RLWorld.get(wid) || {}).name || 'Custom world'; C.soloReal = !(global.RLWorld.isReal && global.RLWorld.isReal(wid)); C.talent0 = talentOf(lib); } // a custom world: its own star level; real 1v1 specialists only in a real-player world
     REGIONS.forEach((r) => { for (let i = 0; i < 6; i++) C.fa.push(makeRookie(r)); });
     seasonHosts(C.season);
@@ -896,6 +901,7 @@
     setObjectives();
     news('career', V() ? `You follow the ${C.season} RLCS season as a neutral viewer, with ${esc(api.regions[C.vreg])} as your home region.` : `You take charge of <b>${esc(userTeam().name)}</b> for the ${C.season} RLCS season.`);
     if (global.RLCareerX) { C.x = {}; global.RLCareerX.onNew(); }
+    if (C.rules && C.rules.slotsM) { C.x = C.x || {}; C.x.slotsM = Object.assign({}, C.rules.slotsM); C.x.slotsW = Object.assign({}, C.rules.slotsW); }
     sceneChanges('start');
     fixOrphans();
     fixSolo(); soloMarket();
@@ -1317,7 +1323,7 @@
     list.forEach(({ id, place }) => {
       const t = C.teams[id];
       if (!t) return;
-      const prize = Math.round(((st.prizes || PRIZE[kind] || [])[place - 1] || 0) * (id === C.user ? diff().prize : PRIZE_SHARE));
+      const prize = Math.round(((st.prizes || PRIZE[kind] || [])[place - 1] || 0) * prizeScale() * (id === C.user ? diff().prize : PRIZE_SHARE));
       t.budget += prize;
       if (id === C.user) C.seasonFin.prize += prize;
       if (kind !== 'worlds' && kind !== 'ewc' && kind !== 'cup') {
@@ -1354,7 +1360,7 @@
     list.forEach(({ id, place }) => {
       const cs = sideClubs(id).filter((cid) => C.teams[cid]);
       cs.forEach((cid) => {
-        const t = C.teams[cid], prize = Math.round(((prizes[place - 1] || 0) / cs.length) * (cid === C.user ? diff().prize : PRIZE_SHARE));
+        const t = C.teams[cid], prize = Math.round(((prizes[place - 1] || 0) / cs.length) * prizeScale() * (cid === C.user ? diff().prize : PRIZE_SHARE));
         t.budget += prize;
         if (cid === C.user) C.seasonFin.prize += prize;
       });
@@ -2468,7 +2474,7 @@
     };
     if (at === 'start') { go(ret(false)); if (Math.random() < 0.6) go(ret(false)); if (Math.random() < 0.3) go(sportClub()); return; }
     if (at === 'mid') {
-      if (C.season === 2027) { go(ret(true)); if (Math.random() < 0.5) go(ret(false)); } // 2026 clubs come back during the first season
+      if (C.season === (C.startSeason || 2027)) { go(ret(true)); if (Math.random() < 0.5) go(ret(false)); } // 2026 clubs come back during the first season
       else if (Math.random() < 0.5) { const r = Math.random(); go(r < 0.4 ? ret(false) : r < 0.6 ? big() : r < 0.75 ? sportClub() : foundedOrg()); }
       return;
     }
@@ -2787,6 +2793,7 @@
       const ea = p.age + ({ early: 1.5, late: -2 }[p.curve] || 0); // the age the body "feels" on this curve
       let d;
       if (ea <= 20) d = rnd(1, 5); else if (ea <= 23) d = rnd(0, 3); else if (ea <= 26) d = rnd(-1, 1.5); else if (ea <= 28) d = rnd(-3, 0.5); else d = rnd(-5, -1);
+      if (d > 0) d *= devScale();
       if (p.rating + d > p.pot) d = Math.min(d, Math.max(0, p.pot - p.rating)) + (d < 0 ? d : 0);
       if (p.stats.gp > 30) d += clamp((p.stats.score / p.stats.gp - 380) / 120, -1, 1.5) * 0.5; // in-season form already moved ratings
       p.rating = clamp(Math.round(p.rating + d), 45, 99);
@@ -2800,7 +2807,7 @@
     if (X()) X().onReview({ objOk: objRes.filter((o) => o.ok).length, worlds: worlds ? worlds.label : null, regRank });
     const retired = [];
     Object.values(C.players).forEach((p) => {
-      if (p.age >= 29 && Math.random() < (p.age - 27) * 0.18 && !(p.team === C.user && p.rating >= 85) && !(p.pro && !p.retiredPro)) retired.push(p);
+      if (p.age >= 29 + retireShift() && Math.random() < (p.age - 27 - retireShift()) * 0.18 && !(p.team === C.user && p.rating >= 85) && !(p.pro && !p.retiredPro)) retired.push(p);
     });
     residencySeason();
     if (X()) X().onRetire(retired);
@@ -3413,7 +3420,7 @@
               <div class="cs-crest"><button class="cs-nav" data-action="career-preview" data-id="${esc(prev.id)}" aria-label="Previous club"><svg class="ic ic-chev-left" aria-hidden="true"><use href="#i-chev-left"></use></svg></button>${api.badge(t, 'xl')}<button class="cs-nav" data-action="career-preview" data-id="${esc(next.id)}" aria-label="Next club"><svg class="ic ic-chev-right" aria-hidden="true"><use href="#i-chev-right"></use></svg></button></div>
               <div class="cs-stars" aria-label="${stars} stars">${starHtml}</div>
             </div>
-            <div class="cs-box"><b>RLCS 2027</b><span class="cs-league">Club Championship</span></div>
+            <div class="cs-box"><b>RLCS ${(() => { const w = worldId(), R = w && global.RLWorld && global.RLWorld.rules ? global.RLWorld.rules(w) : null; return R ? R.year : 2027; })()}</b><span class="cs-league">Club Championship</span></div>
           </div>
           <div class="cs-mid">
             <h3>Board<br>expectations</h3>

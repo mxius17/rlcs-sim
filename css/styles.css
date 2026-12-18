@@ -5696,3 +5696,15 @@ html:is([data-view="tournament"], [data-view="team"], [data-view="teams"], [data
 .wd-search { margin: 0 0 12px; }
 .wd-search .input { width: 100%; }
 .wd-hits { margin-top: 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); padding: 4px 8px; background: rgba(15,23,42,.5); }
+
+/* Custom worlds: rules */
+.wd-rules-body { padding: 0 14px 14px; }
+.wd-rules-body > .help { margin-top: 0; }
+.wd-rule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.wd-rule { display: grid; gap: 4px; font-size: 12px; }
+.wd-rule > span { letter-spacing: .06em; text-transform: uppercase; opacity: .72; font-size: 11px; }
+.wd-rule .select { width: 100%; }
+.wd-slots { display: grid; gap: 6px; margin: 12px 0; }
+.wd-slots > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wd-slots small { min-width: 140px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.wd-slots span { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.06); }
