@@ -177,8 +177,10 @@
 
   /* ---------------- world rules ----------------
      Per-world settings a career in the world starts with (career.js reads them with RLWorld.rules(id)). */
-  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true, majors: 2, opens: 3, kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true };
-  const SEASON_KEYS = ['majors', 'opens', 'kickoff', 'ewc', 'nations', 'side', 'cups'];
+  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true, splits: [{ opens: 3, major: true }, { opens: 3, major: true }], kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true };
+  const SEASON_KEYS = ['splits', 'kickoff', 'ewc', 'nations', 'side', 'cups'];
+  const MAX_STEPS = 330; // a career moves day by day through one year: every step needs at least one day of its own
+  const MAX_OPENS = 40, MAX_SPLITS = 40;
   const RULE_OPTS = {
     year: { n: 'First season', o: Array.from({ length: 21 }, (_, i) => [2020 + i, String(2020 + i)]) },
     prize: { n: 'Prize money', o: [[0.25, '× 0.25 · grassroots'], [0.5, '× 0.5'], [1, '× 1 · RLCS'], [2, '× 2'], [5, '× 5 · mega money']] },
@@ -186,32 +188,39 @@
     retire: { n: 'Retirement', o: [[-3, 'Early (from 26)'], [0, 'Normal (from 29)'], [3, 'Late (from 32)'], [8, 'Very late (from 37)']] },
     slots: { n: 'Major & Worlds slots', o: [['rlcs', 'RLCS (EU 5, NA 4, SAM 2, MENA 2 …)'], ['equal', 'Equal regions'], ['big2', 'Big two (EU and NA)'], ['strength', 'By region strength']] },
     shifts: { n: 'Slots shift with results', o: [[true, 'Yes'], [false, 'No: fixed for good']] },
-    majors: { n: 'Majors (splits)', o: [[1, '1 Major'], [2, '2 Majors · RLCS'], [3, '3 Majors']] },
-    opens: { n: 'Regional Opens per split', o: [[1, '1 Open'], [2, '2 Opens'], [3, '3 Opens · RLCS'], [4, '4 Opens'], [5, '5 Opens']] },
     kickoff: { n: 'Kick-Off', o: [[true, 'Yes · season opener'], [false, 'No Kick-Off']] },
-    ewc: { n: 'Esports World Cup', o: [['s1', 'After Major 1'], ['s2', 'After Major 2'], ['s3', 'After Major 3'], ['pre', 'Before Worlds · RLCS'], ['off', 'Not held']] },
-    nations: { n: 'National-team events', o: [['s1', 'After Major 1'], ['s2', 'After Major 2'], ['pre', 'Before Worlds'], ['post', 'Off-season · RLCS'], ['off', 'Not held']] },
+    ewc: { n: 'Esports World Cup', o: [['pre', 'Before Worlds · RLCS'], ['off', 'Not held']], after: true },
+    nations: { n: 'National-team events', o: [['pre', 'Before Worlds'], ['post', 'Off-season · RLCS'], ['off', 'Not held']], after: true },
     side: { n: '1v1 & 2v2 Championships', o: [[true, 'Yes'], [false, 'Not held']] },
     cups: { n: 'Off-season club cups', o: [[true, 'Yes'], [false, 'Not held']] },
   };
   /* ---------------- season structure ----------------
      The rules above build the season's steps (in career.js's SCHEDULE format) and their calendar dates.
      With the RLCS defaults the career keeps its own fixed calendar; anything else uses this. */
-  const isDefaultSeason = (r) => SEASON_KEYS.every((k) => r[k] === RULE_DEF[k]);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const isDefaultSeason = (r) => SEASON_KEYS.every((k) => same(r[k], RULE_DEF[k]));
+  /** a rule's options; "after split N" ones follow the world's own splits */
+  const optsOf = (k, r) => (RULE_OPTS[k].after ? (r.splits || []).map((x, i) => ['s' + (i + 1), 'After split ' + (i + 1) + (x.major ? ' (its Major)' : '')]).concat(RULE_OPTS[k].o) : RULE_OPTS[k].o);
+  /** clean splits: a list of { opens 0-40, major } (1-40 of them) */
+  function cleanSplits(v) {
+    if (!Array.isArray(v) || !v.length) return null;
+    return v.slice(0, MAX_SPLITS).map((x) => ({ opens: Math.max(0, Math.min(MAX_OPENS, parseInt(x && x.opens, 10) || 0)), major: !!(x && x.major) }));
+  }
   function buildSeason(r) {
-    const M = r.majors, K = r.opens, out = [], add = (o) => out.push(Object.assign({ short: o.name }, o));
+    const SP = cleanSplits(r.splits) || RULE_DEF.splits, M = SP.length, out = [], add = (o) => out.push(Object.assign({ short: o.name }, o));
     const ewcAt = r.ewc === 'off' ? null : r.ewc === 'pre' || +r.ewc.slice(1) > M ? 'pre' : r.ewc;
-    const natAt = r.nations === 'off' ? null : /^s\d$/.test(r.nations) && +r.nations.slice(1) > M ? 'pre' : r.nations;
+    const natAt = r.nations === 'off' ? null : /^s\d+$/.test(r.nations) && +r.nations.slice(1) > M ? 'pre' : r.nations;
     const nations = () => { add({ key: 'enc', type: 'nation', name: 'Esports Nations Cup', short: 'Nations Cup' }); add({ key: 'fifae', type: 'nation', name: 'FIFAe World Cup', short: 'FIFAe WC' }); };
     const ewc = () => add({ key: 'ewc', type: 'ewc', name: 'Esports World Cup', short: 'EWC' });
     add({ key: 'pre', type: 'window', name: 'Pre-season transfer window', short: 'Window' });
     if (r.kickoff) add({ key: 'ko', type: 'kickoff', name: 'Kick-Off', split: 1, short: 'Kick-Off' });
-    let o = 0;
+    let o = 0, mj = 0;
     for (let sp = 1; sp <= M; sp++) {
+      const K = SP[sp - 1].opens;
       if (sp > 1) add({ key: sp === 2 ? 'mid' : 'mid' + sp, type: 'window', name: sp === 2 ? 'Mid-season transfer window' : 'Split ' + sp + ' transfer window', short: 'Window' });
       if (sp === 2) add({ key: 'fs1', type: 'show', mode: 1, n: 2, name: 'Feer 1v1 Showmatch', short: 'Feer Show' });
       for (let i = 1; i <= K; i++) { o++; add({ key: 'o' + o, type: 'open', name: 'Open ' + o, split: sp, lastOpen: i === K }); }
-      add({ key: 'm' + sp, type: 'major', name: 'Major ' + sp, split: sp });
+      if (SP[sp - 1].major) { mj++; add({ key: 'm' + sp, type: 'major', name: 'Major ' + mj, short: 'Major ' + mj, split: sp }); }
       if (M === 1) add({ key: 'fs1', type: 'show', mode: 1, n: 2, name: 'Feer 1v1 Showmatch', short: 'Feer Show' });
       if (ewcAt === 's' + sp) ewc();
       if (natAt === 's' + sp) nations();
@@ -225,24 +234,36 @@
     add({ key: 'fs2', type: 'show', mode: 1, n: 8, name: 'Feer 1v1 Invitational', short: 'Feer 1v1' });
     if (natAt === 'post') nations();
     add({ key: 'review', type: 'review', name: 'Season review', short: 'Review' });
-    // dates: 1 December (season - 1) to 30 November, each step its length, the free days shared out as gaps
+    // dates: 1 December (season - 1) to 30 November. Every step keeps at least one day of its own; when the season is
+    // crowded the events get shorter (down to a day each) before the gaps between them disappear.
     const LEN = { window: 10, kickoff: 5, open: 4, major: 4, show: 1, side: 3, ewc: 4, sidew: 1, worlds: 4, cup: 4, nation: 4, review: 3 };
-    const len = (st) => (st.key === 'pre' ? 8 : st.key === 'fs2' ? 2 : LEN[st.type] || 3);
-    const tight = (i) => i > 0 && (out[i].type === 'sidew' || out[i].type === 'worlds') && out[i - 1].type === 'sidew'; // Worlds week runs back to back
-    const busy = out.reduce((a, st) => a + len(st), 0), gaps = out.filter((_, i) => i > 0 && !tight(i)).length;
-    const gap = Math.max(0, Math.floor((365 - busy) / Math.max(1, gaps)));
+    const base = (st) => (st.key === 'pre' ? 8 : st.key === 'fs2' ? 2 : LEN[st.type] || 3);
+    const main = out.filter((st) => st.type !== 'review'), DAYS = 362; // the review sits on the last three days
+    const lens = main.map(base);
+    while (lens.reduce((a, b) => a + b, 0) > DAYS && lens.some((x) => x > 1)) { const mx = Math.max(...lens); lens.forEach((x, i) => { if (x === mx && x > 1) lens[i]--; }); }
+    const tight = (i) => i > 0 && (main[i].type === 'sidew' || main[i].type === 'worlds') && main[i - 1].type === 'sidew'; // Worlds week runs back to back
+    const busy = lens.reduce((a, b) => a + b, 0), gaps = main.filter((_, i) => i > 0 && !tight(i)).length;
+    const gapF = Math.max(0, (DAYS - busy) / Math.max(1, gaps)); let acc = 0;
     const md = (d) => { const x = new Date(Date.UTC(2001, 11, 1) + d * 86400000); return [x.getUTCMonth() + 1, x.getUTCDate()]; };
     const cal = {}; let day = 0;
-    out.forEach((st, i) => { if (i > 0 && !tight(i)) day += gap; const end = Math.min(364, day + len(st) - 1); cal[st.key] = [md(day), md(end)]; day = end + 1; });
-    if (cal.review) cal.review = [md(362), md(364)];
-    return { steps: out, cal };
+    main.forEach((st, i) => { if (i > 0 && !tight(i)) { day += Math.floor(acc + gapF) - Math.floor(acc); acc += gapF; } const end = Math.min(DAYS - 1, day + lens[i] - 1); cal[st.key] = [md(Math.min(day, DAYS - 1)), md(end)]; day = end + 1; });
+    cal.review = [md(362), md(364)];
+    return { steps: out, cal, fits: busy <= DAYS && out.length <= MAX_STEPS };
   }
   const SLOT_PRESETS = {
     rlcs: { major: { EU: 5, NA: 4, SAM: 2, MENA: 2, OCE: 1, APAC: 1, SSA: 1 }, worlds: { EU: 6, NA: 5, SAM: 3, MENA: 3, OCE: 1, APAC: 1, SSA: 1 } },
     equal: { major: { EU: 3, NA: 3, SAM: 2, MENA: 2, OCE: 2, APAC: 2, SSA: 2 }, worlds: { EU: 4, NA: 4, SAM: 3, MENA: 3, OCE: 2, APAC: 2, SSA: 2 } },
     big2: { major: { EU: 6, NA: 5, SAM: 1, MENA: 1, OCE: 1, APAC: 1, SSA: 1 }, worlds: { EU: 7, NA: 6, SAM: 2, MENA: 2, OCE: 1, APAC: 1, SSA: 1 } },
   };
-  const rulesOf = (w) => { const r = Object.assign({}, RULE_DEF, (w && w.rules) || {}); Object.keys(RULE_OPTS).forEach((k) => { if (!RULE_OPTS[k].o.some(([v]) => v === r[k])) r[k] = RULE_DEF[k]; }); return r; };
+  function rulesOf(w) {
+    const src = (w && w.rules) || {}, r = Object.assign({}, RULE_DEF, src);
+    // worlds from before free splits stored { majors, opens }
+    if (!src.splits && (src.majors || src.opens)) r.splits = Array.from({ length: Math.max(1, +src.majors || 2) }, () => ({ opens: +src.opens || 3, major: true }));
+    r.splits = cleanSplits(r.splits) || RULE_DEF.splits.map((x) => Object.assign({}, x));
+    delete r.majors; delete r.opens;
+    Object.keys(RULE_OPTS).forEach((k) => { if (!optsOf(k, r).some(([v]) => v === r[k])) r[k] = RULE_DEF[k]; });
+    return r;
+  }
   /** n slots over the regions by weight (largest remainder), at least one each */
   function share(n, wt) {
     const tot = RK.reduce((s, r) => s + wt[r], 0), out = {}, rem = [];
@@ -259,17 +280,33 @@
     if (r.slots === 'strength') { const wt = regionPower(w); return { major: share(16, wt), worlds: share(20, wt) }; }
     const p = SLOT_PRESETS[r.slots] || SLOT_PRESETS.rlcs; return { major: Object.assign({}, p.major), worlds: Object.assign({}, p.worlds) };
   }
+  /** Change the splits, refusing a season that no longer fits in one year. */
+  function setSplits(w, fn) {
+    const r = rulesOf(w), sp = r.splits.map((x) => Object.assign({}, x)); fn(sp);
+    const nx = Object.assign({}, r, { splits: cleanSplits(sp) || r.splits }), b = buildSeason(nx);
+    if (!b.fits) { K.toast(`That is ${b.steps.length} steps: a season fits ${MAX_STEPS} at most, one day each. Remove some Opens or splits.`); K.render(); return; }
+    // "after split N" choices that no longer exist fall back to their defaults
+    ['ewc', 'nations'].forEach((k) => { if (/^s\d+$/.test(nx[k]) && +nx[k].slice(1) > nx.splits.length) nx[k] = RULE_DEF[k]; });
+    w.rules = Object.assign({}, w.rules || {}, { splits: nx.splits, ewc: nx.ewc, nations: nx.nations }); delete w.rules.majors; delete w.rules.opens;
+    done();
+  }
   function rulesHTML(w) {
-    const r = rulesOf(w), sl = slotsFor(w), changed = Object.keys(RULE_DEF).filter((k) => r[k] !== RULE_DEF[k]).length;
-    const sel = (k) => `<label class="wd-rule"><span>${RULE_OPTS[k].n}</span><select class="select" data-wd-rule="${k}">${RULE_OPTS[k].o.map(([v, l]) => `<option value="${esc(String(v))}" ${v === r[k] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    const r = rulesOf(w), sl = slotsFor(w), changed = Object.keys(RULE_DEF).filter((k) => !same(r[k], RULE_DEF[k])).length;
+    const sel = (k) => `<label class="wd-rule"><span>${RULE_OPTS[k].n}</span><select class="select" data-wd-rule="${k}">${optsOf(k, r).map(([v, l]) => `<option value="${esc(String(v))}" ${v === r[k] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     return `<details class="wd-ov wd-rules"${ui.rules ? ' open' : ''} data-wd-rules><summary><b>World rules</b><span class="muted">${changed ? changed + ' changed from RLCS · ' : 'RLCS defaults · '}first season ${r.year} · prize money × ${r.prize}</span></summary>
       <div class="wd-rules-body"><p class="help">Careers started in this world use these rules. Careers already running keep the rules they started with.</p>
         <div class="wd-rule-grid">${Object.keys(RULE_OPTS).filter((k) => !SEASON_KEYS.includes(k)).map(sel).join('')}</div>
         <div class="tile-kicker" style="margin-top:14px">Season structure</div>
-        <div class="wd-rule-grid">${SEASON_KEYS.map(sel).join('')}</div>
+        <div class="wd-splits">${r.splits.map((x, i) => `<div class="wd-split"><b>Split ${i + 1}</b>
+            <span class="wd-num"><button type="button" class="btn sm" data-action="wd-split-opens" data-v="${i}:-1" aria-label="One Open fewer in split ${i + 1}" ${x.opens ? '' : 'disabled'}>−</button><input class="input" type="number" min="0" max="${MAX_OPENS}" value="${x.opens}" data-wd-split="${i}" aria-label="Opens in split ${i + 1}" /><button type="button" class="btn sm" data-action="wd-split-opens" data-v="${i}:1" aria-label="One more Open in split ${i + 1}">+</button><small>Open${x.opens === 1 ? '' : 's'}</small></span>
+            <label class="sfx-switch"><input type="checkbox" data-wd-split-major="${i}" ${x.major ? 'checked' : ''} /> <span>Ends with a Major</span></label>
+            ${r.splits.length > 1 ? `<button type="button" class="wd-split-x" data-action="wd-split-del" data-v="${i}" aria-label="Remove split ${i + 1}">×</button>` : ''}</div>`).join('')}
+          <div class="bt-acts"><button type="button" class="btn sm" data-action="wd-split-add">+ Add a split</button><button type="button" class="btn sm" data-action="wd-split-all" data-v="1">All splits +1 Open</button><button type="button" class="btn sm" data-action="wd-split-all" data-v="-1">All splits −1 Open</button></div></div>
+        <div class="wd-rule-grid">${SEASON_KEYS.filter((k) => k !== 'splits').map(sel).join('')}</div>
         ${(() => { const b = buildSeason(r), C2 = { window: '#64748b', kickoff: '#8b5cf6', open: '#3b82f6', major: '#eab308', show: '#a855f7', side: '#14b8a6', ewc: '#10b981', sidew: '#14b8a6', worlds: '#ef4444', cup: '#f97316', nation: '#ec4899', review: '#94a3b8' };
           const M2 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          return `<div class="wd-season"><small>${b.steps.filter((x) => x.type === 'open').length} Opens per region · ${b.steps.filter((x) => x.type === 'major').length} Major${r.majors === 1 ? '' : 's'} · ${b.steps.length} steps${isDefaultSeason(r) ? ' · the RLCS calendar' : ''}</small><ol>${b.steps.map((x) => `<li style="--sc:${C2[x.type] || '#64748b'}"><b>${esc(x.short || x.name)}</b><small>${b.cal[x.key][0][1]} ${M2[b.cal[x.key][0][0] - 1]}</small></li>`).join('')}</ol></div>`; })()}
+          const nM = b.steps.filter((x) => x.type === 'major').length;
+          return `<div class="wd-season"><small>${r.splits.length} split${r.splits.length === 1 ? '' : 's'} · ${b.steps.filter((x) => x.type === 'open').length} Opens per region · ${nM} Major${nM === 1 ? '' : 's'} · ${b.steps.length} of ${MAX_STEPS} steps${isDefaultSeason(r) ? ' · the RLCS calendar' : ''}${b.steps.length > 120 ? ' · events shortened to fit the year' : ''}</small><ol>${b.steps.map((x) => `<li style="--sc:${C2[x.type] || '#64748b'}"><b>${esc(x.short || x.name)}</b><small>${b.cal[x.key][0][1]} ${M2[b.cal[x.key][0][0] - 1]}</small></li>`).join('')}</ol></div>`; })()}
         <div class="wd-slots"><div><small>Major slots (16)</small>${RK.map((k) => `<span>${k} <b>${sl.major[k]}</b></span>`).join('')}</div><div><small>Worlds slots (20)</small>${RK.map((k) => `<span>${k} <b>${sl.worlds[k]}</b></span>`).join('')}</div></div>
         <div class="bt-acts"><button class="btn sm" data-action="wd-rules-reset" ${changed ? '' : 'disabled'}>Reset to RLCS rules</button></div></div></details>`;
   }
@@ -293,7 +330,7 @@
         return { id: Math.random().toString(36).slice(2, 9), name, tag: str(t.tag, 4, name.slice(0, 3)).toUpperCase(), color: okHex(t.color) ? t.color : hsl(ri(0, 359), 70, 48), seed: num(t.seed, 1, 9999, ri(1, 9999)), players };
       }).filter(Boolean);
     });
-    if (x.rules && typeof x.rules === 'object') { const rr = {}; Object.keys(RULE_OPTS).forEach((k) => { const v = x.rules[k]; if (RULE_OPTS[k].o.some(([o]) => o === v)) rr[k] = v; }); w.rules = rr; }
+    if (x.rules && typeof x.rules === 'object') { const rr = {}; const sp = cleanSplits(x.rules.splits); if (sp) rr.splits = sp; Object.keys(RULE_OPTS).forEach((k) => { const v = x.rules[k]; if (optsOf(k, rr.splits ? rr : RULE_DEF).some(([o]) => o === v)) rr[k] = v; }); w.rules = rr; }
     return teams ? w : null;
   }
 
@@ -361,9 +398,11 @@
     const nm = app.querySelector('#wdName'); if (nm) nm.addEventListener('change', () => { w.name = nm.value.trim().slice(0, 40) || w.name; done(); });
     const rd = app.querySelector('[data-wd-rules]'); if (rd) rd.addEventListener('toggle', () => { ui.rules = rd.open; });
     app.querySelectorAll('[data-wd-rule]').forEach((el) => el.addEventListener('change', () => {
-      const k = el.dataset.wdRule, o = RULE_OPTS[k] && RULE_OPTS[k].o.find(([v]) => String(v) === el.value); if (!o) return;
+      const k = el.dataset.wdRule, o = RULE_OPTS[k] && optsOf(k, rulesOf(w)).find(([v]) => String(v) === el.value); if (!o) return;
       w.rules = Object.assign({}, w.rules || {}, { [k]: o[0] }); done(); K.toast(RULE_OPTS[k].n + ': ' + o[1] + '.');
     }));
+    app.querySelectorAll('[data-wd-split]').forEach((el) => el.addEventListener('change', () => { const i = +el.dataset.wdSplit; setSplits(w, (sp) => { sp[i].opens = Math.max(0, Math.min(MAX_OPENS, parseInt(el.value, 10) || 0)); }); }));
+    app.querySelectorAll('[data-wd-split-major]').forEach((el) => el.addEventListener('change', () => { const i = +el.dataset.wdSplitMajor; setSplits(w, (sp) => { sp[i].major = el.checked; }); }));
     const ov = app.querySelector('[data-wd-ov]'); if (ov) ov.addEventListener('toggle', () => { ui.ov = ov.open; });
     const qi = app.querySelector('#wdQ'); if (qi) qi.addEventListener('input', () => { ui.q = qi.value; const pos = qi.selectionStart; K.render(); const n = document.getElementById('wdQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const tp = app.querySelector('#wdTop'); if (tp) tp.addEventListener('change', () => { w.top[reg] = +tp.value; done(); });
@@ -415,6 +454,10 @@
       case 'wd-new': K.closeModal(); newWorld(v === 'real', ui.style); K.render(); window.scrollTo({ top: 0 }); K.toast(STYLES[ui.style || 'balanced'].n + ' world created.'); return true;
       case 'wd-style': if (STYLES[v]) { ui.style = v; document.querySelectorAll('#modalRoot .wd-sty').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); } return true;
       case 'wd-rules-reset': w.rules = {}; done(); K.toast('Back to the RLCS rules.'); return true;
+      case 'wd-split-add': setSplits(w, (sp) => { if (sp.length >= MAX_SPLITS) { K.toast('At most ' + MAX_SPLITS + ' splits.'); return; } const last = sp[sp.length - 1] || { opens: 3, major: true }; sp.push({ opens: last.opens, major: last.major }); }); return true;
+      case 'wd-split-del': setSplits(w, (sp) => { if (sp.length > 1) sp.splice(+v, 1); }); return true;
+      case 'wd-split-opens': { const [i, d] = String(v).split(':').map(Number); setSplits(w, (sp) => { if (sp[i]) sp[i].opens = Math.max(0, Math.min(MAX_OPENS, sp[i].opens + d)); }); return true; }
+      case 'wd-split-all': setSplits(w, (sp) => sp.forEach((x) => { x.opens = Math.max(0, Math.min(MAX_OPENS, x.opens + (+v))); })); return true;
       case 'wd-dup': { const c = JSON.parse(JSON.stringify(w)); c.id = 'w' + Date.now().toString(36); c.name = (w.name + ' (copy)').slice(0, 40); c.created = Date.now(); RK.forEach((r) => (c.regions[r] || []).forEach((t) => { t.id = Math.random().toString(36).slice(2, 9); })); D.list.unshift(c); D.cur = c.id; persist(); registerLogos(c); K.render(); K.toast('Copied: you are now editing ' + c.name + '.'); return true; }
       case 'wd-export': { const fn = String(w.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'world';
         const out = { kind: 'rlsim-world', v: 1, world: { name: w.name, real: !!w.real, style: styleOf(w), rules: rulesOf(w), top: w.top, regions: w.regions } };

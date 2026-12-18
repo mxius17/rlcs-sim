@@ -5807,3 +5807,12 @@ button.pk-chip { color: inherit; font: inherit; font-size: 12px; cursor: pointer
 .wd-season ol { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; counter-reset: st; }
 .wd-season li { display: grid; gap: 1px; padding: 4px 8px 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--sc) 16%, transparent); border-left: 3px solid var(--sc); font-size: 12px; min-width: 64px; }
 .wd-season li b { font-weight: 700; white-space: nowrap; } .wd-season li small { font-size: 10.5px; opacity: .65; }
+/* world rules: free splits */
+.wd-splits { display: grid; gap: 6px; margin: 6px 0 12px; }
+.wd-split { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 40px 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.03); }
+.wd-split > b { min-width: 64px; }
+.wd-num { display: inline-flex; align-items: center; gap: 4px; }
+.wd-num .input { width: 64px; text-align: center; padding: 6px 4px; }
+.wd-num small { font-size: 12px; opacity: .75; margin-left: 2px; }
+.wd-split-x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: none; color: inherit; font-size: 16px; cursor: pointer; }
+.wd-split-x:hover { border-color: #ef4444; color: #ef4444; }
