@@ -5839,3 +5839,8 @@ button.pk-chip { color: inherit; font: inherit; font-size: 12px; cursor: pointer
 .wd-org input { margin-top: 3px; } .wd-org span { display: grid; gap: 1px; } .wd-org small { font-size: 12px; opacity: .7; }
 .wd-src { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.08); }
 .wd-src.s-cur { background: color-mix(in srgb, #22c55e 22%, transparent); } .wd-src.s-former { background: color-mix(in srgb, #a855f7 22%, transparent); } .wd-src.s-sport { background: color-mix(in srgb, #3b82f6 22%, transparent); }
+
+/* host cities: each one's own backdrop motif (js/hostcities.js), in place of the default rings */
+html.ev-pat:not(.ev-art) body::before { background: var(--ev-pat); }
+/* … and on menu-styled pages the dotted overlay becomes the city's motif (same fade mask) */
+html.ev-pat:not(.ev-art):is([data-view="tournament"], [data-view="career"], [data-view="setup"], [data-view="teams"], [data-view="team"]) body::after { background: var(--ev-pat); opacity: .9; }

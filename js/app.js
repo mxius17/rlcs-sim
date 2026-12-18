@@ -2820,6 +2820,7 @@
     // strict event palettes: the menu's highlight colour becomes the event's own (its accent, or its main colour when the accent is too pale)
     if (pth) root.style.setProperty('--mn-hl', lightHex(pth.c) ? pth.a : pth.c); else if (accentHex(state.settings).toLowerCase() !== ACCENTS.vermilion.c) root.style.setProperty('--mn-hl', accentHex(state.settings)); else root.style.removeProperty('--mn-hl');
     if (pth && pth.art) root.style.setProperty('--ev-art', `url(${pth.art})`); else root.style.removeProperty('--ev-art');
+    { const mp = pth && pth.motif && window.RLMotif ? window.RLMotif.css(pth.motif) : null; if (mp) root.style.setProperty('--ev-pat', mp); else root.style.removeProperty('--ev-pat'); root.classList.toggle('ev-pat', !!mp); }
     app.classList.toggle('event-theme', !!th);
     app.classList.toggle('has-art', !!(th && th.art));
     if (th && th.art) { app.style.setProperty('--e-art', `url(${th.art})`); app.style.setProperty('--e-pos', th.pos || 'center'); } else { app.style.removeProperty('--e-art'); app.style.removeProperty('--e-pos'); }

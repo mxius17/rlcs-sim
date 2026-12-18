@@ -170,9 +170,16 @@
   }
   /** Studio cities marked "host as soon as possible" that this career has not had yet. */
   const studioSoon = (kind) => (window.RLStudio ? window.RLStudio.hosts() : []).filter((h) => h.soon && (kind === 'w' ? h.use === 'worlds' || h.use === 'both' : h.use === 'major' || h.use === 'both') && !Object.values(C.hosts || {}).some((x) => x && (x.m1 === h.city || x.m2 === h.city || x.w === h.city))).map((h) => h.city);
+  /* More Major hosts (js/hostcities.js): new cities join the rotation, and a few existing palettes are nudged so no
+     two host cities look alike. Every host city also gets its own backdrop motif (RLMotif). */
+  (function addMoreHosts() {
+    (global.RL_MORE_HOSTS || []).forEach(([city, country, region, a, b, c]) => { if (!HOST_PAL[city]) { HOST_PAL[city] = [country, a, b, c]; CITY_REGION[city] = region; } if (!CITIES.includes(city)) CITIES.push(city); });
+    Object.entries(global.RL_HOST_FIX || {}).forEach(([city, v]) => { if (HOST_PAL[city] && Array.isArray(v) && v.length === 3) HOST_PAL[city] = [HOST_PAL[city][0]].concat(v); });
+    if (global.RLMotif) global.RLMotif.init(Object.keys(HOST_PAL));
+  })();
   (function registerHostThemes() {
     const T = (window.RL_EVENT_THEMES = window.RL_EVENT_THEMES || {});
-    Object.keys(HOST_PAL).forEach((city) => { const [country, a, b, c] = HOST_PAL[city]; T[hostKey(city)] = { name: city + ', ' + country, a, b, c, on: onColor(a) }; });
+    Object.keys(HOST_PAL).forEach((city) => { const [country, a, b, c] = HOST_PAL[city]; T[hostKey(city)] = { name: city + ', ' + country, a, b, c, on: onColor(a), motif: city }; });
     T['enc'] = { name: 'Esports Nations Cup', a: '#2148FF', b: '#080C26', c: '#F2C14E', on: '#fff' };
     T['fifae'] = { name: 'FIFAe World Cup', a: '#00A3E0', b: '#06142B', c: '#FFFFFF', on: '#04121f' };
     T['kickoff'] = { name: 'RLCS Kick-Off', a: '#E11D48', b: '#0B0B16', c: '#FFFFFF', on: '#fff' }; // the season opener in London
@@ -1265,7 +1272,18 @@
     C.hosts[season] = { m1, m2, w, ko, koDrawn: true };
     return C.hosts[season];
   }
-  const majorCity = (st) => { const H = seasonHosts(C.season), k = 'm' + (st.split || 1); if (!H[k]) { const taken = Object.values(H); H[k] = pick(CITIES.filter((c) => !taken.includes(c))) || pick(CITIES); } return H[k]; };
+  /** A Major's host: Majors 1 and 2 come from the season draw; any further Major (custom worlds) takes a city that
+      is not hosting anything else this season and, while the pool lasts, has not hosted recently. */
+  const majorCity = (st) => {
+    const H = seasonHosts(C.season), k = 'm' + (st.split || 1);
+    if (!H[k]) {
+      const taken = Object.values(H), recent = C.usedHosts || [];
+      const fresh = CITIES.filter((c) => !taken.includes(c) && !recent.includes(c));
+      H[k] = pick(fresh.length ? fresh : CITIES.filter((c) => !taken.includes(c))) || pick(CITIES);
+      C.usedHosts = recent.concat(H[k]);
+    }
+    return H[k];
+  };
   const worldsCity = () => seasonHosts(C.season).w;
   const koCity = () => seasonHosts(C.season).ko || KO_CITY;
   /* Each host stays secret until its own draw: the Kick-Off's at the start of the season, a Major's before the
