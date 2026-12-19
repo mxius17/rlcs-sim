@@ -3961,7 +3961,8 @@
     const H = C.history.filter((h) => h.viewer || h.m1);
     const rows = H.map((h) => `<tr><td class="l"><b>${h.season}</b></td><td class="l">🏆 ${esc(h.champion || '—')}${h.wc ? ` <span class="muted">· ${esc(h.wc)}</span>` : ''}</td><td class="l">${esc(h.runnerUp || '—')}</td><td class="l">${esc(h.ko || '—')}</td>${h.mj ? `<td class="l">${h.mj.map((x) => `${esc(x[0])}: <b>${esc(x[1] || '—')}</b>${x[2] ? ` <span class="muted">· ${esc(x[2])}</span>` : ''}`).join('<br>') || '—'}</td>` : `<td class="l">${esc(h.m1 || '—')}${h.m1c ? ` <span class="muted">· ${esc(h.m1c)}</span>` : ''}</td><td class="l">${esc(h.m2 || '—')}${h.m2c ? ` <span class="muted">· ${esc(h.m2c)}</span>` : ''}</td>`}<td class="l">${esc(h.ewc || '—')}</td><td class="l">${esc(h.d1 || '—')}</td><td class="l">${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')}</td><td class="l">${esc(h.fifae || '—')}</td><td class="l">${esc(h.mvp || '—')}</td><td class="l">${esc(h.topG || '—')}</td></tr>`).join('');
     const count = {};
-    H.forEach((h) => { [['w', h.champion], ['m', h.m1], ['m', h.m2]].forEach(([k, n]) => { if (!n || n === '—') return; count[n] = count[n] || { w: 0, m: 0 }; count[n][k]++; }); });
+    // custom season structures keep every Major's winner in h.mj (any number of splits); the RLCS calendar has m1/m2
+    H.forEach((h) => { [['w', h.champion]].concat(Array.isArray(h.mj) ? h.mj.map((x) => ['m', x[1]]) : [['m', h.m1], ['m', h.m2]]).forEach(([k, n]) => { if (!n || n === '—') return; count[n] = count[n] || { w: 0, m: 0 }; count[n][k]++; }); });
     const fame = Object.entries(count).sort((a, b) => b[1].w - a[1].w || b[1].m - a[1].m).slice(0, 10);
     const stars = Object.values(C.players).filter((p) => p.team).sort((a, b) => b.rating - a.rating).slice(0, 8);
     return `<section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Champions</h3>
