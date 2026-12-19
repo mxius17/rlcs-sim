@@ -5878,3 +5878,13 @@ html.ev-pat:not(.ev-art):is([data-view="tournament"], [data-view="career"], [dat
 .gal-play { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,.4); background: rgba(5,7,14,.55); color: #fff; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; backdrop-filter: blur(4px); opacity: .85; transition: opacity .15s, background .15s; }
 .gal-play .ic { width: 11px; height: 11px; }
 .gal-item:hover .gal-play, .gal-play:focus-visible { opacity: 1; background: rgba(5,7,14,.8); }
+/* gallery: music buttons */
+.gal-btns { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+.gal-btns .gal-play { position: static; }
+.gal-music.on { background: var(--e3, #fff); color: #0b1022; border-color: transparent; opacity: 1; }
+.gal-item.listening .gal-card { box-shadow: 0 0 0 2px var(--vermilion); }
+.gal-now { background: color-mix(in srgb, var(--vermilion) 18%, transparent); border-color: color-mix(in srgb, var(--vermilion) 45%, transparent); }
+/* buttons sit bottom-right of the colour area, clear of the name; the playing one stays a light pill */
+.gal-btns { top: 84px; }
+.gal-card.mini + .gal-btns { top: 52px; }
+.gal-item .gal-btns .gal-music.on, .gal-item:hover .gal-btns .gal-music.on { background: #fff; color: #0b1022; border-color: #fff; opacity: 1; }

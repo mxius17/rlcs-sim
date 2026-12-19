@@ -1889,7 +1889,12 @@
       <span class="gal-meta"><b>${esc(t.name)}</b><small>${esc(sub)}</small></span></button>`;
   }
   /** a host card with its intro button beside it (a button cannot hold another button) */
-  const galItem = (x, cls) => (x.kind === 'host' && window.RLCutscene ? `<div class="gal-item">${galCard(x, cls)}<button class="gal-play" data-action="gal-intro" data-v="${esc(x.k)}" aria-label="Play the ${esc(x.t.city || x.t.name)} intro">${window.RLIcon ? window.RLIcon('play') : '▶'} Intro</button></div>` : galCard(x, cls));
+  const galItem = (x, cls) => {
+    const nm = esc(x.t.city || x.t.name), on = state.ui.galListen === x.k;
+    const intro = x.kind === 'host' && window.RLCutscene ? `<button class="gal-play" data-action="gal-intro" data-v="${esc(x.k)}" aria-label="Play the ${nm} intro">${window.RLIcon ? window.RLIcon('play') : '▶'} Intro</button>` : '';
+    const music = window.RLBgm ? `<button class="gal-play gal-music${on ? ' on' : ''}" data-action="gal-listen" data-v="${esc(x.k)}" aria-pressed="${on}" aria-label="${on ? 'Stop' : 'Listen to'} the ${nm} background music">${on ? '■ Stop' : '♪ Music'}</button>` : '';
+    return `<div class="gal-item${on ? ' listening' : ''}">${galCard(x, cls)}<span class="gal-btns">${intro}${music}</span></div>`;
+  };
   /** play a host city's intro: the broadcast opener in its colours, then the city reveal, with a sample field */
   function playHostIntro(key) {
     const t = THEMES[key]; if (!t || !t.city || !window.RLCutscene) return;
@@ -1908,6 +1913,7 @@
     const pick = ui.galPick && THEMES[ui.galPick] ? THEMES[ui.galPick] : null;
     app.innerHTML = `<div class="gal">
       <div class="page-head" data-crumb="Theme gallery"><button class="btn sm" data-action="nav" data-v="home">${window.RLIcon ? window.RLIcon('left') : ''} Main menu</button><h1>Theme gallery <span class="muted" style="font-size:.5em;font-family:var(--font)">· ${all.length} themes</span></h1><div class="head-actions"><button class="btn sm" data-action="nav" data-v="studio">${window.RLIcon ? window.RLIcon('edit') : ''} Make your own</button></div></div>
+      ${ui.galListen && THEMES[ui.galListen] ? `<div class="gal-bar gal-now"><span>♪ Now playing: the <b>${esc(THEMES[ui.galListen].name)}</b> background music${window.RLSfx && !window.RLSfx.on ? ' · sound is muted (speaker button at the top)' : ''}</span><button class="btn sm" data-action="gal-listen" data-v="${esc(ui.galListen)}">Stop the music</button></div>` : ''}
       ${pick ? `<div class="gal-bar"><span>Previewing <b>${esc(pick.name)}</b> on the whole page</span>${pick.city && window.RLCutscene ? `<button class="btn sm" data-action="gal-intro" data-v="${esc(ui.galPick)}">${window.RLIcon ? window.RLIcon('play') : '▶'} Play the intro</button>` : ''}<button class="btn sm primary" data-action="gal-use" data-v="${esc(ui.galPick)}">Use for a custom tournament</button><button class="btn sm" data-action="gal-pick" data-v="">Stop preview</button></div>` : '<p class="help gal-help">Click a theme to preview it on the whole page. Every host city has its own colours and its own backdrop pattern.</p>'}
       <div class="gal-tools"><input class="input" id="galQ" placeholder="Search a city, country or event" value="${esc(ui.galQ || '')}" aria-label="Search themes" />
         <div class="seg" role="group" aria-label="Kind">${GAL_KINDS.map(([k, n]) => `<button class="${k === kind ? 'active' : ''}" data-action="gal-kind" data-v="${k}">${n} <small>${cnt(k)}</small></button>`).join('')}</div>
@@ -2859,7 +2865,7 @@
     const pth = th || (state.view === 'setup' ? themeOf(state.setup.theme) : null) || (state.view === 'gallery' && state.ui.galPick ? themeOf(state.ui.galPick) : null) || (state.view === 'studio' && window.RLStudio ? themeOf(window.RLStudio.selected) : null) || (state.view === 'builder' && window.RLBuilder ? themeOf(window.RLBuilder.themeKey) : null) || (state.view === 'career' && window.RLCareer && window.RLCareer.theme ? window.RLCareer.theme() : null);
     // background music for where we are (js/bgm.js): the event's own track, or the house loop
     if (window.RLBgm) {
-      const bk = state.view === 'tournament' && state.T ? state.T.theme : state.view === 'setup' ? state.setup.theme : state.view === 'studio' && window.RLStudio ? window.RLStudio.selected : state.view === 'career' && window.RLCareer && window.RLCareer.themeKey ? window.RLCareer.themeKey() : null;
+      const bk = state.view === 'gallery' && (state.ui.galListen || state.ui.galPick) ? state.ui.galListen || state.ui.galPick : state.view === 'tournament' && state.T ? state.T.theme : state.view === 'setup' ? state.setup.theme : state.view === 'studio' && window.RLStudio ? window.RLStudio.selected : state.view === 'career' && window.RLCareer && window.RLCareer.themeKey ? window.RLCareer.themeKey() : null;
       const bth = themeOf(bk);
       window.RLBgm.setContext({ key: bk || '', name: (bth && bth.name) || (state.view === 'tournament' && state.T ? state.T.title || '' : '') });
     }
@@ -3061,6 +3067,12 @@
       case 'hx-open': openTrophyRoom(); break;
       case 'gal-pick': if (state.view !== 'gallery') { state.ui.galPick = v || null; go('gallery'); window.scrollTo({ top: 0 }); break; } state.ui.galPick = v && v !== state.ui.galPick ? v : null; render(); break;
       case 'gal-kind': state.ui.galKind = v; render(); break;
+      case 'gal-listen': {
+        const was = state.ui.galListen; state.ui.galListen = v && v !== was ? v : null;
+        if (state.ui.galListen && window.RLSfx && !window.RLSfx.bgm) { window.RLSfx.set({ bgm: true }); toast('Background music turned on (Settings → Background music).'); }
+        if (state.view !== 'gallery') { go('gallery'); window.scrollTo({ top: 0 }); } else render();
+        break;
+      }
       case 'gal-intro': { let k = v; if (k === '*random') { const hs = galList().filter((x) => x.kind === 'host'); k = hs.length ? hs[Math.floor(Math.random() * hs.length)].k : null; } if (k) playHostIntro(k); break; }
       case 'gal-reg': state.ui.galReg = v; render(); break;
       case 'gal-use': if (THEMES[v]) { state.setup.theme = v; state.ui.galPick = null; save(); go('setup'); toast((THEMES[v].name || 'Theme') + ' set for your custom tournament.'); } break;
