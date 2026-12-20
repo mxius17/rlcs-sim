@@ -440,6 +440,14 @@
     { k: 'regional', n: 'Regional league', d: 'A long run of regional Opens and one Major at the end; no international side events.', make: () => ({ splits: [{ opens: 6, major: false }, { opens: 6, major: false }, { opens: 6, major: true }], kickoff: false, ewc: 'off', nations: 'off', side: true, cups: true }) },
     { k: 'international', n: 'International', d: 'Three splits of two Opens and a Major, the EWC after Major 1 and the nations events after Major 2.', make: () => Object.assign({ splits: SP(3, 2), ewc: 's1', nations: 's2' }, ALL_ON) },
     { k: 'sprint', n: 'Sprint', d: 'A short season: three Opens, one Major and Worlds, nothing else.', make: () => ({ splits: SP(1, 3), kickoff: false, ewc: 'off', nations: 'off', side: false, cups: false }) },
+    { k: 'threesplits', n: 'Three splits', d: 'The 2021–23 era: three splits of three Opens and a Major, no Kick-Off, no EWC.', make: () => ({ splits: SP(3, 3), kickoff: false, ewc: 'off', nations: 'post', side: true, cups: true }) },
+    { k: 'grandslam', n: 'Grand Slam', d: 'Four Majors like tennis: two Opens before each, the EWC after Major 2, the nations events after Major 4.', make: () => Object.assign({ splits: SP(4, 2), ewc: 's2', nations: 's4' }, ALL_ON) },
+    { k: 'worldtour', n: 'World Tour', d: 'Ten stops around the world: one Open and a Major each, the EWC halfway.', make: () => Object.assign({ splits: SP(10, 1), ewc: 's5', nations: 'post' }, ALL_ON) },
+    { k: 'quickfire', n: 'Quick-fire', d: 'Four short splits of one Open and a Major; no 1v1/2v2, no cups.', make: () => ({ splits: SP(4, 1), kickoff: true, ewc: 'pre', nations: 'post', side: false, cups: false }) },
+    { k: 'longsplits', n: 'Long splits', d: 'Two long splits of ten Opens each, every one closed by a Major.', make: () => Object.assign({ splits: SP(2, 10), ewc: 'pre', nations: 'post' }, ALL_ON) },
+    { k: 'nationsyear', n: 'Nations year', d: 'The RLCS splits with the EWC after Major 1 and the Nations Cup and FIFAe World Cup right before Worlds.', make: () => Object.assign({ splits: SP(2, 3), ewc: 's1', nations: 'pre' }, ALL_ON) },
+    { k: 'worldsopener', n: 'Worlds opener', d: 'Free order: the World Championship opens the year, then two splits, the EWC and the off-season.', make: () => Object.assign({ order: ['ko', 'w', 'window', 'open', 'open', 'open', 'major', 'window', 'fs1', 'open', 'open', 'open', 'major', 'd1', 'd2', 'wd1', 'wd2', 'ewc', 'cups', 'fs2', 'enc', 'fifae'] }, ALL_ON) },
+    { k: 'festival', n: 'Summer festival', d: 'Free order: Split 1, then every international event in one midsummer block, then Split 2 and Worlds.', make: () => Object.assign({ order: ['ko', 'open', 'open', 'open', 'major', 'window', 'd1', 'd2', 'wd1', 'wd2', 'ewc', 'enc', 'fifae', 'cups', 'fs1', 'window', 'open', 'open', 'open', 'major', 'w', 'fs2'] }, ALL_ON) },
   ];
   let presetCache = null;
   function presetList() {
@@ -448,10 +456,10 @@
     return presetCache;
   }
   /** the preset the world's season matches, if any */
-  const presetOf = (r) => (r.order ? null : presetList().find((p) => SEASON_KEYS.every((k) => same(r[k], Object.assign({}, RULE_DEF, p.patch)[k]))) || null);
+  const presetOf = (r) => presetList().find((p) => (p.patch.order ? same(r.order, cleanOrder(p.patch.order)) : !r.order && SEASON_KEYS.every((k) => same(r[k], Object.assign({}, RULE_DEF, p.patch)[k])))) || null;
   function presetsHTML(r) {
     const cur = presetOf(r);
-    return `<div class="wd-presets"><span class="wd-mode-l">Presets</span><div class="wd-preset-grid">${presetList().map((p) => `<button type="button" class="wd-preset${cur && cur.k === p.k ? ' on' : ''}" data-action="wd-preset" data-v="${p.k}" aria-pressed="${!!(cur && cur.k === p.k)}" title="${esc(p.d)}"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${p.opens} Opens · ${p.majors} Major${p.majors === 1 ? '' : 's'} · ${p.steps} steps</em></button>`).join('')}</div></div>`;
+    return `<div class="wd-presets"><span class="wd-mode-l">Presets</span><div class="wd-preset-grid">${presetList().map((p) => `<button type="button" class="wd-preset${cur && cur.k === p.k ? ' on' : ''}" data-action="wd-preset" data-v="${p.k}" aria-pressed="${!!(cur && cur.k === p.k)}" title="${esc(p.d)}"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${p.opens} Opens · ${p.majors} Major${p.majors === 1 ? '' : 's'} · ${p.steps} steps${p.patch.order ? ' · free order' : ''}</em></button>`).join('')}</div></div>`;
   }
   /** Change the splits, refusing a season that no longer fits in one year. */
   function setSplits(w, fn) {
@@ -653,7 +661,7 @@
       case 'wd-rules-reset': w.rules = {}; done(); K.toast('Back to the RLCS rules.'); return true;
       case 'wd-preset': { const p = presetList().find((x) => x.k === v); if (!p) return true;
         if (!p.fits) { K.toast(p.n + ' does not fit into one year.'); return true; }
-        const r2 = Object.assign({}, w.rules || {}, JSON.parse(JSON.stringify(p.patch))); delete r2.order; delete r2.majors; delete r2.opens; w.rules = r2; done();
+        const r2 = Object.assign({}, w.rules || {}, JSON.parse(JSON.stringify(p.patch))); if (!p.patch.order) delete r2.order; else r2.order = cleanOrder(p.patch.order); delete r2.majors; delete r2.opens; w.rules = r2; done();
         K.toast(`${p.n}: ${p.opens} Opens, ${p.majors} Major${p.majors === 1 ? '' : 's'}, ${p.steps} steps. Everything stays editable.`); return true; }
       case 'wd-order-on': { const r = rulesOf(w); w.rules = Object.assign({}, w.rules || {}, { order: toOrder(buildSeason(r).steps) }); done(); K.toast('Now arrange every event freely.'); return true; }
       case 'wd-order-off': { const r2 = Object.assign({}, w.rules || {}); delete r2.order; w.rules = r2; done(); K.toast('Back to the split editor.'); return true; }
