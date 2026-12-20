@@ -903,7 +903,7 @@
       if (t.logoGen) { C.teams[cid].logoGen = true; C.teams[cid].logoSeed = t.logoSeed; }
       if (teamId && cid === 'c:' + teamId) C.teams[cid].budget = Math.round((C.teams[cid].budget * diff().start) / 1000) * 1000;
     });
-    if (wid && global.RLWorld.rules) { const R = global.RLWorld.rules(wid); if (R) { C.rules = { year: R.year, prize: R.prize, dev: R.dev, retire: R.retire, shifts: R.shifts, slots: R.slots, slotsM: R.slotsM, slotsW: R.slotsW }; C.season = R.year; if (R.sched) { C.sched = R.sched.steps; C.cal = R.sched.cal; } } }
+    if (wid && global.RLWorld.rules) { const R = global.RLWorld.rules(wid); if (R) { C.rules = { year: R.year, prize: R.prize, dev: R.dev, retire: R.retire, shifts: R.shifts, slots: R.slots, slotsM: R.slotsM, slotsW: R.slotsW, lpTeams: R.lpTeams, lpLegs: R.lpLegs, lpPlayoffs: R.lpPlayoffs }; C.season = R.year; if (R.sched) { C.sched = R.sched.steps; C.cal = R.sched.cal; } } }
     if (wid) { C.world = wid; C.worldName = (global.RLWorld.get(wid) || {}).name || 'Custom world'; C.soloReal = !(global.RLWorld.isReal && global.RLWorld.isReal(wid)); C.talent0 = talentOf(lib); } // a custom world: its own star level; real 1v1 specialists only in a real-player world
     REGIONS.forEach((r) => { for (let i = 0; i < 6; i++) C.fa.push(makeRookie(r)); });
     seasonHosts(C.season);
@@ -1226,7 +1226,19 @@
   }
   function eventCfg(st, region) {
     const base = { simStyle: 'standard', goalLevel: 'normal', seriesBo: 'default', finalBo: 'default', matchType: 'full', thirdPlace: false, overrides: {}, legs: 1 };
-    if (st.type === 'open') { const f = openField(region, 's' + st.split); return { cfg: Object.assign(base, { format: 'swiss', size: 16, teams: f.field }), qualifier: f.qualifier }; }
+    if (st.type === 'open' && st.fmt === 'league') {
+      // League Play: the region's strongest clubs by season points (then strength) play a round-robin league
+      const R = C.rules || {}, want = +R.lpTeams || 10, pool = standings(region, 'season').filter((id) => (C.teams[id].roster || []).length >= 3);
+      const sizes = (E.FORMATS[R.lpPlayoffs ? 'leaguePlayoffs' : 'league'] || E.FORMATS.league).sizes, n = sizes.filter((x) => x <= Math.min(want, pool.length)).pop() || 0;
+      return { cfg: Object.assign(base, { format: R.lpPlayoffs ? 'leaguePlayoffs' : 'league', size: n, teams: pool.slice(0, n), legs: +R.lpLegs === 2 ? 2 : 1 }), qualifier: [] };
+    }
+    if (st.type === 'open') {
+      const f = openField(region, 's' + st.split);
+      if (f.field.length >= 16) return { cfg: Object.assign(base, { format: 'swiss', size: 16, teams: f.field.slice(0, 16) }), qualifier: f.qualifier };
+      // a small region (custom worlds) that cannot fill the 16-team Swiss stage plays a knockout of its best teams
+      const n = E.FORMATS.knockout.sizes.filter((x) => x <= f.field.length).pop() || 0;
+      return { cfg: Object.assign(base, { format: 'knockout', size: n, teams: f.field.slice(0, n) }), qualifier: f.qualifier };
+    }
     if (st.type === 'major') { const ids = majorField('s' + st.split); return { cfg: Object.assign(base, { format: 'major', size: 16, teams: snake(ids, 4) }) }; }
     if (st.type === 'nation') { const ev = NATION_EVENTS[st.key], ids = nationField(st.key); return { cfg: Object.assign(base, { format: 'groups', size: ids.length, groupSize: ev.groupSize, advance: ev.advance, teams: snake(ids, ev.groupSize) }) }; }
     if (st.type === 'kickoff') { const ids = kickoffField(); return { cfg: Object.assign(base, { format: 'double', size: ids.length, teams: ids }) }; }
@@ -1384,7 +1396,8 @@
     else C.results[st.key] = entry;
     rollEvent(st, region, entry);
     try { fansAfterEvent(list, kind); pressVerdict(st, me, champ, list); } catch (e) { /* best effort */ }
-    if (champ === C.user) { if (rivalId() && T.runnerUp === rivalId()) clubEvent('⚔️', `Beat rivals <b>${esc(C.teams[rivalId()].name)}</b> in the ${esc(title)} final`); C.trophies.push({ season: C.season, title }); news('trophy', `🏆 <b>${esc(userTeam().name)}</b> win the ${esc(title)}!`, { ev: st.key, region, champ, place: 1 }); }
+    if (!champ || !C.teams[champ]) { /* an event that could not be completed: nothing to celebrate */ }
+    else if (C.user && champ === C.user) { if (rivalId() && T.runnerUp === rivalId()) clubEvent('⚔️', `Beat rivals <b>${esc(C.teams[rivalId()].name)}</b> in the ${esc(title)} final`); C.trophies.push({ season: C.season, title }); news('trophy', `🏆 <b>${esc(userTeam().name)}</b> win the ${esc(title)}!`, { ev: st.key, region, champ, place: 1 }); }
     else if (kind === 'cup' ? me || (cupById(region) || {}).region === homeReg() : kind !== 'open' || region === homeReg()) news('result', `<b>${esc(C.teams[champ].name)}</b> win the ${esc(title)}${me ? ` · you finished <b>${placeLabel(me.place, list)}</b>` : ''}.`, { ev: st.key, region, champ, mine: me ? placeLabel(me.place, list) : null });
     if (X()) X().onEvent(T, st, region, title, list);
     if (P()) { const pt = C.players[C.pro.pid].team, row = pt && list.find((x) => x.id === pt); P().onEvent(T, st, region, title, list, row ? (PRIZE[kind] || [])[row.place - 1] || 0 : 0); }
@@ -1447,7 +1460,7 @@
      Names are stored as they were that day, so renamed or folded clubs keep their old honours. */
   function rollComp(st, region) {
     const t = st.type;
-    if (t === 'open') return 'open:' + region;
+    if (t === 'open') return (st.fmt === 'league' ? 'league:' : 'open:') + region;
     if (t === 'cup') return 'cup:' + region;
     if (t === 'side') return 'side' + st.mode + ':' + region;
     if (t === 'sidew') return 'sidew' + st.mode;
@@ -1504,7 +1517,7 @@
   function rollGroups() {
     const R = C.roll || {}, has = (id) => R[id] && R[id].length, reg = (k) => api.regions[k] || k;
     const g = [
-      ['RLCS', [['worlds', 'World Championship'], ['major', 'Majors'], ['kickoff', 'Kick-Off']].concat(REGIONS.map((k) => ['open:' + k, reg(k) + ' Opens']))],
+      ['RLCS', [['worlds', 'World Championship'], ['major', 'Majors'], ['kickoff', 'Kick-Off']].concat(REGIONS.map((k) => ['open:' + k, reg(k) + ' Opens']), REGIONS.map((k) => ['league:' + k, reg(k) + ' League Play']))],
       ['1v1 and 2v2', [['sidew1', '1v1 World Championship'], ['sidew2', '2v2 World Championship']].concat(SIDE_REGIONS.map((k) => ['side1:' + k, reg(k) + ' 1v1 Open']), SIDE_REGIONS.map((k) => ['side2:' + k, reg(k) + ' 2v2 Open']), [['feer:fs1', 'Feer 1v1 Showmatch'], ['feer:fs2', 'Feer 1v1 Invitational']])],
       ['Club events', [['ewc', 'Esports World Cup']]],
       ['Off-season cups', CUPS.map((c) => ['cup:' + c.id, c.name + ' · ' + c.region])],
@@ -1820,6 +1833,7 @@
         if (r === myReg && userT) { applyEvent(userT, st, r, title); return; }
         const ev = eventCfg(st, r);
         if (r === myReg) noteQualifier(ev, title);
+        if (!ev.cfg.size) return; // a region without enough clubs (custom worlds) skips this event
         applyEvent(simInstant(ev.cfg, st.type), st, r, title);
       });
     } else {
@@ -3487,6 +3501,7 @@
 
   /** One line on an event's format for the hub. */
   function fmtDesc(st) {
+    if (st.type === 'open' && st.fmt === 'league') { const R = C.rules || {}; return `${+R.lpTeams || 10} teams · League Play: ${+R.lpLegs === 2 ? 'double round robin (home and away)' : 'everyone plays everyone once'}${R.lpPlayoffs ? ', then a top-8 playoff' : ', the table decides'}`; }
     if (st.type === 'open') return '16 teams · Swiss stage, then an eight-team playoff';
     if (st.type === 'major') return '16 teams · groups, then the Final Eight';
     if (st.type === 'kickoff') return eventCfg(st).cfg.size + ' clubs from all seven regions · double elimination, the top eight seeds start in Upper Round 2 · $300,000 and Split 1 points';
@@ -3634,7 +3649,7 @@
     } else if (viewer) {
       const title = eventTitle(st, reg);
       next = `<p><b>${esc(title)}</b> · ${fmtDesc(st)}.</p>
-        <p class="help">${st.type === 'open' ? 'You watch the Open in your home region; the other six regions play theirs at the same time.' : 'Watch it match by match, or simulate it and read the results.'}</p>
+        <p class="help">${st.type === 'open' ? `You watch the ${st.fmt === 'league' ? 'League Play' : 'Open'} in your home region; the other six regions play theirs at the same time.` : 'Watch it match by match, or simulate it and read the results.'}</p>
         <div class="action-row">
           ${activeEvent ? `<button class="btn primary" data-action="resume">Resume event <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button><button class="btn" data-action="career-sim-rest">Simulate the rest</button>` : `<button class="btn primary" data-action="career-play"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch event</button><button class="btn" data-action="career-sim">Simulate event</button>`}
         </div>${st.type === 'open' && !activeEvent ? regPick : ''}`;
@@ -3981,7 +3996,7 @@
     let nextUp = null;
     if (st.type === 'open' || st.type === 'kickoff' || st.type === 'major' || st.type === 'worlds' || st.type === 'ewc' || st.type === 'nation') {
       const where = st.type === 'open' ? api.regions[reg] : hostCity(st);
-      nextUp = { kind: 'next', tag: 'Next up', html: `Next: <b>${esc(eventTitle(st, reg))}</b> · ${st.type === 'open' ? '16 teams, Swiss stage then an eight-team playoff' : st.type === 'major' ? '16 teams, groups then the Final Eight' : st.type === 'kickoff' ? '24 clubs in London open the season' : st.type === 'ewc' ? '16 clubs in Riyadh, outside the RLCS' : st.type === 'nation' ? 'national teams in Riyadh' : '20 teams, four groups then an eight-team knockout'}.`, meta: { stepKey: st.key, where, label: st.name } };
+      nextUp = { kind: 'next', tag: 'Next up', html: `Next: <b>${esc(eventTitle(st, reg))}</b> · ${st.type === 'open' && st.fmt === 'league' ? 'a round-robin League Play' : st.type === 'open' ? '16 teams, Swiss stage then an eight-team playoff' : st.type === 'major' ? '16 teams, groups then the Final Eight' : st.type === 'kickoff' ? '24 clubs in London open the season' : st.type === 'ewc' ? '16 clubs in Riyadh, outside the RLCS' : st.type === 'nation' ? 'national teams in Riyadh' : '20 teams, four groups then an eight-team knockout'}.`, meta: { stepKey: st.key, where, label: st.name } };
     } else if (st.type === 'window') {
       nextUp = { kind: 'next', tag: 'Transfer window', html: `The <b>${esc(st.name.toLowerCase())}</b> is open. Clubs make their moves when you close it.`, meta: { window: true, where: 'Transfer window', label: SCH()[C.step + 1] ? 'Then ' + SCH()[C.step + 1].name : '' } };
     }

@@ -242,8 +242,10 @@
 
   /* ---------------- world rules ----------------
      Per-world settings a career in the world starts with (career.js reads them with RLWorld.rules(id)). */
-  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true, splits: [{ opens: 3, major: true }, { opens: 3, major: true }], kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true };
-  const SEASON_KEYS = ['splits', 'kickoff', 'ewc', 'nations', 'side', 'cups'];
+  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true, splits: [{ opens: 3, major: true }, { opens: 3, major: true }], kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true, lpTeams: 10, lpLegs: 1, lpPlayoffs: false };
+  const SEASON_KEYS = ['splits', 'kickoff', 'ewc', 'nations', 'side', 'cups', 'lpTeams', 'lpLegs', 'lpPlayoffs'];
+  const LP_KEYS = ['lpTeams', 'lpLegs', 'lpPlayoffs'];
+  const MAX_LEAGUES = 10;
   const MAX_STEPS = 330; // a career moves day by day through one year: every step needs at least one day of its own
   const MAX_OPENS = 40, MAX_SPLITS = 40;
   const RULE_OPTS = {
@@ -258,6 +260,9 @@
     nations: { n: 'National-team events', o: [['pre', 'Before Worlds'], ['post', 'Off-season · RLCS'], ['off', 'Not held']], after: true },
     side: { n: '1v1 & 2v2 Championships', o: [[true, 'Yes'], [false, 'Not held']] },
     cups: { n: 'Off-season club cups', o: [[true, 'Yes'], [false, 'Not held']] },
+    lpTeams: { n: 'League Play: teams per region', o: [[8, '8 teams'], [10, '10 teams'], [12, '12 teams'], [16, '16 teams']] },
+    lpLegs: { n: 'League Play: rounds', o: [[1, 'Single round robin'], [2, 'Double round robin (home and away)']] },
+    lpPlayoffs: { n: 'League Play: playoffs', o: [[false, 'The table decides'], [true, 'Top 8 playoffs after the table']] },
   };
   /* ---------------- season structure ----------------
      The rules above build the season's steps (in career.js's SCHEDULE format) and their calendar dates.
@@ -269,14 +274,14 @@
   /** clean splits: a list of { opens 0-40, major } (1-40 of them) */
   function cleanSplits(v) {
     if (!Array.isArray(v) || !v.length) return null;
-    return v.slice(0, MAX_SPLITS).map((x) => ({ opens: Math.max(0, Math.min(MAX_OPENS, parseInt(x && x.opens, 10) || 0)), major: !!(x && x.major) }));
+    return v.slice(0, MAX_SPLITS).map((x) => { const o = { opens: Math.max(0, Math.min(MAX_OPENS, parseInt(x && x.opens, 10) || 0)), major: !!(x && x.major) }; const lg = Math.max(0, Math.min(MAX_LEAGUES, parseInt(x && x.league, 10) || 0)); if (lg) o.league = lg; return o; });
   }
   /* ---------------- free event order ----------------
      rules.order lists the season's events between the pre-season window (always first) and the review (always last).
      Opens, Majors and transfer windows can repeat; a Major closes its split, so the Opens after it belong to the next.
      The other events happen once at most, and every season has exactly one World Championship. */
   const EV = {
-    open: { n: 'Regional Open', multi: true, t: 'open' }, major: { n: 'Major', multi: true, t: 'major' }, window: { n: 'Transfer window', multi: true, t: 'window' },
+    open: { n: 'Regional Open', multi: true, t: 'open' }, league: { n: 'League Play', multi: true, t: 'open' }, major: { n: 'Major', multi: true, t: 'major' }, window: { n: 'Transfer window', multi: true, t: 'window' },
     ko: { n: 'Kick-Off', t: 'kickoff' }, ewc: { n: 'Esports World Cup', t: 'ewc' }, enc: { n: 'Esports Nations Cup', t: 'nation' }, fifae: { n: 'FIFAe World Cup', t: 'nation' },
     d1: { n: '1v1 Opens', t: 'side' }, d2: { n: '2v2 Opens', t: 'side' }, wd1: { n: '1v1 World Championship', t: 'sidew' }, wd2: { n: '2v2 World Championship', t: 'sidew' },
     w: { n: 'World Championship', t: 'worlds', must: true }, cups: { n: 'Off-season cups', t: 'cup' }, fs1: { n: 'Feer 1v1 Showmatch', t: 'show' }, fs2: { n: 'Feer 1v1 Invitational', t: 'show' },
@@ -289,12 +294,15 @@
     return out;
   }
   /** the event tokens of a season built from splits, so "Arrange freely" starts from what the editor showed */
-  const toOrder = (steps) => steps.filter((x) => x.key !== 'pre' && x.key !== 'review').map((x) => (x.type === 'open' ? 'open' : x.type === 'major' ? 'major' : x.type === 'window' ? 'window' : x.key));
+  const toOrder = (steps) => steps.filter((x) => x.key !== 'pre' && x.key !== 'review').map((x) => (x.type === 'open' ? (x.fmt === 'league' ? 'league' : 'open') : x.type === 'major' ? 'major' : x.type === 'window' ? 'window' : x.key));
+  /** a League Play stage: a regional event like an Open (points, qualification), played as a round-robin league */
+  const lpStep = (n, split) => ({ key: 'lp' + n, type: 'open', fmt: 'league', name: 'League Play ' + n, short: 'League ' + n, split });
   function buildFromOrder(order) {
     const out = [{ key: 'pre', type: 'window', name: 'Pre-season transfer window', short: 'Window' }];
-    let split = 1, o = 0, mj = 0, win = 0;
+    let split = 1, o = 0, mj = 0, win = 0, lp = 0;
     order.forEach((x) => {
-      if (x === 'open') { o++; out.push({ key: 'o' + o, type: 'open', name: 'Open ' + o, short: 'Open ' + o, split }); }
+      if (x === 'league') { lp++; out.push(lpStep(lp, split)); }
+      else if (x === 'open') { o++; out.push({ key: 'o' + o, type: 'open', name: 'Open ' + o, short: 'Open ' + o, split }); }
       else if (x === 'major') { mj++; out.push({ key: 'm' + split, type: 'major', name: 'Major ' + mj, short: 'Major ' + mj, split }); split++; }
       else if (x === 'window') { win++; out.push({ key: win === 1 ? 'mid' : 'win' + win, type: 'window', name: win === 1 ? 'Mid-season transfer window' : 'Transfer window ' + (win + 1), short: 'Window' }); }
       else if (x === 'ko') out.push({ key: 'ko', type: 'kickoff', name: 'Kick-Off', short: 'Kick-Off', split });
@@ -322,11 +330,12 @@
     const ewc = () => add({ key: 'ewc', type: 'ewc', name: 'Esports World Cup', short: 'EWC' });
     add({ key: 'pre', type: 'window', name: 'Pre-season transfer window', short: 'Window' });
     if (r.kickoff) add({ key: 'ko', type: 'kickoff', name: 'Kick-Off', split: 1, short: 'Kick-Off' });
-    let o = 0, mj = 0;
+    let o = 0, mj = 0, lp = 0;
     for (let sp = 1; sp <= M; sp++) {
-      const K = SP[sp - 1].opens;
+      const K = SP[sp - 1].opens, LG = SP[sp - 1].league || 0;
       if (sp > 1) add({ key: sp === 2 ? 'mid' : 'mid' + sp, type: 'window', name: sp === 2 ? 'Mid-season transfer window' : 'Split ' + sp + ' transfer window', short: 'Window' });
       if (sp === 2) add({ key: 'fs1', type: 'show', mode: 1, n: 2, name: 'Feer 1v1 Showmatch', short: 'Feer Show' });
+      for (let i = 1; i <= LG; i++) { lp++; add(Object.assign(lpStep(lp, sp), { lastOpen: !K && i === LG })); }
       for (let i = 1; i <= K; i++) { o++; add({ key: 'o' + o, type: 'open', name: 'Open ' + o, split: sp, lastOpen: i === K }); }
       if (SP[sp - 1].major) { mj++; add({ key: 'm' + sp, type: 'major', name: 'Major ' + mj, short: 'Major ' + mj, split: sp }); }
       if (M === 1) add({ key: 'fs1', type: 'show', mode: 1, n: 2, name: 'Feer 1v1 Showmatch', short: 'Feer Show' });
@@ -348,7 +357,7 @@
     // dates: 1 December (season - 1) to 30 November. Every step keeps at least one day of its own; when the season is
     // crowded the events get shorter (down to a day each) before the gaps between them disappear.
     const LEN = { window: 10, kickoff: 5, open: 4, major: 4, show: 1, side: 3, ewc: 4, sidew: 1, worlds: 4, cup: 4, nation: 4, review: 3 };
-    const base = (st) => (st.key === 'pre' ? 8 : st.key === 'fs2' ? 2 : LEN[st.type] || 3);
+    const base = (st) => (st.key === 'pre' ? 8 : st.key === 'fs2' ? 2 : st.fmt === 'league' ? 21 : LEN[st.type] || 3);
     const main = out.filter((st) => st.type !== 'review'), DAYS = 362; // the review sits on the last three days
     const lens = main.map(base);
     while (lens.reduce((a, b) => a + b, 0) > DAYS && lens.some((x) => x > 1)) { const mx = Math.max(...lens); lens.forEach((x, i) => { if (x === mx && x > 1) lens[i]--; }); }
@@ -446,20 +455,24 @@
     { k: 'quickfire', n: 'Quick-fire', d: 'Four short splits of one Open and a Major; no 1v1/2v2, no cups.', make: () => ({ splits: SP(4, 1), kickoff: true, ewc: 'pre', nations: 'post', side: false, cups: false }) },
     { k: 'longsplits', n: 'Long splits', d: 'Two long splits of ten Opens each, every one closed by a Major.', make: () => Object.assign({ splits: SP(2, 10), ewc: 'pre', nations: 'post' }, ALL_ON) },
     { k: 'nationsyear', n: 'Nations year', d: 'The RLCS splits with the EWC after Major 1 and the Nations Cup and FIFAe World Cup right before Worlds.', make: () => Object.assign({ splits: SP(2, 3), ewc: 's1', nations: 'pre' }, ALL_ON) },
+    { k: 'leagueplay', n: 'League Play (S1–S9)', d: 'Classic RLCS: one double round-robin League Play per region with top-8 playoffs, then Worlds. Nothing else.', make: () => ({ splits: [{ opens: 0, major: false, league: 1 }], kickoff: false, ewc: 'off', nations: 'off', side: false, cups: false, lpTeams: 8, lpLegs: 2, lpPlayoffs: true }) },
+    { k: 'leaguemajors', n: 'League + Majors', d: 'Two splits: League Play, then an Open and a Major. Every other event on.', make: () => Object.assign({ splits: SP(2, 1).map((x) => Object.assign(x, { league: 1 })), ewc: 'pre', nations: 'post', lpTeams: 10, lpLegs: 1, lpPlayoffs: false }, ALL_ON) },
+    { k: 'leagueseason', n: 'League season', d: 'Two splits of home-and-away League Play with 12 teams, each closed by a Major.', make: () => Object.assign({ splits: SP(2, 0).map((x) => Object.assign(x, { league: 1 })), ewc: 'pre', nations: 'post', lpTeams: 12, lpLegs: 2, lpPlayoffs: false }, ALL_ON) },
+    { k: 'superleague', n: 'Super League', d: 'Three splits: a 16-team League Play with playoffs, two Opens and a Major each.', make: () => Object.assign({ splits: SP(3, 2).map((x) => Object.assign(x, { league: 1 })), ewc: 's2', nations: 'post', lpTeams: 16, lpLegs: 1, lpPlayoffs: true }, ALL_ON) },
     { k: 'worldsopener', n: 'Worlds opener', d: 'Free order: the World Championship opens the year, then two splits, the EWC and the off-season.', make: () => Object.assign({ order: ['ko', 'w', 'window', 'open', 'open', 'open', 'major', 'window', 'fs1', 'open', 'open', 'open', 'major', 'd1', 'd2', 'wd1', 'wd2', 'ewc', 'cups', 'fs2', 'enc', 'fifae'] }, ALL_ON) },
     { k: 'festival', n: 'Summer festival', d: 'Free order: Split 1, then every international event in one midsummer block, then Split 2 and Worlds.', make: () => Object.assign({ order: ['ko', 'open', 'open', 'open', 'major', 'window', 'd1', 'd2', 'wd1', 'wd2', 'ewc', 'enc', 'fifae', 'cups', 'fs1', 'window', 'open', 'open', 'open', 'major', 'w', 'fs2'] }, ALL_ON) },
   ];
   let presetCache = null;
   function presetList() {
     if (presetCache) return presetCache;
-    presetCache = PRESETS.map((p) => { const patch = p.make(), b = buildSeason(Object.assign({}, RULE_DEF, patch)); return Object.assign({}, p, { patch, opens: b.steps.filter((x) => x.type === 'open').length, majors: b.steps.filter((x) => x.type === 'major').length, steps: b.steps.length, fits: b.fits }); });
+    presetCache = PRESETS.map((p) => { const patch = p.make(), b = buildSeason(Object.assign({}, RULE_DEF, patch)); return Object.assign({}, p, { patch, leagues: b.steps.filter((x) => x.fmt === 'league').length, opens: b.steps.filter((x) => x.type === 'open' && x.fmt !== 'league').length, majors: b.steps.filter((x) => x.type === 'major').length, steps: b.steps.length, fits: b.fits }); });
     return presetCache;
   }
   /** the preset the world's season matches, if any */
   const presetOf = (r) => presetList().find((p) => (p.patch.order ? same(r.order, cleanOrder(p.patch.order)) : !r.order && SEASON_KEYS.every((k) => same(r[k], Object.assign({}, RULE_DEF, p.patch)[k])))) || null;
   function presetsHTML(r) {
     const cur = presetOf(r);
-    return `<div class="wd-presets"><span class="wd-mode-l">Presets</span><div class="wd-preset-grid">${presetList().map((p) => `<button type="button" class="wd-preset${cur && cur.k === p.k ? ' on' : ''}" data-action="wd-preset" data-v="${p.k}" aria-pressed="${!!(cur && cur.k === p.k)}" title="${esc(p.d)}"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${p.opens} Opens · ${p.majors} Major${p.majors === 1 ? '' : 's'} · ${p.steps} steps${p.patch.order ? ' · free order' : ''}</em></button>`).join('')}</div></div>`;
+    return `<div class="wd-presets"><span class="wd-mode-l">Presets</span><div class="wd-preset-grid">${presetList().map((p) => `<button type="button" class="wd-preset${cur && cur.k === p.k ? ' on' : ''}" data-action="wd-preset" data-v="${p.k}" aria-pressed="${!!(cur && cur.k === p.k)}" title="${esc(p.d)}"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${p.leagues ? p.leagues + ' League Play · ' : ''}${p.opens} Opens · ${p.majors} Major${p.majors === 1 ? '' : 's'} · ${p.steps} steps${p.patch.order ? ' · free order' : ''}</em></button>`).join('')}</div></div>`;
   }
   /** Change the splits, refusing a season that no longer fits in one year. */
   function setSplits(w, fn) {
@@ -482,14 +495,19 @@
         ${r.order ? orderHTML(r) : `<div class="bt-acts" style="margin:4px 0 8px"><button type="button" class="btn sm" data-action="wd-order-on">Arrange freely</button><span class="help" style="margin:0">Put every event exactly where you want it.</span></div>
         <div class="wd-splits">${r.splits.map((x, i) => `<div class="wd-split"><b>Split ${i + 1}</b>
             <span class="wd-num"><button type="button" class="btn sm" data-action="wd-split-opens" data-v="${i}:-1" aria-label="One Open fewer in split ${i + 1}" ${x.opens ? '' : 'disabled'}>−</button><input class="input" type="number" min="0" max="${MAX_OPENS}" value="${x.opens}" data-wd-split="${i}" aria-label="Opens in split ${i + 1}" /><button type="button" class="btn sm" data-action="wd-split-opens" data-v="${i}:1" aria-label="One more Open in split ${i + 1}">+</button><small>Open${x.opens === 1 ? '' : 's'}</small></span>
+            <span class="wd-num"><button type="button" class="btn sm" data-action="wd-split-lp" data-v="${i}:-1" aria-label="One League Play stage fewer in split ${i + 1}" ${x.league ? '' : 'disabled'}>−</button><input class="input" type="number" min="0" max="${MAX_LEAGUES}" value="${x.league || 0}" data-wd-split-lp="${i}" aria-label="League Play stages in split ${i + 1}" /><button type="button" class="btn sm" data-action="wd-split-lp" data-v="${i}:1" aria-label="One more League Play stage in split ${i + 1}">+</button><small>League Play</small></span>
             <label class="sfx-switch"><input type="checkbox" data-wd-split-major="${i}" ${x.major ? 'checked' : ''} /> <span>Ends with a Major</span></label>
             ${r.splits.length > 1 ? `<button type="button" class="wd-split-x" data-action="wd-split-del" data-v="${i}" aria-label="Remove split ${i + 1}">×</button>` : ''}</div>`).join('')}
           <div class="bt-acts"><button type="button" class="btn sm" data-action="wd-split-add">+ Add a split</button><button type="button" class="btn sm" data-action="wd-split-all" data-v="1">All splits +1 Open</button><button type="button" class="btn sm" data-action="wd-split-all" data-v="-1">All splits −1 Open</button></div></div>
-        <div class="wd-rule-grid">${SEASON_KEYS.filter((k) => k !== 'splits').map(sel).join('')}</div>`}
+        <div class="wd-rule-grid">${SEASON_KEYS.filter((k) => k !== 'splits' && !LP_KEYS.includes(k)).map(sel).join('')}</div>`}
+        <div class="tile-kicker" style="margin-top:12px">League Play</div>
+        <p class="help" style="margin:2px 0 6px">Regional round-robin leagues, like RLCS Seasons 1–9: every team plays every other, the table hands out circuit points. Add them per split above${r.order ? ' or as events in the free order' : ''}.</p>
+        <div class="wd-rule-grid">${LP_KEYS.map(sel).join('')}</div>
         ${(() => { const b = buildSeason(r), C2 = { window: '#64748b', kickoff: '#8b5cf6', open: '#3b82f6', major: '#eab308', show: '#a855f7', side: '#14b8a6', ewc: '#10b981', sidew: '#14b8a6', worlds: '#ef4444', cup: '#f97316', nation: '#ec4899', review: '#94a3b8' };
           const M2 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
           const nM = b.steps.filter((x) => x.type === 'major').length;
-          return `<div class="wd-season"><small>${(() => { const n = new Set(b.steps.filter((x) => x.split && (x.type === 'open' || x.type === 'major')).map((x) => x.split)).size; return n + ' split' + (n === 1 ? '' : 's'); })()} · ${b.steps.filter((x) => x.type === 'open').length} Opens per region · ${nM} Major${nM === 1 ? '' : 's'} · ${b.steps.length} of ${MAX_STEPS} steps${isDefaultSeason(r) ? ' · the RLCS calendar' : ''}${b.steps.length > 120 ? ' · events shortened to fit the year' : ''}</small><ol>${b.steps.map((x) => `<li style="--sc:${C2[x.type] || '#64748b'}"><b>${esc(x.short || x.name)}</b><small>${b.cal[x.key][0][1]} ${M2[b.cal[x.key][0][0] - 1]}</small></li>`).join('')}</ol></div>`; })()}
+          const nLp = b.steps.filter((x) => x.fmt === 'league').length;
+          return `<div class="wd-season"><small>${(() => { const n = new Set(b.steps.filter((x) => x.split && (x.type === 'open' || x.type === 'major')).map((x) => x.split)).size; return n + ' split' + (n === 1 ? '' : 's'); })()} · ${b.steps.filter((x) => x.type === 'open' && x.fmt !== 'league').length} Opens${nLp ? ` and ${nLp} League Play stage${nLp === 1 ? '' : 's'}` : ''} per region · ${nM} Major${nM === 1 ? '' : 's'} · ${b.steps.length} of ${MAX_STEPS} steps${isDefaultSeason(r) ? ' · the RLCS calendar' : ''}${b.steps.length > 120 ? ' · events shortened to fit the year' : ''}</small><ol>${b.steps.map((x) => `<li style="--sc:${C2[x.type] || '#64748b'}"><b>${esc(x.short || x.name)}</b><small>${b.cal[x.key][0][1]} ${M2[b.cal[x.key][0][0] - 1]}</small></li>`).join('')}</ol></div>`; })()}
         <div class="wd-slots"><div><small>Major slots (16)</small>${RK.map((k) => `<span>${k} <b>${sl.major[k]}</b></span>`).join('')}</div><div><small>Worlds slots (20)</small>${RK.map((k) => `<span>${k} <b>${sl.worlds[k]}</b></span>`).join('')}</div></div>
         <div class="bt-acts"><button class="btn sm" data-action="wd-rules-reset" ${changed ? '' : 'disabled'}>Reset to RLCS rules</button></div></div></details>`;
   }
@@ -593,6 +611,7 @@
       el.addEventListener('drop', (e) => { e.preventDefault(); const to = +el.dataset.ord; if (dragFrom == null || to === dragFrom) return; const from = dragFrom; dragFrom = null; setOrder(w, (od) => { const [x] = od.splice(from, 1); od.splice(to, 0, x); }); });
     });
     app.querySelectorAll('[data-wd-split]').forEach((el) => el.addEventListener('change', () => { const i = +el.dataset.wdSplit; setSplits(w, (sp) => { sp[i].opens = Math.max(0, Math.min(MAX_OPENS, parseInt(el.value, 10) || 0)); }); }));
+    app.querySelectorAll('[data-wd-split-lp]').forEach((el) => el.addEventListener('change', () => { const i = +el.dataset.wdSplitLp; setSplits(w, (sp) => { sp[i].league = Math.max(0, Math.min(MAX_LEAGUES, parseInt(el.value, 10) || 0)); }); }));
     app.querySelectorAll('[data-wd-split-major]').forEach((el) => el.addEventListener('change', () => { const i = +el.dataset.wdSplitMajor; setSplits(w, (sp) => { sp[i].major = el.checked; }); }));
     const ov = app.querySelector('[data-wd-ov]'); if (ov) ov.addEventListener('toggle', () => { ui.ov = ov.open; });
     const qi = app.querySelector('#wdQ'); if (qi) qi.addEventListener('input', () => { ui.q = qi.value; const pos = qi.selectionStart; K.render(); const n = document.getElementById('wdQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
@@ -671,6 +690,7 @@
         setOrder(w, (od) => { const pos = at === 'end' ? od.length : Math.max(0, Math.min(od.length, +at)); od.splice(pos, 0, t); }); K.toast(EV[t].n + ' added.'); return true; }
       case 'wd-split-add': setSplits(w, (sp) => { if (sp.length >= MAX_SPLITS) { K.toast('At most ' + MAX_SPLITS + ' splits.'); return; } const last = sp[sp.length - 1] || { opens: 3, major: true }; sp.push({ opens: last.opens, major: last.major }); }); return true;
       case 'wd-split-del': setSplits(w, (sp) => { if (sp.length > 1) sp.splice(+v, 1); }); return true;
+      case 'wd-split-lp': { const [i, d] = String(v).split(':').map(Number); setSplits(w, (sp) => { if (sp[i]) sp[i].league = Math.max(0, Math.min(MAX_LEAGUES, (sp[i].league || 0) + d)); }); return true; }
       case 'wd-split-opens': { const [i, d] = String(v).split(':').map(Number); setSplits(w, (sp) => { if (sp[i]) sp[i].opens = Math.max(0, Math.min(MAX_OPENS, sp[i].opens + d)); }); return true; }
       case 'wd-split-all': setSplits(w, (sp) => sp.forEach((x) => { x.opens = Math.max(0, Math.min(MAX_OPENS, x.opens + (+v))); })); return true;
       case 'wd-dup': { const c = JSON.parse(JSON.stringify(w)); c.id = 'w' + Date.now().toString(36); c.name = (w.name + ' (copy)').slice(0, 40); c.created = Date.now(); RK.forEach((r) => (c.regions[r] || []).forEach((t) => { t.id = Math.random().toString(36).slice(2, 9); })); D.list.unshift(c); D.cur = c.id; persist(); registerLogos(c); K.render(); K.toast('Copied: you are now editing ' + c.name + '.'); return true; }
