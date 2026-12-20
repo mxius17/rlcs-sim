@@ -416,6 +416,43 @@
     if (!b.fits) { K.toast(`That is ${b.steps.length} steps: a season fits ${MAX_STEPS} at most, one day each.`); K.render(); return; }
     w.rules = Object.assign({}, w.rules || {}, { order: clean }); done();
   }
+  /* ---------------- season presets ----------------
+     One click fills the season structure; everything stays editable afterwards. The "maximum" presets are worked out
+     against the one-year limit (buildSeason(...).fits), so they always fit. */
+  const SP = (n, opens, major) => Array.from({ length: n }, () => ({ opens, major: major !== false }));
+  const ALL_ON = { kickoff: true, side: true, cups: true };
+  /** fill the year with Opens: whole splits of MAX_OPENS while they fit, then the last split as full as it can be */
+  function fillOpens(base) {
+    const fits = (sp) => buildSeason(Object.assign({}, RULE_DEF, base, { splits: sp })).fits;
+    const sp = [];
+    while (sp.length < MAX_SPLITS && fits(sp.concat({ opens: MAX_OPENS, major: true }))) sp.push({ opens: MAX_OPENS, major: true });
+    if (sp.length < MAX_SPLITS) { let k = MAX_OPENS - 1; while (k > 0 && !fits(sp.concat({ opens: k, major: true }))) k--; if (k > 0) sp.push({ opens: k, major: true }); }
+    return sp.length ? sp : SP(1, 1);
+  }
+  /** the most Opens per split (same for every split) that still fits, for n splits */
+  function maxOpens(n, base) { let best = 0; for (let k = 1; k <= MAX_OPENS; k++) { if (buildSeason(Object.assign({}, RULE_DEF, base, { splits: SP(n, k) })).fits) best = k; else break; } return best; }
+  const PRESETS = [
+    { k: 'rlcs', n: 'RLCS', d: 'The real season: Kick-Off, two splits of three Opens and a Major, the EWC before Worlds.', make: () => ({ splits: RULE_DEF.splits.map((x) => Object.assign({}, x)), kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true }) },
+    { k: 'maxmajors', n: 'Maximum Majors', d: 'As many Majors as a season can hold: 40 splits, each one Open and a Major.', make: () => Object.assign({ splits: SP(MAX_SPLITS, 1), ewc: 'pre', nations: 'post' }, ALL_ON) },
+    { k: 'maxopens', n: 'Maximum Opens', d: 'As many regional Opens as fit into one year: splits of up to 40 Opens, each closed by a Major.', make: () => { const base = Object.assign({ ewc: 'pre', nations: 'post' }, ALL_ON); return Object.assign({ splits: fillOpens(base) }, base); } },
+    { k: 'majorsonly', n: 'Majors only', d: 'No Opens at all: six Majors seeded by team strength, then Worlds.', make: () => ({ splits: SP(6, 0), kickoff: true, ewc: 'pre', nations: 'post', side: false, cups: true }) },
+    { k: 'marathon', n: 'Marathon', d: 'Five splits of four Opens and a Major, with every event on the calendar.', make: () => Object.assign({ splits: SP(5, 4), ewc: 's3', nations: 'post' }, ALL_ON) },
+    { k: 'regional', n: 'Regional league', d: 'A long run of regional Opens and one Major at the end; no international side events.', make: () => ({ splits: [{ opens: 6, major: false }, { opens: 6, major: false }, { opens: 6, major: true }], kickoff: false, ewc: 'off', nations: 'off', side: true, cups: true }) },
+    { k: 'international', n: 'International', d: 'Three splits of two Opens and a Major, the EWC after Major 1 and the nations events after Major 2.', make: () => Object.assign({ splits: SP(3, 2), ewc: 's1', nations: 's2' }, ALL_ON) },
+    { k: 'sprint', n: 'Sprint', d: 'A short season: three Opens, one Major and Worlds, nothing else.', make: () => ({ splits: SP(1, 3), kickoff: false, ewc: 'off', nations: 'off', side: false, cups: false }) },
+  ];
+  let presetCache = null;
+  function presetList() {
+    if (presetCache) return presetCache;
+    presetCache = PRESETS.map((p) => { const patch = p.make(), b = buildSeason(Object.assign({}, RULE_DEF, patch)); return Object.assign({}, p, { patch, opens: b.steps.filter((x) => x.type === 'open').length, majors: b.steps.filter((x) => x.type === 'major').length, steps: b.steps.length, fits: b.fits }); });
+    return presetCache;
+  }
+  /** the preset the world's season matches, if any */
+  const presetOf = (r) => (r.order ? null : presetList().find((p) => SEASON_KEYS.every((k) => same(r[k], Object.assign({}, RULE_DEF, p.patch)[k]))) || null);
+  function presetsHTML(r) {
+    const cur = presetOf(r);
+    return `<div class="wd-presets"><span class="wd-mode-l">Presets</span><div class="wd-preset-grid">${presetList().map((p) => `<button type="button" class="wd-preset${cur && cur.k === p.k ? ' on' : ''}" data-action="wd-preset" data-v="${p.k}" aria-pressed="${!!(cur && cur.k === p.k)}" title="${esc(p.d)}"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${p.opens} Opens · ${p.majors} Major${p.majors === 1 ? '' : 's'} · ${p.steps} steps</em></button>`).join('')}</div></div>`;
+  }
   /** Change the splits, refusing a season that no longer fits in one year. */
   function setSplits(w, fn) {
     const r = rulesOf(w), sp = r.splits.map((x) => Object.assign({}, x)); fn(sp);
@@ -433,6 +470,7 @@
       <div class="wd-rules-body"><p class="help">Careers started in this world use these rules. Careers already running keep the rules they started with.</p>
         <div class="wd-rule-grid">${Object.keys(RULE_OPTS).filter((k) => !SEASON_KEYS.includes(k)).map(sel).join('')}</div>
         <div class="tile-kicker" style="margin-top:14px">Season structure</div>
+        ${presetsHTML(r)}
         ${r.order ? orderHTML(r) : `<div class="bt-acts" style="margin:4px 0 8px"><button type="button" class="btn sm" data-action="wd-order-on">Arrange freely</button><span class="help" style="margin:0">Put every event exactly where you want it.</span></div>
         <div class="wd-splits">${r.splits.map((x, i) => `<div class="wd-split"><b>Split ${i + 1}</b>
             <span class="wd-num"><button type="button" class="btn sm" data-action="wd-split-opens" data-v="${i}:-1" aria-label="One Open fewer in split ${i + 1}" ${x.opens ? '' : 'disabled'}>−</button><input class="input" type="number" min="0" max="${MAX_OPENS}" value="${x.opens}" data-wd-split="${i}" aria-label="Opens in split ${i + 1}" /><button type="button" class="btn sm" data-action="wd-split-opens" data-v="${i}:1" aria-label="One more Open in split ${i + 1}">+</button><small>Open${x.opens === 1 ? '' : 's'}</small></span>
@@ -613,6 +651,10 @@
       case 'wd-tm': ui.tm = v === 'org' ? 'org' : 'gen'; document.querySelectorAll('#modalRoot .wd-tm button').forEach((b) => { const on = b.dataset.v === ui.tm; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); }); { const og = document.querySelector('#modalRoot .wd-orgs'), gn = document.querySelector('#modalRoot .wd-gen-only'); if (og) og.hidden = ui.tm !== 'org'; if (gn) gn.hidden = ui.tm === 'org'; } return true;
       case 'wd-style': if (STYLES[v]) { ui.style = v; document.querySelectorAll('#modalRoot .wd-sty').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); } return true;
       case 'wd-rules-reset': w.rules = {}; done(); K.toast('Back to the RLCS rules.'); return true;
+      case 'wd-preset': { const p = presetList().find((x) => x.k === v); if (!p) return true;
+        if (!p.fits) { K.toast(p.n + ' does not fit into one year.'); return true; }
+        const r2 = Object.assign({}, w.rules || {}, JSON.parse(JSON.stringify(p.patch))); delete r2.order; delete r2.majors; delete r2.opens; w.rules = r2; done();
+        K.toast(`${p.n}: ${p.opens} Opens, ${p.majors} Major${p.majors === 1 ? '' : 's'}, ${p.steps} steps. Everything stays editable.`); return true; }
       case 'wd-order-on': { const r = rulesOf(w); w.rules = Object.assign({}, w.rules || {}, { order: toOrder(buildSeason(r).steps) }); done(); K.toast('Now arrange every event freely.'); return true; }
       case 'wd-order-off': { const r2 = Object.assign({}, w.rules || {}); delete r2.order; w.rules = r2; done(); K.toast('Back to the split editor.'); return true; }
       case 'wd-ord-move': { const [i, d] = String(v).split(':').map(Number); setOrder(w, (od) => { const j = i + d; if (j < 0 || j >= od.length) return; [od[i], od[j]] = [od[j], od[i]]; }); return true; }
