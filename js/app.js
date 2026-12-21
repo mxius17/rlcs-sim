@@ -856,7 +856,7 @@
 
     app.innerHTML = `
       <div class="page-head" data-crumb="${esc((T.career ? 'Career  ›  ' : '') + (T.title || E.FORMATS[T.format].name))}">
-        ${T.career ? '<button class="btn sm" data-action="nav" data-v="career"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Career</button>' : `<button class="btn sm" data-action="go-setup"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> ${(T.cfg && T.cfg.custom) || T.side ? 'Main menu' : 'Back to settings'}</button>`}
+        ${T.career ? '<button class="btn sm" data-action="nav" data-v="career"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Career</button>' : `<button class="btn sm" data-action="go-setup"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> ${(T.cfg && T.cfg.custom) || T.side || T.from === 'home' ? 'Main menu' : 'Back to settings'}</button>`}
         <h1>${themeOf(T.theme) && themeOf(T.theme).logo ? `<img class="ev-brand-logo" src="${themeOf(T.theme).logo}" alt="" />` : ''}${esc(T.title || E.FORMATS[T.format].name)} <span class="muted" style="font-size:.55em;font-family:var(--font)">· ${entrants(T)}</span></h1>
         <div class="head-actions">
           <div style="min-width:140px"><div class="progress" title="${pct}% complete"><i style="width:${pct}%"></i></div><div class="muted mono" style="font-size:11px;margin-top:4px">${played} series played · ${esc(cs.name)}</div></div>
@@ -2879,6 +2879,7 @@
       const T = E.buildTournament(cfg, getTeam);
       T.cfg = JSON.parse(JSON.stringify(cfg));
       T.title = title || null;
+      T.from = state.view === 'home' ? 'home' : state.view === 'setup' ? 'setup' : null; // where Back goes
       if (extra) Object.assign(T, extra);
       if (cfg.custom) { const m = T.matches[T.order[0]]; m.label = 'Showmatch'; m.roundName = 'Showmatch'; T.stages[0].name = 'Showmatch'; T.stages[0].rounds[0].name = 'Showmatch'; }
       E.refresh(T);
@@ -3227,7 +3228,7 @@
     switch (a) {
       case 'career-out-sim': { closeModal(); const T = state.T; T.managedOutShown = true; T.championShown = true; window.RLCareer.simRest(T); save(); go('career'); break; }
       case 'close-modal': closeModal(); break;
-      case 'go-setup': ev.preventDefault(); go(state.T && /^bt-/.test(state.T.theme || '') ? 'builder' : state.T && ((state.T.cfg && state.T.cfg.custom) || state.T.side) ? 'home' : 'setup'); break;
+      case 'go-setup': ev.preventDefault(); go(state.T && /^bt-/.test(state.T.theme || '') ? 'builder' : state.T && ((state.T.cfg && state.T.cfg.custom) || state.T.side || state.T.from === 'home') ? 'home' : 'setup'); break;
       case 'go-home': ev.preventDefault(); state.ui.homePath = []; go('home'); break;
       case 'nav': ev.preventDefault(); closeModal(); go(v); break;
       case 'resume': go('tournament'); break;

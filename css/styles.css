@@ -6253,3 +6253,26 @@ button.gm-logo { padding: 0; border: 0; background: none; color: inherit; font: 
   .gm:not(.gm-in) .gm-item:last-child:nth-child(3n+2) { grid-column: span 3; }
   .gm:not(.gm-in) .gm-item:nth-last-child(2):nth-child(3n+2) { grid-column: span 2; }
 }
+
+/* ---------- connecting every page to the title screen ---------- */
+/* inner pages share the menu's diagonal speed lines and a soft accent glow at the top */
+html:not(.ev)[data-view]:not([data-view="home"]) body {
+  background-image: radial-gradient(1100px 380px at 50% -140px, color-mix(in srgb, var(--mn-hl, #ff8a1f) 11%, transparent), transparent 70%),
+    repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.017) 46px 48px);
+  background-attachment: fixed; }
+/* the top navigation tabs are slanted plates, like the highlighted menu item */
+html body .topnav { gap: 6px; }
+html body .topnav button { clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); padding: 10px 22px; transition: background .18s, color .18s; }
+html body .topnav button.active { background: linear-gradient(90deg, #fff, #eef2ff); color: #0a0f26; }
+/* event headers with artwork: a dark fade behind the title, stats and buttons so they read cleanly */
+html.ev .app.event-theme.has-art .page-head { background: linear-gradient(90deg, color-mix(in srgb, var(--e1) 22%, #05081a) 0%, color-mix(in srgb, var(--e1) 22%, rgba(5,8,26,.88)) 38%, rgba(5,8,26,.55) 70%, rgba(5,8,26,.72) 100%), var(--e-art) var(--e-pos, center) / cover; }
+html.ev .app.event-theme.has-art .page-head h1 { text-shadow: 0 3px 18px rgba(0,0,0,.6); }
+html.ev .app.event-theme.has-art .page-head .head-actions .muted { color: rgba(235,240,255,.85); }
+@media (max-width: 720px) { html.ev .app.event-theme.has-art .page-head { background: linear-gradient(180deg, color-mix(in srgb, var(--e1) 25%, rgba(5,8,26,.9)), rgba(5,8,26,.94)), var(--e-art) center / cover; } }
+/* gallery title on phones: the theme count on its own small line */
+@media (max-width: 640px) { .gal .page-head h1 .gal-count-h, .page-head[data-crumb="Theme gallery"] h1 .muted { display: block; font-size: .4em !important; margin-top: 6px; } }
+html.ev .app.event-theme.has-art .page-head { background: linear-gradient(90deg, color-mix(in srgb, var(--e1) 20%, #05081a) 0%, color-mix(in srgb, var(--e1) 20%, rgba(5,8,26,.92)) 52%, rgba(5,8,26,.62) 78%, rgba(5,8,26,.74) 100%), var(--e-art) var(--e-pos, center) / cover; }
+@media (max-width: 720px) {
+  html.ev .app.event-theme.has-art .page-head { background: linear-gradient(180deg, color-mix(in srgb, var(--e1) 22%, rgba(5,8,26,.92)), rgba(5,8,26,.95)), var(--e-art) center / cover; }
+  html body .topnav button { white-space: nowrap; padding: 10px 14px; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); font-size: 17px; }
+}
