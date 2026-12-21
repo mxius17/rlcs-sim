@@ -2493,21 +2493,24 @@
      A big vertical menu on the left (mouse, touch or arrow keys + Enter), a live preview of the highlighted
      item on the right, status chips at the top and button hints along the bottom. Each item opens the
      existing sub-menu for that section. */
-  let gmItems = [];
+  let gmItems = [], gmKey = '';
+  /** the highlighted item of the menu on screen: the main menu's, or one per sub-menu */
+  const gmGet = () => (gmKey ? (state.ui.gmSel || {})[gmKey] : state.ui.menuSel);
+  const gmSet = (k) => { if (gmKey) (state.ui.gmSel = state.ui.gmSel || {})[gmKey] = k; else state.ui.menuSel = k; };
   function gmSelect(k, sound) {
     const it = gmItems.find((x) => x.k === k); if (!it) return;
-    const was = state.ui.menuSel; state.ui.menuSel = k;
+    const was = gmGet(); gmSet(k);
     const root = app.querySelector('.gm'); if (!root) return;
     root.querySelectorAll('.gm-item').forEach((b) => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'true' : 'false'); });
     root.style.setProperty('--gc', it.c);
     const pv = root.querySelector('.gm-prev');
     if (pv && (was !== k || !pv.dataset.k)) { pv.dataset.k = k; pv.innerHTML = it.prev(); pv.classList.remove('in'); void pv.offsetWidth; pv.classList.add('in'); if (it.after) it.after(pv); }
-    const wm = root.querySelector('.gm-wm'); if (wm) wm.textContent = it.wm || it.t;
+    const wm = root.querySelector('.gm-wm'); if (wm && !gmKey) wm.textContent = it.wm || it.t;
     if (sound && was !== k && window.RLSfx && window.RLSfx.on) window.RLSfx.play('hover');
   }
   function gmOpen(k) {
-    const it = gmItems.find((x) => x.k === k); if (!it) return;
-    const b = app.querySelector(`.gm-item[data-k="${k}"]`); if (b) b.click();
+    const it = gmItems.find((x) => x.k === k); if (!it || it.dis) return;
+    const b = app.querySelector(`.gm-item[data-k="${CSS.escape(k)}"]`); if (b) b.click();
   }
   function renderMenu() {
     const { TABS, comps, x: M } = hubModel();
@@ -2538,7 +2541,7 @@
     items.push({ k: 'gallery', t: 'Theme gallery', wm: 'Themes', c: '#f472b6', a: 'nav', v: 'gallery', s: '1,066 themes, intros and music',
       prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Host cities and events</span><h2>Theme <em>gallery</em></h2><p>Every host city and event has its own colours, pattern, intro and music. Watch any intro or listen to its theme.</p></div>${galStrip()}` });
     items.push({ k: 'settings', t: 'Settings', c: TABS.settings.c, a: 'hub-path', v: 'settings', s: 'Speed, sound, music, help', prev: tabPrev('settings') });
-    gmItems = items;
+    gmItems = items; gmKey = '';
     let sel = state.ui.menuSel; if (!items.some((x) => x.k === sel)) sel = items[0].k;
     const cur = items.find((x) => x.k === sel);
     // status chips: what you have collected so far
@@ -2566,18 +2569,94 @@
     if (cur.after) cur.after(root.querySelector('.gm-prev'));
     root.querySelectorAll('.gm-item').forEach((b) => { b.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) gmSelect(b.dataset.k, true); }); b.addEventListener('focus', () => gmSelect(b.dataset.k, true)); });
   }
+  /* ---- sub-menus in the same title-screen look: the section's entries on the left, a preview on the right ---- */
+  function gmCompPrev(id) {
+    const c = competitions().find((x) => x.id === id); if (!c) return '';
+    const th = themeOf(c.theme), se = c.season || '2026', ic = (n) => window.RLIcon(n);
+    const ids = fillTo(c.teams(), c.size, c.region ? rankedTeams(se).filter((t) => t.region === c.region).concat(rankedTeams(se)) : rankedTeams(se));
+    const teams = ids.map(getTeam).filter(Boolean).sort((a, b) => b.ovr - a.ovr);
+    const eye = c.info27 ? `${c.info27.where} · ${c.info27.status}` : c.info ? `Real result · won by ${c.info.winner}` : seasonLabel(se);
+    return `${th && th.art ? `<div class="gm-p-ban" style="background-image:linear-gradient(180deg, transparent 30%, rgba(6,9,26,.9)),url(${th.art});background-position:${th.pos || 'center'}"></div>` : ''}
+      <div class="gm-p-head"><span class="gm-p-eye">${esc(eye)}</span><h2>${esc(c.name)}</h2><p>${esc(c.fmtText || '')}</p></div>
+      <div class="gm-field"><small>Field · ${teams.length} ${c.nations ? 'nations' : 'teams'}</small><div>${teams.slice(0, 12).map((t) => `<span title="${esc(t.name)}">${badge(t, 'sm')}<b>${esc(t.tag || t.name)}</b><i>${t.ovr}</i></span>`).join('')}${teams.length > 12 ? `<em>+${teams.length - 12}</em>` : ''}</div></div>
+      <div class="gm-p-odds"><div class="gm-p-odds-h"><b>${ic('target')} Favourites</b><button class="gm-mini" data-action="comp-odds" data-v="${esc(id)}">Full odds ${ic('right')}</button></div><div class="wo-q gm-q" data-wo="${esc(id)}"></div></div>
+      <div class="gm-acts"><button class="gm-btn pri" data-action="comp-start" data-v="${esc(id)}">${ic('play')} Start tournament</button><button class="gm-btn" data-action="comp-customise" data-v="${esc(id)}">Customise</button><button class="gm-btn" data-action="comp" data-v="${esc(id)}">Field &amp; details</button></div>`;
+  }
+  function gmCompAfter(pv) {
+    const q = pv.querySelector('.gm-q'); if (!q) return;
+    const k = pv.dataset.k;
+    setTimeout(() => { // only once the highlight has rested on it, so scrolling through a list stays light
+      if (!q.isConnected || pv.dataset.k !== k) return;
+      const c = competitions().find((x) => x.id === q.dataset.wo); if (!c) return;
+      const keep = state.setup; presetSetup(c); const cfg = JSON.parse(JSON.stringify(state.setup)); state.setup = keep;
+      quickOdds(q, 'home:' + c.id, cfg, { top: 4, n: c.size > 24 ? 80 : 150 });
+    }, 260);
+  }
+  function renderSub(path) {
+    const { TABS, comps } = hubModel();
+    const F = TABS[path[0]]; if (!F) { state.ui.homePath = []; renderMenu(); return; }
+    const deep = path[1] && F.sub ? F.sub(path[1]) : null;
+    const title = deep ? deep.title : F.label, head = deep ? deep.head : F.head || '', tiles = (deep ? deep.tiles : F.tiles()).filter(Boolean);
+    const ic = (n) => window.RLIcon(n), col = F.c || '#2f8cff';
+    const teamList = (list) => `<div class="gm-tl">${list.slice(0, 8).map((t, i) => `<span><i>${i + 1}</i>${badge(t, 'sm')}<b>${esc(t.name)}</b><em>${t.ovr}</em></span>`).join('')}</div>`;
+    const items = tiles.map((x, i) => {
+      const k = x.a === 'comp' ? 'c:' + x.v : 'i' + i, nm = esc(x.t).replace(/&amp;(amp;)?/g, '&amp;');
+      let prev;
+      if (x.a === 'comp' && comps.some((c) => c.id === x.v)) prev = () => gmCompPrev(x.v);
+      else prev = () => {
+        let extra = '';
+        if (x.a === 'hub-open') { const ev = comps.filter((c) => c.season === x.v); extra = `<div class="gm-evl"><small>${ev.length} event${ev.length === 1 ? '' : 's'}</small>${ev.map((c) => `<span style="--c:${(themeOf(c.theme) || {}).a || c.color}"><i>${esc(c.mono || '')}</i>${esc(c.name)}</span>`).join('')}</div>`; }
+        else if (x.a === 'region-league') extra = teamList(rankedTeams().filter((t) => t.region === x.v));
+        else if (x.a === 'hub-teams') extra = teamList(x.v === 'all' ? rankedTeams() : rankedTeams().filter((t) => t.region === x.v));
+        else if (x.art) extra = `<div class="gm-p-art">${x.art}</div>`;
+        const tag = x.href ? 'a' : 'button', attrs = x.href ? `href="${x.href}" target="_blank" rel="noopener"` : `type="button" data-action="${x.a}" data-v="${esc(x.v || '')}"${x.dis ? ' disabled' : ''}`;
+        return `<div class="gm-p-head"><span class="gm-p-eye">${esc(F.label)}${deep ? ' · ' + esc(title) : ''}</span><h2>${nm}</h2>${x.s ? `<p>${x.s}</p>` : ''}</div>
+          <div class="gm-gen" style="--c:${x.c || col}"><span>${x.ic ? ic(x.ic) : esc(String(x.m || '').slice(0, 5))}</span></div>${extra}
+          <div class="gm-acts"><${tag} class="gm-btn pri" ${attrs}>${x.more ? 'Open' : x.href ? 'Visit' : 'Select'} ${ic('right')}</${tag}></div>`;
+      };
+      return { k, t: x.t, s: x.s || '', c: (x.th && x.th.a) || x.c || col, a: x.a, v: x.v, href: x.href, dis: x.dis, g: F.sections && !deep ? (x.big || x.feat ? 'Featured' : hubGroupOf(x)) : null, prev, after: x.a === 'comp' ? gmCompAfter : null };
+    });
+    gmItems = items; gmKey = path.join('|');
+    let sel = gmGet(); if (!items.some((x) => x.k === sel && !x.dis)) sel = (items.find((x) => !x.dis) || items[0] || {}).k;
+    if (sel) gmSet(sel);
+    const cur = items.find((x) => x.k === sel);
+    const crumbs = ['Main menu', F.label].concat(deep ? [deep.title] : []);
+    let lastG = null, gi = 0;
+    const menu = items.map((x, i) => {
+      const grp = x.g && x.g !== lastG ? `<div class="gm-grp">${esc(x.g)}</div>` : ''; if (x.g) lastG = x.g;
+      const tag = x.href ? 'a' : 'button', attrs = x.href ? `href="${x.href}" target="_blank" rel="noopener"` : x.dis ? 'type="button" aria-disabled="true"' : `type="button" data-action="${x.a}" data-v="${esc(x.v || '')}"`;
+      return `${grp}<${tag} class="gm-item sm${x.k === sel ? ' on' : ''}${x.dis ? ' dis' : ''}" data-k="${esc(x.k)}" ${attrs} style="--ic:${x.c};--i:${Math.min(gi++, 14)}" aria-current="${x.k === sel}"><span class="gm-item-t">${esc(x.t).replace(/&amp;(amp;)?/g, '&amp;')}</span><small>${x.s}</small></${tag}>`;
+    }).join('');
+    app.innerHTML = `<div class="home gm gm-in" style="--gc:${cur ? cur.c : col}">
+      <div class="gm-bg" aria-hidden="true"><i class="gm-glow"></i><i class="gm-lines"></i><span class="gm-wm">${esc(F.label.replace(/&amp;/g, '&'))}</span></div>
+      <header class="gm-top">
+        <button class="gm-logo" data-action="hub-crumb" data-v="0" aria-label="Main menu"><span class="brand-mark">RL</span><span><b>Esports</b><strong>Simulator</strong></span></button>
+        <nav class="gm-crumbs" aria-label="Where you are">${crumbs.map((c, i) => i < crumbs.length - 1 ? `<button data-action="hub-crumb" data-v="${i}">${esc(c).replace(/&amp;(amp;)?/g, '&amp;')}</button><i>›</i>` : `<b>${esc(c).replace(/&amp;(amp;)?/g, '&amp;')}</b>`).join('')}</nav>
+        <div class="gm-icons">${!deep && F.tool ? `<span class="gm-tool">${F.tool}</span>` : ''}<button class="gm-ib" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump">${ic('search')}</button><button class="gm-ib hub-sfx" data-action="sfx-toggle" title="Sound effects" aria-label="Sound effects">${ic(window.RLSfx && !window.RLSfx.on ? 'mute' : 'sound')}</button><button class="gm-ib" data-action="open-settings" title="Settings" aria-label="Settings">${ic('gear')}</button></div>
+      </header>
+      <main class="gm-main">
+        <div class="gm-side"><div class="gm-sub-h"><button class="gm-back" data-action="hub-back">${ic('left')} Back <kbd>Esc</kbd></button><h1>${esc(title).replace(/&amp;(amp;)?/g, '&amp;')}</h1>${head ? `<p>${head}</p>` : ''}</div>
+          <nav class="gm-menu gm-list" aria-label="${esc(title)}">${menu || '<p class="gm-empty">Nothing here yet.</p>'}</nav></div>
+        <section class="gm-prev in" data-k="${esc(sel || '')}" aria-live="polite">${cur ? cur.prev() : ''}</section>
+      </main>
+      <footer class="gm-foot"><div class="gm-hints"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Back</span><span><kbd>Ctrl</kbd><kbd>K</kbd> Search</span></div><p class="gm-cred">Data: <a href="https://liquipedia.net/rocketleague/Main_Page" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0) · Flags: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC-BY 4.0)</p></footer></div>`;
+    const root = app.querySelector('.gm');
+    if (cur && cur.after) cur.after(root.querySelector('.gm-prev'));
+    root.querySelectorAll('.gm-item').forEach((b) => { b.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) gmSelect(b.dataset.k, true); }); b.addEventListener('focus', () => gmSelect(b.dataset.k, true)); });
+    const on = root.querySelector('.gm-item.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  }
   // main menu keys: arrows move the highlight, Enter opens it
   document.addEventListener('keydown', (ev) => {
-    if (state.view !== 'home' || hubPath().length || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (state.view !== 'home' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (!app.querySelector('.gm') || document.querySelector('.modal-backdrop, .cut, .hero:not(.gone)')) return;
     const t = ev.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-    const i = gmItems.findIndex((x) => x.k === state.ui.menuSel);
+    const i = gmItems.findIndex((x) => x.k === gmGet());
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       ev.preventDefault();
       const n = gmItems[(Math.max(0, i) + (ev.key === 'ArrowDown' ? 1 : gmItems.length - 1)) % gmItems.length];
-      const b = app.querySelector(`.gm-item[data-k="${n.k}"]`); if (b) b.focus({ preventScroll: false }); else gmSelect(n.k, true);
+      const b = app.querySelector(`.gm-item[data-k="${CSS.escape(n.k)}"]`); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } else gmSelect(n.k, true);
     } else if (ev.key === 'Enter' && !(t && t.closest && t.closest('button, a') && !t.classList.contains('gm-item'))) {
-      ev.preventDefault(); gmOpen(state.ui.menuSel || (gmItems[0] && gmItems[0].k));
+      ev.preventDefault(); gmOpen(gmGet() || (gmItems[0] && gmItems[0].k));
     }
   });
   function renderHome() {
@@ -2588,6 +2667,7 @@
     if (path[0] && !tabs.includes(path[0])) path = [];
     clearInterval(hubTimer);
     if (!path.length) { renderMenu(); return; }
+    renderSub(path); return;
     const ic = (n) => window.RLIcon(n);
     const pill = (label, act, v, on, id) => `<button class="hx-pill${on ? ' on' : ''}"${id ? ` id="${id}"` : ''} data-action="${act}" data-v="${v}">${label}${v === 'career' && window.RLCareer.unread() ? `<i class="hx-badge" title="Unread career news">${Math.min(99, window.RLCareer.unread())}</i>` : ''}</button>`;
     const top = `<header class="hx-top">
