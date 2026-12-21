@@ -111,18 +111,50 @@
     lighthouse: (x) => `M${x - 46} ${G - 60} L${x - 28} ${G - 400} L${x + 28} ${G - 400} L${x + 46} ${G - 60}Z` + R(x - 40, G - 414, 80, 14) + R(x - 22, G - 466, 44, 52) + `M${x - 28} ${G - 466} L${x} ${G - 500} L${x + 28} ${G - 466}Z` + `M${x - 260} ${G} Q${x - 170} ${G - 80} ${x - 60} ${G - 70} L${x + 80} ${G - 66} Q${x + 190} ${G - 50} ${x + 280} ${G}Z` + R(x + 70, G - 130, 120, 64) + `M${x + 60} ${G - 130} L${x + 130} ${G - 170} L${x + 200} ${G - 130}Z`,
     dome: (x) => R(x - 300, G - 150, 600, 150) + R(x - 140, G - 170, 280, 20) + R(x - 110, G - 250, 220, 80) + `M${x - 120} ${G - 250} Q${x - 120} ${G - 410} ${x} ${G - 420} Q${x + 120} ${G - 410} ${x + 120} ${G - 250}Z` + R(x - 16, G - 466, 32, 50) + `M${x - 4} ${G - 466} L${x} ${G - 510} L${x + 4} ${G - 466}Z` + [-250, 250].map((o) => R(x + o - 20, G - 220, 40, 70) + `M${x + o - 24} ${G - 220} Q${x + o} ${G - 260} ${x + o + 24} ${G - 220}Z`).join(''),
     clock: (x) => R(x - 50, G - 400, 100, 400) + `M${x + 28} ${G - 330} a28 28 0 1 0 -56 0 a28 28 0 1 0 56 0` + R(x - 62, G - 412, 124, 16) + R(x - 40, G - 470, 80, 58) + `M${x - 46} ${G - 470} L${x} ${G - 570} L${x + 46} ${G - 470}Z` + R(x - 280, G - 160, 190, 160) + `M${x - 286} ${G - 160} L${x - 185} ${G - 220} L${x - 84} ${G - 160}Z` + R(x + 90, G - 130, 200, 130),
-    windmill: (x) => { let d = `M${x - 64} ${G} L${x - 38} ${G - 260} L${x + 38} ${G - 260} L${x + 64} ${G}Z M${x - 46} ${G - 260} Q${x} ${G - 330} ${x + 46} ${G - 260}Z`; const hx = x, hy = G - 290; for (let k = 0; k < 4; k++) { const a = (25 + k * 90) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), pt = (r, w) => `${(hx + c * r - s * w).toFixed(1)} ${(hy + s * r + c * w).toFixed(1)}`; d += `M${pt(24, -4)} L${pt(240, -4)} L${pt(240, 34)} L${pt(40, 34)}Z`; } return d + R(x - 360, G - 40, 720, 40); },
+    windmill: (x) => `M${x - 64} ${G} L${x - 38} ${G - 260} L${x + 38} ${G - 260} L${x + 64} ${G}Z M${x - 46} ${G - 260} Q${x} ${G - 330} ${x + 46} ${G - 260}Z` + R(x - 360, G - 40, 720, 40),
     stadium: (x) => `M${x - 400} ${G} L${x - 380} ${G - 140} Q${x} ${G - 220} ${x + 380} ${G - 140} L${x + 400} ${G}Z` + `M${x - 392} ${G - 170} Q${x} ${G - 262} ${x + 392} ${G - 170} L${x + 390} ${G - 150} Q${x} ${G - 240} ${x - 390} ${G - 150}Z` + [-450, 440].map((o) => R(x + o - 6, G - 380, 12, 380) + R(x + o - 34, G - 404, 68, 30)).join(''),
     statue: (x) => `M${x - 420} ${G} Q${x - 200} ${G - 70} ${x - 90} ${G - 120} L${x + 90} ${G - 120} Q${x + 200} ${G - 70} ${x + 420} ${G}Z` + R(x - 55, G - 190, 110, 90) + R(x - 75, G - 210, 150, 22) + `M${x - 34} ${G - 210} L${x - 24} ${G - 350} L${x + 24} ${G - 350} L${x + 34} ${G - 210}Z` + R(x - 125, G - 362, 250, 16) + R(x - 30, G - 372, 60, 26) + `M${x - 16} ${G - 392} a16 18 0 1 1 32 0 a16 18 0 1 1 -32 0`,
-    volcano: (x, rnd) => `M${x - 540} ${G} L${x - 140} ${G - 390} Q${x - 90} ${G - 404} ${x - 60} ${G - 384} L${x + 40} ${G - 396} Q${x + 90} ${G - 410} ${x + 130} ${G - 388} L${x + 540} ${G}Z` + [0, 1, 2].map((k) => puff(x - 10 + k * (30 + rnd() * 30), G - 440 - k * 50, 34 + k * 10)).join(''),
+    volcano: (x) => `M${x - 540} ${G} L${x - 140} ${G - 390} Q${x - 90} ${G - 404} ${x - 60} ${G - 384} L${x + 40} ${G - 396} Q${x + 90} ${G - 410} ${x + 130} ${G - 388} L${x + 540} ${G}Z` ,
     cranes: (x) => [-260, -20, 220].map((o) => { const c = x + o; return `M${c - 50} ${G} L${c - 40} ${G - 230} L${c - 28} ${G - 230} L${c - 38} ${G}Z M${c + 38} ${G} L${c + 28} ${G - 230} L${c + 40} ${G - 230} L${c + 50} ${G}Z` + R(c - 50, G - 244, 100, 16) + R(c - 170, G - 262, 330, 14) + R(c - 6, G - 340, 12, 80) + `M${c} ${G - 340} L${c - 160} ${G - 262} L${c - 150} ${G - 262} L${c} ${G - 328}Z M${c} ${G - 340} L${c + 150} ${G - 262} L${c + 140} ${G - 262} L${c} ${G - 328}Z`; }).join('') + [0, 1, 2, 3, 4, 5, 6].map((i) => R(x - 470 + i * 140, G - 44, 128, 44) + (i % 2 ? R(x - 450 + i * 140, G - 84, 110, 40) : '')).join(''),
-    waterfall: (x) => `M${x - 540} ${G} L${x - 540} ${G - 236} L${x - 470} ${G - 258} L${x - 400} ${G - 242} L${x - 320} ${G - 268} L${x - 230} ${G - 250} L${x - 150} ${G - 274} L${x - 74} ${G - 262} L${x - 74} ${G}Z M${x + 74} ${G} L${x + 74} ${G - 268} L${x + 150} ${G - 284} L${x + 240} ${G - 262} L${x + 330} ${G - 290} L${x + 430} ${G - 266} L${x + 540} ${G - 280} L${x + 540} ${G}Z` + [-430, -290, -190, 200, 300, 470].map((o, k) => `M${x + o - 16} ${G - 250 - (k % 3) * 8} L${x + o} ${G - 312 - (k % 2) * 16} L${x + o + 16} ${G - 250 - (k % 3) * 8}Z`).join('') + [0, 1, 2, 3, 4, 5, 6].map((i) => R(x - 66 + i * 19, G - 262, 9, 262)).join('') + [-60, 0, 60].map((o) => puff(x + o, G - 26, 44)).join(''),
+    waterfall: (x) => `M${x - 540} ${G} L${x - 540} ${G - 236} L${x - 470} ${G - 258} L${x - 400} ${G - 242} L${x - 320} ${G - 268} L${x - 230} ${G - 250} L${x - 150} ${G - 274} L${x - 74} ${G - 262} L${x - 74} ${G}Z M${x + 74} ${G} L${x + 74} ${G - 268} L${x + 150} ${G - 284} L${x + 240} ${G - 262} L${x + 330} ${G - 290} L${x + 430} ${G - 266} L${x + 540} ${G - 280} L${x + 540} ${G}Z` + [-430, -290, -190, 200, 300, 470].map((o, k) => `M${x + o - 16} ${G - 250 - (k % 3) * 8} L${x + o} ${G - 312 - (k % 2) * 16} L${x + o + 16} ${G - 250 - (k % 3) * 8}Z`).join('') + [0, 1, 2, 3, 4, 5, 6].map((i) => R(x - 66 + i * 19, G - 262, 9, 262)).join(''),
     tiered: (x) => { let d = R(x - 200, G - 60, 400, 60); for (let i = 0; i < 5; i++) { const wb = G - 60 - i * 86, wt = wb - 56, w = 150 - i * 20; d += R(x - w * 0.52, wt, w * 1.04, 56) + `M${x - w} ${wt - 16} Q${x - w * 0.75} ${wt + 6} ${x - w * 0.5} ${wt + 4} L${x + w * 0.5} ${wt + 4} Q${x + w * 0.75} ${wt + 6} ${x + w} ${wt - 16} Q${x + w * 0.6} ${wt - 10} ${x + w * 0.45} ${wt - 30} L${x - w * 0.45} ${wt - 30} Q${x - w * 0.6} ${wt - 10} ${x - w} ${wt - 16}Z`; } return d + R(x - 4, G - 560, 8, 76) + [0, 1, 2].map((k) => R(x - 12 + k * 2, G - 540 + k * 16, 24 - k * 4, 5)).join(''); },
     dunes: (x) => `M${x - 560} ${G} Q${x - 420} ${G - 200} ${x - 260} ${G - 150} Q${x - 150} ${G - 110} ${x - 40} ${G - 210} Q${x + 80} ${G - 320} ${x + 200} ${G - 180} Q${x + 330} ${G - 80} ${x + 440} ${G - 140} Q${x + 520} ${G - 170} ${x + 560} ${G}Z` + [-300, -260, -220].map((o, k) => `M${x + o} ${G - 160 + k * 2} q8 -22 18 -8 q6 -14 14 0 l8 0 l0 16 l-40 0z`).join(''),
     savanna: (x, rnd) => { let d = `M${x - 560} ${G - 70} Q${x - 300} ${G - 110} ${x - 170} ${G - 220} L${x + 50} ${G - 232} Q${x + 170} ${G - 150} ${x + 560} ${G - 80} L${x + 560} ${G} L${x - 560} ${G}Z`; const baobab = rnd() < 0.4; [[-320, 1], [40, 1.25], [330, 0.85]].forEach(([o, sc], k) => { const c = x + o; if (baobab && k === 1) { d += `M${c - 34} ${G} Q${c - 24} ${G - 170} ${c - 44} ${G - 240} L${c + 44} ${G - 240} Q${c + 24} ${G - 170} ${c + 34} ${G}Z` + [-60, -20, 20, 60].map((b) => R(c + b - 6, G - 280 + Math.abs(b) / 2, 12, 46)).join(''); return; } const h = 190 * sc; d += `M${c - 7} ${G} L${c - 3} ${G - h} L${c + 3} ${G - h} L${c + 7} ${G}Z M${c - 130 * sc} ${G - h} Q${c} ${G - h - 64 * sc} ${c + 130 * sc} ${G - h} Q${c} ${G - h + 22 * sc} ${c - 130 * sc} ${G - h}Z`; }); return d; },
     torii: (x) => R(x - 170, G - 330, 30, 330) + R(x + 140, G - 330, 30, 330) + `M${x - 250} ${G - 350} Q${x} ${G - 328} ${x + 250} ${G - 350} L${x + 262} ${G - 388} Q${x} ${G - 362} ${x - 262} ${G - 388}Z` + R(x - 200, G - 302, 400, 18) + R(x - 12, G - 350, 24, 48) + `M${x - 520} ${G} Q${x - 300} ${G - 90} ${x - 120} ${G - 40} L${x + 120} ${G - 40} Q${x + 300} ${G - 110} ${x + 520} ${G}Z`,
     kasbah: (x, rnd) => { let d = R(x - 320, G - 150, 660, 150); [-280, -130, 20, 170, 300].forEach((o) => { const c = x + o, w = 46 + rnd() * 16, h = 220 + rnd() * 140; d += `M${c - w} ${G} L${c - w + 10} ${G - h} L${c + w - 10} ${G - h} L${c + w} ${G}Z`; for (let k = 0; k < 4; k++) d += R(c - w + 10 + k * ((2 * w - 20) / 4) + 2, G - h - 18, 12, 18); }); return d; },
   });
+
+  /* ---------- landmark effects: what moves on the landmark once it has appeared ---------- */
+  function sailsOf(x) {
+    let d = ''; const hy = G - 290;
+    for (let k = 0; k < 4; k++) { const a = (25 + k * 90) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), pt = (r, w) => `${(x + c * r - s * w).toFixed(1)} ${(hy + s * r + c * w).toFixed(1)}`; d += `M${pt(24, -4)} L${pt(240, -4)} L${pt(240, 34)} L${pt(40, 34)}Z`; }
+    return d + `M${x - 14} ${hy} a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0`;
+  }
+  /** Extra SVG drawn on top of the landmark (same 1600 x 600 space). */
+  function lmFx(style, x) {
+    const o = (px, py) => `style="transform-origin:${px}px ${py}px"`;
+    if (style === 'windmill') return `<g class="lmfx-spin" ${o(x, G - 290)}><path class="cut-lm" d="${sailsOf(x)}" fill="url(#cutLm)"/></g>`;
+    let h = '';
+    if (style === 'lighthouse') {
+      const ly = G - 440;
+      h = `<defs><linearGradient id="lmBeam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff8d8" stop-opacity=".75"/><stop offset="1" stop-color="var(--c)" stop-opacity="0"/></linearGradient></defs>
+        <g class="lmfx-beam" ${o(x, ly)}><path d="M${x} ${ly - 6} L${x + 950} ${ly - 150} L${x + 950} ${ly + 110} L${x} ${ly + 6}Z" fill="url(#lmBeam)"/></g>
+        <circle class="lmfx-lamp" cx="${x}" cy="${ly}" r="16"/>`;
+    } else if (style === 'waterfall') {
+      for (let i = 0; i < 7; i++) h += `<line class="lmfx-flow" x1="${x - 61.5 + i * 19}" y1="${G - 262}" x2="${x - 61.5 + i * 19}" y2="${G}" style="--d:${(-i * 0.13).toFixed(2)}s"/>`;
+      h += [-90, -30, 30, 90].map((dx, k) => `<circle class="lmfx-mist" cx="${x + dx}" cy="${G - 20}" r="54" style="--d:${(k * 0.6).toFixed(1)}s"/>`).join('');
+    } else if (style === 'volcano') {
+      h = `<ellipse class="lmfx-glow" cx="${x - 5}" cy="${G - 392}" rx="120" ry="34"/>` + [0, 1, 2, 3, 4].map((k) => `<circle class="lmfx-smoke" cx="${x - 10 + k * 8}" cy="${G - 410}" r="${30 + k * 6}" style="--d:${(k * 1.1).toFixed(1)}s"/>`).join('');
+    } else if (style === 'stadium') {
+      h = [[x - 450, 1], [x + 440, -1]].map(([fx, dir], k) => `<path class="lmfx-cone" d="M${fx - 28} ${G - 389} L${fx + 28} ${G - 389} L${fx + dir * 360} ${G - 120} L${fx + dir * 60} ${G - 90}Z" style="--d:${(k * 0.35).toFixed(2)}s"/><rect class="lmfx-flood" x="${fx - 34}" y="${G - 404}" width="68" height="30" style="--d:${(k * 0.35).toFixed(2)}s"/>`).join('');
+    } else if (style === 'needle' || style === 'spike' || style === 'ball' || style === 'twin') {
+      const tops = style === 'twin' ? [[x - 60, G - 522], [x + 60, G - 522]] : [[x, { needle: G - 542, spike: G - 567, ball: G - 472 }[style]]];
+      h = tops.map(([tx, ty], k) => `<circle class="lmfx-blink" cx="${tx}" cy="${ty}" r="7" style="--d:${(k * 0.5).toFixed(1)}s"/>`).join('');
+    } else if (style === 'clock') {
+      h = `<g class="lmfx-hand" ${o(x, G - 330)}><rect x="${x - 2}" y="${G - 352}" width="4" height="22" rx="2"/></g><g class="lmfx-hand slow" ${o(x, G - 330)}><rect x="${x - 2.5}" y="${G - 345}" width="5" height="15" rx="2"/></g>`;
+    }
+    return h ? `<g class="lmfx lmfx-${style}" aria-hidden="true">${h}</g>` : '';
+  }
 
   function skyline(rnd) {
     // background buildings, generated from the city's name so every host looks different
@@ -245,7 +277,8 @@
     const known = sceneOf(o.city), base = known || ['skyline', o.city, o.country];
     const info = sc ? [sc.lm || base[0], sc.lmName || (known ? base[1] : o.city), sc.nick || (known ? base[2] : o.country || '')] : base;
     const rnd = seeded(o.city + '|' + o.country);
-    const lmX = global.matchMedia && global.matchMedia('(max-width: 760px)').matches ? 800 : 1120, lm = (LM[info[0]] || LM.skyline)(lmX, rnd);
+    const lmX = global.matchMedia && global.matchMedia('(max-width: 760px)').matches ? 800 : 1120, lmBody = (LM[info[0]] || LM.skyline)(lmX, rnd), lm = lmBody + (info[0] === 'windmill' ? sailsOf(lmX) : '');
+    const lmFxHtml = lmFx(LM[info[0]] ? info[0] : 'skyline', lmX);
     const { a, b, c } = o.palette;
     const hello = (sc && sc.hello) || helloOf(o.city, o.country);
     let li = 0;
@@ -270,7 +303,7 @@
         <defs><linearGradient id="cutLm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="#05070e"/></linearGradient></defs>
         <path class="cut-back" d="${backD}"/>
         <g class="cut-win">${winH}</g>
-        <path class="cut-lm" d="${lm}" fill="url(#cutLm)"/>
+        <path class="cut-lm" d="${info[0] === 'windmill' ? lmBody : lm}" fill="url(#cutLm)"/>${lmFxHtml}
         <rect class="cut-ground" x="0" y="${G}" width="1600" height="40"/>
       </svg>
       ${sty && sty.mood === 'tropic' ? `<div class="cfx-water" aria-hidden="true"><svg class="cut-city cut-refl" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -305,7 +338,7 @@
       `;
     // the broadcast opener (js/opener.js): a title sequence cut to the anthem's beat, before the city is revealed
     const song = global.RLMusic && global.RLMusic.compose ? global.RLMusic.compose(o.city, o.city === 'Edinburgh' ? 'Scotland' : o.country, !!o.worlds) : null;
-    const op = global.RLOpener ? global.RLOpener.build({ city: o.city, country: o.country, flag: o.flag, pal: o.palette, kicker: o.kicker, field: o.field, worlds: !!o.worlds, week: o.week, ewc: o.chip === 'Esports World Cup', flavour: song && song.fname, bpm: song && song.bpm, lm, lmName: info[1], nick: info[2], hello: hello.replace(/ (to|in|a|ao|à|w|v|u|į|zu|i|gu|long|в|до|till|go|ke|di|til)$/i, '') + (/[!?]$/.test(hello) ? '' : '!') }) : null;
+    const op = global.RLOpener ? global.RLOpener.build({ city: o.city, country: o.country, flag: o.flag, pal: o.palette, kicker: o.kicker, field: o.field, worlds: !!o.worlds, week: o.week, ewc: o.chip === 'Esports World Cup', flavour: song && song.fname, bpm: song && song.bpm, lm: lmX === 1120 ? lm : (LM[info[0]] || LM.skyline)(1120, seeded(o.city + '|' + o.country)) + (info[0] === 'windmill' ? sailsOf(1120) : ''), lmName: info[1], nick: info[2], hello: hello.replace(/ (to|in|a|ao|à|w|v|u|į|zu|i|gu|long|в|до|till|go|ke|di|til)$/i, '') + (/[!?]$/.test(hello) ? '' : '!') }) : null;
     el.innerHTML = (op ? op.html : '') + '<div class="cut-main"></div><div class="cut-ui"><button class="cut-skip" type="button">Skip intro</button><button class="cut-go" type="button">Let’s go <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>';
     if (op) el.classList.add('has-op');
     document.body.appendChild(el);

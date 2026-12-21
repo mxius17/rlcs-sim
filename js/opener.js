@@ -166,6 +166,24 @@
     return { html: f.map((t, i) => { const bg = cols[i % 3]; return `<div class="op-tc${t.mine ? ' mine' : ''}${i === f.length - 1 ? ' last' : ''}" style="--i:${i};--bg:${bg};--fg:${ink(bg)}"><span class="tc-name">${esc(t.short || t.name)}</span><span class="tc-badge">${t.badge}</span><b>${esc(t.name)}</b></div>`; }).join('') + `<span class="op-tcount">${f.length < (o.field || []).length ? (o.field || []).length : f.length} teams · ${o.worlds ? 'one world title' : 'one trophy'}</span>`, n: f.length };
   };
 
+  /* the city's postcard: its landmark drawn big over its own backdrop motif, with the local welcome and nickname.
+     Layout, frame and lettering are drawn from the city's name, so no two cities' postcards look the same. */
+  SH.postcard = (o, r) => {
+    const lay = pick(r, ['left', 'right', 'centre']), frame = pick(r, ['stamp', 'ticket', 'plain', 'film']), type = pick(r, ['outline', 'solid', 'stack', 'script']);
+    const motif = global.RLMotif && global.RLMotif.css ? global.RLMotif.css(o.city) : '';
+    const words = String(o.city).split(' ');
+    const name = type === 'stack' ? words.map((w) => `<span>${esc(w)}</span>`).join('') : esc(o.city);
+    const tilt = ((r() - 0.5) * 6).toFixed(1);
+    return { cls: `pc-${lay} pf-${frame} pc-${type}`, html: `<div class="pc-bg" style="${motif ? `background:${motif.replace(/"/g, "'")};` : ''}--e3:var(--c)"></div>
+      <svg class="pc-lm" viewBox="560 0 1120 600" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="${o.lmPc || o.lm}"/></svg>
+      <div class="pc-card" style="--tilt:${tilt}deg;--len:${Math.max(...words.map((w) => w.length))}">
+        <small class="pc-hello">${esc(o.hello)}</small>
+        <b class="pc-name">${name}</b>
+        <em class="pc-nick">${esc(o.nick)}</em>
+        <span class="pc-lmname">${esc(o.lmName)}</span>
+      </div>
+      <div class="pc-stamp"><b>${esc(o.code)}</b><small>${o.flag || ''} ${esc(o.country || '')}</small></div>` };
+  };
   const TRANS = ['wipe', 'iris', 'blinds', 'glitch', 'zoom', 'flash'];
   const MID = ['type', 'trophy', 'car', 'map', 'mosaic', 'arena'];
 
@@ -184,48 +202,33 @@
     const rot = o.worlds ? 0 : pick(r, [0, 0, 15, -20, 30, 45, -45]), scl = (0.8 + r() * 0.6).toFixed(2);
     let mid;
     if (o.worlds) mid = ['map', 'type', 'trophy'];
-    else { mid = shuffle(r, MID.filter((k) => k !== 'map' || GEO[o.city])).slice(0, 3); if (o.ewc && !mid.includes('arena')) mid[2] = 'arena'; }
+    else { mid = shuffle(r, MID.filter((k) => k !== 'map' || GEO[o.city])).slice(0, 3); if (o.ewc && !mid.includes('arena')) mid[2] = 'arena'; if (o.lm) { let at = Math.floor(r() * 3); if (mid[at] === 'type' || (o.ewc && mid[at] === 'arena')) at = (at + 1) % 3; if (mid[at] === 'type' || (o.ewc && mid[at] === 'arena')) at = (at + 1) % 3; mid[at] = 'postcard'; } }
     const order = ['pat'].concat(mid, ['teams']);
     const tr = shuffle(r, TRANS).slice(0, 2);
-    // Cuts land on the beat; slow anthems cut on the half beat so every opener runs about the same length.
-    const u = beat > 0.62 ? beat / 2 : beat;
-    const q = (s) => Math.max(2, Math.round(s / u)) * u;
-    const shots = order.map((k) => {
+    const q = (s) => Math.max(2, Math.round(s / beat)) * beat; // shot lengths land on the beat
+    let total = 0;
+    const plan = [], parts = [];
+    order.forEach((k, i) => {
       const res = SH[k](o, seeded(o.city + '|' + k));
       const obj = typeof res === 'string' ? { html: res } : res;
       let dur;
-      if (k === 'type') dur = obj.beats * u;
-      else if (k === 'teams') { const step = u / 2 * obj.n <= 2.6 ? u / 2 : u / 4; dur = obj.n * step + u; obj.step = step; }
+      if (k === 'type') dur = obj.beats * beat;
+      else if (k === 'teams') { const step = beat / 2 * obj.n <= 3.2 ? beat / 2 : beat / 4; dur = obj.n * step + beat; obj.step = step; }
       else if (k === 'pat') dur = 4 * beat; // one bar: the first cut lands on the anthem's drop
-      else dur = q({ trophy: 2.1, car: 2.0, map: 2.6, mosaic: 2.3, arena: 2.2 }[k]);
-      return { k, obj, dur };
-    });
-    // fit the whole opener to about TARGET seconds: trim the middle shots a beat at a time, then add beats if it is short
-    const TARGET = o.worlds ? 8.6 : 7.6, sum = () => shots.reduce((a, x) => a + x.dur, 0);
-    const flex = shots.filter((x) => !['pat', 'type', 'teams'].includes(x.k));
-    for (let g = 0; g < 24 && sum() > TARGET + 0.35; g++) {
-      const x = flex.filter((f) => f.dur > 2 * u + 1e-6).sort((a, b) => b.dur - a.dur)[0];
-      if (!x) break;
-      x.dur -= u;
-    }
-    if (sum() > TARGET + 0.9 && !o.worlds && flex.length > 1) shots.splice(shots.indexOf(flex.pop()), 1); // still long: one shot fewer
-    for (let g = 0; g < 12 && sum() < TARGET - 0.5 && flex.length; g++) flex[g % flex.length].dur += u;
-    let total = 0;
-    const plan = [], parts = [];
-    shots.forEach(({ k, obj, dur }, i) => {
+      else dur = q({ pat: 2.3, trophy: 2.3, car: 2.2, map: 2.8, mosaic: 2.6, arena: 2.4, postcard: 2.8 }[k]);
       plan.push({ k, dur, tr: i ? tr[i % 2] : null });
       parts.push(`<div class="op-shot s-${k} ${obj.cls || ''}" style="--d:${dur.toFixed(3)}s${obj.step ? `;--step:${obj.step.toFixed(3)}s` : ''}">${obj.html}</div>`);
       total += dur;
     });
     const pal = o.pal;
-    const html = `<div class="op" style="--beat:${u.toFixed(3)}s;--total:${total.toFixed(2)}s" aria-hidden="true">
+    const html = `<div class="op" style="--beat:${beat.toFixed(3)}s;--total:${total.toFixed(2)}s" aria-hidden="true">
       <svg class="op-defs" width="0" height="0"><defs><pattern id="opPat" width="${pw}" height="${ph}" patternUnits="userSpaceOnUse" patternTransform="rotate(${rot}) scale(${scl})">${body}</pattern></defs></svg>
       ${parts.join('')}
       <div class="op-pulse"></div><div class="op-tr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="op-hud"><span class="op-live"><i></i>${o.worlds ? 'Worlds' : 'Live'} · ${esc(o.city)}</span><span class="op-hk">${esc(o.kicker)}</span></div>
       <div class="op-tick"><div>${Array.from({ length: 2 }, () => [o.city, o.country, o.nick, o.hello, o.lmName].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('<i>◆</i>')).join('<i>◆</i>')}</div></div>
       <div class="op-bar"><i></i></div></div>`;
-    return { html, plan, total, beat, pattern: patName, shots: plan.map((x) => x.k), transitions: tr, ink: ink(pal.a) };
+    return { html, plan, total, beat, pattern: patName, shots: order, transitions: tr, ink: ink(pal.a) };
   }
 
   /** Count the map's coordinates up to the host city. */

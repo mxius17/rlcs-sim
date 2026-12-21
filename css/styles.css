@@ -6482,3 +6482,67 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 .lm-wipe .cut-lm { stroke-dashoffset: 0; fill-opacity: 1; animation: cutWipe 1.6s 1s cubic-bezier(.6,0,.2,1) both; }
 @keyframes cutWipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .cfx-lanterns, .cfx-shoot { display: none; } .lm-rise .cut-lm, .lm-glow .cut-lm, .lm-wipe .cut-lm { animation: none; } }
+
+/* ---------- landmark effects (js/cutscene.js lmFx): they start once the landmark has appeared ---------- */
+.lmfx > :not(.lmfx-spin):not(defs) { opacity: 0; animation: lmfxIn 1s 2.8s both; }
+@keyframes lmfxIn { to { opacity: 1; } }
+.lmfx-beam, .lmfx-hand { transform-box: view-box; }
+.lmfx-lighthouse .lmfx-beam { animation: lmfxIn 1s 2.8s both, lmfxSweep 4.2s 2.8s ease-in-out infinite !important; mix-blend-mode: screen; }
+@keyframes lmfxSweep { 0% { transform: scaleX(1); opacity: 1; } 45% { transform: scaleX(-.08); opacity: .25; } 50% { transform: scaleX(-1); opacity: .9; } 95% { transform: scaleX(.08); opacity: .25; } 100% { transform: scaleX(1); opacity: 1; } }
+.lmfx-lamp { fill: #fff6d0; filter: drop-shadow(0 0 10px #ffe9a0) drop-shadow(0 0 24px var(--c)); }
+.lmfx-flow { stroke: rgba(235, 248, 255, 0.85); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 22 34; animation: lmfxIn 1s 2.8s both, lmfxFlow .55s var(--d) linear infinite !important; }
+@keyframes lmfxFlow { to { stroke-dashoffset: -56; } }
+.lmfx-mist { fill: rgba(240, 248, 255, 0.4); filter: blur(14px); transform-box: fill-box; transform-origin: center; animation: lmfxIn 1s 2.8s both, lmfxMist 2.4s var(--d) ease-in-out infinite alternate !important; }
+@keyframes lmfxMist { from { transform: scale(.8) translateY(6px); } to { transform: scale(1.25) translateY(-14px); } }
+.lmfx-glow { fill: #ff6a1a; filter: blur(18px); mix-blend-mode: screen; animation: lmfxIn 1s 2.8s both, lmfxPulse 1.8s 2.8s ease-in-out infinite alternate !important; }
+@keyframes lmfxPulse { from { opacity: .45; } to { opacity: 1; } }
+.lmfx-smoke { fill: rgba(120, 120, 130, 0.55); filter: blur(8px); transform-box: fill-box; transform-origin: center; animation: lmfxSmoke 5.5s calc(2.8s + var(--d)) ease-out infinite both !important; }
+@keyframes lmfxSmoke { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(-140px, -230px) scale(2.2); } }
+.lmfx-spin { transform-box: view-box; animation: lmfxSpin 9s 2.6s linear infinite; }
+@keyframes lmfxSpin { to { transform: rotate(360deg); } }
+.lmfx-cone { fill: rgba(255, 252, 230, 0.16); filter: blur(4px); mix-blend-mode: screen; animation: lmfxIn .2s calc(2.8s + var(--d)) both, lmfxFlick 3s calc(3s + var(--d)) steps(1) infinite !important; }
+.lmfx-flood { fill: #fffbe8; filter: drop-shadow(0 0 12px #fff6c8) drop-shadow(0 0 30px var(--c)); animation: lmfxIn .2s calc(2.8s + var(--d)) both !important; }
+@keyframes lmfxFlick { 0%, 92%, 96% { opacity: 1; } 94% { opacity: .55; } }
+.lmfx-blink { fill: #ff3b30; filter: drop-shadow(0 0 8px #ff3b30); animation: lmfxBlink 1.6s calc(2.8s + var(--d)) steps(1) infinite both !important; }
+@keyframes lmfxBlink { 0% { opacity: 1; } 35%, 100% { opacity: 0; } }
+.lmfx-hand { fill: var(--c); animation: lmfxIn 1s 2.8s both, lmfxSpin 6s 2.8s linear infinite !important; }
+.lmfx-hand.slow { animation: lmfxIn 1s 2.8s both, lmfxSpin 72s 2.8s linear infinite !important; }
+@media (prefers-reduced-motion: reduce) { .lmfx * { animation: none !important; opacity: 1; } .lmfx-smoke, .lmfx-cone { display: none; } }
+
+/* ---------- opener: the host city's postcard shot ---------- */
+.s-postcard { background: linear-gradient(160deg, var(--a), color-mix(in srgb, var(--b) 85%, #000)); overflow: hidden; }
+.s-postcard .pc-bg { position: absolute; inset: 0; opacity: .9; background-size: cover; }
+.s-postcard .pc-lm { position: absolute; bottom: 0; height: 88%; width: 70%; right: 2%; fill: color-mix(in srgb, var(--b) 80%, #000); stroke: var(--c); stroke-width: 4; stroke-dasharray: 6000; stroke-dashoffset: 6000; filter: drop-shadow(0 0 30px color-mix(in srgb, var(--c) 45%, transparent)); }
+.s-postcard.on .pc-lm { animation: pcDraw calc(var(--d) * .8) cubic-bezier(.3,0,.2,1) both, pcLift var(--d) ease-out both; }
+@keyframes pcDraw { to { stroke-dashoffset: 0; } }
+@keyframes pcLift { from { transform: translateY(8%) scale(1.06); } to { transform: none; } }
+.pc-left .pc-lm { right: 0; } .pc-right .pc-lm { right: auto; left: 0; } .pc-centre .pc-lm { left: 15%; width: 70%; opacity: .55; }
+.s-postcard .pc-card { position: absolute; top: 14%; left: 6vw; max-width: 52vw; display: flex; flex-direction: column; gap: 6px; color: #fff; transform: rotate(var(--tilt)); }
+.pc-right .pc-card { left: auto; right: 6vw; text-align: right; align-items: flex-end; }
+.pc-centre .pc-card { left: 50%; max-width: 86vw; top: 20%; align-items: center; text-align: center; transform: translateX(-50%) rotate(var(--tilt)); }
+.s-postcard.on .pc-card > * { animation: pcIn .5s calc(.15s + var(--i, 0) * .12s) cubic-bezier(.2,.9,.3,1) both; }
+.pc-card > :nth-child(2) { --i: 1; } .pc-card > :nth-child(3) { --i: 2; } .pc-card > :nth-child(4) { --i: 3; }
+@keyframes pcIn { from { opacity: 0; transform: translateY(24px); } }
+.pc-hello { font: italic 700 clamp(16px, 2.4vw, 30px)/1 var(--cond, var(--font)); text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+.pc-name { font: 900 clamp(40px, min(12vw, calc(110vw / var(--len, 8))), 170px)/.86 var(--display); text-transform: uppercase; letter-spacing: -0.03em; }
+.pc-outline .pc-name { color: transparent; -webkit-text-stroke: 3px #fff; }
+.pc-stack .pc-name span { display: block; } .pc-stack .pc-name span:nth-child(even) { color: var(--c); }
+.pc-script .pc-name { font-style: italic; text-transform: none; letter-spacing: -0.01em; text-shadow: 4px 4px 0 var(--c); }
+.pc-nick { font: italic 600 clamp(15px, 1.9vw, 24px)/1.2 var(--font); color: rgba(255,255,255,.92); }
+.pc-lmname { font: 700 12px/1 var(--font); text-transform: uppercase; letter-spacing: .18em; color: rgba(255,255,255,.7); }
+.pc-stamp { position: absolute; bottom: 8%; left: 6vw; width: 120px; height: 120px; border-radius: 50%; border: 3px dashed var(--c); display: grid; place-content: center; text-align: center; color: #fff; transform: rotate(-14deg); opacity: 0; }
+.pc-right .pc-stamp { left: auto; right: 6vw; } .pc-centre .pc-stamp { left: auto; right: 5vw; top: 8%; bottom: auto; }
+.pc-stamp b { font: 900 34px/1 var(--display); } .pc-stamp small { font: 600 10px/1.2 var(--font); text-transform: uppercase; letter-spacing: .08em; max-width: 96px; }
+.s-postcard.on .pc-stamp { animation: pcStamp .35s calc(var(--d) * .45) cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes pcStamp { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } to { opacity: .95; transform: rotate(-14deg) scale(1); } }
+.pf-ticket .pc-stamp { border-radius: 10px; border-style: solid; width: 150px; height: 84px; background: color-mix(in srgb, var(--b) 70%, transparent); }
+.pf-film::before, .pf-film::after { content: ''; position: absolute; left: 0; right: 0; height: 26px; z-index: 2; background: repeating-linear-gradient(90deg, #000 0 18px, transparent 18px 30px), #000; background-size: 30px 12px, auto; background-position: 0 7px; background-repeat: repeat-x; }
+.pf-film::before { top: 0; } .pf-film::after { bottom: 0; }
+.pc-stamp { z-index: 1; }
+.pc-stamp, .pc-card { pointer-events: none; }
+.pc-stamp { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 18%, transparent); }
+.pf-plain .pc-stamp { box-shadow: none; border-style: solid; border-width: 2px; }
+.pc-stamp b { color: var(--c); }
+.pc-stamp small { color: #fff; }
+@media (max-width: 760px) { .s-postcard .pc-lm { width: 120%; right: -10%; opacity: .6; } .pc-right .pc-lm { left: -10%; } .s-postcard .pc-card, .pc-right .pc-card { max-width: 88vw; top: 12%; } .pc-stamp { width: 90px; height: 90px; } .pc-stamp b { font-size: 26px; } }
+@media (max-width: 760px) { .s-postcard .pc-lm, .pc-right .pc-lm, .pc-centre .pc-lm { width: 210%; height: auto; left: -55%; right: auto; bottom: 0; } .pc-centre .pc-lm { opacity: .7; } }
