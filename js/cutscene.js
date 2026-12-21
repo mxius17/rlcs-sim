@@ -162,6 +162,12 @@
     while (x < 1600) { const w = 40 + rnd() * 90, h = 90 + rnd() * rnd() * 300; d += R(x, G - h, w, h); if (rnd() < 0.18) d += `M${x + w / 2 - 3} ${G - h} L${x + w / 2} ${G - h - 40 - rnd() * 40} L${x + w / 2 + 3} ${G - h}Z`; x += w + 2 + rnd() * 10; }
     return d;
   }
+  function skylineFar(rnd) {
+    // a hazy second row of buildings further away, for depth
+    let d = '', x = -20;
+    while (x < 1620) { const w = 30 + rnd() * 70, h = 160 + rnd() * rnd() * 300; d += R(x, G - h - 10, w, h + 10); if (rnd() < 0.12) d += `M${x + w / 2 - 2} ${G - h - 10} L${x + w / 2} ${G - h - 60} L${x + w / 2 + 2} ${G - h - 10}Z`; x += w + rnd() * 6; }
+    return d;
+  }
   function windows(rnd) {
     let out = '';
     for (let i = 0; i < 70; i++) out += `<rect x="${Math.round(rnd() * 1600)}" y="${Math.round(G - 20 - rnd() * 200)}" width="4" height="6" style="--d:${(rnd() * 2).toFixed(2)}s"/>`;
@@ -261,7 +267,7 @@
   }
 
   /* ---------- the reveal moment: something happens over the landmark just before the field is shown ---------- */
-  const MOMENTS = ['drones', 'searchlights', 'burst', 'flyby', 'glint'];
+  const MOMENTS = ['drones', 'searchlights', 'burst', 'flyby', 'glint', 'balloons', 'confetti', 'lasers', 'sweep'];
   function momentOf(city, mood) {
     let i = (hashN(city + '|moment') >>> 3) % MOMENTS.length;
     if ((mood === 'fireworks' && MOMENTS[i] === 'burst') || (mood === 'storm' && MOMENTS[i] === 'glint')) i = (i + 1) % MOMENTS.length;
@@ -273,7 +279,31 @@
     if (m === 'searchlights') return `<div class="cmo-beams">${many(4, (k) => `<i style="--k:${k};--a0:${(-38 + k * 22 + rnd() * 8).toFixed(0)}deg;--off:${(-18 + k * 12).toFixed(0)}%"></i>`)}</div>`;
     if (m === 'burst') return `<div class="cmo-burst">${many(3, (b) => `<span style="--x:${(-22 + b * 22 + rnd() * 8).toFixed(0)}%;--y:${(8 + rnd() * 18).toFixed(0)}%;--t:${(b * 0.32).toFixed(2)}s;--col:var(--${['a', 'c', 'a'][b]})">${many(20, (k) => `<i style="--r:${k * 18}deg"></i>`)}</span>`)}</div>`;
     if (m === 'flyby') return `<div class="cmo-fly">${['a', 'c', 'w'].map((c, k) => `<i style="--k:${k};--col:${c === 'w' ? '#fff' : `var(--${c})`};--tilt:${(-8 + k * 5 + rnd() * 4).toFixed(1)}deg"></i>`).join('')}</div>`;
+    if (m === 'balloons') return `<div class="cmo-balloons">${many(7, (k) => `<span style="--x:${(8 + k * 13 + rnd() * 6).toFixed(1)}%;--s:${(0.6 + rnd() * 0.7).toFixed(2)};--t:${(rnd() * 0.9).toFixed(2)}s;--col:${['var(--a)', 'var(--c)', '#fff', 'var(--a)', 'var(--c)', '#ffb347', '#fff'][k]}"><i></i><b></b></span>`)}</div>`;
+    if (m === 'confetti') return `<div class="cmo-confetti">${many(46, (k) => `<i style="left:${(rnd() * 100).toFixed(1)}%;--t:${(rnd() * 0.8).toFixed(2)}s;--s:${(1.6 + rnd() * 1.4).toFixed(2)}s;--w:${Math.round(-60 + rnd() * 120)}px;--rot:${Math.round(360 + rnd() * 720)}deg;--col:${['var(--a)', 'var(--c)', '#fff'][k % 3]}"></i>`)}</div>`;
+    if (m === 'lasers') return `<div class="cmo-lasers">${many(7, (k) => `<i style="--a0:${(-60 + k * 20).toFixed(0)}deg;--k:${k};--col:${k % 2 ? 'var(--c)' : 'var(--a)'}"></i>`)}</div>`;
+    if (m === 'sweep') return `<div class="cmo-sweep"><i></i></div>`;
     return `<div class="cmo-glint"><i></i><b></b></div>`;
+  }
+
+  /* ---------- the structure of the city scene: what comes first, and how ---------- */
+  const ACTS = ['classic', 'lmfirst', 'titlecard', 'board', 'countdown', 'cinema'];
+  const ACT_TD = { lmfirst: 1.5, cinema: 0.5 }; // seconds the city name waits for the landmark
+  const ACT_PRE = { titlecard: 1500, board: 2100, countdown: 1450 }; // a card that plays before the city scene, in ms
+  const actOf = (city) => ACTS[(hashN(city + '|act') >>> 5) % ACTS.length];
+  function actHtml(act, o, hello, nick) {
+    if (act === 'titlecard') return `<div class="act act-title" aria-hidden="true"><small>${esc(hello)}</small><b style="--len:${Math.max(...o.city.split(' ').map((w) => w.length))}">${esc(o.city)}</b><span>${esc(nick)}</span></div>`;
+    if (act === 'board') {
+      const code = global.RLOpener && global.RLOpener.codeOf ? global.RLOpener.codeOf(o.city) : o.city.slice(0, 3).toUpperCase();
+      const cell = (txt, base) => Array.from(String(txt).toUpperCase()).map((ch, k) => `<i style="--k:${base + k}">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('');
+      return `<div class="act act-board" aria-hidden="true"><div class="bd"><div class="bd-h"><span>Arrivals</span><span>${esc(o.kicker || '')}</span></div>
+        <div class="bd-r"><small>Flight</small><b>${cell('RL' + (hashN(o.city) % 900 + 100), 0)}</b><small>From</small><b>${cell('Everywhere', 2)}</b></div>
+        <div class="bd-r bd-main"><small>To</small><b>${cell(o.city, 4)}</b></div>
+        <div class="bd-r"><small>Gate</small><b>${cell(code, 8)}</b><small>Status</small><b class="bd-ok">${cell('Landed', 12)}</b></div></div></div>`;
+    }
+    if (act === 'countdown') return `<div class="act act-count" aria-hidden="true">${['3', '2', '1'].map((n, k) => `<b style="--k:${k}">${n}</b>`).join('')}<span>${esc(o.city)}</span></div>`;
+    if (act === 'cinema') return `<div class="act act-bars" aria-hidden="true"><i></i><i></i></div>`;
+    return '';
   }
 
   let cur = null;
@@ -301,14 +331,15 @@
     const words = o.city.split(' ');
     const letters = words.map((w) => `<span class="cut-w">${Array.from(w).map((ch) => { const k = li++; return `<i class="${k % 2 ? 'o' : 'e'}" style="--i:${k}">${esc(ch)}</i>`; }).join('')}</span>`).join(' ');
     const longest = Math.max(...words.map((w) => w.length));
-    const backD = skyline(rnd), winH = windows(rnd);
+    const backD = skyline(rnd), winH = windows(rnd), farD = skylineFar(seeded(o.city + '|far'));
     const sty = o.worlds ? null : Object.assign(styleFor(o.city), sc && sc.mood ? { mood: sc.mood } : {}, sc && sc.open ? { open: sc.open } : {}, sc && sc.title ? { title: sc.title } : {});
     const layers = sty ? fx(sty.mood, seeded(o.city + '|fx')) : { back: '', front: '' };
     const moment = sty ? momentOf(o.city, sty.mood) : null;
+    const act = sty && !o.week ? actOf(o.city) : 'classic', td = ACT_TD[act] || 0, pre = ACT_PRE[act] || 0;
     const el = document.createElement('div');
-    el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title} lm-${sty.reveal}`) + (o.week ? ' has-week' : '');
+    el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title} lm-${sty.reveal} act-is-${act}`) + (o.week ? ' has-week' : '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Major intro: ' + o.city);
-    el.style.cssText = `--a:${a};--b:${b};--c:${c}`;
+    el.style.cssText = `--a:${a};--b:${b};--c:${c};--td:${td}s`;
     const mainHtml = `
       <div class="cut-world">
       <div class="cut-sky"></div>
@@ -317,10 +348,16 @@
       ${o.worlds ? `<div class="cut-beams" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((k) => `<i style="--k:${k}"></i>`).join('')}</div>
       <svg class="cut-globe" viewBox="-110 -110 220 220" aria-hidden="true"><circle r="100" class="g-o"/>${[0, 1, 2, 3, 4, 5].map((k) => `<ellipse rx="100" ry="100" class="g-m" style="--k:${k}"/>`).join('')}${[-60, -30, 30, 60].map((y) => `<ellipse cy="${y}" rx="${Math.round(Math.sqrt(10000 - y * y))}" ry="${Math.round(Math.sqrt(10000 - y * y) * 0.22)}" class="g-p"/>`).join('')}<ellipse rx="100" ry="22" class="g-eq"/>${[[-42, -38], [-62, -22], [8, -30], [40, 6], [-30, 38], [70, 34], [22, 52]].map(([x, y], k) => `<circle cx="${x}" cy="${y}" r="4.5" class="g-dot" style="--k:${k}"/>`).join('')}</svg>` : ''}
       <svg class="cut-city" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-        <defs><linearGradient id="cutLm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="#05070e"/></linearGradient></defs>
+        <defs><linearGradient id="cutLm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="#05070e"/></linearGradient>
+          <linearGradient id="cutRim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset=".12" stop-color="${c}" stop-opacity="0"/><stop offset=".88" stop-color="${c}" stop-opacity="0"/><stop offset="1" stop-color="${c}" stop-opacity=".55"/></linearGradient>
+          <linearGradient id="cutTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".18" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <linearGradient id="cutHaze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}" stop-opacity="0"/><stop offset="1" stop-color="${a}" stop-opacity=".45"/></linearGradient></defs>
+        <path class="cut-far" d="${farD}"/>
+        <rect class="cut-haze" x="0" y="${G - 220}" width="1600" height="220" fill="url(#cutHaze)"/>
         <path class="cut-back" d="${backD}"/>
         <g class="cut-win">${winH}</g>
-        <path class="cut-lm" d="${info[0] === 'windmill' ? lmBody : lm}" fill="url(#cutLm)"/>${lmFxHtml}
+        <path class="cut-lm" d="${info[0] === 'windmill' ? lmBody : lm}" fill="url(#cutLm)"/>
+        <path class="cut-rim" d="${info[0] === 'windmill' ? lmBody : lm}" fill="url(#cutRim)"/><path class="cut-rim" d="${info[0] === 'windmill' ? lmBody : lm}" fill="url(#cutTop)"/>${lmFxHtml}
         <rect class="cut-ground" x="0" y="${G}" width="1600" height="40"/>
       </svg>
       ${sty && sty.mood === 'tropic' ? `<div class="cfx-water" aria-hidden="true"><svg class="cut-city cut-refl" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -333,6 +370,8 @@
       <div class="cfx cfx-front" aria-hidden="true">${layers.front}</div>
       ${moment ? `<div class="cmo cmo-${moment}" aria-hidden="true" style="--lx:${(lmX / 16).toFixed(1)}%">${momentHtml(moment, o, seeded(o.city + '|mo'))}</div>` : ''}
       </div>
+      <div class="cut-vig" aria-hidden="true"></div><svg class="cut-grain" aria-hidden="true"><filter id="cutNoise"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter><rect width="100%" height="100%" filter="url(#cutNoise)"/></svg>
+      ${pre ? '' : actHtml(act, o, hello, info[2])}
       <div class="cut-bands" aria-hidden="true"><i></i><i></i><i></i></div>
       ${sty && sty.open === 'shutter' ? `<div class="cut-shutter" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<i style="--k:${k}"></i>`).join('')}</div>` : ''}
       <div class="cut-text">
@@ -371,21 +410,31 @@
     // background music: every host city has its own anthem in its country's musical flavour (js/music.js)
     if (global.RLMusic) global.RLMusic.start({ city: o.city, country: o.city === 'Edinburgh' ? 'Scotland' : o.country, worlds: !!o.worlds });
     S.later = (ms, f) => S.timers.push(setTimeout(() => { if (!S.dead) f(); }, ms));
+    const actH = pre ? actHtml(act, o, hello, info[2]) : '';
     const startMain = () => {
-    el.querySelector('.cut-main').innerHTML = mainHtml;
+    if (pre && !S.preDone) { // the title card, arrivals board or countdown first, then the city
+      S.preDone = true;
+      el.querySelector('.cut-main').innerHTML = actH;
+      el.classList.add('main-on');
+      if (act === 'countdown') [0, 1, 2].forEach((k) => S.later(100 + k * 420, () => sfx('click')));
+      S.later(pre, startMain);
+      return;
+    }
+    el.querySelector('.cut-main').innerHTML = mainHtml + (pre ? actH.replace('class="act ', 'class="act leave ') : '');
     el.classList.add('main-on');
     if (!op) sfx('whoosh');
-    S.timers.push(setTimeout(() => { if (!S.dead) sfx('impact'); }, 1600));
-    S.timers.push(setTimeout(() => { if (!S.dead) sfx('whoosh'); }, o.worlds ? 5150 : 4250));
+    const T0 = td * 1000;
+    S.timers.push(setTimeout(() => { if (!S.dead) sfx('impact'); }, 1600 + T0));
+    S.timers.push(setTimeout(() => { if (!S.dead) sfx('whoosh'); }, (o.worlds ? 5150 : 4250) + T0));
     if (o.week) S.timers.push(setTimeout(() => { if (!S.dead) sfx('whoosh'); }, 10150));
-    if (moment) S.timers.push(setTimeout(() => { if (!S.dead) { el.classList.add('moment'); if (moment !== 'searchlights' && moment !== 'glint') sfx(moment === 'burst' ? 'impact' : 'whoosh'); } }, 2600));
-    S.timers.push(setTimeout(() => { if (!S.dead) el.classList.add('beat2'); }, o.worlds ? 5200 : 4300));
+    if (moment) S.timers.push(setTimeout(() => { if (!S.dead) { el.classList.add('moment'); if (moment !== 'searchlights' && moment !== 'glint') sfx(moment === 'burst' ? 'impact' : 'whoosh'); } }, act === 'lmfirst' ? 2000 : 2600 + T0));
+    S.timers.push(setTimeout(() => { if (!S.dead) el.classList.add('beat2'); }, (o.worlds ? 5200 : 4300) + T0));
     // Worlds Week: the schedule of the three events first, then the World Championship field
     if (o.week) S.timers.push(setTimeout(() => { if (!S.dead) el.classList.add('beat3'); }, 10200));
-    S.timers.push(setTimeout(() => { const g = el.querySelector('.cut-go'); if (g && !S.dead) { g.classList.add('on'); g.focus({ preventScroll: true }); } }, o.week ? 12000 : o.worlds ? 7200 : 6200));
+    S.timers.push(setTimeout(() => { const g = el.querySelector('.cut-go'); if (g && !S.dead) { g.classList.add('on'); g.focus({ preventScroll: true }); } }, (o.week ? 12000 : o.worlds ? 7200 : 6200) + T0));
     };
     if (op) { sfx('whoosh'); global.RLOpener.run(el.querySelector('.op'), op, S, startMain); } else startMain();
   }
 
-  global.RLCutscene = { play, stop, momentOf, has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
+  global.RLCutscene = { play, stop, momentOf, actOf, has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
 })(window);
