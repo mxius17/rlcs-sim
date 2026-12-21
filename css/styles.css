@@ -6637,3 +6637,32 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 .act.leave * { animation: none !important; opacity: 1; }
 .act-count.leave b { opacity: 0 !important; }
 @media (max-width: 760px) { .act-title b { font-size: clamp(48px, min(24vw, calc(170vw / var(--len, 8))), 140px); } }
+
+/* ---------- team reveal variants (js/cutscene.js REVEAL_OF) ---------- */
+.cut-seed { display: none; font-style: normal; }
+.fr-deal .cut-grid, .fr-flip .cut-grid { perspective: 900px; }
+.cut.beat2.fr-deal .cut-team { animation: frDeal .55s calc(var(--i) * 0.07s) cubic-bezier(.2,.9,.25,1) both; }
+@keyframes frDeal { from { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(calc(var(--dx) * 1.2 + 18deg)) scale(.7); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
+.cut.beat2.fr-flip .cut-team { backface-visibility: hidden; animation: frFlip .6s calc((var(--i) % 8) * 0.06s + (var(--i) / 8 - .4) * .3s) cubic-bezier(.3,1.3,.5,1) both; }
+@keyframes frFlip { from { opacity: 0; transform: rotateY(-100deg); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+.fr-ladder .cut-grid { grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(8, auto); gap: 5px 18px; width: min(760px, 92vw); }
+.fr-ladder .cut-team { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 5px 10px; }
+.fr-ladder .cut-team .badge { width: 26px; height: 26px; flex: none; }
+.fr-ladder .cut-seed { display: inline-block; min-width: 1.6em; font: 900 15px/1 var(--display); color: var(--c); text-align: right; }
+.fr-ladder .cut-team small { font-size: 13px; }
+.cut.beat2.fr-ladder .cut-team { animation: frLadL .4s calc(var(--i) * 0.055s) cubic-bezier(.2,.8,.2,1) both; }
+.cut.beat2.fr-ladder .cut-team:nth-child(n+9) { animation-name: frLadR; }
+@keyframes frLadL { from { opacity: 0; transform: translateX(-60px); } }
+@keyframes frLadR { from { opacity: 0; transform: translateX(60px); } }
+.cut.beat2.fr-wall .cut-team { animation: frWall .5s calc(var(--r) * 0.06s) steps(1) both, frSlam .35s calc(var(--r) * 0.06s) cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes frWall { 0% { opacity: 0; } 20% { opacity: .8; filter: brightness(3); } 40% { opacity: .2; } 60% { opacity: 1; filter: none; } 100% { opacity: 1; } }
+@keyframes frSlam { from { transform: scale(1.7); } }
+.cut.beat2.fr-spot .cut-team { animation: frSpot .9s calc(var(--r) * 0.09s) ease-out both; }
+@keyframes frSpot { 0% { opacity: 0; transform: scale(.9); box-shadow: 0 0 0 0 transparent; } 25% { opacity: 1; transform: scale(1.12); box-shadow: 0 0 40px 6px color-mix(in srgb, var(--c) 70%, transparent); background: color-mix(in srgb, var(--c) 35%, #050812); } 100% { opacity: 1; transform: none; } }
+.cut-team.mine { position: relative; }
+.cut.beat2 .cut-team.mine::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; pointer-events: none; animation: frMine 1.2s 1.8s 2 both; }
+@keyframes frMine { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 3px var(--c), 0 0 46px var(--c); } }
+@media (max-width: 760px) { .fr-ladder .cut-grid { grid-template-columns: 1fr 1fr; gap: 3px 8px; } .fr-ladder .cut-team { padding: 3px 6px; gap: 6px; } .fr-ladder .cut-team .badge { width: 20px; height: 20px; } .fr-ladder .cut-team small { font-size: 10px; } .fr-ladder .cut-seed { font-size: 12px; } }
+.fr-ladder .cut-field { left: auto; right: 4vw; top: 58%; width: min(560px, 50vw); transform: translateY(-50%); align-items: stretch; }
+.fr-ladder .cut-grid { width: 100%; }
+@media (max-width: 760px) { .fr-ladder .cut-field { left: 50%; right: auto; top: 62%; width: 94vw; transform: translate(-50%, -50%); } }

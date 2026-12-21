@@ -306,6 +306,11 @@
     return '';
   }
 
+  /* ---------- how the 16 teams are revealed ---------- */
+  const FIELD_REVEALS = ['drop', 'deal', 'flip', 'ladder', 'wall', 'spot'];
+  const FR_HEAD = { drop: 'The field', deal: 'Dealt in', flip: 'The field', ladder: 'Seeding', wall: 'The field', spot: 'Introducing' };
+  const REVEAL_OF = (city) => FIELD_REVEALS[(hashN(city + '|field') >>> 4) % FIELD_REVEALS.length];
+
   let cur = null;
   function stop() {
     if (!cur) return;
@@ -335,9 +340,10 @@
     const sty = o.worlds ? null : Object.assign(styleFor(o.city), sc && sc.mood ? { mood: sc.mood } : {}, sc && sc.open ? { open: sc.open } : {}, sc && sc.title ? { title: sc.title } : {});
     const layers = sty ? fx(sty.mood, seeded(o.city + '|fx')) : { back: '', front: '' };
     const moment = sty ? momentOf(o.city, sty.mood) : null;
+    const reveal = sty && !o.week ? REVEAL_OF(o.city) : 'drop';
     const act = sty && !o.week ? actOf(o.city) : 'classic', td = ACT_TD[act] || 0, pre = ACT_PRE[act] || 0;
     const el = document.createElement('div');
-    el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title} lm-${sty.reveal} act-is-${act}`) + (o.week ? ' has-week' : '');
+    el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title} lm-${sty.reveal} act-is-${act} fr-${reveal}`) + (o.week ? ' has-week' : '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Major intro: ' + o.city);
     el.style.cssText = `--a:${a};--b:${b};--c:${c};--td:${td}s`;
     const mainHtml = `
@@ -383,9 +389,10 @@
         ${sty ? `<span class="cut-local">${ICON[sty.mood]} ${esc(localLine(o.city, sty.mood))}</span>` : ''}
       </div>
       <div class="cut-field" aria-label="The field">
-        <span class="cut-fh">${o.worlds ? 'The field · ' + (o.field || []).length + ' teams · 7 regions' : 'The field · 16 teams'}</span>
+        <span class="cut-fh">${o.worlds ? 'The field · ' + (o.field || []).length + ' teams · 7 regions' : (FR_HEAD[reveal] || 'The field') + ' · ' + (o.field || []).length + ' teams'}</span>
         ${o.worlds ? (() => { let i = 0; const regs = []; (o.field || []).forEach((t) => { let g = regs.find((r) => r.k === t.region); if (!g) regs.push((g = { k: t.region, t: [] })); g.t.push(t); }); return `<div class="cut-regs">${regs.map((g) => `<div class="cut-reg"><span class="cut-rk">${esc(g.k)}</span>${g.t.map((t) => `<span class="cut-team${t.mine ? ' mine' : ''}" style="--i:${i++}" title="${esc(t.name)}">${t.badge}<small>${esc(t.short || t.name)}</small></span>`).join('')}</div>`).join('')}</div>`; })()
-          : `<div class="cut-grid">${(o.field || []).map((t, i) => `<span class="cut-team${t.mine ? ' mine' : ''}" style="--i:${i}" title="${esc(t.name)}">${t.badge}<small>${esc(t.short || t.name)}</small></span>`).join('')}</div>`}
+          : (() => { const n = (o.field || []).length, ord = Array.from({ length: n }, (_, k) => k), rr = seeded(o.city + '|order'); for (let k = n - 1; k > 0; k--) { const j = Math.floor(rr() * (k + 1)); [ord[k], ord[j]] = [ord[j], ord[k]]; }
+            return `<div class="cut-grid">${(o.field || []).map((t, i) => `<span class="cut-team${t.mine ? ' mine' : ''}" style="--i:${i};--r:${ord[i]};--dx:${((i % 8) - 3.5) * -12}vw;--dy:${i < 8 ? 30 : 18}vh" title="${esc(t.name)}"><em class="cut-seed">${i + 1}</em>${t.badge}<small>${esc(t.short || t.name)}</small></span>`).join('')}</div>`; })()}
         ${o.holder ? `<p class="cut-holder">🏆 Defending champions: <b>${esc(o.holder)}</b></p>` : ''}
         ${o.note ? `<p class="cut-note">${esc(o.note)}</p>` : ''}
       </div>
@@ -436,5 +443,5 @@
     if (op) { sfx('whoosh'); global.RLOpener.run(el.querySelector('.op'), op, S, startMain); } else startMain();
   }
 
-  global.RLCutscene = { play, stop, momentOf, actOf, has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
+  global.RLCutscene = { play, stop, momentOf, actOf, fieldRevealOf: (c) => REVEAL_OF(c), has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
 })(window);
