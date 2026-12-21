@@ -6396,3 +6396,6 @@ html.ev[data-view="career"].sk-a2 .fc-h { width: fit-content; padding-bottom: 5p
 html.ev[data-view="career"].sk-a3 :is(.fc-h, .fc-side-head h2) { text-shadow: 0 0 18px color-mix(in srgb, var(--e3) 70%, transparent), 0 0 2px color-mix(in srgb, var(--e3) 50%, transparent); }
 html.ev[data-view="career"].sk-a4 :is(.fc-panel, .fc-side) { position: relative; }
 html.ev[data-view="career"].sk-a4 :is(.fc-panel, .fc-side)::after { content: ""; position: absolute; top: 0; right: 0; width: 22px; height: 22px; background: linear-gradient(225deg, var(--e3) 50%, transparent 50%); pointer-events: none; z-index: 2; }
+/* the Last Chance Qualifier field in the standings */
+table.st tr.lcq td.pos, .hub-st tr.lcq td.pos { color: #fbbf24; box-shadow: inset 3px 0 0 #fbbf24; }
+table.st tr.lcq td.l .tcell span::after, .hub-st tr.lcq td.l span::after { content: "LCQ"; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(251,191,36,.16); color: #fbbf24; font: 700 9.5px/1.4 var(--font); letter-spacing: .06em; vertical-align: 1px; }

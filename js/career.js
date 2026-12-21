@@ -1049,15 +1049,39 @@
     REGIONS.forEach((r) => (ids = ids.concat(standings(r, splitKey).slice(0, slotM()[r]))));
     return ids.sort((a, b) => (C.points[b][splitKey] - C.points[a][splitKey]) || ovr(b) - ovr(a));
   }
+  /* ---------------- Worlds qualification with a Last Chance Qualifier ----------------
+     When the season has an LCQ, a region with two or more Worlds places sends its top (places - 1) by season points
+     straight to Worlds and the LCQ winner takes the last place. The direct qualifiers are locked in once (C.wq),
+     when the LCQ field is set, so a club can never be both qualified and in the LCQ (ties on points are broken by
+     team rating, and ratings move after every event). */
+  const lcqStep = () => SCH().find((x) => x.type === 'lcq') || null;
+  function worldsDirect() {
+    const ls = lcqStep();
+    if (C.wq && C.wq.season === C.season) return C.wq.direct;
+    const direct = {};
+    REGIONS.forEach((r) => { const n = slotW()[r] || 0; direct[r] = standings(r, 'season').slice(0, ls && n >= 2 ? n - 1 : n); });
+    // lock them in once the LCQ is here (or past): later rating changes cannot reorder the direct places
+    if (ls && C.step >= SCH().indexOf(ls)) C.wq = { season: C.season, direct };
+    return direct;
+  }
+  /** the clubs a region sends to its Last Chance Qualifier: up to eight just below the direct places */
+  function lcqEntrants(r) {
+    const n = slotW()[r] || 0; if (n < 2 || !lcqStep()) return [];
+    const direct = worldsDirect()[r] || [];
+    return standings(r, 'season').filter((id) => !direct.includes(id) && (C.teams[id].roster || []).length >= 3).slice(0, 8);
+  }
   function worldsField() {
     let ids = [];
-    const lk = SCH().find((x) => x.type === 'lcq'), lr = lk && C.results[lk.key];
+    const lk = lcqStep(), lr = lk && C.results[lk.key], direct = worldsDirect();
     REGIONS.forEach((r) => {
-      const n = slotW()[r] || 0, w = lr && lr[r] && lr[r].champion;
-      if (n >= 2 && w && C.teams[w]) { const top = standings(r, 'season').slice(0, n - 1); ids = ids.concat(top, top.includes(w) ? standings(r, 'season').filter((x) => !top.includes(x)).slice(0, 1) : [w]); }
-      else ids = ids.concat(standings(r, 'season').slice(0, n));
+      const n = slotW()[r] || 0, top = direct[r] || [], w = lr && lr[r] && lr[r].champion;
+      if (lk && n >= 2) {
+        // the LCQ winner; if the LCQ was not played (a small region), the best club outside the direct places
+        const last = w && C.teams[w] && !top.includes(w) ? w : standings(r, 'season').find((x) => !top.includes(x));
+        ids = ids.concat(top, last ? [last] : []);
+      } else ids = ids.concat(standings(r, 'season').slice(0, n));
     });
-    return ids.sort((a, b) => (C.points[b].season - C.points[a].season) || ovr(b) - ovr(a));
+    return [...new Set(ids)].sort((a, b) => (C.points[b].season - C.points[a].season) || ovr(b) - ovr(a));
   }
   /* ---------------- 1v1 specialists ----------------
      Players outside 3v3 RLCS who only play 1v1. They never join a 3v3 roster; a club can sign one as its 1v1 player
@@ -1271,7 +1295,7 @@
     }
     if (st.type === 'lcq') {
       // Last Chance Qualifier: the clubs just below the region's direct Worlds places fight for its last spot
-      const sw = slotW()[region] || 0, pool = sw >= 2 ? standings(region, 'season').slice(sw - 1).filter((id) => (C.teams[id].roster || []).length >= 3).slice(0, 8) : [];
+      const pool = lcqEntrants(region);
       const n = pool.length >= 2 ? E.FORMATS.knockout.sizes.filter((x) => x <= pool.length).pop() || 0 : 0;
       return { cfg: Object.assign(base, { format: 'knockout', size: n, teams: pool.slice(0, n) }), qualifier: [] };
     }
@@ -3713,8 +3737,13 @@
     const t = viewer ? { id: 'viewer', name: 'Neutral viewer', tag: 'RLCS', color: '#1F8BFF', ovr: ovr(standings(homeReg(), 'season')[0]) || 0, players: [], region: homeReg() } : teamObj(C.user);
     const reg = me.region;
     const splitKey = splitKeyAt(C.step);
-    const table = standings(reg, st.type === 'worlds' || st.type === 'review' ? 'season' : splitKey);
-    const slots = st.type === 'worlds' || st.type === 'review' ? slotW()[reg] : slotM()[reg];
+    const seasonView = st.type === 'worlds' || st.type === 'review' || st.type === 'lcq';
+    const table = standings(reg, seasonView ? 'season' : splitKey);
+    const lcqSet = st.type === 'lcq' ? lcqEntrants(reg) : [];
+    const slots = st.type === 'lcq' ? (worldsDirect()[reg] || []).length : seasonView ? slotW()[reg] : slotM()[reg];
+    // in Worlds week of an LCQ season the marks follow the real field: the locked direct places and the LCQ winner
+    const wqSet = (st.type === 'worlds' || st.type === 'review') && lcqStep() ? worldsField().filter((id) => C.teams[id] && C.teams[id].region === reg) : null;
+    const isQ = (id, i) => (wqSet ? wqSet.includes(id) : i < slots);
     const T = api.state.T;
     const activeEvent = T && T.career && T.career.season === C.season && T.career.step === C.step && !T.career.recorded && sameSlot(T);
     let next = '';
@@ -3802,7 +3831,7 @@
       return `<div class="fc-ring"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="${r}" class="trk"/><circle cx="38" cy="38" r="${r}" class="val" style="stroke:${colr};--dash:${(cir * f).toFixed(1)}px;--cir:${cir.toFixed(1)}px;stroke-dasharray:${(cir * f).toFixed(1)} ${cir.toFixed(1)}"/></svg><span class="fc-ring-in" style="color:${colr}">${icon}</span><b>${txt}</b><small>${label}</small></div>`;
     };
     const tableHtml = `<div class="table-wrap"><table class="st"><thead><tr><th>#</th><th class="l">Team</th><th>OVR</th><th>Split 1</th><th>Split 2</th><th>Season</th></tr></thead><tbody>
-      ${table.slice(0, 16).map((id, i) => { const tt = teamObj(id); return `<tr class="${i < slots ? 'q' : ''} ${id === C.user ? 'hl' : ''}"><td class="pos">${i + 1}</td><td class="l"><div class="tcell">${api.badge(tt, 'sm')}<span>${esc(tt.name)}</span></div></td><td>${tt.ovr}</td><td>${C.points[id].s1}</td><td>${C.points[id].s2}</td><td><b>${C.points[id].season}</b></td></tr>`; }).join('')}
+      ${table.slice(0, 16).map((id, i) => { const tt = teamObj(id); return `<tr class="${isQ(id, i) ? 'q' : ''}${lcqSet.includes(id) ? ' lcq' : ''} ${id === C.user ? 'hl' : ''}"><td class="pos">${i + 1}</td><td class="l"><div class="tcell">${api.badge(tt, 'sm')}<span>${esc(tt.name)}</span></div></td><td>${tt.ovr}</td><td>${C.points[id].s1}</td><td>${C.points[id].s2}</td><td><b>${C.points[id].season}</b></td></tr>`; }).join('')}
       </tbody></table></div>`;
     const timelineHtml = `<div class="timeline">${SCH().map((s, i) => { const res = myEventStatus(s); const hth = hostTheme(s); return `<div class="tl ${i < C.step ? 'done' : i === C.step ? 'now' : ''} ${s.type}${hth ? ' host' : ''}" style="${hostVars(hth)}"><b>${s.short}</b><small>${i < C.step ? (res || (s.type === 'window' ? 'Closed' : '✓')) : i === C.step ? 'Now' : (s.type === 'major' || s.type === 'worlds' || s.type === 'sidew' || s.type === 'kickoff') ? (shownHost(s) ? esc(hostCity(s)) : 'Host TBD') : ''}</small></div>`; }).join('')}</div>`;
     const squadHtml = `<div class="leader-list">${roster.map((p, i) => `<div class="leader"><span class="rk">${i < 3 ? 'ST' : 'SUB'}</span><span class="who"><b>${p.flag || ''} ${esc(p.name)}</b><small>Age ${ageLabel(p)}${C.user && C.teams[C.user] && p.region && p.region !== C.teams[C.user].region ? ' · ' + esc(p.region) + ' player' : ''} · ${p.contract}y · ${money(p.salary)}/yr${p.stats.gp ? ' · ' + p.stats.g + 'G ' + p.stats.sv + 'Sv' : ''}</small></span><span class="val">${p.rating}</span></div>`).join('')}</div>`;
@@ -3826,7 +3855,7 @@
           <span class="fc-dots">${nS > 1 ? `<button class="fc-arrow" data-action="career-news" data-v="${(ni - 1 + nS) % nS}" aria-label="Previous slide">‹</button>` : ''}${slides.map((_, k) => `<button class="fc-dot ${k === ni ? 'on' : ''}" data-action="career-news" data-v="${k}" aria-label="Slide ${k + 1}"></button>`).join('')}${nS > 1 ? `<button class="fc-arrow" data-action="career-news" data-v="${(ni + 1) % nS}" aria-label="Next slide">›</button>` : ''}</span></div>
       </div>`;
     const VIEWS = [['calendar', 'Calendar', C.date ? fmtDate(C.date) : 'Season'], ['standings', 'Standings', api.regions[reg]], ['schedule', 'Season schedule', 'RLCS ' + C.season], viewer ? ['objectives', 'Power rankings', 'Top 16 worldwide'] : ['objectives', 'Objectives', C.objectives.length + (C.objectives.length === 1 ? ' goal' : ' goals')], ['news', 'News', newsList.length + (newsList.length === 1 ? ' story' : ' stories')], ['social', 'Social', X() ? ((C.x.social || []).length + ' posts') : '']].filter(([k]) => k !== 'social' || X());
-    const mainView = view === 'standings' ? `<div class="fc-panel-body"><h3 class="fc-h">${esc(api.regions[reg])} standings</h3><p class="help">${st.type === 'worlds' || st.type === 'review' ? 'Season points · top ' + slots + ' reach Worlds' : 'Split ' + splitKey.slice(1) + ' points · top ' + slots + ' reach the Major'}</p>${tableHtml}</div>`
+    const mainView = view === 'standings' ? `<div class="fc-panel-body"><h3 class="fc-h">${esc(api.regions[reg])} standings</h3><p class="help">${st.type === 'lcq' ? `Season points · the top ${slots} are qualified for Worlds; the ${lcqSet.length} clubs marked LCQ play the Last Chance Qualifier for the last place` : st.type === 'worlds' || st.type === 'review' ? 'Season points · top ' + slots + ' reach Worlds' : 'Split ' + splitKey.slice(1) + ' points · top ' + slots + ' reach the Major'}</p>${tableHtml}</div>`
       : view === 'schedule' ? `<div class="fc-panel-body"><h3 class="fc-h">Season ${C.season}</h3>${timelineHtml}</div>`
       : view === 'objectives' && viewer ? `<div class="fc-panel-body"><h3 class="fc-h">Power rankings</h3><p class="help">The 16 strongest teams in the world by team rating, with this season's circuit points.</p>${powerHtml()}</div>`
       : view === 'objectives' ? `<div class="fc-panel-body"><h3 class="fc-h">Board objectives</h3>${objHtml}<h3 class="fc-h" style="margin-top:18px">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${trophyHtml}</div>`
@@ -3917,7 +3946,7 @@
     }
     else if (tab === 'central') {
       const w = calWhat();
-      const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${matchTile() || notifTile()}${standTile(reg, table, slots, st.type === 'worlds' || st.type === 'review' ? 'season' : splitKey)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
+      const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${matchTile() || notifTile()}${standTile(reg, table, slots, seasonView ? 'season' : splitKey, lcqSet, wqSet)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
       if ((!C.pred || C.pred.season !== C.season) && C.step <= 1) { makePredictions(); save(); }
       if (!V() && C.user && (!C.fanStart || C.fanStart.season !== C.season) && C.step <= 1) { C.fanStart = { season: C.season, n: fansOf(C.user) }; save(); }
       body = `${hub}${predHTML()}${tiles}`;
@@ -4555,13 +4584,14 @@
       ${it ? `<button class="hub-noti-b" data-action="${it.act}" ${it.id ? `data-id="${esc(it.id)}"` : ''} ${it.v ? `data-v="${it.v}"` : ''} key="${k}"><span class="hub-env ${it.unread || it.act !== 'career-view' ? 'new' : ''}">${global.RLIcon ? global.RLIcon(it.ic) : '✉'}</span><b>${esc(it.from)}</b><small>${it.text}</small></button>` : '<p class="muted">No messages.</p>'}
       ${items.length > 1 ? `<div class="hub-dots">${items.map((_, i) => `<button class="${i === k ? 'on' : ''}" data-action="career-noti" data-v="${i}" aria-label="Message ${i + 1}"></button>`).join('')}</div>` : ''}</section>`;
   }
-  function standTile(reg, table, slots, key) {
+  function standTile(reg, table, slots, key, lcqSet, wqSet) {
+    lcqSet = lcqSet || [];
     const ui = api.state.ui, per = 6, pages = Math.max(1, Math.min(4, Math.ceil(table.length / per)));
     const meIdx = table.indexOf(C.user);
     let pg = ui.stPg == null ? (meIdx >= 0 ? Math.min(pages - 1, Math.floor(meIdx / per)) : 0) : Math.min(pages - 1, ui.stPg);
     const rows = table.slice(pg * per, pg * per + per);
     return `<section class="fc-panel hub-tile hub-stand"><div class="hub-h"><h3>Standings</h3><button class="hub-reg" data-action="career-view" data-v="standings">${esc(reg)}</button></div>
-      <table class="hub-st" key="${pg}"><thead><tr><th></th><th class="l"></th><th>OVR</th><th>PTS</th></tr></thead><tbody>${rows.map((id, i) => { const n = pg * per + i, tt = teamObj(id); return `<tr class="${id === C.user ? 'me' : ''} ${n < slots ? 'q' : ''}" style="--i:${i}"><td class="pos">${n + 1}</td><td class="l"><span class="tcell">${api.badge(tt, 'sm')}<span>${esc(tt.name)}</span></span></td><td>${tt.ovr}</td><td><b>${C.points[id][key]}</b></td></tr>`; }).join('')}</tbody></table>
+      <table class="hub-st" key="${pg}"><thead><tr><th></th><th class="l"></th><th>OVR</th><th>PTS</th></tr></thead><tbody>${rows.map((id, i) => { const n = pg * per + i, tt = teamObj(id); return `<tr class="${id === C.user ? 'me' : ''} ${(wqSet ? wqSet.includes(id) : n < slots) ? 'q' : ''}${lcqSet.includes(id) ? ' lcq' : ''}" style="--i:${i}"><td class="pos">${n + 1}</td><td class="l"><span class="tcell">${api.badge(tt, 'sm')}<span>${esc(tt.name)}</span></span></td><td>${tt.ovr}</td><td><b>${C.points[id][key]}</b></td></tr>`; }).join('')}</tbody></table>
       <div class="hub-dots">${Array.from({ length: pages }, (_, i) => `<button class="${i === pg ? 'on' : ''}" data-action="career-stpg" data-v="${i}" aria-label="Page ${i + 1}"></button>`).join('')}</div></section>`;
   }
   /* ---- calendar animation: days tick by, the strip slides, the month grid cascades in ---- */
