@@ -6451,3 +6451,15 @@ table.st tr.lcq td.l .tcell span::after, .hub-st tr.lcq td.l span::after { conte
 .wd-orgopts { display: grid; gap: 6px; margin: 10px 0; padding-top: 10px; border-top: 1px dashed var(--line); }
 .wd-orgbar { flex-wrap: wrap; gap: 8px 10px; align-items: center; }
 .wd-orgbar .help { flex: 1 1 100%; margin: 2px 0 0; }
+
+/* ---------- overall polish ---------- */
+/* pop-up windows: a small accent bar in the page's colour instead of the "Menu" label */
+html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px; border-radius: 2px; background: var(--e1, var(--mn-hl)); }
+/* fixture cards: the edit button stays quiet until the card is hovered or focused */
+.fx-top .btn.xs[data-action="edit-match"] { background: transparent; border-color: rgba(255,255,255,.14); opacity: .5; transition: opacity .15s, background .15s, border-color .15s; }
+:is(.fx, .fx-card, .match-card, div):hover > .fx-top .btn.xs[data-action="edit-match"], .fx-top .btn.xs[data-action="edit-match"]:focus-visible { opacity: 1; border-color: rgba(255,255,255,.35); }
+@media (hover: none) { .fx-top .btn.xs[data-action="edit-match"] { opacity: .8; } }
+/* page changes fade in */
+.app.view-in > * { animation: viewIn .26s ease-out both; }
+@keyframes viewIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .app.view-in > * { animation: none; } }

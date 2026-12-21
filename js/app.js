@@ -2315,6 +2315,8 @@
     try { if (location.hash !== h) history[from !== view && !opts.replace ? 'pushState' : 'replaceState'](null, '', h || location.pathname + location.search); } catch (e) { /* sandboxed history */ }
     persistRender();
     window.scrollTo({ top: 0 });
+    // a short fade as a new page comes in (opacity only, so fixed bars inside the page stay put)
+    if (from !== view) { app.classList.remove('view-in'); void app.offsetWidth; app.classList.add('view-in'); }
   }
 
   /* ---------- home: a console-style menu. Bottom tabs → sub-menu tiles → deeper tiles, all on one stage ---------- */
