@@ -117,7 +117,7 @@
 
   /* ---------- the shots ---------- */
   const SH = {};
-  SH.pat = (o) => `<div class="op-patl"><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg></div><div class="op-ring"><i></i><i></i><i></i></div><div class="op-embw">${emblem(o.shape, o.code, o.sub)}</div><span class="op-kick">${esc(o.kicker)}</span>`;
+  SH.pat = (o) => ({ cls: 'pv-' + (o.pv || 'rings'), html: `<div class="pv-q">${[0, 1, 2, 3].map((k) => `<i style="--k:${k}"><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg></i>`).join('')}</div><div class="pv-cur"><i><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg></i><i><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg></i></div><div class="pv-bar"></div><div class="op-patl"><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg></div><div class="op-ring"><i></i><i></i><i></i></div><div class="op-embw">${emblem(o.shape, o.code, o.sub)}</div><span class="op-kick">${esc(o.kicker)}</span>` });
   SH.type = (o, r) => {
     const ws = words(o, r), mode = o.week ? 'panels' : pick(r, ['panels', 'stack', 'panels', 'split']);
     const bgs = shuffle(r, [o.pal.a, o.pal.b, o.pal.c]);
@@ -163,7 +163,7 @@
     let f = (o.field || []).slice();
     if (f.length > 16) { const mine = f.filter((t) => t.mine); f = mine.concat(f.filter((t) => !t.mine)).slice(0, 16); }
     const cols = [o.pal.a, o.pal.b, o.pal.c];
-    return { html: f.map((t, i) => { const bg = cols[i % 3]; return `<div class="op-tc${t.mine ? ' mine' : ''}${i === f.length - 1 ? ' last' : ''}" style="--i:${i};--bg:${bg};--fg:${ink(bg)}"><span class="tc-name">${esc(t.short || t.name)}</span><span class="tc-badge">${t.badge}</span><b>${esc(t.name)}</b></div>`; }).join('') + `<span class="op-tcount">${f.length < (o.field || []).length ? (o.field || []).length : f.length} teams · ${o.worlds ? 'one world title' : 'one trophy'}</span>`, n: f.length };
+    return { cls: 'tv-' + (o.tv || 'cards'), html: f.map((t, i) => { const bg = cols[i % 3]; return `<div class="op-tc${t.mine ? ' mine' : ''}${i === f.length - 1 ? ' last' : ''}" style="--i:${i};--bg:${bg};--fg:${ink(bg)}"><span class="tc-name">${esc(t.short || t.name)}</span><span class="tc-badge">${t.badge}</span><b>${esc(t.name)}</b></div>`; }).join('') + `<span class="op-tcount">${f.length < (o.field || []).length ? (o.field || []).length : f.length} teams · ${o.worlds ? 'one world title' : 'one trophy'}</span>`, n: f.length };
   };
 
   /* the city's postcard: its landmark drawn big over its own backdrop motif, with the local welcome and nickname.
@@ -248,6 +248,7 @@
     const beat = 60 / Math.max(60, Math.min(160, o.bpm || 100));
     const fl = o.worlds ? 'worlds' : o.flavour || 'usa';
     o = Object.assign({}, o, { code: codeOf(o.city), shape: o.worlds ? 'star' : pick(r, ['shield', 'hex', 'circle', 'diamond', 'shield', 'hex']), sub: (String(o.kicker || '').match(/(RLCS|Esports World Cup) \d+/) || ['RLCS'])[0].replace('Esports World Cup', 'EWC') });
+    { const rv = seeded(o.city + '|ends'); o.pv = o.worlds ? 'rings' : pick(rv, ['rings', 'shatter', 'curtain', 'scan', 'zoom']); o.tv = o.worlds ? 'cards' : pick(rv, ['cards', 'grid', 'ticker', 'stack', 'split']); }
     const patName = pick(r, PAT_OF[fl] || ['stripes']);
     const [pw, ph, body] = PAT[patName]();
     const rot = o.worlds ? 0 : pick(r, [0, 0, 15, -20, 30, 45, -45]), scl = (0.8 + r() * 0.6).toFixed(2);
