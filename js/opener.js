@@ -184,8 +184,29 @@
       </div>
       <div class="pc-stamp"><b>${esc(o.code)}</b><small>${o.flag || ''} ${esc(o.country || '')}</small></div>` };
   };
+  /* ---------- more shots, so openers differ from city to city ---------- */
+  SH.versus = (o, r) => {
+    const f = (o.field || []).filter((t) => t && t.name); if (f.length < 2) return SH.trophy(o, r);
+    const i = Math.floor(r() * f.length); let j = Math.floor(r() * (f.length - 1)); if (j >= i) j++;
+    const side = (t, k) => `<div class="vs-side vs-${k}"><div class="vs-badge">${t.badge || ''}</div><b>${esc(t.short || t.name)}</b></div>`;
+    return `<div class="vs-wrap">${side(f[i], 'l')}${side(f[j], 'r')}<div class="vs-mid"><span>VS</span></div></div><div class="vs-cap">${esc(o.city)} · ${esc(o.sub)}</div>`;
+  };
+  SH.stats = (o) => {
+    const n = (o.field || []).length || 16;
+    const rows = [[n, 'teams'], [n * 3, 'players'], [1, o.worlds ? 'world champion' : 'champion']];
+    return `<div class="st-grid">${rows.map(([v, l], k) => `<div class="st-row" style="--k:${k}"><b style="--v:${v}"><i></i></b><span>${esc(l)}</span></div>`).join('')}</div><div class="st-cap">${esc(o.city)}</div>`;
+  };
+  SH.ball = (o) => `<div class="bl-ring"></div><div class="bl-ring two"></div><div class="bl-ball"><i></i></div><div class="bl-cracks">${Array.from({ length: 9 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div><div class="bl-name"><b>${esc(o.city)}</b></div>`;
+  SH.tunnel = (o) => `<div class="tn">${Array.from({ length: 9 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div><div class="tn-text"><small>${esc(o.hello)}</small><b>${esc(o.city)}</b></div>`;
+  SH.scoreboard = (o, r) => {
+    const f = (o.field || []).filter((t) => t && t.name);
+    const a = f.length ? f[Math.floor(r() * f.length)] : null;
+    return `<div class="sb"><div class="sb-top"><span>${esc(o.code)}</span><span class="sb-clock"><i>5</i>:<i>0</i><i>0</i></span><span>${esc(o.sub)}</span></div>
+      <div class="sb-main"><b>${esc(o.city)}</b></div><div class="sb-bot">${a ? `Up first · <em>${esc(a.short || a.name)}</em>` : esc(o.nick || '')}</div></div>`;
+  };
+  SH.synth = (o) => `<div class="sy-sun"></div><svg class="sy-lm" viewBox="880 0 480 600" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="${o.lm || ''}"/></svg><div class="sy-grid"></div><div class="sy-name">${esc(o.city)}</div>`;
   const TRANS = ['wipe', 'iris', 'blinds', 'glitch', 'zoom', 'flash'];
-  const MID = ['type', 'trophy', 'car', 'map', 'mosaic', 'arena'];
+  const MID = ['type', 'trophy', 'car', 'map', 'mosaic', 'arena', 'versus', 'stats', 'ball', 'tunnel', 'scoreboard', 'synth'];
 
   /**
    * Build the opener. o = { city, country, flag, pal:{a,b,c}, kicker, field, worlds, week, ewc, flavour, bpm, lm, lmName, nick, hello }
@@ -215,7 +236,7 @@
       if (k === 'type') dur = obj.beats * beat;
       else if (k === 'teams') { const step = beat / 2 * obj.n <= 3.2 ? beat / 2 : beat / 4; dur = obj.n * step + beat; obj.step = step; }
       else if (k === 'pat') dur = 4 * beat; // one bar: the first cut lands on the anthem's drop
-      else dur = q({ pat: 2.3, trophy: 2.3, car: 2.2, map: 2.8, mosaic: 2.6, arena: 2.4, postcard: 2.8 }[k]);
+      else dur = q({ pat: 2.3, trophy: 2.3, car: 2.2, map: 2.8, mosaic: 2.6, arena: 2.4, postcard: 2.8, versus: 2.3, stats: 2.4, ball: 2.0, tunnel: 2.2, scoreboard: 2.3, synth: 2.5 }[k]);
       plan.push({ k, dur, tr: i ? tr[i % 2] : null });
       parts.push(`<div class="op-shot s-${k} ${obj.cls || ''}" style="--d:${dur.toFixed(3)}s${obj.step ? `;--step:${obj.step.toFixed(3)}s` : ''}">${obj.html}</div>`);
       total += dur;
