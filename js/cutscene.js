@@ -59,6 +59,10 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function seeded(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; }
 
+  /** The intro data for a city: the hand-made list above, or the extra hosts in js/introdata.js. */
+  const sceneOf = (city) => SCENE[city] || (global.RL_INTRO_SCENE || {})[city] || null;
+  const helloOf = (city, country) => (global.RL_INTRO_HELLO_CITY || {})[city] || HELLO[country] || (global.RL_INTRO_HELLO || {})[country] || 'Welcome to';
+
   /* ---------- landmark silhouettes (viewBox 1600 x 600, ground at y=560, centred on x) ---------- */
   const G = 560;
   const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
@@ -93,6 +97,32 @@
     palace: (x) => { let d = R(x - 320, G - 200, 640, 200) + R(x - 120, G - 300, 240, 100) + R(x - 50, G - 400, 100, 100) + `M${x - 50} ${G - 400} L${x} ${G - 460} L${x + 50} ${G - 400}Z`; for (let i = 0; i < 14; i++) d += R(x - 300 + i * 44, G - 160, 14, 26); return d; },
     cactus: (x) => `M${x - 520} ${G} Q${x - 300} ${G - 170} ${x - 160} ${G - 220} Q${x - 60} ${G - 300} ${x + 30} ${G - 210} Q${x + 200} ${G - 160} ${x + 520} ${G}Z` + `M${x + 260} ${G} L${x + 260} ${G - 260} Q${x + 278} ${G - 290} ${x + 296} ${G - 260} L${x + 296} ${G}Z M${x + 260} ${G - 150} L${x + 220} ${G - 150} L${x + 220} ${G - 210} Q${x + 232} ${G - 230} ${x + 244} ${G - 210} L${x + 244} ${G - 166} L${x + 260} ${G - 166}Z`,
   };
+
+  /* more silhouettes for the 891 extra host cities (js/introdata.js) */
+  const ARCH_HOLE = (x0, x1, top, spring) => `M${x1} ${G} L${x1} ${spring} Q${x1} ${top} ${(x0 + x1) / 2} ${top} Q${x0} ${top} ${x0} ${spring} L${x0} ${G}Z`; // drawn the other way round: a hole
+  const puff = (cx, cy, r) => `M${cx - r} ${cy} a${r} ${r} 0 1 1 ${2 * r} 0 a${r} ${r} 0 1 1 ${-2 * r} 0`;
+  Object.assign(LM, {
+    catenary: (x) => `M${x - 230} ${G} Q${x} ${G - 780} ${x + 230} ${G} L${x + 196} ${G} Q${x} ${G - 716} ${x - 196} ${G}Z` + R(x - 460, G - 90, 160, 90) + R(x + 280, G - 120, 140, 120),
+    arch: (x) => R(x - 220, G - 370, 440, 40) + `M${x - 200} ${G - 330} h400 v330 h-400z` + ARCH_HOLE(x - 70, x + 70, G - 250, G - 170) + R(x - 215, G - 336, 430, 10),
+    aqueduct: (x) => { let d = R(x - 500, G - 300, 1000, 40); for (let i = 0; i <= 10; i++) d += R(x - 500 + i * 98, G - 262, 24, 262); for (let i = 0; i < 10; i++) { const a = x - 476 + i * 98, b = a + 74; d += `M${a} ${G - 200} Q${(a + b) / 2} ${G - 280} ${b} ${G - 200} L${b} ${G - 262} L${a} ${G - 262}Z`; } return d; },
+    kiln: (x) => [[-210, 1], [-40, 1.25], [130, 0.9]].map(([o, s]) => `M${x + o - 70 * s} ${G} Q${x + o - 92 * s} ${G - 120 * s} ${x + o - 40 * s} ${G - 210 * s} L${x + o - 22 * s} ${G - 270 * s} L${x + o + 22 * s} ${G - 270 * s} L${x + o + 40 * s} ${G - 210 * s} Q${x + o + 92 * s} ${G - 120 * s} ${x + o + 70 * s} ${G}Z`).join('') + R(x + 270, G - 360, 26, 360) + R(x - 330, G - 90, 600, 90),
+    gopuram: (x) => { let d = R(x - 320, G - 110, 640, 110); for (let i = 0; i < 8; i++) { const w = 170 - i * 18, y = G - 110 - i * 46; d += `M${x - w} ${y} L${x - w + 8} ${y - 46} L${x + w - 8} ${y - 46} L${x + w} ${y}Z`; } return d + `M${x - 50} ${G - 478} Q${x} ${G - 530} ${x + 50} ${G - 478}Z` + [-30, 0, 30].map((o) => `M${x + o - 4} ${G - 490} L${x + o} ${G - 545} L${x + o + 4} ${G - 490}Z`).join(''); },
+    arcbridge: (x) => `M${x - 380} ${G} L${x - 380} ${G - 200} Q${x} ${G - 290} ${x + 380} ${G - 200} L${x + 380} ${G}Z` + `M${x - 300} ${G} L${x + 300} ${G} Q${x} ${G - 420} ${x - 300} ${G}Z` + [-440, 380].map((o) => R(x + o, G - 300, 60, 300) + `M${x + o - 8} ${G - 300} L${x + o + 30} ${G - 350} L${x + o + 68} ${G - 300}Z`).join(''),
+    lighthouse: (x) => `M${x - 46} ${G - 60} L${x - 28} ${G - 400} L${x + 28} ${G - 400} L${x + 46} ${G - 60}Z` + R(x - 40, G - 414, 80, 14) + R(x - 22, G - 466, 44, 52) + `M${x - 28} ${G - 466} L${x} ${G - 500} L${x + 28} ${G - 466}Z` + `M${x - 260} ${G} Q${x - 170} ${G - 80} ${x - 60} ${G - 70} L${x + 80} ${G - 66} Q${x + 190} ${G - 50} ${x + 280} ${G}Z` + R(x + 70, G - 130, 120, 64) + `M${x + 60} ${G - 130} L${x + 130} ${G - 170} L${x + 200} ${G - 130}Z`,
+    dome: (x) => R(x - 300, G - 150, 600, 150) + R(x - 140, G - 170, 280, 20) + R(x - 110, G - 250, 220, 80) + `M${x - 120} ${G - 250} Q${x - 120} ${G - 410} ${x} ${G - 420} Q${x + 120} ${G - 410} ${x + 120} ${G - 250}Z` + R(x - 16, G - 466, 32, 50) + `M${x - 4} ${G - 466} L${x} ${G - 510} L${x + 4} ${G - 466}Z` + [-250, 250].map((o) => R(x + o - 20, G - 220, 40, 70) + `M${x + o - 24} ${G - 220} Q${x + o} ${G - 260} ${x + o + 24} ${G - 220}Z`).join(''),
+    clock: (x) => R(x - 50, G - 400, 100, 400) + `M${x + 28} ${G - 330} a28 28 0 1 0 -56 0 a28 28 0 1 0 56 0` + R(x - 62, G - 412, 124, 16) + R(x - 40, G - 470, 80, 58) + `M${x - 46} ${G - 470} L${x} ${G - 570} L${x + 46} ${G - 470}Z` + R(x - 280, G - 160, 190, 160) + `M${x - 286} ${G - 160} L${x - 185} ${G - 220} L${x - 84} ${G - 160}Z` + R(x + 90, G - 130, 200, 130),
+    windmill: (x) => { let d = `M${x - 64} ${G} L${x - 38} ${G - 260} L${x + 38} ${G - 260} L${x + 64} ${G}Z M${x - 46} ${G - 260} Q${x} ${G - 330} ${x + 46} ${G - 260}Z`; const hx = x, hy = G - 290; for (let k = 0; k < 4; k++) { const a = (25 + k * 90) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), pt = (r, w) => `${(hx + c * r - s * w).toFixed(1)} ${(hy + s * r + c * w).toFixed(1)}`; d += `M${pt(24, -4)} L${pt(240, -4)} L${pt(240, 34)} L${pt(40, 34)}Z`; } return d + R(x - 360, G - 40, 720, 40); },
+    stadium: (x) => `M${x - 400} ${G} L${x - 380} ${G - 140} Q${x} ${G - 220} ${x + 380} ${G - 140} L${x + 400} ${G}Z` + `M${x - 392} ${G - 170} Q${x} ${G - 262} ${x + 392} ${G - 170} L${x + 390} ${G - 150} Q${x} ${G - 240} ${x - 390} ${G - 150}Z` + [-450, 440].map((o) => R(x + o - 6, G - 380, 12, 380) + R(x + o - 34, G - 404, 68, 30)).join(''),
+    statue: (x) => `M${x - 420} ${G} Q${x - 200} ${G - 70} ${x - 90} ${G - 120} L${x + 90} ${G - 120} Q${x + 200} ${G - 70} ${x + 420} ${G}Z` + R(x - 55, G - 190, 110, 90) + R(x - 75, G - 210, 150, 22) + `M${x - 34} ${G - 210} L${x - 24} ${G - 350} L${x + 24} ${G - 350} L${x + 34} ${G - 210}Z` + R(x - 125, G - 362, 250, 16) + R(x - 30, G - 372, 60, 26) + `M${x - 16} ${G - 392} a16 18 0 1 1 32 0 a16 18 0 1 1 -32 0`,
+    volcano: (x, rnd) => `M${x - 540} ${G} L${x - 140} ${G - 390} Q${x - 90} ${G - 404} ${x - 60} ${G - 384} L${x + 40} ${G - 396} Q${x + 90} ${G - 410} ${x + 130} ${G - 388} L${x + 540} ${G}Z` + [0, 1, 2].map((k) => puff(x - 10 + k * (30 + rnd() * 30), G - 440 - k * 50, 34 + k * 10)).join(''),
+    cranes: (x) => [-260, -20, 220].map((o) => { const c = x + o; return `M${c - 50} ${G} L${c - 40} ${G - 230} L${c - 28} ${G - 230} L${c - 38} ${G}Z M${c + 38} ${G} L${c + 28} ${G - 230} L${c + 40} ${G - 230} L${c + 50} ${G}Z` + R(c - 50, G - 244, 100, 16) + R(c - 170, G - 262, 330, 14) + R(c - 6, G - 340, 12, 80) + `M${c} ${G - 340} L${c - 160} ${G - 262} L${c - 150} ${G - 262} L${c} ${G - 328}Z M${c} ${G - 340} L${c + 150} ${G - 262} L${c + 140} ${G - 262} L${c} ${G - 328}Z`; }).join('') + [0, 1, 2, 3, 4, 5, 6].map((i) => R(x - 470 + i * 140, G - 44, 128, 44) + (i % 2 ? R(x - 450 + i * 140, G - 84, 110, 40) : '')).join(''),
+    waterfall: (x) => `M${x - 540} ${G} L${x - 540} ${G - 236} L${x - 470} ${G - 258} L${x - 400} ${G - 242} L${x - 320} ${G - 268} L${x - 230} ${G - 250} L${x - 150} ${G - 274} L${x - 74} ${G - 262} L${x - 74} ${G}Z M${x + 74} ${G} L${x + 74} ${G - 268} L${x + 150} ${G - 284} L${x + 240} ${G - 262} L${x + 330} ${G - 290} L${x + 430} ${G - 266} L${x + 540} ${G - 280} L${x + 540} ${G}Z` + [-430, -290, -190, 200, 300, 470].map((o, k) => `M${x + o - 16} ${G - 250 - (k % 3) * 8} L${x + o} ${G - 312 - (k % 2) * 16} L${x + o + 16} ${G - 250 - (k % 3) * 8}Z`).join('') + [0, 1, 2, 3, 4, 5, 6].map((i) => R(x - 66 + i * 19, G - 262, 9, 262)).join('') + [-60, 0, 60].map((o) => puff(x + o, G - 26, 44)).join(''),
+    tiered: (x) => { let d = R(x - 200, G - 60, 400, 60); for (let i = 0; i < 5; i++) { const wb = G - 60 - i * 86, wt = wb - 56, w = 150 - i * 20; d += R(x - w * 0.52, wt, w * 1.04, 56) + `M${x - w} ${wt - 16} Q${x - w * 0.75} ${wt + 6} ${x - w * 0.5} ${wt + 4} L${x + w * 0.5} ${wt + 4} Q${x + w * 0.75} ${wt + 6} ${x + w} ${wt - 16} Q${x + w * 0.6} ${wt - 10} ${x + w * 0.45} ${wt - 30} L${x - w * 0.45} ${wt - 30} Q${x - w * 0.6} ${wt - 10} ${x - w} ${wt - 16}Z`; } return d + R(x - 4, G - 560, 8, 76) + [0, 1, 2].map((k) => R(x - 12 + k * 2, G - 540 + k * 16, 24 - k * 4, 5)).join(''); },
+    dunes: (x) => `M${x - 560} ${G} Q${x - 420} ${G - 200} ${x - 260} ${G - 150} Q${x - 150} ${G - 110} ${x - 40} ${G - 210} Q${x + 80} ${G - 320} ${x + 200} ${G - 180} Q${x + 330} ${G - 80} ${x + 440} ${G - 140} Q${x + 520} ${G - 170} ${x + 560} ${G}Z` + [-300, -260, -220].map((o, k) => `M${x + o} ${G - 160 + k * 2} q8 -22 18 -8 q6 -14 14 0 l8 0 l0 16 l-40 0z`).join(''),
+    savanna: (x, rnd) => { let d = `M${x - 560} ${G - 70} Q${x - 300} ${G - 110} ${x - 170} ${G - 220} L${x + 50} ${G - 232} Q${x + 170} ${G - 150} ${x + 560} ${G - 80} L${x + 560} ${G} L${x - 560} ${G}Z`; const baobab = rnd() < 0.4; [[-320, 1], [40, 1.25], [330, 0.85]].forEach(([o, sc], k) => { const c = x + o; if (baobab && k === 1) { d += `M${c - 34} ${G} Q${c - 24} ${G - 170} ${c - 44} ${G - 240} L${c + 44} ${G - 240} Q${c + 24} ${G - 170} ${c + 34} ${G}Z` + [-60, -20, 20, 60].map((b) => R(c + b - 6, G - 280 + Math.abs(b) / 2, 12, 46)).join(''); return; } const h = 190 * sc; d += `M${c - 7} ${G} L${c - 3} ${G - h} L${c + 3} ${G - h} L${c + 7} ${G}Z M${c - 130 * sc} ${G - h} Q${c} ${G - h - 64 * sc} ${c + 130 * sc} ${G - h} Q${c} ${G - h + 22 * sc} ${c - 130 * sc} ${G - h}Z`; }); return d; },
+    torii: (x) => R(x - 170, G - 330, 30, 330) + R(x + 140, G - 330, 30, 330) + `M${x - 250} ${G - 350} Q${x} ${G - 328} ${x + 250} ${G - 350} L${x + 262} ${G - 388} Q${x} ${G - 362} ${x - 262} ${G - 388}Z` + R(x - 200, G - 302, 400, 18) + R(x - 12, G - 350, 24, 48) + `M${x - 520} ${G} Q${x - 300} ${G - 90} ${x - 120} ${G - 40} L${x + 120} ${G - 40} Q${x + 300} ${G - 110} ${x + 520} ${G}Z`,
+    kasbah: (x, rnd) => { let d = R(x - 320, G - 150, 660, 150); [-280, -130, 20, 170, 300].forEach((o) => { const c = x + o, w = 46 + rnd() * 16, h = 220 + rnd() * 140; d += `M${c - w} ${G} L${c - w + 10} ${G - h} L${c + w - 10} ${G - h} L${c + w} ${G}Z`; for (let k = 0; k < 4; k++) d += R(c - w + 10 + k * ((2 * w - 20) / 4) + 2, G - h - 18, 12, 18); }); return d; },
+  });
 
   function skyline(rnd) {
     // background buildings, generated from the city's name so every host looks different
@@ -129,26 +159,51 @@
     neon: [[21, 24], ['light rain', 'drizzle', 'rain'], [9, 18]], aurora: [[21, 24], ['clear, aurora visible', 'light snow'], [-12, -2]],
     desert: [[17, 19], ['clear', 'hazy', 'warm wind'], [29, 41]], golden: [[18, 20], ['clear', 'few clouds'], [19, 28]],
     fog: [[7, 9], ['fog', 'drizzle', 'overcast'], [6, 13]], tropic: [[5, 7], ['clear', 'sea breeze'], [23, 30]],
-    fireworks: [[22, 24], ['clear', 'mild'], [12, 24]], storm: [[19, 21], ['thunderstorms', 'heavy rain'], [17, 27]],
+    fireworks: [[22, 24], ['clear', 'mild'], [12, 24]], lantern: [[19, 23], ['clear, lanterns rising', 'warm evening', 'still night'], [17, 28]],
+    starry: [[22, 24], ['clear, Milky Way overhead', 'cloudless', 'crisp night'], [3, 15]], storm: [[19, 21], ['thunderstorms', 'heavy rain'], [17, 27]],
     blossom: [[17, 19], ['mild', 'light breeze'], [14, 21]], snow: [[9, 12], ['snow', 'light snow'], [-6, 1]],
   };
   const OPENS = ['bands', 'iris', 'pan', 'drone', 'zoom', 'shutter'];
+  const REVEALS = ['draw', 'rise', 'glow', 'wipe']; // how the landmark appears
   const TITLES = ['rise', 'stamp', 'type', 'wave', 'split'];
   const hashN = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-  function styleFor(city) {
+  function hashStyle(city) {
     const h = hashN(city);
-    const mood = MOOD_OF[city] || ['golden', 'fog', 'fireworks', 'storm', 'snow'][h % 5];
+    const sc = sceneOf(city);
+    const mood = MOOD_OF[city] || (sc && MOOD_INFO[sc[3]] ? sc[3] : ['golden', 'fog', 'fireworks', 'storm', 'snow'][h % 5]);
     let open = OPENS[(h >>> 3) % OPENS.length];
-    if (mood === 'aurora' && h % 2) open = 'drone';
+    if ((mood === 'aurora' || mood === 'starry') && h % 2) open = 'drone';
     const title = mood === 'neon' ? 'neon' : TITLES[(h >>> 7) % TITLES.length];
-    return { mood, open, title };
+    const reveal = REVEALS[(h >>> 11) % REVEALS.length];
+    return { mood, open, title, reveal };
   }
+  /* Every host city gets its own combination of landmark, sky, camera move, title and landmark reveal:
+     each city starts from its hashed choice and steps to the next free one when another city already has it. */
+  let TABLE = null;
+  function table() {
+    if (TABLE) return TABLE;
+    TABLE = {};
+    const used = new Set(), cities = Object.keys(SCENE).concat(Object.keys(global.RL_INTRO_SCENE || {}));
+    cities.forEach((city) => {
+      const st = hashStyle(city), lm = (sceneOf(city) || ['skyline'])[0];
+      const titles = st.title === 'neon' ? ['neon'] : TITLES, n = OPENS.length * titles.length * REVEALS.length;
+      const start = OPENS.indexOf(st.open) * titles.length * REVEALS.length + titles.indexOf(st.title) * REVEALS.length + REVEALS.indexOf(st.reveal);
+      for (let k = 0; k < n; k++) {
+        const idx = (start + k) % n;
+        const c = { mood: st.mood, open: OPENS[Math.floor(idx / (titles.length * REVEALS.length))], title: titles[Math.floor(idx / REVEALS.length) % titles.length], reveal: REVEALS[idx % REVEALS.length] };
+        const key = [lm, c.mood, c.open, c.title, c.reveal].join('/');
+        if (!used.has(key) || k === n - 1) { used.add(key); TABLE[city] = c; break; }
+      }
+    });
+    return TABLE;
+  }
+  function styleFor(city) { const t = table()[city]; return t ? Object.assign({}, t) : hashStyle(city); }
   function localLine(city, mood) {
     const r = seeded(city + '|t'), [hrs, wx, tmp] = MOOD_INFO[mood];
     const hh = Math.floor(hrs[0] + r() * (hrs[1] - hrs[0])) % 24, mm = Math.floor(r() * 60);
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} local · ${wx[Math.floor(r() * wx.length)]} · ${Math.round(tmp[0] + r() * (tmp[1] - tmp[0]))}°C`;
   }
-  const ICON = { neon: '🌧', aurora: '🌌', desert: '🌅', golden: '🌇', fog: '🌫', tropic: '🌊', fireworks: '🎆', storm: '⛈', blossom: '🌸', snow: '❄' };
+  const ICON = { lantern: '🏮', starry: '✨', neon: '🌧', aurora: '🌌', desert: '🌅', golden: '🌇', fog: '🌫', tropic: '🌊', fireworks: '🎆', storm: '⛈', blossom: '🌸', snow: '❄' };
   /** Weather and sky layers: `back` sits behind the skyline, `front` in front of it. */
   function fx(mood, rnd) {
     const n = (k) => (global.matchMedia && global.matchMedia('(max-width: 760px)').matches ? Math.round(k * 0.55) : k);
@@ -168,6 +223,8 @@
     if (mood === 'storm') return { back: '<div class="cfx-clouds"><i></i><i></i><i></i><i></i></div><svg class="cfx-bolt" viewBox="0 0 100 300" preserveAspectRatio="none"><path d="M60 0 L35 120 L58 120 L30 300 L80 100 L55 100 L75 0Z"/></svg>', front: rain(110, true) + '<div class="cfx-flash"></div>' };
     if (mood === 'blossom') return { back: '', front: `<div class="cfx-petals">${many(36, () => `<i style="left:${pct()};--d:${(-rnd() * 9).toFixed(2)}s;--s:${(7 + rnd() * 6).toFixed(1)}s;--z:${(7 + rnd() * 6).toFixed(1)}px;--w:${Math.round(60 + rnd() * 140)}px;--r:${Math.round(rnd() * 360)}deg"></i>`)}</div>` };
     if (mood === 'snow') return { back: '', front: snow(80) };
+    if (mood === 'lantern') return { back: stars(40) + '<div class="cfx-moon"></div>', front: `<div class="cfx-lanterns">${many(22, () => `<i style="left:${pct()};--d:${(-rnd() * 12).toFixed(2)}s;--s:${(9 + rnd() * 7).toFixed(1)}s;--z:${(8 + rnd() * 10).toFixed(1)}px;--w:${Math.round(-40 + rnd() * 80)}px"></i>`)}</div>` };
+    if (mood === 'starry') return { back: stars(140) + '<div class="cfx-milky"></div>' + `<div class="cfx-shoot">${many(3, (i) => `<i style="left:${(15 + rnd() * 60).toFixed(1)}%;top:${(6 + rnd() * 25).toFixed(1)}%;--d:${(1.6 + i * 1.7 + rnd() * 0.6).toFixed(2)}s"></i>`)}</div>`, front: '' };
     return { back: '', front: '' };
   }
 
@@ -185,12 +242,12 @@
   function play(o, done) {
     stop();
     const sc = global.RLStudio && global.RLStudio.scene(o.city); // Theme studio: your own landmark, words, sky and title
-    const base = SCENE[o.city] || ['skyline', o.city, o.country];
-    const info = sc ? [sc.lm || base[0], sc.lmName || (SCENE[o.city] ? base[1] : o.city), sc.nick || (SCENE[o.city] ? base[2] : o.country || '')] : base;
+    const known = sceneOf(o.city), base = known || ['skyline', o.city, o.country];
+    const info = sc ? [sc.lm || base[0], sc.lmName || (known ? base[1] : o.city), sc.nick || (known ? base[2] : o.country || '')] : base;
     const rnd = seeded(o.city + '|' + o.country);
-    const lmX = 1120, lm = (LM[info[0]] || LM.skyline)(lmX, rnd);
+    const lmX = global.matchMedia && global.matchMedia('(max-width: 760px)').matches ? 800 : 1120, lm = (LM[info[0]] || LM.skyline)(lmX, rnd);
     const { a, b, c } = o.palette;
-    const hello = (sc && sc.hello) || HELLO[o.country] || 'Welcome to';
+    const hello = (sc && sc.hello) || helloOf(o.city, o.country);
     let li = 0;
     const words = o.city.split(' ');
     const letters = words.map((w) => `<span class="cut-w">${Array.from(w).map((ch) => { const k = li++; return `<i class="${k % 2 ? 'o' : 'e'}" style="--i:${k}">${esc(ch)}</i>`; }).join('')}</span>`).join(' ');
@@ -199,7 +256,7 @@
     const sty = o.worlds ? null : Object.assign(styleFor(o.city), sc && sc.mood ? { mood: sc.mood } : {}, sc && sc.open ? { open: sc.open } : {}, sc && sc.title ? { title: sc.title } : {});
     const layers = sty ? fx(sty.mood, seeded(o.city + '|fx')) : { back: '', front: '' };
     const el = document.createElement('div');
-    el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title}`) + (o.week ? ' has-week' : '');
+    el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title} lm-${sty.reveal}`) + (o.week ? ' has-week' : '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Major intro: ' + o.city);
     el.style.cssText = `--a:${a};--b:${b};--c:${c}`;
     const mainHtml = `
@@ -248,7 +305,7 @@
       `;
     // the broadcast opener (js/opener.js): a title sequence cut to the anthem's beat, before the city is revealed
     const song = global.RLMusic && global.RLMusic.compose ? global.RLMusic.compose(o.city, o.city === 'Edinburgh' ? 'Scotland' : o.country, !!o.worlds) : null;
-    const op = global.RLOpener ? global.RLOpener.build({ city: o.city, country: o.country, flag: o.flag, pal: o.palette, kicker: o.kicker, field: o.field, worlds: !!o.worlds, week: o.week, ewc: o.chip === 'Esports World Cup', flavour: song && song.fname, bpm: song && song.bpm, lm, lmName: info[1], nick: info[2], hello: hello.replace(/ (to|in|a|ao|à|w|v|till|go|ke|di|til)$/i, '') + (/[!?]$/.test(hello) ? '' : '!') }) : null;
+    const op = global.RLOpener ? global.RLOpener.build({ city: o.city, country: o.country, flag: o.flag, pal: o.palette, kicker: o.kicker, field: o.field, worlds: !!o.worlds, week: o.week, ewc: o.chip === 'Esports World Cup', flavour: song && song.fname, bpm: song && song.bpm, lm, lmName: info[1], nick: info[2], hello: hello.replace(/ (to|in|a|ao|à|w|v|u|į|zu|i|gu|long|в|до|till|go|ke|di|til)$/i, '') + (/[!?]$/.test(hello) ? '' : '!') }) : null;
     el.innerHTML = (op ? op.html : '') + '<div class="cut-main"></div><div class="cut-ui"><button class="cut-skip" type="button">Skip intro</button><button class="cut-go" type="button">Let’s go <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>';
     if (op) el.classList.add('has-op');
     document.body.appendChild(el);
@@ -278,5 +335,5 @@
     if (op) { sfx('whoosh'); global.RLOpener.run(el.querySelector('.op'), op, S, startMain); } else startMain();
   }
 
-  global.RLCutscene = { play, stop, has: (city) => !!SCENE[city] || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
+  global.RLCutscene = { play, stop, has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
 })(window);
