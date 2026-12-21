@@ -2555,6 +2555,11 @@
         : `<div class="hx-feat"><button class="hx-fbig" type="button" data-action="comp" data-v="worlds"><div class="hx-fbig-t"><h3>World<br><em>Championship</em></h3><small>Fort Worth · 20 teams</small><span class="hx-chip">Real 2026 field</span></div>${board(worlds)}</button>
             <div class="hx-fside">${fsmall('paris', 'Paris Major', `won by ${esc(DATA.events[1].winner)}`)}${fsmall('boston', 'Boston Major', `won by ${esc(DATA.events[2].winner)}`)}</div></div>`;
       void wc;
+      // who will win: live title odds for the headline event, worked out in the background after the page draws
+      const oddsId = ko ? 'k27' : 'worlds', oddsComp = comps.find((z) => z.id === oddsId);
+      const oddsBox = oddsComp ? `<div class="wo-box"><div class="wo-txt"><span class="wo-kick">📊 Title odds</span><h3>Every event, simulated before you play it</h3><p>Open any competition and press <b>Who wins this?</b>: the simulator plays it hundreds of times with the real match engine and shows each team’s chance.</p>
+          <div class="wo-acts"><button class="hx-btn" data-action="comp-odds" data-v="${oddsId}">${esc(oddsComp.name)} odds ${ic('right')}</button>${oddsId !== 'worlds' && comps.find((z) => z.id === 'worlds') ? `<button class="hx-btn sm" data-action="comp-odds" data-v="worlds">Worlds 2026 odds</button>` : ''}</div></div>
+          <div class="wo-live"><div class="wo-live-h"><b>${esc(oddsComp.name)}</b><small>favourites right now</small></div><div class="wo-q" data-wo="${oddsId}"></div></div></div>` : '';
       // competitions
       const groups = [HAS27 ? ['2027', 'RLCS 2027'] : null, ['2026', 'RLCS 2026'], nat.length ? ['nat', 'Nations'] : null].filter(Boolean);
       let g = state.ui.hxComp; if (!groups.some((z) => z[0] === g)) g = groups[0][0];
@@ -2585,6 +2590,7 @@
       body = `${resumeBar}
         ${hxSec('Your club and career', `<div class="hx-cards">${cards.map(card).join('')}</div><div class="hx-progs">${progs.join('')}</div>`)}
         ${hxSec('Featured', featured)}
+        ${hxSec('Who will win?', oddsBox)}
         ${hxSec('Competitions', compBody, compTools)}
         ${hxSec('Leagues', `<div class="hx-grid">${regionTiles.join('')}</div>`, seasonSeg())}
         ${hxSec('1v1 &amp; 2v2', `<div class="hx-grid two">${sideTiles.join('')}</div>`)}
@@ -2595,6 +2601,8 @@
     }
     app.innerHTML = `<div class="home hx">${top}<div class="hx-wrap${path.length ? ' sub' : ''}">${body}</div>${foot}</div>`;
     const cq = $('#compQuery');
+    const wo = app.querySelector('.wo-q');
+    if (wo) { const c = competitions().find((x) => x.id === wo.dataset.wo); if (c) { const keep = state.setup; presetSetup(c); const cfg = JSON.parse(JSON.stringify(state.setup)); state.setup = keep; quickOdds(wo, 'home:' + c.id, cfg, { top: 5, n: 150 }); } }
     if (cq) cq.addEventListener('input', () => { state.ui.compQuery = cq.value; const pos = cq.selectionStart; renderHome(); const n = $('#compQuery'); n.focus(); n.setSelectionRange(pos, pos); });
   }
   // keyboard: "/" jumps to the search, Esc / Backspace go back a level (like a console's back button)
@@ -2620,6 +2628,7 @@
     const th = themeOf(c.theme);
     openModal(`${th ? `<div class="event-banner${th.art ? ' has-art' : ''}" style="${themeVars(th)}${th.art ? `;background-image:linear-gradient(180deg, rgba(11,18,38,0.05), rgba(11,18,38,0.55)),url(${th.art});background-position:${th.pos || 'center'}${th.fit === 'h' ? `;background-size:cover,auto 100%;background-repeat:no-repeat;background-color:${th.edge}` : ''}` : ''}" ${th.art ? `role="img" aria-label="${esc(th.name)} key art"` : ''}><span class="event-swatches"><i style="background:${th.a}"></i><i style="background:${th.b}"></i><i style="background:${th.c}"></i></span></div>` : ''}${modalHead(c.name, esc(i27 ? (c.nations ? 'National teams · ' : 'RLCS 2027 · ') + i27.where + ' · ' + i27.date : info ? info.where + ' · ' + info.date : E.FORMATS[c.format].name + ' · top-rated ' + REGIONS[c.region] + ' teams (2026)'))}
       <div class="modal-body">
+        <button class="od-cta" type="button" data-action="comp-odds" data-v="${c.id}"><span class="od-cta-ic">📊</span><span class="od-cta-t"><b>Who wins this?</b><small>Play it ${c.size > 24 ? 160 : 300} times in a few seconds and see every team’s title odds.</small></span><span class="od-cta-go">Title odds ${window.RLIcon('right')}</span></button>
         ${info ? `<div class="kv"><span>Real champion</span><b>${esc(info.winner)}</b></div><div class="kv"><span>Runner-up</span><span>${esc(info.runnerUp)}</span></div>` : ''}
         ${i27 ? `<div class="kv"><span>Status</span><b>${esc(i27.status)}</b></div>${i27.prize ? `<div class="kv"><span>Prize pool</span><span>${esc(i27.prize)}</span></div>` : ''}` : ''}
         ${c.projected && c.projected.length ? `<div class="kv"><span>Projected</span><span class="muted">${esc(c.projected.join('; '))}</span></div>` : ''}
@@ -2627,7 +2636,7 @@
         <div class="field-label" style="margin:14px 0 8px">Field · ${teams.length} ${c.nations ? 'nations' : 'teams'} (${se === '2027' ? 'RLCS 2027 rosters as of ' + esc(window.RL_DATA27.asOf) : seasonLabel(se) + ' rosters'})</div>
         <div class="team-grid">${teams.map((t) => `<div class="team-chip">${badge(t)}<div class="meta"><div class="name">${esc(t.name)}</div><div class="sub">OVR ${t.ovr} ${flagsOf(t)}</div></div></div>`).join('')}</div>
       </div>
-      <div class="modal-foot"><button class="btn" data-action="comp-odds" data-v="${c.id}">${window.RLIcon('target')} Title odds</button><button class="btn" data-action="comp-customise" data-v="${c.id}">Customise</button><button class="btn primary" data-action="comp-start" data-v="${c.id}">Start tournament <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>`, { size: 'md', cls: th ? 'event-themed' : '', style: themeVars(th) });
+      <div class="modal-foot"><button class="btn" data-action="comp-customise" data-v="${c.id}">Customise</button><button class="btn primary" data-action="comp-start" data-v="${c.id}">Start tournament <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>`, { size: 'md', cls: th ? 'event-themed' : '', style: themeVars(th) });
   }
 
   function openCustomMatch() {
@@ -2713,9 +2722,9 @@
   /* ---------------- title odds ----------------
      Play a whole event many times in the background, with the same engine as the real thing, and count
      who wins it and who reaches the final. Runs in small slices so the page stays responsive. */
-  let oddsJob = 0;
-  function oddsRun(cfg, n, onStep, done) {
-    const job = ++oddsJob, tally = {}; cfg.teams.forEach((id) => (tally[id] = { w: 0, f: 0 }));
+  let oddsJob = 0, quickJob = 0;
+  function oddsRun(cfg, n, onStep, done, quick) {
+    const job = quick ? ++quickJob : ++oddsJob, alive = () => (quick ? job === quickJob : job === oddsJob), tally = {}; cfg.teams.forEach((id) => (tally[id] = { w: 0, f: 0 }));
     let i = 0;
     const one = () => {
       const T = E.buildTournament(cfg, getTeam); E.refresh(T);
@@ -2725,7 +2734,7 @@
       if (T.runnerUp && tally[T.runnerUp]) tally[T.runnerUp].f++;
     };
     const tick = () => {
-      if (job !== oddsJob) return; // a newer run (or a closed window) replaced this one
+      if (!alive()) return; // a newer run (or a closed window) replaced this one
       const t0 = performance.now();
       try { while (i < n && performance.now() - t0 < 35) { one(); i++; } } catch (e) { console.error(e); done(tally, i); return; }
       onStep(i / n);
@@ -2759,7 +2768,27 @@
         <p class="od-note">${runs} runs with the simulator’s own match engine: ratings, form and the format all count, so an upset is always possible.</p>`;
     });
   }
-  window.RLOdds = { open: openOdds };
+  /** Inline odds for a card: a short run in the background (cached per key), then the top three and one marked team. */
+  const quickCache = {};
+  function quickOdds(el, key, cfg, opt) {
+    opt = opt || {};
+    const paint = (c) => {
+      if (!el.isConnected) return;
+      const mx = Math.max(0.01, c.rows[0] ? c.rows[0].w : 0.01), me = opt.mark && c.rows.find((r) => r.id === opt.mark);
+      const line = (r, i) => { const t = getTeam(r.id); return t ? `<div class="qo-row${r.id === opt.mark ? ' me' : ''}"><i>${i + 1}</i>${badge(t, 'sm')}<b>${esc(t.name)}</b><span class="qo-bar"><em style="width:${Math.max(3, Math.round((r.w / mx) * 100))}%;background:${esc(t.color || '#4f8cff')}"></em></span><strong>${pctTxt(r.w)}</strong></div>` : ''; };
+      const top = c.rows.slice(0, opt.top || 3);
+      el.innerHTML = `${opt.mark ? (me ? `<div class="qo-me"><span><small>Your chance to win</small><b>${pctTxt(me.w)}</b></span><span><small>Reach the final</small><b>${pctTxt(me.f)}</b></span><span><small>Rank</small><b>${c.rows.indexOf(me) + 1}/${c.rows.length}</b></span></div>` : '<p class="qo-out">Your club is not in this event.</p>') : ''}${top.map(line).join('')}${me && c.rows.indexOf(me) >= top.length ? line(me, c.rows.indexOf(me)) : ''}`;
+      el.classList.add('ready');
+    };
+    if (quickCache[key]) { paint(quickCache[key]); return; }
+    el.innerHTML = '<div class="qo-wait"><i></i><span>Simulating…</span></div>';
+    oddsRun(cfg, opt.n || 120, (f) => { const b = el.querySelector('.qo-wait i'); if (b) b.style.width = Math.round(f * 100) + '%'; }, (tally, runs) => {
+      if (!runs) return;
+      const rows = Object.entries(tally).map(([id, x]) => ({ id, w: x.w / runs, f: x.f / runs, o: (getTeam(id) || {}).ovr || 0 })).sort((a, b) => b.w - a.w || b.f - a.f || b.o - a.o);
+      quickCache[key] = { rows, runs }; paint(quickCache[key]);
+    }, true);
+  }
+  window.RLOdds = { open: openOdds, quick: quickOdds };
 
   /** Simulated odds: n best-of-7 series plus single games, with the same engine as every event. */
   function h2hSim(a, b, n) {

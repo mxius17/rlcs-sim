@@ -5940,3 +5940,49 @@ html.ev-pat:not(.ev-art):is([data-view="tournament"], [data-view="career"], [dat
 .sp-me > div { display: flex; flex-direction: column; } .sp-me small { font-size: 11px; opacity: .7; } .sp-me b { font-size: 16px; } .sp-me span { font-size: 12.5px; opacity: .8; }
 .sp-me ul { margin: 0 0 0 auto; padding-left: 18px; font-size: 12.5px; }
 @media (max-width: 640px) { .sp-grid { grid-template-columns: 1fr; } .sp-me ul { margin-left: 0; } }
+
+/* ---------- making the odds visible: popup banner, home section, career cards ---------- */
+.od-cta { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--accent, #4f8cff) 60%, transparent); background: linear-gradient(110deg, color-mix(in srgb, var(--accent, #4f8cff) 24%, transparent), color-mix(in srgb, var(--accent, #4f8cff) 6%, transparent)); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform .15s, border-color .15s, background .15s; }
+.od-cta:hover, .od-cta:focus-visible { transform: translateY(-1px); border-color: var(--accent, #4f8cff); outline: none; background: linear-gradient(110deg, color-mix(in srgb, var(--accent, #4f8cff) 34%, transparent), color-mix(in srgb, var(--accent, #4f8cff) 10%, transparent)); }
+.od-cta-ic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--accent, #4f8cff) 30%, transparent); font-size: 22px; }
+.od-cta-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .od-cta-t b { font-size: 16px; } .od-cta-t small { font-size: 12.5px; opacity: .8; line-height: 1.35; }
+.od-cta-go { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--accent, #4f8cff); color: #fff; font-weight: 700; font-size: 13px; white-space: nowrap; }
+.od-cta-go .ic { width: 14px; height: 14px; }
+@media (max-width: 520px) { .od-cta { flex-wrap: wrap; } .od-cta-go { width: 100%; justify-content: center; } }
+/* home: who will win */
+.wo-box { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 18px; padding: 20px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); border-top: 4px solid var(--mn-hl, #ff8a1f); background: radial-gradient(420px 220px at 100% 0%, color-mix(in srgb, var(--mn-hl, #ff8a1f) 16%, transparent), transparent 70%), var(--nv-0d1330, #0d1330); }
+.wo-kick { display: inline-block; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--mn-hl, #ff8a1f) 22%, transparent); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+.wo-txt h3 { margin: 12px 0 8px; font: 700 22px/1.15 "Inter Tight", var(--font); color: #fff; }
+.wo-txt p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #b9c3e3; } .wo-txt p b { color: #fff; }
+.wo-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.wo-live { padding: 12px 14px; border-radius: 8px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+.wo-live-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; } .wo-live-h b { color: #fff; font-size: 14px; } .wo-live-h small { color: #9aa5c8; font-size: 12px; }
+@media (max-width: 760px) { .wo-box { grid-template-columns: 1fr; padding: 16px; } }
+/* inline quick odds (home and career) */
+.qo-wait { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; font-size: 12px; opacity: .75; }
+.qo-wait::before { content: ""; display: block; height: 4px; border-radius: 999px; background: rgba(255,255,255,.1); }
+.qo-wait i { display: block; height: 4px; margin-top: -10px; border-radius: 999px; background: var(--mn-hl, var(--accent, #4f8cff)); width: 0; transition: width .2s; }
+.qo-row { display: grid; grid-template-columns: 16px 24px minmax(0, 1fr) minmax(40px, .8fr) 40px; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+.qo-row i { font-style: normal; opacity: .55; font-size: 11.5px; text-align: right; }
+.qo-row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: #fff; }
+.qo-row .badge.sm { width: 24px; height: 24px; }
+.qo-row strong { text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+.qo-row.me b, .qo-row.me strong { color: var(--mn-hl, #ffb357); }
+.qo-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; } .qo-bar em { display: block; height: 100%; border-radius: 999px; }
+.qo-me { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.qo-me span { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--mn-hl, #ff8a1f) 14%, transparent); }
+.qo-me small { font-size: 10.5px; opacity: .75; letter-spacing: .02em; } .qo-me b { font-size: 18px; color: #fff; font-variant-numeric: tabular-nums; }
+.qo-out { margin: 0 0 6px; font-size: 12.5px; opacity: .75; }
+/* career side panel cards */
+.fc-fore { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.fc-fc { padding: 12px 12px 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--mn-hl, #ff8a1f) 45%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--mn-hl, #ff8a1f) 14%, transparent), transparent 70%); }
+.fc-fc-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .fc-fc-h > span { font-weight: 700; font-size: 14px; color: #fff; }
+.fc-fc-all { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; font: 600 12px/1 var(--font); cursor: pointer; }
+.fc-fc-all:hover { background: rgba(255,255,255,.1); } .fc-fc-all .ic { width: 12px; height: 12px; }
+.fc-fc-t { display: block; margin: 2px 0 8px; font-size: 12px; opacity: .7; }
+.fc-prev { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.fc-prev:hover { border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.07); }
+.fc-prev > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; } .fc-prev b { font-size: 13.5px; color: #fff; } .fc-prev small { font-size: 11.5px; opacity: .72; line-height: 1.3; }
+.fc-prev-ic { font-size: 20px; } .fc-prev .ic { width: 14px; height: 14px; opacity: .7; }
+.fc-prev.hot { border-color: color-mix(in srgb, var(--mn-hl, #ff8a1f) 60%, transparent); background: linear-gradient(110deg, color-mix(in srgb, var(--mn-hl, #ff8a1f) 22%, transparent), transparent 80%); }
+.fc-prev.hot b::after { content: "New"; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: var(--mn-hl, #ff8a1f); color: #10142b; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; vertical-align: 2px; }

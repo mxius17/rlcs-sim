@@ -1778,7 +1778,15 @@
     if (!ev.cfg.size) return;
     global.RLOdds.open(Object.assign({}, ev.cfg, { managed: null }), { title: 'Projected Worlds odds · ' + C.season, mark: myClub(), sub: 'If Worlds were played with today’s standings and rosters. Transfers, form and the season will change it.' });
   }
-  const forecastHTML = () => `<div class="fc-fore">${forecastEv() ? `<button class="btn sm" data-action="career-forecast">📊 Forecast</button>` : ''}<button class="btn sm" data-action="career-preview-season">📰 Season preview</button></div>`;
+  /** The forecast card (your chances, worked out in the background) and the season preview card. */
+  function forecastHTML() {
+    const f = forecastEv(), early = C.step <= 1;
+    const prev = `<button class="fc-prev${early ? ' hot' : ''}" data-action="career-preview-season"><span class="fc-prev-ic">📰</span><span><b>${early ? 'Season preview is out' : 'Season preview'}</b><small>${early ? 'Favourites, stars, breakout picks and your outlook for ' + C.season : 'Power ranking, stars and projected Worlds odds'}</small></span>${global.RLIcon ? global.RLIcon('right') : '›'}</button>`;
+    if (!f || !global.RLOdds) return `<div class="fc-fore">${prev}</div>`;
+    const key = ['career', C.season, C.step, f.title, f.cfg.teams.join(',')].join('|');
+    setTimeout(() => { const el = document.querySelector('.fc-fq'); if (el && el.dataset.k === key) global.RLOdds.quick(el, key, Object.assign({}, f.cfg, { managed: null }), { mark: myClub(), n: 120 }); }, 30);
+    return `<div class="fc-fore"><div class="fc-fc"><div class="fc-fc-h"><span>📊 Forecast</span><button class="fc-fc-all" data-action="career-forecast">Full forecast ${global.RLIcon ? global.RLIcon('right') : '›'}</button></div><small class="fc-fc-t">${esc(f.title.replace(/^RLCS \d{4} · /, ''))}</small><div class="fc-fq" data-k="${esc(key)}"></div></div>${prev}</div>`;
+  }
   function clubActionsHTML() {
     if (V() || P() || !C.user) return '';
     const b = [];
