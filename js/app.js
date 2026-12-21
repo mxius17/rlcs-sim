@@ -3010,6 +3010,44 @@
   }
   window.RLOdds = { open: openOdds, quick: quickOdds };
 
+  /* ---------------- now playing: the background-music playlist control ----------------
+     A small pill (bottom right) while background music plays: the place, the track and its number, previous and
+     next. Clicking it opens the place's whole playlist. */
+  const bgmIc = (n) => (window.RLIcon ? window.RLIcon(n) : '');
+  function openPlaylist() {
+    const B = window.RLBgm; if (!B) return;
+    const draw = () => {
+      const N = B.now();
+      return `${modalHead('Playlist · ' + N.place, 'Six tracks for this place, all built from its own sound. One plays after the other; pick any to jump to it.')}
+        <div class="modal-body pl-body">${N.list.map((t) => `<button class="pl-row${t.i === N.i ? ' on' : ''}" data-pl="${t.i}"><i>${t.i === N.i && N.playing ? '<span class="bgm-eq"><b></b><b></b><b></b></span>' : t.i + 1}</i><span><b>${esc(N.place)} · ${esc(t.name)}</b><small>${t.bpm} BPM${t.i === 0 ? ' · the original theme' : ''}</small></span>${t.i === N.i ? '<em>Now playing</em>' : bgmIc('play')}</button>`).join('')}
+          <p class="muted pl-note">Every host city and event has its own six tracks: open another one and its playlist plays.</p></div>
+        <div class="modal-foot"><button class="btn" data-action="open-settings">Music settings</button><button class="btn primary" data-action="close-modal">Done</button></div>`;
+    };
+    openModal(draw(), { size: 'sm', cls: 'pl-modal' });
+    const bind = () => modalRoot.querySelectorAll('[data-pl]').forEach((b) => b.addEventListener('click', () => { B.select(+b.dataset.pl); setTimeout(() => { const m = modalRoot.querySelector('.modal'); if (m) { m.innerHTML = draw(); bind(); } }, 60); }));
+    bind();
+  }
+  (function bgmChip() {
+    const el = document.createElement('div');
+    el.className = 'bgm-chip'; el.hidden = true; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Background music');
+    el.innerHTML = `<button class="bgm-np" data-bgm="list" title="Open the playlist"><span class="bgm-eq"><b></b><b></b><b></b></span><span class="bgm-t"><small></small><b></b></span><em></em></button><button class="bgm-btn prev" data-bgm="prev" title="Previous track" aria-label="Previous track">${bgmIc('ff')}</button><button class="bgm-btn" data-bgm="next" title="Next track" aria-label="Next track">${bgmIc('ff')}</button>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-bgm]'); if (!b || !window.RLBgm) return; const k = b.dataset.bgm; if (k === 'next') window.RLBgm.next(); else if (k === 'prev') window.RLBgm.prev(); else openPlaylist(); setTimeout(paint, 80); });
+    let last = '';
+    function paint() {
+      const B = window.RLBgm, on = !!(B && B.playing);
+      el.hidden = !on; document.body.classList.toggle('bgm-on', on);
+      if (!on) return;
+      const N = B.now(), key = N.place + N.i;
+      if (key === last) return; last = key;
+      el.querySelector('.bgm-t small').textContent = 'Now playing · ' + N.place;
+      el.querySelector('.bgm-t b').textContent = N.name;
+      el.querySelector('.bgm-np em').textContent = (N.i + 1) + '/' + N.n;
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    }
+    setInterval(paint, 700);
+  })();
+
   /** Simulated odds: n best-of-7 series plus single games, with the same engine as every event. */
   function h2hSim(a, b, n) {
     const T = { settings: { simStyle: 'standard', goalLevel: 'normal' }, overrides: {}, managed: null, playstyle: 'balanced' };

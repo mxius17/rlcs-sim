@@ -17,6 +17,11 @@
  * Each track runs in 32-bar cycles (intro, groove, lift with the hook, a break that builds back in); every
  * cycle moves to a new key, progression and hook. Switching context crossfades to the new track, and each
  * track remembers where it was.
+ *
+ * Playlists: every place has six tracks. Track 1 is its theme above; the other five are variations built from the
+ * same instruments and scales but composed from their own seed (After Dark, Full Boost, Unplugged, Anthem and
+ * Last Call), so every host city and event has a playlist of its own. A track plays two cycles (64 bars, about
+ * two and a half minutes), then the next one crossfades in; RLBgm.next/prev/select skip around.
  */
 (function (global) {
   'use strict';
@@ -88,13 +93,33 @@
   }
   const trackOf = (r) => (r.city ? cityTrack(r.city, r.country, r.style) : T[r.id] || T.home);
 
+  /* ---------- playlists: six tracks per place ---------- */
+  const bpmIn = (x) => Math.max(58, Math.min(128, Math.round(x)));
+  const VARIANTS = [
+    { n: 'Main Theme', f: (t) => t },
+    { n: 'After Dark', f: (t) => Object.assign({}, t, { bpm: bpmIn(t.bpm * 0.84), drums: 'lofi', bassPat: 'lofi', hook: t.hook2, hook2: t.hook, verb: 3.2, drumLvl: 0.5, acid: false }) },
+    { n: 'Full Boost', f: (t, r) => Object.assign({}, t, { bpm: bpmIn(t.bpm * 1.14), drums: pickOf(r, ['four', 'disco', 'synthwave', t.drums]), bassPat: 'eighth', arp: t.hook2, hook: t.hook, hook2: t.arp, drumLvl: Math.min(0.75, (t.drumLvl || 0.5) + 0.15), crowd: true }) },
+    { n: 'Unplugged', f: (t, r) => Object.assign({}, t, { bpm: bpmIn(t.bpm * 0.92), arp: t.hook2, hook: t.arp, hook2: t.hook, bassPat: pickOf(r, ['walk', 'half', 'long']), drumLvl: 0.28, pump: false, acid: false, verb: 2.6 }) },
+    { n: 'Anthem', f: (t) => Object.assign({}, t, { bpm: bpmIn(t.bpm * 0.9), pad: 'strings', choir: true, drums: 'epic', drumLvl: 0.45, bassPat: 'half', pump: false, acid: false }) },
+    { n: 'Last Call', f: (t, r) => { const minor = (t.scales || []).filter((x) => MINORISH.test(x)); return Object.assign({}, t, { bpm: bpmIn(t.bpm * 0.76), scales: minor.length ? minor : ['dorian', 'minor'], drums: pickOf(r, ['boombap', 'trap', 'lofi']), bassPat: 'half', verb: 3, drumLvl: 0.5, acid: false }); } },
+  ];
+  let PL_BARS = 64; // a track plays two 32-bar cycles, then the next one crossfades in
+  const NAMES = { home: 'Main Menu', major: 'Majors', worlds: 'Worlds Week', ewc: 'Esports World Cup', enc: 'Esports Nations Cup', fifae: 'FIFAe World Cup', 'region-eu': 'Europe', 'region-na': 'North America', 'region-sam': 'South America', 'region-mena': 'Middle East & North Africa', 'region-oce': 'Oceania', 'region-apac': 'Asia-Pacific', 'region-ssa': 'Sub-Saharan Africa', duel: '1v1 Championship', doubles: '2v2 Championship' };
+  const placeOf = (r) => (r.city ? r.city : NAMES[r.id] || 'Main Menu');
+  const plIdx = {}; // each place's current track
+  /** track i of a place's playlist: its settings and its own id (which seeds its keys, progressions and hooks) */
+  function variantOf(r, i) {
+    const base = trackOf(r), v = VARIANTS[i] || VARIANTS[0];
+    return { tid: i ? r.id + '#' + i : r.id, tr: i ? v.f(base, seeded(r.id + '|var|' + i)) : base };
+  }
+
   /* ---------- playing a track ---------- */
   const pos = {}; // each track's bar, so it picks up where it left off
   let cur = null;
   function start() {
     const A = global.RLSfx && global.RLSfx.bgmAudio && global.RLSfx.bgmAudio();
     if (!A || !global.RLMusic || !global.RLMusic.kit) return;
-    const M = global.RLMusic, { ctx, out, noise } = A, R = ctxNow, tr = trackOf(R);
+    const M = global.RLMusic, { ctx, out, noise } = A, R = ctxNow, pi = plIdx[R.id] || 0, V = variantOf(R, pi), tr = V.tr;
     const S = tr.S || 16, st = S === 16 ? 60 / tr.bpm / 4 : 60 / tr.bpm / 3, L = st * S;
     const lvl = LEVEL[tr.style || R.id] || LEVEL[R.id] || 1;
     // master: fade in, a low-pass that opens in the lift sections; pads and arps duck on every beat (side-chain)
@@ -109,7 +134,7 @@
       pump.connect(conv);
     } catch (e) { /* no convolver */ }
     const I = M.kit(ctx, lp, noise), Pk = M.kit(ctx, pump, noise), D = M.kit(ctx, dg, noise);
-    const id = R.id, st0 = pos[id] || { bar: 0 };
+    const id = V.tid, st0 = pos[id] || { bar: 0 }, bar0 = st0.bar;
     pos[id] = st0;
     // a cycle: key, mode, progression and hook, all from the track's seed and the cycle number
     const cycleOf = (cy) => {
@@ -166,12 +191,14 @@
       if (sec === 3 && bi === 7) I.revcym(t + L * 0.5, L * 0.5, 0.5);
       if (bar % 32 === 8 || bar % 32 === 16) I.crash(t, 0.3);
       st0.bar++;
+      if (st0.bar - bar0 >= PL_BARS && cur) cur.done = true; // the end of this track: on to the next one
     };
     const timer = setInterval(() => {
       if (!cur || cur.timer !== timer) return;
+      if (cur.done) { skip(1); return; }
       while (next < ctx.currentTime + 0.5) { try { playBar(next); } catch (e) { if (global.__bgmErr) global.__bgmErr.push(String((e && e.stack) || e)); st0.bar++; } next += L; }
     }, 80);
-    cur = { timer, bus, ctx, id };
+    cur = { timer, bus, ctx, id: R.id, tid: id, i: pi };
   }
   function stop(fade) {
     if (!cur) return;
@@ -194,9 +221,22 @@
     if (w && !cur) start();
     else if (!w && cur) stop(document.documentElement.classList.contains('cer-open') || (global.RLMusic && global.RLMusic.playing) ? 0.5 : 1.2);
   }
+  /** Move through the current place's playlist (d = +1 next, -1 previous), crossfading. */
+  function skip(d) {
+    const n = VARIANTS.length, k = ctxNow.id;
+    plIdx[k] = (((plIdx[k] || 0) + d) % n + n) % n;
+    if (cur) stop(2.2);
+    if (wanted()) start();
+  }
+  function select(i) { const k = ctxNow.id; plIdx[k] = Math.max(0, Math.min(VARIANTS.length - 1, i | 0)); if (cur) stop(1.5); if (wanted()) start(); }
+  /** What is playing: the place, its playlist and the current track. */
+  function now() {
+    const i = plIdx[ctxNow.id] || 0, place = placeOf(ctxNow);
+    return { place, i, n: VARIANTS.length, name: VARIANTS[i].n, playing: !!cur, list: VARIANTS.map((v, j) => ({ i: j, name: v.n, bpm: variantOf(ctxNow, j).tr.bpm })) };
+  }
   /** Where the player is: { key: event theme key, name: its name } (js/app.js calls this on every render). */
   function setContext(c) { const r = resolve(c); if (r.id !== ctxNow.id) { ctxNow = r; sync(); } }
   setInterval(sync, 300);
   document.addEventListener('visibilitychange', sync);
-  global.RLBgm = { sync, start, stop, setContext, resolve, trackOf, TRACKS: T, LEVEL, _pos: pos, get context() { return ctxNow.id; }, get playing() { return !!cur; }, get track() { return cur && cur.id; } };
+  global.RLBgm = { sync, start, stop, setContext, resolve, trackOf, next: () => skip(1), prev: () => skip(-1), select, now, VARIANTS, variantOf, _bars(n) { PL_BARS = n; }, TRACKS: T, LEVEL, _pos: pos, get context() { return ctxNow.id; }, get playing() { return !!cur; }, get track() { return cur && cur.id; } };
 })(window);
