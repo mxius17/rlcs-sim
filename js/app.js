@@ -2288,6 +2288,8 @@
     stopLive();
     const from = state.view;
     rememberScroll();
+    // like a game: coming back home from another page lands on the title screen, the last section highlighted
+    if (view === 'home' && from !== 'home' && !opts.keepPath) { const hp = hubPath(); if (hp.length) { state.ui.menuSel = hp[0]; state.ui.homePath = []; } }
     state.view = view;
     const h = view === 'home' ? '' : view === 'setup' ? '#custom-tournament' : view === 'team' ? '#team/' + encodeURIComponent(state.ui.teamId || '') : '#' + view;
     // a real history entry per page, so the browser / phone Back button goes back a page instead of leaving the site
@@ -2487,6 +2489,97 @@
   }
   const hxSec = (title, body, tools) => `<section class="hx-sec"><div class="hx-sh"><h2>${title}</h2>${tools || ''}</div>${body}</section>`;
 
+  /* ---------------- the main menu: a game-style title screen ----------------
+     A big vertical menu on the left (mouse, touch or arrow keys + Enter), a live preview of the highlighted
+     item on the right, status chips at the top and button hints along the bottom. Each item opens the
+     existing sub-menu for that section. */
+  let gmItems = [];
+  function gmSelect(k, sound) {
+    const it = gmItems.find((x) => x.k === k); if (!it) return;
+    const was = state.ui.menuSel; state.ui.menuSel = k;
+    const root = app.querySelector('.gm'); if (!root) return;
+    root.querySelectorAll('.gm-item').forEach((b) => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'true' : 'false'); });
+    root.style.setProperty('--gc', it.c);
+    const pv = root.querySelector('.gm-prev');
+    if (pv && (was !== k || !pv.dataset.k)) { pv.dataset.k = k; pv.innerHTML = it.prev(); pv.classList.remove('in'); void pv.offsetWidth; pv.classList.add('in'); if (it.after) it.after(pv); }
+    const wm = root.querySelector('.gm-wm'); if (wm) wm.textContent = it.wm || it.t;
+    if (sound && was !== k && window.RLSfx && window.RLSfx.on) window.RLSfx.play('hover');
+  }
+  function gmOpen(k) {
+    const it = gmItems.find((x) => x.k === k); if (!it) return;
+    const b = app.querySelector(`.gm-item[data-k="${k}"]`); if (b) b.click();
+  }
+  function renderMenu() {
+    const { TABS, comps, x: M } = hubModel();
+    const { T, live, played, has, cs, ko, koTeams, days, worlds, nat } = M;
+    const ic = (n) => window.RLIcon(n);
+    const tabPrev = (key, extra) => () => { const F = TABS[key]; const tiles = F.tiles().filter((x) => !x.dis).slice(0, 4);
+      return `<div class="gm-p-head"><span class="gm-p-eye">${F.eyebrow || ''}</span><h2>${F.title}</h2><p>${F.text}</p></div>
+        ${extra ? extra() : `<div class="gm-p-art">${F.art || ''}</div>`}
+        <div class="gm-p-tiles">${tiles.map((x) => `<${x.href ? 'a' : 'button'} class="gm-pt" ${x.href ? `href="${x.href}" target="_blank" rel="noopener"` : `type="button" data-action="${x.a}" data-v="${esc(x.v || '')}"`} style="--c:${x.c || '#2f8cff'}"><i>${x.ic ? ic(x.ic) : esc(String(x.m || '').slice(0, 4))}</i><b>${esc(x.t).replace(/&amp;(amp;)?/g, '&amp;')}</b></${x.href ? 'a' : 'button'}>`).join('')}</div>`; };
+    const oddsPrev = (id, label) => () => `<div class="gm-p-odds"><div class="gm-p-odds-h"><b>${ic('target')} Who will win the ${esc(label)}?</b><button class="gm-mini" data-action="comp-odds" data-v="${id}">Full odds ${ic('right')}</button></div><div class="wo-q gm-q" data-wo="${id}"></div></div>`;
+    const oddsAfter = (pv) => { const q = pv.querySelector('.gm-q'); if (!q) return; const c = competitions().find((x) => x.id === q.dataset.wo); if (!c) return; const keep = state.setup; presetSetup(c); const cfg = JSON.parse(JSON.stringify(state.setup)); state.setup = keep; quickOdds(q, 'home:' + c.id, cfg, { top: 4, n: 150 }); };
+    const items = [];
+    if (has || live) items.push({ k: 'continue', t: 'Continue', wm: 'Continue', c: '#22c55e', a: has ? 'nav' : 'resume', v: has ? 'career' : '',
+      s: has ? `${esc(cs.team.name)} · RLCS ${cs.season}` : esc(T.title || 'Tournament') + ` · ${played} series`,
+      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">${has ? 'Your career' : 'Tournament in progress'}</span><h2>${has ? esc(cs.team.name) : esc(T.title || 'Tournament')}</h2><p>${has ? `RLCS ${cs.season} · ${esc(cs.step)}` : `${played} series played · saved on this device`}</p></div>
+        <div class="gm-p-cont">${has && cs.team.id ? badge(cs.team, 'xl') : `<span class="gm-big-ic">${ic('play')}</span>`}${has && cs.steps ? `<div class="gm-prog"><small>Season progress</small><i><em style="width:${Math.round(100 * cs.stepNo / Math.max(1, cs.steps - 1))}%"></em></i><b>${Math.round(100 * cs.stepNo / Math.max(1, cs.steps - 1))}%</b></div>` : ''}</div>
+        <div class="gm-p-tiles">${live && has ? `<button class="gm-pt" data-action="resume" style="--c:#22c55e"><i>${ic('play')}</i><b>Resume tournament</b></button>` : ''}<button class="gm-pt" data-action="career-saves" style="--c:#a78bfa"><i>${ic('save')}</i><b>Career saves</b></button></div>` });
+    const ways = () => `<div class="gm-ways">${[['eye', '#22c55e', 'Just watch', 'Follow the real season as a neutral viewer.', 'home-career-new'], ['office', '#f59e0b', 'Run a club', 'Transfers, contracts, tactics and a board.', 'home-career-new'], ['person', '#8b5cf6', 'Be a pro', 'Create a 17-year-old player and rise.', 'home-pro-new']].map(([i, c, t, d, a]) => `<button class="gm-way" type="button" data-action="${a}" style="--wc:${c}"><span>${ic(i)}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
+    items.push({ k: 'career', t: 'Career', id: 'hubTab-career', c: TABS.career.c, a: 'hub-path', v: 'career', s: 'Manage a club, play as a pro or just watch', badge: window.RLCareer.unread() ? Math.min(99, window.RLCareer.unread()) : 0, prev: tabPrev('career', ways) });
+    if (TABS.rlcs27 && HAS27) items.push({ k: 'rlcs27', t: 'RLCS 2027', c: TABS.rlcs27.c, a: 'hub-path', v: 'rlcs27', s: ko ? `London Kick-Off${days > 0 ? ' · ' + days + ' days' : ' · now'}` : 'The current season', tag: 'Live', prev: tabPrev('rlcs27', ko ? oddsPrev('k27', 'Kick-Off') : null), after: ko ? oddsAfter : null });
+    items.push({ k: 'rlcs26', t: 'RLCS 2026', c: TABS.rlcs26.c, a: 'hub-path', v: 'rlcs26', s: 'Worlds, Majors and every Open', prev: tabPrev('rlcs26', oddsPrev('worlds', 'World Championship')), after: oddsAfter });
+    items.push({ k: 'more', t: 'Quick play', wm: 'Play', c: TABS.more.c, a: 'hub-path', v: 'more', s: 'Custom events, 128-team knockout, daily challenge', prev: tabPrev('more') });
+    items.push({ k: 'side', t: '1v1 & 2v2', wm: '1v1 2v2', c: TABS.side.c, a: 'hub-path', v: 'side', s: 'Solo and duo championships', prev: tabPrev('side') });
+    items.push({ k: 'regions', t: 'Regions', c: TABS.regions.c, a: 'hub-path', v: 'regions', s: 'A league season in every region', prev: tabPrev('regions') });
+    if (nat.length) items.push({ k: 'nations', t: 'Nations', c: TABS.nations.c, a: 'hub-path', v: 'nations', s: 'National-team cups', prev: tabPrev('nations') });
+    if (HIST.length) items.push({ k: 'archive', t: 'Archive', c: TABS.archive.c, a: 'hub-path', v: 'archive', s: 'Replay Season 1 to 2025', prev: tabPrev('archive') });
+    items.push({ k: 'teams', t: 'Teams', c: TABS.teams.c, a: 'hub-path', v: 'teams', s: 'Rosters, ratings and rankings', prev: tabPrev('teams') });
+    items.push({ k: 'gallery', t: 'Theme gallery', wm: 'Themes', c: '#f472b6', a: 'nav', v: 'gallery', s: '1,066 themes, intros and music',
+      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Host cities and events</span><h2>Theme <em>gallery</em></h2><p>Every host city and event has its own colours, pattern, intro and music. Watch any intro or listen to its theme.</p></div>${galStrip()}` });
+    items.push({ k: 'settings', t: 'Settings', c: TABS.settings.c, a: 'hub-path', v: 'settings', s: 'Speed, sound, music, help', prev: tabPrev('settings') });
+    gmItems = items;
+    let sel = state.ui.menuSel; if (!items.some((x) => x.k === sel)) sel = items[0].k;
+    const cur = items.find((x) => x.k === sel);
+    // status chips: what you have collected so far
+    const trophies = hxLoad().length, ad = achLoad(), achN = ACH.filter((x) => ad[x[0]]).length, dy = dyLoad();
+    const chip = (i, b, l, a, v) => `<button class="gm-chip" data-action="${a}" data-v="${v || ''}"><span>${i}</span><b>${b}</b><small>${l}</small></button>`;
+    const tick = [HAS27 ? `RLCS 2027 · London Kick-Off ${days > 0 ? 'in ' + days + ' days' : 'is live'}` : 'RLCS 2026', `World champions: ${DATA.events[0].winner}`, 'New: title odds for every event', `${rankedTeams().length} teams · 7 regions`, '1,000 host cities', 'Career: Last Chance Qualifier and Club Championship formats'];
+    const menu = items.map((x, i) => `<button class="gm-item${x.k === sel ? ' on' : ''}" type="button" data-k="${x.k}" data-action="${x.a}" data-v="${esc(x.v || '')}"${x.id ? ` id="${x.id}"` : ''} style="--ic:${x.c};--i:${i}" aria-current="${x.k === sel}"><span class="gm-item-t">${esc(x.t)}${x.tag ? `<em>${x.tag}</em>` : ''}${x.badge ? `<i class="hx-badge">${x.badge}</i>` : ''}</span><small>${x.s}</small></button>`).join('');
+    app.innerHTML = `<div class="home gm" style="--gc:${cur.c}">
+      <div class="gm-bg" aria-hidden="true"><i class="gm-glow"></i><i class="gm-lines"></i><span class="gm-wm">${esc(cur.wm || cur.t)}</span></div>
+      <header class="gm-top">
+        <div class="gm-logo"><span class="brand-mark">RL</span><span><b>Esports</b><strong>Simulator</strong></span></div>
+        <div class="gm-chips">${chip('🏆', trophies, 'Trophies', 'hx-open')}${chip('🎖️', achN + '/' + ACH.length, 'Achievements', 'ach-open')}${chip('🔥', dy.streak || 0, 'Daily streak', 'dy-open')}</div>
+        <div class="gm-icons"><button class="gm-ib" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump">${ic('search')}</button><button class="gm-ib" data-action="open-guide" title="How it works" aria-label="How it works">?</button><button class="gm-ib hub-sfx" data-action="sfx-toggle" title="Sound effects" aria-label="Sound effects">${ic(window.RLSfx && !window.RLSfx.on ? 'mute' : 'sound')}</button><button class="gm-ib" data-action="open-settings" title="Settings" aria-label="Settings">${ic('gear')}</button></div>
+      </header>
+      <main class="gm-main">
+        <nav class="gm-menu" aria-label="Main menu">${menu}</nav>
+        <section class="gm-prev in" data-k="${sel}" aria-live="polite">${cur.prev()}</section>
+      </main>
+      <footer class="gm-foot">
+        <div class="gm-hints"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Back</span><span><kbd>Ctrl</kbd><kbd>K</kbd> Search</span></div>
+        <div class="gm-tick" aria-hidden="true"><div>${[0, 1].map(() => `<span>${tick.map((x) => esc(x)).join('<i>◆</i>')}<i>◆</i></span>`).join('')}</div></div>
+        <p class="gm-cred">Unofficial fan simulator · Data: <a href="https://liquipedia.net/rocketleague/Main_Page" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0) · Flags: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC-BY 4.0) · ${esc(dataStamp())}</p>
+      </footer></div>`;
+    const root = app.querySelector('.gm');
+    if (cur.after) cur.after(root.querySelector('.gm-prev'));
+    root.querySelectorAll('.gm-item').forEach((b) => { b.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) gmSelect(b.dataset.k, true); }); b.addEventListener('focus', () => gmSelect(b.dataset.k, true)); });
+  }
+  // main menu keys: arrows move the highlight, Enter opens it
+  document.addEventListener('keydown', (ev) => {
+    if (state.view !== 'home' || hubPath().length || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (!app.querySelector('.gm') || document.querySelector('.modal-backdrop, .cut, .hero:not(.gone)')) return;
+    const t = ev.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    const i = gmItems.findIndex((x) => x.k === state.ui.menuSel);
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      const n = gmItems[(Math.max(0, i) + (ev.key === 'ArrowDown' ? 1 : gmItems.length - 1)) % gmItems.length];
+      const b = app.querySelector(`.gm-item[data-k="${n.k}"]`); if (b) b.focus({ preventScroll: false }); else gmSelect(n.k, true);
+    } else if (ev.key === 'Enter' && !(t && t.closest && t.closest('button, a') && !t.classList.contains('gm-item'))) {
+      ev.preventDefault(); gmOpen(state.ui.menuSel || (gmItems[0] && gmItems[0].k));
+    }
+  });
   function renderHome() {
     const { TABS, comps, ct, x: M } = hubModel();
     const q = (state.ui.compQuery || '').toLowerCase();
@@ -2494,6 +2587,7 @@
     let path = hubPath().slice();
     if (path[0] && !tabs.includes(path[0])) path = [];
     clearInterval(hubTimer);
+    if (!path.length) { renderMenu(); return; }
     const ic = (n) => window.RLIcon(n);
     const pill = (label, act, v, on, id) => `<button class="hx-pill${on ? ' on' : ''}"${id ? ` id="${id}"` : ''} data-action="${act}" data-v="${v}">${label}${v === 'career' && window.RLCareer.unread() ? `<i class="hx-badge" title="Unread career news">${Math.min(99, window.RLCareer.unread())}</i>` : ''}</button>`;
     const top = `<header class="hx-top">
@@ -2599,7 +2693,7 @@
         ${hxSec('More simulators', `<div class="hx-sims">${sims}<div class="hx-soon"><b>Online mode</b><small>Coming soon</small></div></div>`)}
         <div class="hx-about"><b>About the simulator</b><div><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="nav" data-v="studio">Theme studio</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>`;
     }
-    app.innerHTML = `<div class="home hx">${top}<div class="hx-wrap${path.length ? ' sub' : ''}">${body}</div>${foot}</div>`;
+    app.innerHTML = `<div class="home hx gm-sub" style="--gc:${(TABS[path[0]] || {}).c || '#2f8cff'}">${top}<div class="hx-wrap${path.length ? ' sub' : ''}">${body}</div>${foot}</div>`;
     const cq = $('#compQuery');
     const wo = app.querySelector('.wo-q');
     if (wo) { const c = competitions().find((x) => x.id === wo.dataset.wo); if (c) { const keep = state.setup; presetSetup(c); const cfg = JSON.parse(JSON.stringify(state.setup)); state.setup = keep; quickOdds(wo, 'home:' + c.id, cfg, { top: 5, n: 150 }); } }
