@@ -5896,3 +5896,47 @@ html.ev-pat:not(.ev-art):is([data-view="tournament"], [data-view="career"], [dat
 .wd-preset.on { border-color: var(--vermilion); background: color-mix(in srgb, var(--vermilion) 12%, transparent); box-shadow: 0 0 0 1px var(--vermilion) inset; }
 .wd-preset b { font-size: 13.5px; } .wd-preset small { font-size: 11.5px; opacity: .72; line-height: 1.35; }
 .wd-preset em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--vermilion); margin-top: 2px; }
+
+/* ---------- title odds window (website and career forecast) ---------- */
+.od-prog { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 18px 0 10px; }
+.od-prog i { display: block; height: 100%; background: var(--accent, #4f8cff); transition: width .2s; }
+.od-wait { margin: 0 0 8px; font-size: 13px; }
+.od-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.od-sum > div { padding: 10px 12px; border-radius: var(--radius-sm, 8px); border: 1px solid var(--line); background: color-mix(in srgb, var(--tile) 70%, transparent); min-width: 0; }
+.od-sum small { display: block; font-size: 11px; opacity: .7; text-transform: uppercase; letter-spacing: .06em; }
+.od-sum b { display: block; margin-top: 4px; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.od-sum span { font-size: 12px; opacity: .75; }
+.od-me { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; border-radius: var(--radius-sm, 8px); border: 1px solid var(--accent, #4f8cff); background: color-mix(in srgb, var(--accent, #4f8cff) 12%, transparent); }
+.od-me > span { display: flex; flex-direction: column; } .od-me > span:first-child { flex-direction: row; align-items: center; gap: 8px; margin-right: auto; }
+.od-me small { font-size: 11px; opacity: .75; } .od-me b { font-size: 15px; }
+.od-list { display: flex; flex-direction: column; gap: 4px; }
+.od-row { display: grid; grid-template-columns: 22px 28px minmax(0, 1.3fr) minmax(60px, 1fr) 46px; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; }
+.od-row:nth-child(odd) { background: color-mix(in srgb, var(--tile) 55%, transparent); }
+.od-row.me { outline: 1px solid var(--accent, #4f8cff); background: color-mix(in srgb, var(--accent, #4f8cff) 14%, transparent); }
+.od-row > i { font-style: normal; font-size: 12px; opacity: .6; text-align: right; }
+.od-name { min-width: 0; display: flex; flex-direction: column; } .od-name b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .od-name small { font-size: 11px; opacity: .65; }
+.od-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; } .od-bar em { display: block; height: 100%; border-radius: 999px; }
+.od-pct { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.od-more { margin-top: 8px; } .od-more summary { cursor: pointer; font-size: 13px; opacity: .8; padding: 6px 0; }
+.od-note { margin: 12px 0 0; font-size: 12px; opacity: .65; line-height: 1.45; }
+@media (max-width: 520px) { .od-sum { grid-template-columns: 1fr 1fr; } .od-sum > div:last-child { grid-column: span 2; } .od-row { grid-template-columns: 18px 24px minmax(0, 1fr) 54px 40px; gap: 6px; } }
+/* ---------- career: forecast buttons and season preview ---------- */
+.fc-fore { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.sp-body h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.sp-body .sp-h2 { margin-top: 14px; }
+.sp-body > section, .sp-grid > section { min-width: 0; }
+.sp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 14px 0 18px; }
+.sp-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.sp-row i { width: 16px; font-style: normal; opacity: .6; font-size: 12px; text-align: right; }
+.sp-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sp-row small { opacity: .65; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.sp-row em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; } .sp-row em i { margin-left: 2px; opacity: .7; font-weight: 500; width: auto; font-size: 12px; }
+.sp-regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.sp-reg { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius-sm, 8px); border: 1px solid var(--line); min-width: 0; }
+.sp-reg > small { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.sp-reg > span { display: flex; align-items: center; gap: 8px; font-size: 13.5px; min-width: 0; } .sp-reg > span b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-reg > span.ch { opacity: .7; font-size: 12.5px; } .sp-reg em { font-style: normal; font-weight: 700; }
+.sp-me { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-sm, 8px); border: 1px solid var(--accent, #4f8cff); background: color-mix(in srgb, var(--accent, #4f8cff) 10%, transparent); }
+.sp-me > div { display: flex; flex-direction: column; } .sp-me small { font-size: 11px; opacity: .7; } .sp-me b { font-size: 16px; } .sp-me span { font-size: 12.5px; opacity: .8; }
+.sp-me ul { margin: 0 0 0 auto; padding-left: 18px; font-size: 12.5px; }
+@media (max-width: 640px) { .sp-grid { grid-template-columns: 1fr; } .sp-me ul { margin-left: 0; } }

@@ -317,7 +317,7 @@
     const first = modalRoot.querySelector('input, select, button:not(.close-x)');
     if (first && opts.focus !== false) first.focus({ preventScroll: true });
   }
-  function closeModal() { modalRoot.innerHTML = ''; const f = modalOnClose; modalOnClose = null; if (f) f(); }
+  function closeModal() { oddsJob++; modalRoot.innerHTML = ''; const f = modalOnClose; modalOnClose = null; if (f) f(); }
   const modalHead = (title, sub) => `<div class="modal-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="close-x" data-action="close-modal" aria-label="Close">×</button></div>`;
 
   /* ---------------- Setup helpers ---------------- */
@@ -2627,7 +2627,7 @@
         <div class="field-label" style="margin:14px 0 8px">Field · ${teams.length} ${c.nations ? 'nations' : 'teams'} (${se === '2027' ? 'RLCS 2027 rosters as of ' + esc(window.RL_DATA27.asOf) : seasonLabel(se) + ' rosters'})</div>
         <div class="team-grid">${teams.map((t) => `<div class="team-chip">${badge(t)}<div class="meta"><div class="name">${esc(t.name)}</div><div class="sub">OVR ${t.ovr} ${flagsOf(t)}</div></div></div>`).join('')}</div>
       </div>
-      <div class="modal-foot"><button class="btn" data-action="comp-customise" data-v="${c.id}">Customise</button><button class="btn primary" data-action="comp-start" data-v="${c.id}">Start tournament <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>`, { size: 'md', cls: th ? 'event-themed' : '', style: themeVars(th) });
+      <div class="modal-foot"><button class="btn" data-action="comp-odds" data-v="${c.id}">${window.RLIcon('target')} Title odds</button><button class="btn" data-action="comp-customise" data-v="${c.id}">Customise</button><button class="btn primary" data-action="comp-start" data-v="${c.id}">Start tournament <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>`, { size: 'md', cls: th ? 'event-themed' : '', style: themeVars(th) });
   }
 
   function openCustomMatch() {
@@ -2710,6 +2710,57 @@
     return out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }
   /* ---------- head to head: compare two teams and simulate the matchup ---------- */
+  /* ---------------- title odds ----------------
+     Play a whole event many times in the background, with the same engine as the real thing, and count
+     who wins it and who reaches the final. Runs in small slices so the page stays responsive. */
+  let oddsJob = 0;
+  function oddsRun(cfg, n, onStep, done) {
+    const job = ++oddsJob, tally = {}; cfg.teams.forEach((id) => (tally[id] = { w: 0, f: 0 }));
+    let i = 0;
+    const one = () => {
+      const T = E.buildTournament(cfg, getTeam); E.refresh(T);
+      let g = 0;
+      while (g++ < 5000) { const r = E.readyMatches(T); if (!r.length) break; r.forEach((m) => { if (E.isReady(m)) E.commitResult(T, m, E.simSeries(T, m, getTeam)); }); }
+      if (T.champion && tally[T.champion]) { tally[T.champion].w++; tally[T.champion].f++; }
+      if (T.runnerUp && tally[T.runnerUp]) tally[T.runnerUp].f++;
+    };
+    const tick = () => {
+      if (job !== oddsJob) return; // a newer run (or a closed window) replaced this one
+      const t0 = performance.now();
+      try { while (i < n && performance.now() - t0 < 35) { one(); i++; } } catch (e) { console.error(e); done(tally, i); return; }
+      onStep(i / n);
+      if (i < n) setTimeout(tick, 0); else done(tally, i);
+    };
+    setTimeout(tick, 30);
+  }
+  const pctTxt = (x) => (x >= 0.995 ? '99%+' : x > 0 && x < 0.005 ? '<1%' : Math.round(x * 100) + '%');
+  /**
+   * The odds window. cfg: a tournament config (format, size, teams…). opt: { title, sub, mark (a team id to
+   * highlight), n, then (an extra footer button: [label, action, value]) }.
+   */
+  function openOdds(cfg, opt) {
+    opt = opt || {};
+    const n = opt.n || (cfg.size > 24 ? 160 : 300);
+    const head = modalHead(opt.title || 'Title odds', opt.sub || `Each team’s chance to win, from ${n} simulated runs of the whole event.`);
+    openModal(`${head}<div class="modal-body od-body"><div class="od-prog"><i style="width:0%"></i></div><p class="od-wait muted">Playing the event ${n} times…</p></div>
+      <div class="modal-foot"><button class="btn" data-action="close-modal">Close</button>${opt.then ? `<button class="btn primary" data-action="${opt.then[1]}" data-v="${esc(opt.then[2] || '')}">${esc(opt.then[0])}</button>` : ''}</div>`, { size: 'md', cls: 'od-modal' });
+    const bar = document.querySelector('.od-prog i');
+    oddsRun(cfg, n, (f) => { if (bar) bar.style.width = Math.round(f * 100) + '%'; }, (tally, runs) => {
+      const body = document.querySelector('.od-body'); if (!body || !runs) return;
+      const rows = Object.entries(tally).map(([id, x]) => ({ id, t: getTeam(id), w: x.w / runs, f: x.f / runs })).filter((r) => r.t).sort((a, b) => b.w - a.w || b.f - a.f || b.t.ovr - a.t.ovr);
+      const top = rows[0], mx = Math.max(0.01, top.w), me = opt.mark && rows.find((r) => r.id === opt.mark);
+      const fav = rows.slice(0, 3).reduce((a, r) => a + r.w, 0);
+      const field = rows.length - rows.filter((r) => r.w > 0).length;
+      const meLine = opt.mark ? (me ? `<div class="od-me"><span>${badge(me.t, 'sm')}<b>${esc(me.t.name)}</b></span><span><small>Win it</small><b>${pctTxt(me.w)}</b></span><span><small>Reach the final</small><b>${pctTxt(me.f)}</b></span><span><small>Rank</small><b>${rows.indexOf(me) + 1} / ${rows.length}</b></span></div>` : `<p class="od-note">Your club is not in this event.</p>`) : '';
+      const row = (r, i) => `<div class="od-row${r.id === opt.mark ? ' me' : ''}"><i>${i + 1}</i>${badge(r.t, 'sm')}<span class="od-name"><b>${esc(r.t.name)}</b><small>${r.t.ovr} OVR · final ${pctTxt(r.f)}</small></span><span class="od-bar"><em style="width:${Math.max(r.w ? 2 : 0, Math.round((r.w / mx) * 100))}%;background:${esc(r.t.color || '#4f8cff')}"></em></span><b class="od-pct">${pctTxt(r.w)}</b></div>`;
+      const shown = rows.slice(0, 12), rest = rows.slice(12);
+      body.innerHTML = `${meLine}<div class="od-sum"><div><small>Favourite</small><b>${esc(top.t.name)}</b><span>${pctTxt(top.w)}</span></div><div><small>Top three together</small><b>${pctTxt(fav)}</b><span>of all titles</span></div><div><small>Never won it</small><b>${field}</b><span>of ${rows.length} teams</span></div></div>
+        <div class="od-list">${shown.map(row).join('')}</div>${rest.length ? `<details class="od-more"><summary>The other ${rest.length} teams</summary><div class="od-list">${rest.map((r, i) => row(r, i + 12)).join('')}</div></details>` : ''}
+        <p class="od-note">${runs} runs with the simulator’s own match engine: ratings, form and the format all count, so an upset is always possible.</p>`;
+    });
+  }
+  window.RLOdds = { open: openOdds };
+
   /** Simulated odds: n best-of-7 series plus single games, with the same engine as every event. */
   function h2hSim(a, b, n) {
     const T = { settings: { simStyle: 'standard', goalLevel: 'normal' }, overrides: {}, managed: null, playstyle: 'balanced' };
@@ -2945,6 +2996,7 @@
       case 'hub-teams': state.ui.rankRegion = v; go('teams'); break;
       case 'hub-clear': state.ui.compQuery = ''; renderHome(); break;
       case 'comp-customise': { const c = competitions().find((x) => x.id === v); presetSetup(c); closeModal(); go('setup'); break; }
+      case 'comp-odds': { const c = competitions().find((x) => x.id === v); if (!c) break; const keep = state.setup; presetSetup(c); const cfg = JSON.parse(JSON.stringify(state.setup)); state.setup = keep; openOdds(cfg, { title: 'Title odds · ' + c.name, then: ['Start tournament', 'comp-start', c.id] }); break; }
       case 'comp-start': { const c = competitions().find((x) => x.id === v); presetSetup(c); launch(state.setup, c.name, c.theme ? { theme: c.theme } : null); break; }
       case 'region-league': {
         const ids = rankedTeams().filter((t) => t.region === v).slice(0, 10).map((t) => t.id);
