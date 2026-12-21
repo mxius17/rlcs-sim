@@ -260,6 +260,22 @@
     return { back: '', front: '' };
   }
 
+  /* ---------- the reveal moment: something happens over the landmark just before the field is shown ---------- */
+  const MOMENTS = ['drones', 'searchlights', 'burst', 'flyby', 'glint'];
+  function momentOf(city, mood) {
+    let i = (hashN(city + '|moment') >>> 3) % MOMENTS.length;
+    if ((mood === 'fireworks' && MOMENTS[i] === 'burst') || (mood === 'storm' && MOMENTS[i] === 'glint')) i = (i + 1) % MOMENTS.length;
+    return MOMENTS[i];
+  }
+  function momentHtml(m, o, rnd) {
+    const many = (n, f) => Array.from({ length: n }, (_, k) => f(k)).join('');
+    if (m === 'drones') { const code = global.RLOpener && global.RLOpener.codeOf ? global.RLOpener.codeOf(o.city) : o.city.slice(0, 3).toUpperCase(); return `<div class="cmo-drones"><b>${esc(code)}</b></div>`; }
+    if (m === 'searchlights') return `<div class="cmo-beams">${many(4, (k) => `<i style="--k:${k};--a0:${(-38 + k * 22 + rnd() * 8).toFixed(0)}deg;--off:${(-18 + k * 12).toFixed(0)}%"></i>`)}</div>`;
+    if (m === 'burst') return `<div class="cmo-burst">${many(3, (b) => `<span style="--x:${(-22 + b * 22 + rnd() * 8).toFixed(0)}%;--y:${(8 + rnd() * 18).toFixed(0)}%;--t:${(b * 0.32).toFixed(2)}s;--col:var(--${['a', 'c', 'a'][b]})">${many(20, (k) => `<i style="--r:${k * 18}deg"></i>`)}</span>`)}</div>`;
+    if (m === 'flyby') return `<div class="cmo-fly">${['a', 'c', 'w'].map((c, k) => `<i style="--k:${k};--col:${c === 'w' ? '#fff' : `var(--${c})`};--tilt:${(-8 + k * 5 + rnd() * 4).toFixed(1)}deg"></i>`).join('')}</div>`;
+    return `<div class="cmo-glint"><i></i><b></b></div>`;
+  }
+
   let cur = null;
   function stop() {
     if (!cur) return;
@@ -288,6 +304,7 @@
     const backD = skyline(rnd), winH = windows(rnd);
     const sty = o.worlds ? null : Object.assign(styleFor(o.city), sc && sc.mood ? { mood: sc.mood } : {}, sc && sc.open ? { open: sc.open } : {}, sc && sc.title ? { title: sc.title } : {});
     const layers = sty ? fx(sty.mood, seeded(o.city + '|fx')) : { back: '', front: '' };
+    const moment = sty ? momentOf(o.city, sty.mood) : null;
     const el = document.createElement('div');
     el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title} lm-${sty.reveal}`) + (o.week ? ' has-week' : '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Major intro: ' + o.city);
@@ -314,6 +331,7 @@
         <rect class="cut-ground" x="0" y="${G}" width="1600" height="40"/>
       </svg><i class="cfx-ripple"></i></div>` : ''}
       <div class="cfx cfx-front" aria-hidden="true">${layers.front}</div>
+      ${moment ? `<div class="cmo cmo-${moment}" aria-hidden="true" style="--lx:${(lmX / 16).toFixed(1)}%">${momentHtml(moment, o, seeded(o.city + '|mo'))}</div>` : ''}
       </div>
       <div class="cut-bands" aria-hidden="true"><i></i><i></i><i></i></div>
       ${sty && sty.open === 'shutter' ? `<div class="cut-shutter" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<i style="--k:${k}"></i>`).join('')}</div>` : ''}
@@ -360,6 +378,7 @@
     S.timers.push(setTimeout(() => { if (!S.dead) sfx('impact'); }, 1600));
     S.timers.push(setTimeout(() => { if (!S.dead) sfx('whoosh'); }, o.worlds ? 5150 : 4250));
     if (o.week) S.timers.push(setTimeout(() => { if (!S.dead) sfx('whoosh'); }, 10150));
+    if (moment) S.timers.push(setTimeout(() => { if (!S.dead) { el.classList.add('moment'); if (moment !== 'searchlights' && moment !== 'glint') sfx(moment === 'burst' ? 'impact' : 'whoosh'); } }, 2600));
     S.timers.push(setTimeout(() => { if (!S.dead) el.classList.add('beat2'); }, o.worlds ? 5200 : 4300));
     // Worlds Week: the schedule of the three events first, then the World Championship field
     if (o.week) S.timers.push(setTimeout(() => { if (!S.dead) el.classList.add('beat3'); }, 10200));
@@ -368,5 +387,5 @@
     if (op) { sfx('whoosh'); global.RLOpener.run(el.querySelector('.op'), op, S, startMain); } else startMain();
   }
 
-  global.RLCutscene = { play, stop, has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
+  global.RLCutscene = { play, stop, momentOf, has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
 })(window);

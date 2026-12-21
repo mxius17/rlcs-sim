@@ -6546,3 +6546,33 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 .pc-stamp small { color: #fff; }
 @media (max-width: 760px) { .s-postcard .pc-lm { width: 120%; right: -10%; opacity: .6; } .pc-right .pc-lm { left: -10%; } .s-postcard .pc-card, .pc-right .pc-card { max-width: 88vw; top: 12%; } .pc-stamp { width: 90px; height: 90px; } .pc-stamp b { font-size: 26px; } }
 @media (max-width: 760px) { .s-postcard .pc-lm, .pc-right .pc-lm, .pc-centre .pc-lm { width: 210%; height: auto; left: -55%; right: auto; bottom: 0; } .pc-centre .pc-lm { opacity: .7; } }
+
+/* ---------- intro reveal moment (js/cutscene.js momentHtml): plays over the landmark from 2.9 s, fades with the field ---------- */
+.cmo { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .5s; }
+.cut.moment .cmo { opacity: 1; }
+.cut.beat2 .cmo { opacity: 0; transition: opacity 1s .9s; }
+.cmo-drones { position: absolute; left: calc(var(--lx) - 40vw); width: 80vw; top: 7%; text-align: center; white-space: nowrap; }
+.cmo-drones b { display: inline-block; font: 900 clamp(70px, 10vw, 160px)/1 var(--display); letter-spacing: .04em; color: transparent; background: radial-gradient(circle, #fff 0 1.7px, transparent 2.2px) 0 0 / 8px 8px; -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 5px var(--c)) drop-shadow(0 0 16px var(--c)); opacity: 0; }
+.cut.moment .cmo-drones b { animation: cmoDrones 1.3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes cmoDrones { from { opacity: 0; transform: scale(1.9) rotate(-8deg); filter: blur(14px) drop-shadow(0 0 5px var(--c)); letter-spacing: .6em; } to { opacity: 1; } }
+.cmo-beams i { position: absolute; left: calc(var(--lx) + var(--off)); bottom: 6%; width: 90px; height: 120vh; margin-left: -45px; transform-origin: 50% 100%; background: linear-gradient(0deg, color-mix(in srgb, var(--c) 55%, #fff), transparent 85%); clip-path: polygon(46% 100%, 54% 100%, 100% 0, 0 0); opacity: .35; mix-blend-mode: screen; transform: rotate(var(--a0)); }
+.cut.moment .cmo-beams i { animation: cmoSweep 2.4s calc(var(--k) * .15s) ease-in-out infinite alternate; }
+@keyframes cmoSweep { to { transform: rotate(calc(var(--a0) * -1)); } }
+.cmo-burst span { position: absolute; left: calc(var(--lx) + var(--x)); top: var(--y); width: 0; height: 0; }
+.cmo-burst i { position: absolute; width: 34px; height: 3px; margin-top: -1.5px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--col) 60%, #fff); box-shadow: 0 0 12px var(--col); opacity: 0; transform-origin: 0 50%; transform: rotate(var(--r)) translateX(0); }
+.cut.moment .cmo-burst i { animation: cmoSpark 1.7s var(--t) cubic-bezier(.1,.8,.3,1) both; }
+.cmo-burst span::before { content: ''; position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: radial-gradient(circle, #fff, var(--col) 40%, transparent 70%); opacity: 0; }
+.cut.moment .cmo-burst span::before { animation: cmoPop .6s var(--t) ease-out both; }
+@keyframes cmoPop { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(3); } }
+@keyframes cmoSpark { 0% { opacity: 1; transform: rotate(var(--r)) translateX(0) scaleX(.4); } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--r)) translateX(min(18vw, 200px)) scaleX(1); } }
+.cmo-fly i { position: absolute; left: -10%; top: calc(12% + var(--k) * 5%); width: 120%; height: 10px; border-radius: 10px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--col) 70%, transparent) 30%, var(--col)); filter: blur(2px); transform-origin: 0 50%; transform: rotate(var(--tilt)) scaleX(0); opacity: .85; }
+.cut.moment .cmo-fly i { animation: cmoFly 1.6s calc(var(--k) * .12s) cubic-bezier(.3,0,.3,1) both; }
+@keyframes cmoFly { to { transform: rotate(var(--tilt)) scaleX(1); } }
+.cmo-glint i { position: absolute; left: var(--lx); top: 18%; width: 70vmin; height: 70vmin; margin: -35vmin 0 0 -35vmin; background: repeating-conic-gradient(color-mix(in srgb, var(--c) 40%, transparent) 0 6deg, transparent 6deg 20deg); -webkit-mask: radial-gradient(circle, #000 10%, transparent 65%); mask: radial-gradient(circle, #000 10%, transparent 65%); opacity: 0; }
+.cmo-glint b { position: absolute; left: var(--lx); top: 18%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; box-shadow: 0 0 30px 10px #fff, 0 0 80px 30px var(--c); opacity: 0; }
+.cut.moment .cmo-glint i { animation: cmoRays 3s ease-out both; }
+.cut.moment .cmo-glint b { animation: cmoFlash 1.1s ease-out both; }
+@keyframes cmoRays { 0% { opacity: 0; transform: rotate(0) scale(.4); } 25% { opacity: .9; } 100% { opacity: .5; transform: rotate(40deg) scale(1); } }
+@keyframes cmoFlash { 0% { opacity: 0; transform: scale(.2); } 20% { opacity: 1; transform: scale(1.4); } 100% { opacity: .6; transform: scale(.7); } }
+@media (max-width: 760px) { .cmo-drones { top: 30%; } .cmo-drones b { font-size: 26vw; } .cmo-glint i, .cmo-glint b { top: 42%; } }
+@media (prefers-reduced-motion: reduce) { .cmo { display: none; } }
