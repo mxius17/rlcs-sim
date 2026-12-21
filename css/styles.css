@@ -6169,3 +6169,22 @@ button.gm-logo { padding: 0; border: 0; background: none; color: inherit; font: 
   .gm-in .gm-item small { -webkit-line-clamp: 2; }
   .gm-tl { grid-template-columns: 1fr; }
 }
+/* ---------- title screen backdrop photos ---------- */
+.gm-photos { position: absolute; inset: 0; overflow: hidden; }
+.gm-photo { position: absolute; inset: -2%; background-size: cover; background-repeat: no-repeat; opacity: 0; transform: scale(1.07); transition: opacity .7s ease, transform 8s cubic-bezier(.2,.7,.2,1); }
+.gm-photo.show { opacity: 1; transform: scale(1); }
+.gm-shade { position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(4,6,16,.95) 0%, rgba(4,6,16,.82) 30%, rgba(4,6,16,.5) 58%, rgba(4,6,16,.6) 100%),
+    linear-gradient(0deg, rgba(4,6,16,.92) 0%, rgba(4,6,16,0) 32%, rgba(4,6,16,0) 72%, rgba(4,6,16,.75) 100%),
+    linear-gradient(0deg, color-mix(in srgb, var(--gc) 18%, transparent), color-mix(in srgb, var(--gc) 18%, transparent)); transition: background .5s; }
+.gm-photos:not(:empty) ~ .gm-wm { opacity: .28; }
+.gm-photos:not(:empty) ~ .gm-lines { opacity: .5; }
+.gm-in .gm-shade { background: linear-gradient(90deg, rgba(4,6,16,.95) 0%, rgba(4,6,16,.86) 36%, rgba(4,6,16,.58) 62%, rgba(4,6,16,.66) 100%), linear-gradient(0deg, rgba(4,6,16,.92) 0%, rgba(4,6,16,0) 32%, rgba(4,6,16,0) 72%, rgba(4,6,16,.8) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 16%, transparent), color-mix(in srgb, var(--gc) 16%, transparent)); }
+.gm-prev { background: linear-gradient(160deg, rgba(12,17,44,.74), rgba(5,8,22,.84)); }
+@media (max-width: 980px) { .gm-shade, .gm-in .gm-shade { background: linear-gradient(180deg, rgba(4,6,16,.55) 0%, rgba(4,6,16,.82) 40%, rgba(4,6,16,.94) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 16%, transparent), color-mix(in srgb, var(--gc) 16%, transparent)); } .gm-photo { position: fixed; } }
+@media (prefers-reduced-motion: reduce) { .gm-photo { transition: opacity .3s; transform: none; } }
+/* lighter shade on the photo side so the pictures read clearly; the menu side stays dark for the text */
+.gm-shade { background: linear-gradient(90deg, rgba(4,6,16,.94) 0%, rgba(4,6,16,.74) 30%, rgba(4,6,16,.3) 56%, rgba(4,6,16,.22) 100%), linear-gradient(0deg, rgba(4,6,16,.9) 0%, rgba(4,6,16,0) 28%, rgba(4,6,16,0) 80%, rgba(4,6,16,.55) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 12%, transparent), color-mix(in srgb, var(--gc) 12%, transparent)); }
+.gm-in .gm-shade { background: linear-gradient(90deg, rgba(4,6,16,.95) 0%, rgba(4,6,16,.8) 34%, rgba(4,6,16,.38) 58%, rgba(4,6,16,.3) 100%), linear-gradient(0deg, rgba(4,6,16,.9) 0%, rgba(4,6,16,0) 28%, rgba(4,6,16,0) 80%, rgba(4,6,16,.6) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 12%, transparent), color-mix(in srgb, var(--gc) 12%, transparent)); }
+.gm-item:not(.on) { text-shadow: 0 2px 12px rgba(0,0,0,.8); }
+@media (max-width: 980px) { .gm-shade, .gm-in .gm-shade { background: linear-gradient(180deg, rgba(4,6,16,.45) 0%, rgba(4,6,16,.8) 42%, rgba(4,6,16,.93) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 14%, transparent), color-mix(in srgb, var(--gc) 14%, transparent)); } }

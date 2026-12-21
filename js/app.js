@@ -2493,6 +2493,38 @@
      A big vertical menu on the left (mouse, touch or arrow keys + Enter), a live preview of the highlighted
      item on the right, status chips at the top and button hints along the bottom. Each item opens the
      existing sub-menu for that section. */
+  /** Backdrop photos per menu section ([file, focus]); a sub-menu uses its section's photo. */
+  const GM_BG = {
+    career: ['img/menu/career.webp', 'center 25%'], continue: ['img/menu/career.webp', 'center 25%'],
+    rlcs27: ['img/menu/rlcs27.webp', 'center 45%'], rlcs26: ['img/menu/rlcs26.webp', 'center 30%'],
+    more: ['img/menu/more.webp', 'center 35%'], side: ['img/menu/side.webp', 'center 35%'],
+    regions: ['img/menu/regions.webp', 'center 30%'], nations: ['img/menu/nations.webp', 'center 40%'],
+    archive: ['img/menu/archive.webp', 'center 45%'], teams: ['img/menu/teams.webp', 'center 20%'],
+    gallery: ['img/menu/gallery.webp', 'center 40%'], settings: ['img/menu/settings.webp', 'center 45%'],
+  };
+  /** Cross-fade the backdrop to a section's photo once it has loaded (a newer request wins). */
+  function gmPhoto(root, key) {
+    const box = root && root.querySelector('.gm-photos'); if (!box) return;
+    const b = GM_BG[key], last = box.lastElementChild;
+    if (last && last.dataset.src === (b ? b[0] : '')) return;
+    if (!b) { box.querySelectorAll('.gm-photo').forEach((x) => x.classList.remove('show')); return; }
+    const d = document.createElement('div'); d.className = 'gm-photo'; d.dataset.src = b[0];
+    d.style.backgroundImage = `url(${b[0]})`; d.style.backgroundPosition = b[1];
+    box.appendChild(d);
+    const img = new Image();
+    img.onload = () => {
+      if (box.lastElementChild !== d) { d.remove(); return; }
+      requestAnimationFrame(() => d.classList.add('show'));
+      setTimeout(() => { if (d.isConnected) while (d.previousElementSibling) d.previousElementSibling.remove(); }, 700); // only the older photos under it
+    };
+    img.src = b[0];
+  }
+  let gmPreloaded = false;
+  function gmPreload() {
+    if (gmPreloaded || !matchMedia('(hover: hover)').matches) return; gmPreloaded = true;
+    const go = () => [...new Set(Object.values(GM_BG).map((x) => x[0]))].forEach((src) => { const i = new Image(); i.src = src; });
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 1500);
+  }
   let gmItems = [], gmKey = '';
   /** the highlighted item of the menu on screen: the main menu's, or one per sub-menu */
   const gmGet = () => (gmKey ? (state.ui.gmSel || {})[gmKey] : state.ui.menuSel);
@@ -2503,6 +2535,7 @@
     const root = app.querySelector('.gm'); if (!root) return;
     root.querySelectorAll('.gm-item').forEach((b) => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'true' : 'false'); });
     root.style.setProperty('--gc', it.c);
+    if (!gmKey) gmPhoto(root, k);
     const pv = root.querySelector('.gm-prev');
     if (pv && (was !== k || !pv.dataset.k)) { pv.dataset.k = k; pv.innerHTML = it.prev(); pv.classList.remove('in'); void pv.offsetWidth; pv.classList.add('in'); if (it.after) it.after(pv); }
     const wm = root.querySelector('.gm-wm'); if (wm && !gmKey) wm.textContent = it.wm || it.t;
@@ -2550,7 +2583,7 @@
     const tick = [HAS27 ? `RLCS 2027 · London Kick-Off ${days > 0 ? 'in ' + days + ' days' : 'is live'}` : 'RLCS 2026', `World champions: ${DATA.events[0].winner}`, 'New: title odds for every event', `${rankedTeams().length} teams · 7 regions`, '1,000 host cities', 'Career: Last Chance Qualifier and Club Championship formats'];
     const menu = items.map((x, i) => `<button class="gm-item${x.k === sel ? ' on' : ''}" type="button" data-k="${x.k}" data-action="${x.a}" data-v="${esc(x.v || '')}"${x.id ? ` id="${x.id}"` : ''} style="--ic:${x.c};--i:${i}" aria-current="${x.k === sel}"><span class="gm-item-t">${esc(x.t)}${x.tag ? `<em>${x.tag}</em>` : ''}${x.badge ? `<i class="hx-badge">${x.badge}</i>` : ''}</span><small>${x.s}</small></button>`).join('');
     app.innerHTML = `<div class="home gm" style="--gc:${cur.c}">
-      <div class="gm-bg" aria-hidden="true"><i class="gm-glow"></i><i class="gm-lines"></i><span class="gm-wm">${esc(cur.wm || cur.t)}</span></div>
+      <div class="gm-bg" aria-hidden="true"><div class="gm-photos"></div><i class="gm-shade"></i><i class="gm-glow"></i><i class="gm-lines"></i><span class="gm-wm">${esc(cur.wm || cur.t)}</span></div>
       <header class="gm-top">
         <div class="gm-logo"><span class="brand-mark">RL</span><span><b>Esports</b><strong>Simulator</strong></span></div>
         <div class="gm-chips">${chip('🏆', trophies, 'Trophies', 'hx-open')}${chip('🎖️', achN + '/' + ACH.length, 'Achievements', 'ach-open')}${chip('🔥', dy.streak || 0, 'Daily streak', 'dy-open')}</div>
@@ -2566,6 +2599,7 @@
         <p class="gm-cred">Unofficial fan simulator · Data: <a href="https://liquipedia.net/rocketleague/Main_Page" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0) · Flags: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC-BY 4.0) · ${esc(dataStamp())}</p>
       </footer></div>`;
     const root = app.querySelector('.gm');
+    gmPhoto(root, sel); gmPreload();
     if (cur.after) cur.after(root.querySelector('.gm-prev'));
     root.querySelectorAll('.gm-item').forEach((b) => { b.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) gmSelect(b.dataset.k, true); }); b.addEventListener('focus', () => gmSelect(b.dataset.k, true)); });
   }
@@ -2628,7 +2662,7 @@
       return `${grp}<${tag} class="gm-item sm${x.k === sel ? ' on' : ''}${x.dis ? ' dis' : ''}" data-k="${esc(x.k)}" ${attrs} style="--ic:${x.c};--i:${Math.min(gi++, 14)}" aria-current="${x.k === sel}"><span class="gm-item-t">${esc(x.t).replace(/&amp;(amp;)?/g, '&amp;')}</span><small>${x.s}</small></${tag}>`;
     }).join('');
     app.innerHTML = `<div class="home gm gm-in" style="--gc:${cur ? cur.c : col}">
-      <div class="gm-bg" aria-hidden="true"><i class="gm-glow"></i><i class="gm-lines"></i><span class="gm-wm">${esc(F.label.replace(/&amp;/g, '&'))}</span></div>
+      <div class="gm-bg" aria-hidden="true"><div class="gm-photos"></div><i class="gm-shade"></i><i class="gm-glow"></i><i class="gm-lines"></i><span class="gm-wm">${esc(F.label.replace(/&amp;/g, '&'))}</span></div>
       <header class="gm-top">
         <button class="gm-logo" data-action="hub-crumb" data-v="0" aria-label="Main menu"><span class="brand-mark">RL</span><span><b>Esports</b><strong>Simulator</strong></span></button>
         <nav class="gm-crumbs" aria-label="Where you are">${crumbs.map((c, i) => i < crumbs.length - 1 ? `<button data-action="hub-crumb" data-v="${i}">${esc(c).replace(/&amp;(amp;)?/g, '&amp;')}</button><i>›</i>` : `<b>${esc(c).replace(/&amp;(amp;)?/g, '&amp;')}</b>`).join('')}</nav>
@@ -2641,6 +2675,7 @@
       </main>
       <footer class="gm-foot"><div class="gm-hints"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Back</span><span><kbd>Ctrl</kbd><kbd>K</kbd> Search</span></div><p class="gm-cred">Data: <a href="https://liquipedia.net/rocketleague/Main_Page" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0) · Flags: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC-BY 4.0)</p></footer></div>`;
     const root = app.querySelector('.gm');
+    gmPhoto(root, path[0]);
     if (cur && cur.after) cur.after(root.querySelector('.gm-prev'));
     root.querySelectorAll('.gm-item').forEach((b) => { b.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) gmSelect(b.dataset.k, true); }); b.addEventListener('focus', () => gmSelect(b.dataset.k, true)); });
     const on = root.querySelector('.gm-item.on'); if (on) on.scrollIntoView({ block: 'nearest' });
