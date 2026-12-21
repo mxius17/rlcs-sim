@@ -3056,10 +3056,25 @@
     el.innerHTML = `<button class="bgm-np" data-bgm="list" title="Open the playlist"><span class="bgm-eq"><b></b><b></b><b></b></span><span class="bgm-t"><small></small><b></b></span><em></em></button><button class="bgm-btn prev" data-bgm="prev" title="Previous track" aria-label="Previous track">${bgmIc('ff')}</button><button class="bgm-btn" data-bgm="next" title="Next track" aria-label="Next track">${bgmIc('ff')}</button>`;
     document.body.appendChild(el);
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-bgm]'); if (!b || !window.RLBgm) return; const k = b.dataset.bgm; if (k === 'next') window.RLBgm.next(); else if (k === 'prev') window.RLBgm.prev(); else openPlaylist(); setTimeout(paint, 80); });
+    // phones and tablets: a small equaliser button in the page's own icon row instead of the floating pill
+    const mini = document.createElement('button');
+    mini.type = 'button'; mini.className = 'bgm-mini'; mini.title = 'Now playing: open the playlist'; mini.setAttribute('aria-label', 'Music: open the playlist');
+    mini.innerHTML = '<span class="bgm-eq"><b></b><b></b><b></b></span>';
+    mini.addEventListener('click', () => { const b = el.querySelector('.bgm-np'); if (b) b.click(); });
+    const narrow = window.matchMedia('(max-width: 820px)');
+    function dock(on) {
+      if (!on || !narrow.matches) { if (mini.parentNode) mini.remove(); return; }
+      const bar = [...document.querySelectorAll('.gm-icons, .hx-icons, .topbar-actions')].find((x) => x.offsetParent !== null && !x.closest('.cut, .modal-root'));
+      if (!bar) { if (mini.parentNode !== document.body) { mini.classList.add('float'); document.body.appendChild(mini); } return; }
+      mini.classList.remove('float');
+      if (mini.parentNode !== bar || bar.firstElementChild !== mini) bar.insertBefore(mini, bar.firstElementChild);
+    }
     let last = '';
     function paint() {
       const B = window.RLBgm, on = !!(B && B.playing);
       el.hidden = !on; document.body.classList.toggle('bgm-on', on);
+      dock(on);
+      if (on) mini.title = 'Now playing: ' + B.now().name + ' · open the playlist';
       if (!on) return;
       const N = B.now(), key = N.place + N.i;
       if (key === last) return; last = key;
@@ -3069,6 +3084,8 @@
       el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
     }
     setInterval(paint, 700);
+    const app0 = document.getElementById('app'); if (app0 && window.MutationObserver) new MutationObserver(() => dock(!el.hidden)).observe(app0, { childList: true });
+    narrow.addEventListener && narrow.addEventListener('change', () => dock(!el.hidden));
   })();
 
   /** Simulated odds: n best-of-7 series plus single games, with the same engine as every event. */
