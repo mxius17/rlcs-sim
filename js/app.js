@@ -2527,6 +2527,10 @@
     };
     img.src = b[0];
   }
+  /** the small version of a backdrop, for the phone layout's photo tiles */
+  // absolute addresses: a url() held in a CSS variable resolves against the stylesheet, not the page
+  const gmAbs = (src) => { try { return new URL(src, document.baseURI).href; } catch (e) { return src; } };
+  const gmThumb = (key) => (GM_BG[key] ? gmAbs(GM_BG[key][0].replace('img/menu/', 'img/menu/t/')) : null);
   let gmPreloaded = false;
   function gmPreload() {
     if (gmPreloaded || !matchMedia('(hover: hover)').matches) return; gmPreloaded = true;
@@ -2589,7 +2593,7 @@
     const trophies = hxLoad().length, ad = achLoad(), achN = ACH.filter((x) => ad[x[0]]).length, dy = dyLoad();
     const chip = (i, b, l, a, v) => `<button class="gm-chip" data-action="${a}" data-v="${v || ''}"><span>${i}</span><b>${b}</b><small>${l}</small></button>`;
     const tick = [HAS27 ? `RLCS 2027 · London Kick-Off ${days > 0 ? 'in ' + days + ' days' : 'is live'}` : 'RLCS 2026', `World champions: ${DATA.events[0].winner}`, 'New: title odds for every event', `${rankedTeams().length} teams · 7 regions`, '1,000 host cities', 'Career: Last Chance Qualifier and Club Championship formats'];
-    const menu = items.map((x, i) => `<button class="gm-item${x.k === sel ? ' on' : ''}" type="button" data-k="${x.k}" data-action="${x.a}" data-v="${esc(x.v || '')}"${x.id ? ` id="${x.id}"` : ''} style="--ic:${x.c};--i:${i}" aria-current="${x.k === sel}"><span class="gm-item-t">${esc(x.t)}${x.tag ? `<em>${x.tag}</em>` : ''}${x.badge ? `<i class="hx-badge">${x.badge}</i>` : ''}</span><small>${x.s}</small></button>`).join('');
+    const menu = items.map((x, i) => `<button class="gm-item${x.k === sel ? ' on' : ''}" type="button" data-k="${x.k}" data-action="${x.a}" data-v="${esc(x.v || '')}"${x.id ? ` id="${x.id}"` : ''} style="--ic:${x.c};--i:${i}${gmThumb(x.k) ? `;--bgimg:url(${gmThumb(x.k)})` : ''}" aria-current="${x.k === sel}"><span class="gm-item-t">${esc(x.t)}${x.tag ? `<em>${x.tag}</em>` : ''}${x.badge ? `<i class="hx-badge">${x.badge}</i>` : ''}</span><small>${x.s}</small></button>`).join('');
     app.innerHTML = `<div class="home gm" style="--gc:${cur.c}">
       <div class="gm-bg" aria-hidden="true"><div class="gm-photos"></div><i class="gm-shade"></i><i class="gm-glow"></i><i class="gm-lines"></i><span class="gm-wm">${esc(cur.wm || cur.t)}</span></div>
       <header class="gm-top">
@@ -2656,7 +2660,7 @@
           <div class="gm-acts"><${tag} class="gm-btn pri" ${attrs}>${x.more ? 'Open' : x.href ? 'Visit' : 'Select'} ${ic('right')}</${tag}></div>`;
       };
       const own = path[0] + ':' + x.v;
-      return { k, bg: GM_BG[own] ? own : pageBg, t: x.t, s: x.s || '', c: (x.th && x.th.a) || x.c || col, a: x.a, v: x.v, href: x.href, dis: x.dis, g: F.sections && !deep ? (x.big || x.feat ? 'Featured' : hubGroupOf(x)) : null, prev, after: x.a === 'comp' ? gmCompAfter : null };
+      return { k, own: GM_BG[own] ? own : null, bg: GM_BG[own] ? own : pageBg, t: x.t, s: x.s || '', c: (x.th && x.th.a) || x.c || col, a: x.a, v: x.v, href: x.href, dis: x.dis, g: F.sections && !deep ? (x.big || x.feat ? 'Featured' : hubGroupOf(x)) : null, prev, after: x.a === 'comp' ? gmCompAfter : null };
     });
     gmItems = items; gmKey = path.join('|');
     let sel = gmGet(); if (!items.some((x) => x.k === sel && !x.dis)) sel = (items.find((x) => !x.dis) || items[0] || {}).k;
@@ -2667,9 +2671,9 @@
     const menu = items.map((x, i) => {
       const grp = x.g && x.g !== lastG ? `<div class="gm-grp">${esc(x.g)}</div>` : ''; if (x.g) lastG = x.g;
       const tag = x.href ? 'a' : 'button', attrs = x.href ? `href="${x.href}" target="_blank" rel="noopener"` : x.dis ? 'type="button" aria-disabled="true"' : `type="button" data-action="${x.a}" data-v="${esc(x.v || '')}"`;
-      return `${grp}<${tag} class="gm-item sm${x.k === sel ? ' on' : ''}${x.dis ? ' dis' : ''}" data-k="${esc(x.k)}" ${attrs} style="--ic:${x.c};--i:${Math.min(gi++, 14)}" aria-current="${x.k === sel}"><span class="gm-item-t">${esc(x.t).replace(/&amp;(amp;)?/g, '&amp;')}</span><small>${x.s}</small></${tag}>`;
+      return `${grp}<${tag} class="gm-item sm${x.k === sel ? ' on' : ''}${x.dis ? ' dis' : ''}" data-k="${esc(x.k)}" ${attrs} style="--ic:${x.c};--i:${Math.min(gi++, 14)}${x.own ? `;--bgimg:url(${gmThumb(x.own)})` : ''}" aria-current="${x.k === sel}"><span class="gm-item-t">${esc(x.t).replace(/&amp;(amp;)?/g, '&amp;')}</span><small>${x.s}</small></${tag}>`;
     }).join('');
-    app.innerHTML = `<div class="home gm gm-in" style="--gc:${cur ? cur.c : col}">
+    app.innerHTML = `<div class="home gm gm-in" style="--gc:${cur ? cur.c : col}${GM_BG[pageBg] ? `;--hero:url(${gmAbs(GM_BG[pageBg][0])})` : ''}">
       <div class="gm-bg" aria-hidden="true"><div class="gm-photos"></div><i class="gm-shade"></i><i class="gm-glow"></i><i class="gm-lines"></i><span class="gm-wm">${esc(F.label.replace(/&amp;/g, '&'))}</span></div>
       <header class="gm-top">
         <button class="gm-logo" data-action="hub-crumb" data-v="0" aria-label="Main menu"><span class="brand-mark">RL</span><span><b>Esports</b><strong>Simulator</strong></span></button>
