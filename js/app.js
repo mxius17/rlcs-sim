@@ -2487,6 +2487,18 @@
   }
   const hxSec = (title, body, tools) => `<section class="hx-sec"><div class="hx-sh"><h2>${title}</h2>${tools || ''}</div>${body}</section>`;
 
+  let LXV = 'home';
+  const LX_VIEWS = [
+    { k: 'home', ic: 'home', t: 'Start', s: 'Pick where to begin.' },
+    { k: 'career', ic: 'person', t: 'Career', s: 'Run a club, become a pro or follow a whole season as a viewer.',
+      how: ['Choose how you want to play', 'Pick your club, player or home region', 'Play the season day by day'] },
+    { k: 'events', ic: 'trophy', t: 'Tournaments', s: 'Real RLCS events with their real fields, from the Kick-Off to Worlds.',
+      how: ['Pick an event', 'Check the field and format, or customise it', 'Watch the series live or simulate them'] },
+    { k: 'explore', ic: 'grid', t: 'Explore', s: 'Regional leagues, the 1v1 and 2v2 championships and every past RLCS season.',
+      how: ['Pick a region, championship or season', 'Play its league or browse its events', 'Teams has every roster and rating'] },
+    { k: 'create', ic: 'edit', t: 'Create', s: 'Custom tournaments and matches, your own world, teams, themes and intros.',
+      how: ['Pick a tool', 'Choose teams, format and look', 'Play it like any other event'] },
+  ];
   function renderHome() {
     const { TABS, comps, ct, x: M } = hubModel();
     const q = (state.ui.compQuery || '').toLowerCase();
@@ -2499,6 +2511,7 @@
     const top = `<header class="hx-top">
         <button class="hx-brand" data-action="hub-crumb" data-v="0" aria-label="RL Esports Simulator: main menu"><span class="brand-mark">RL</span><span class="brand-text"><strong>ESPORTS</strong><small>SIMULATOR</small></span></button>
         <div class="hx-icons">
+          ${state.settings.homeLayout === 'classic' ? '<button class="hx-btn sm hx-newl" data-action="home-layout" data-v="guided">New layout</button>' : ''}
           <button class="hx-ib" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump">${ic('search')}</button>
           <button class="hx-ib" data-action="open-guide" title="How it works" aria-label="How it works">?</button>
           <button class="hx-ib hub-sfx" data-action="sfx-toggle" title="Sound effects" aria-label="Sound effects">${ic(window.RLSfx && !window.RLSfx.on ? 'mute' : 'sound')}</button>
@@ -2582,7 +2595,7 @@
         sim('Theme studio', 'Your own themes, host cities, intros and music.', 'nav', 'studio', `<span class="hx-sim-n">${ic('edit')}</span>`),
         live ? sim('Resume tournament', `${played} series played`, 'resume') : null,
       ].filter(Boolean).join('');
-      body = `${resumeBar}
+      const classicBody = () => `${resumeBar}
         ${hxSec('Your club and career', `<div class="hx-cards">${cards.map(card).join('')}</div><div class="hx-progs">${progs.join('')}</div>`)}
         ${hxSec('Featured', featured)}
         ${hxSec('Competitions', compBody, compTools)}
@@ -2590,10 +2603,68 @@
         ${hxSec('1v1 &amp; 2v2', `<div class="hx-grid two">${sideTiles.join('')}</div>`)}
         ${HIST.length ? hxSec('Archive', `<div class="hx-grid compact">${archTiles.join('')}</div>`) : ''}
         ${hxSec('Theme gallery', galStrip())}
-        ${hxSec('More simulators', `<div class="hx-sims">${sims}<div class="hx-soon"><b>Online mode</b><small>Coming soon</small></div></div>`)}
-        <div class="hx-about"><b>About the simulator</b><div><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="nav" data-v="studio">Theme studio</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>`;
+        ${hxSec('More simulators', `<div class="hx-sims">${sims}<div class="hx-soon"><b>Online mode</b><small>Coming soon</small></div></div>`)}`;
+      // ---- the launcher layout: a side menu, a featured banner, "where to start" and rows of cards ----
+      const VIEWS = LX_VIEWS;
+      let vk = state.ui.hg; if (!VIEWS.some((x) => x.k === vk)) vk = 'home';
+      if (q) vk = 'events';
+      LXV = vk;
+      const V0 = VIEWS.find((x) => x.k === vk);
+      const row = (title, sub, items, more) => items.length ? `<section class="lx-sec"><div class="lx-sh"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${more ? `<button class="lx-link" data-action="hg-pick" data-v="${more}">See all ${ic('right')}</button>` : ''}</div><div class="lx-row">${items.join('')}</div></section>` : '';
+      const sec = (title, sub, inner, tools) => `<section class="lx-sec"><div class="lx-sh"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${tools || ''}</div>${inner}</section>`;
+      const resumeLx = live || has ? `<div class="lx-cont"><span class="lx-cont-ic">${ic('play')}</span><div><small>Continue where you left off</small><b>${resume.s}</b></div><button class="lx-btn pri" data-action="${resume.a}" data-v="${resume.v}">Continue ${ic('right')}</button></div>` : '';
+      let main;
+      if (vk === 'home') {
+        const hk = ko ? 'k27' : 'worlds', hc = comps.find((z) => z.id === hk), th = themeOf(hc && hc.theme) || themeOf(hk);
+        const heroTeams = (ko ? koTeams : worlds).slice(0, 6);
+        const hero = `<section class="lx-hero" style="--h1:${th ? th.a : '#e11d48'};--h2:${th ? th.b : '#0b1a44'}${th && th.art ? `;--hart:url(${th.art})` : ''}">
+          <div class="lx-hero-t"><span class="lx-kick">${ko ? `RLCS 2027 · ${days > 0 ? days + ' days to go' : 'happening now'}` : 'RLCS 2026 · the real field'}</span>
+            <h1>${ko ? 'The London Kick-Off' : 'The World Championship'}</h1>
+            <p>${ko ? 'Twenty-four clubs from all seven regions open the new season at the Copper Box Arena. Play it with today’s rosters.' : 'Twenty teams, the real 2026 field, one world title.'}</p>
+            <div class="lx-acts"><button class="lx-btn pri" data-action="comp" data-v="${hk}">${ic('play')} Play it now</button><button class="lx-btn" data-action="hg-pick" data-v="events">All tournaments</button></div></div>
+          <div class="lx-hero-f"><small>Favourites</small>${heroTeams.map((t, i) => `<div class="lx-ft"><i>${i + 1}</i>${badge(t, 'sm')}<b>${esc(t.name)}</b><em>${t.ovr}</em></div>`).join('')}</div></section>`;
+        const start = (o) => `<button class="lx-start" data-action="${o.a}" data-v="${o.v || ''}" style="--sc:${o.c}"><span class="lx-start-ic">${ic(o.ic)}</span><b>${o.t}</b><small>${o.s}</small><em>${o.best}</em><span class="lx-start-go">${ic('right')}</span></button>`;
+        const starts = [
+          { ic: 'eye', c: '#2fbf7a', t: 'Just watch', s: 'Follow the real RLCS season as a neutral viewer, with news and reactions.', best: 'Best if you are new', a: 'home-career-new' },
+          { ic: 'office', c: '#f08a2c', t: 'Run a club', s: 'Transfers, contracts, tactics and a board that expects results.', best: 'The full career', a: 'home-career-new' },
+          { ic: 'person', c: '#9b5cf6', t: 'Be a pro', s: 'Create a 17-year-old player and fight for a starting spot.', best: 'A personal story', a: 'home-pro-new' },
+          { ic: 'trophy', c: '#4f8cff', t: 'Play one tournament', s: 'Pick a real event and watch or simulate it, start to finish.', best: 'Quickest start', a: 'hg-pick', v: 'events' },
+        ];
+        const evRow = comps.filter((c) => c.season === (HAS27 ? '2027' : '2026') && !c.nations).slice(0, 14).map((c) => hxTile(ct(c)));
+        main = `${resumeLx}${hero}
+          ${sec('Where do you want to start?', 'Four ways in. You can switch any time.', `<div class="lx-starts">${starts.map(start).join('')}</div>`)}
+          ${row(HAS27 ? 'This season’s events' : 'RLCS 2026 events', 'Real fields, ready to play.', evRow, 'events')}
+          ${row('Regional leagues', 'Every region’s teams in a league with playoffs.', regionTiles, 'explore')}
+          ${row('Make your own', 'Tournaments, matches, worlds and themes of your own.', [sims], 'create')}
+          ${sec('Host city themes', '', galStrip())}`;
+      } else {
+        const head = `<header class="lx-head"><div><span class="lx-kick">${esc(V0.t)}</span><h1>${V0.s}</h1></div><ol class="lx-how">${V0.how.map((h, i) => `<li><i>${i + 1}</i>${h}</li>`).join('')}</ol></header>`;
+        const lxTools = `${toggle(all, 'Show all')}${seg}`;
+        const inner = {
+          career: () => `${resumeLx}<div class="hx-cards">${cards.map(card).join('')}</div><div class="hx-progs">${progs.join('')}</div><p class="lx-note">${ic('star')} New here? Start with <b>Follow a season</b>. Season formats, custom worlds and difficulty are chosen on the next screen.</p>`,
+          events: () => `${q ? '' : sec('Featured', '', featured)}${sec(q ? 'Search results' : 'All competitions', '', compBody, q ? '' : lxTools)}`,
+          explore: () => `${sec('Regional leagues', '', `<div class="hx-grid">${regionTiles.join('')}</div>`, seasonSeg())}${sec('1v1 &amp; 2v2', '', `<div class="hx-grid two">${sideTiles.join('')}</div>`)}${HIST.length ? sec('Past seasons', '', `<div class="hx-grid compact">${archTiles.join('')}</div>`) : ''}<p class="lx-note">${ic('users')} Every team and player, with ratings and history, is on the <button class="lx-inl" data-action="nav" data-v="teams">Teams page</button>.</p>`,
+          create: () => `${sec('Tools', '', `<div class="hx-sims">${sims}<div class="hx-soon"><b>Online mode</b><small>Coming soon</small></div></div>`)}${sec('Theme gallery', '', galStrip())}`,
+        };
+        main = head + inner[vk]();
+      }
+      body = state.settings.homeLayout === 'classic' ? classicBody() + `<div class="hx-about"><b>About the simulator</b><div><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>` : main;
     }
-    app.innerHTML = `<div class="home hx">${top}<div class="hx-wrap${path.length ? ' sub' : ''}">${body}</div>${foot}</div>`;
+    if (state.settings.homeLayout === 'classic') { app.innerHTML = `<div class="home hx">${top}<div class="hx-wrap${path.length ? ' sub' : ''}">${body}</div>${foot}</div>`; }
+    else {
+      const views = LX_VIEWS;
+      const cur = path.length ? null : LXV;
+      const item = (x) => `<button class="lx-nav-i${x.k === cur ? ' on' : ''}"${x.k === 'career' ? ' id="hubTab-career"' : ''} data-action="hg-pick" data-v="${x.k}"${x.k === cur ? ' aria-current="page"' : ''}>${ic(x.ic)}<span>${x.t}</span>${x.k === 'career' && window.RLCareer.unread() ? `<i class="hx-badge">${Math.min(99, window.RLCareer.unread())}</i>` : ''}</button>`;
+      const side = `<aside class="lx-side"><button class="lx-brand" data-action="hg-pick" data-v="home" aria-label="RL Esports Simulator: start"><span class="brand-mark">RL</span><span><b>Esports</b><small>Simulator</small></span></button>
+        <nav class="lx-nav" aria-label="Main">${views.map(item).join('')}<span class="lx-nav-sep"></span>
+          <button class="lx-nav-i" data-action="nav" data-v="teams">${ic('users')}<span>Teams</span></button><button class="lx-nav-i" data-action="nav" data-v="gallery">${ic('star')}<span>Theme gallery</span></button></nav>
+        <div class="lx-side-foot"><button class="lx-ib" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump">${ic('search')}</button><button class="lx-ib" data-action="open-guide" title="How it works" aria-label="How it works">?</button><button class="lx-ib hub-sfx" data-action="sfx-toggle" title="Sound effects" aria-label="Sound effects">${ic(window.RLSfx && !window.RLSfx.on ? 'mute' : 'sound')}</button><button class="lx-ib" data-action="open-settings" title="Settings" aria-label="Settings">${ic('gear')}</button></div>
+        <button class="lx-classic" data-action="home-layout" data-v="classic">Classic layout</button></aside>`;
+      const topbar = `<div class="lx-top"><button class="lx-brand sm" data-action="hg-pick" data-v="home"><span class="brand-mark">RL</span><b>Esports Simulator</b></button><div class="lx-search">${ic('search')}<input class="input" id="compQuery" placeholder="Search events, e.g. Paris Major" value="${esc(state.ui.compQuery || '')}" aria-label="Search competitions" /></div><button class="lx-ib lx-ib-m" data-action="open-settings" aria-label="Settings">${ic('gear')}</button></div>`;
+      const tabs = `<nav class="lx-tabs" aria-label="Main">${views.map((x) => `<button class="${x.k === cur ? 'on' : ''}" data-action="hg-pick" data-v="${x.k}">${ic(x.ic)}<span>${x.t}</span></button>`).join('')}</nav>`;
+      const subBody = path.length ? `<div class="lx-subwrap">${body}</div>` : body;
+      app.innerHTML = `<div class="home hx lx">${side}<main class="lx-main">${topbar}<div class="lx-body">${subBody}</div>${foot}</main>${tabs}</div>`;
+    }
     const cq = $('#compQuery');
     if (cq) cq.addEventListener('input', () => { state.ui.compQuery = cq.value; const pos = cq.selectionStart; renderHome(); const n = $('#compQuery'); n.focus(); n.setSelectionRange(pos, pos); });
   }
@@ -2940,6 +3011,8 @@
       case 'hub-path': hubGo(v.split('|')); break;
       case 'hx-comp': state.ui.hxComp = v; state.ui.compQuery = ''; renderHome(); break;
       case 'hx-all': state.ui.hxAll = !state.ui.hxAll; renderHome(); break;
+      case 'hg-pick': state.ui.hg = v; state.ui.compQuery = ''; state.ui.homePath = []; window.scrollTo({ top: 0 }); renderHome(); break;
+      case 'home-layout': state.settings.homeLayout = v === 'classic' ? 'classic' : 'guided'; save(); renderHome(); window.scrollTo({ top: 0 }); break;
       case 'hub-back': hubGo(hubPath().slice(0, -1)); break;
       case 'hub-crumb': hubGo(hubPath().slice(0, +v)); break;
       case 'hub-teams': state.ui.rankRegion = v; go('teams'); break;
