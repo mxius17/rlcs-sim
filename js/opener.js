@@ -224,8 +224,19 @@
     const frames = [`<svg viewBox="880 0 480 600" preserveAspectRatio="xMidYMax meet"><path d="${o.lm || ''}"/></svg>`, `<b>${esc(o.hello)}</b>`, `<b class="big">${o.flag || esc(o.code)}</b>`, `<em>${esc(o.nick || '')}</em>`, `<b>${esc(o.city)}</b>`, `<small>${esc(o.lmName || '')}</small>`];
     return `<div class="fs-strip"><div class="fs-run">${frames.concat(frames).map((f) => `<div class="fs-f">${f}</div>`).join('')}</div></div>`;
   };
+  /* ---------- a fourth set of shots ---------- */
+  SH.speedo = (o) => `<div class="sp-dial"><svg viewBox="-110 -110 220 130"><path class="sp-arc" d="M-90 0 A90 90 0 0 1 90 0"/><path class="sp-red" d="M63.6 -63.6 A90 90 0 0 1 90 0"/>${Array.from({ length: 11 }, (_, k) => { const a = Math.PI * (1 - k / 10); return `<line x1="${(Math.cos(a) * 78).toFixed(1)}" y1="${(-Math.sin(a) * 78).toFixed(1)}" x2="${(Math.cos(a) * 90).toFixed(1)}" y2="${(-Math.sin(a) * 90).toFixed(1)}"/>`; }).join('')}<g class="sp-needle"><path d="M-4 0 L0 -84 L4 0Z"/><circle r="8"/></g></svg></div><div class="sp-word">Supersonic</div><div class="sp-city">${esc(o.city)}</div>`;
+  SH.compass = (o, r) => { const hd = Math.floor(r() * 360); return `<div class="cp-rose" style="--hd:${hd}deg"><svg viewBox="-100 -100 200 200"><circle r="92" class="cp-o"/><circle r="70" class="cp-i"/>${['N', 'E', 'S', 'W'].map((d, k) => `<text transform="rotate(${k * 90}) translate(0 -76)">${d}</text>`).join('')}<path class="cp-n" d="M0 -66 L10 0 L0 8 L-10 0Z"/><path class="cp-s" d="M0 66 L10 0 L0 -8 L-10 0Z"/></svg></div><div class="cp-cap"><small>Heading ${hd}° · next stop</small><b>${esc(o.city)}</b></div>`; };
+  SH.boost = (o) => `<div class="bo-ring"><svg viewBox="0 0 200 200"><circle class="bo-bg" cx="100" cy="100" r="80"/><circle class="bo-fill" cx="100" cy="100" r="80"/></svg><b class="bo-n"><i></i></b><small>Boost</small></div><div class="bo-city">${esc(o.city)}</div>`;
+  SH.jersey = (o, r) => `<div class="js-shirt"><svg viewBox="0 0 200 220"><path d="M60 10 L30 22 L2 60 L28 82 L40 70 L40 214 L160 214 L160 70 L172 82 L198 60 L170 22 L140 10 Q100 40 60 10Z"/></svg><div class="js-back"><span>${esc(o.code)}</span><b>${(Math.floor(r() * 98) + 1)}</b></div></div><div class="js-cap">${esc(o.city)} · ${esc(o.sub)}</div>`;
+  SH.ticket = (o, r) => `<div class="tk"><div class="tk-main"><small>${esc(o.sub)} · Admit one</small><b>${esc(o.city)}</b><div class="tk-row"><span>Sec <em>${String.fromCharCode(65 + Math.floor(r() * 8))}</em></span><span>Row <em>${1 + Math.floor(r() * 30)}</em></span><span>Seat <em>${1 + Math.floor(r() * 40)}</em></span></div></div><div class="tk-stub"><div class="tk-bar">${Array.from({ length: 34 }, () => `<i style="width:${1 + Math.floor(r() * 4)}px"></i>`).join('')}</div><span>${esc(o.code)}</span></div></div>`;
+  SH.wave = (o) => `<div class="wv-crowd">${Array.from({ length: 4 }, (_, row) => `<div class="wv-row" style="--row:${row}">${Array.from({ length: 26 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div>`).join('')}</div><div class="wv-text"><small>${esc(o.hello)}</small><b>${esc(o.city)}</b></div>`;
+  SH.lowerthird = (o) => `<div class="lt-bg"></div><div class="lt-bar"><span class="lt-live"><i></i>Live</span><div class="lt-txt"><b>From ${esc(o.city)}</b><small>${esc(o.nick || o.country || '')}</small></div><span class="lt-tag">${esc(o.sub)}</span></div>`;
+  SH.kaleido = (o) => `<div class="kd">${Array.from({ length: 6 }, (_, k) => `<i style="--k:${k}"><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg></i>`).join('')}</div><div class="kd-name">${esc(o.city)}</div>`;
+  SH.quad = (o, r) => { const f = shuffle(r, (o.field || []).filter((t) => t && t.name)).slice(0, 4); return `<div class="qd">${Array.from({ length: 4 }, (_, k) => { const t = f[k]; return `<div class="qd-c" style="--k:${k}"><span class="qd-rec"><i></i>Cam ${k + 1}</span>${t ? `<div class="qd-b">${t.badge || ''}</div><b>${esc(t.short || t.name)}</b>` : `<b>${esc(o.city)}</b>`}</div>`; }).join('')}</div><div class="qd-mid">${esc(o.code)}</div>`; };
+  SH.headline = (o) => `<div class="nw"><div class="nw-mast">The Daily Boost</div><div class="nw-date">${esc(o.sub)} · Special edition</div><h2>${esc(o.sub)} comes to ${esc(o.city)}</h2><div class="nw-cols"><p></p><p></p><p></p></div><div class="nw-pic"><svg viewBox="880 0 480 600" preserveAspectRatio="xMidYMax meet"><path d="${o.lm || ''}"/></svg></div></div>`;
   const TRANS = ['wipe', 'iris', 'blinds', 'glitch', 'zoom', 'flash'];
-  const MID = ['type', 'trophy', 'car', 'map', 'mosaic', 'arena', 'versus', 'stats', 'ball', 'tunnel', 'scoreboard', 'synth', 'goal', 'bracket', 'passport', 'glitch', 'neonsign', 'podium', 'tactics', 'filmstrip'];
+  const MID = ['type', 'trophy', 'car', 'map', 'mosaic', 'arena', 'versus', 'stats', 'ball', 'tunnel', 'scoreboard', 'synth', 'goal', 'bracket', 'passport', 'glitch', 'neonsign', 'podium', 'tactics', 'filmstrip', 'speedo', 'compass', 'boost', 'jersey', 'ticket', 'wave', 'lowerthird', 'kaleido', 'quad', 'headline'];
 
   /**
    * Build the opener. o = { city, country, flag, pal:{a,b,c}, kicker, field, worlds, week, ewc, flavour, bpm, lm, lmName, nick, hello }
@@ -242,10 +253,17 @@
     const rot = o.worlds ? 0 : pick(r, [0, 0, 15, -20, 30, 45, -45]), scl = (0.8 + r() * 0.6).toFixed(2);
     let mid;
     if (o.worlds) mid = ['map', 'type', 'trophy'];
-    else { mid = shuffle(r, MID.filter((k) => k !== 'map' || GEO[o.city])).slice(0, 3); if (o.ewc && !mid.includes('arena')) mid[2] = 'arena'; if (o.lm) { let at = Math.floor(r() * 3); if (mid[at] === 'type' || (o.ewc && mid[at] === 'arena')) at = (at + 1) % 3; if (mid[at] === 'type' || (o.ewc && mid[at] === 'arena')) at = (at + 1) % 3; mid[at] = 'postcard'; } }
+    else {
+      // four to six middle shots, cut faster the more there are; one of them is the city's postcard
+      const n = 4 + Math.floor(r() * 3);
+      mid = shuffle(r, MID.filter((k) => k !== 'map' || GEO[o.city])).slice(0, n);
+      if (o.ewc && !mid.includes('arena')) mid[n - 1] = 'arena';
+      if (o.lm) { const free = mid.map((k, i) => i).filter((i) => mid[i] !== 'type' && !(o.ewc && mid[i] === 'arena')); mid[free[Math.floor(r() * free.length)]] = 'postcard'; }
+    }
     const order = ['pat'].concat(mid, ['teams']);
-    const tr = shuffle(r, TRANS).slice(0, 2);
-    const q = (s) => Math.max(2, Math.round(s / beat)) * beat; // shot lengths land on the beat
+    const tr = shuffle(r, TRANS).slice(0, 4), pace = mid.length > 3 ? 3.2 / mid.length : 1;
+    const cut = beat > 0.62 && mid.length > 3 ? beat / 2 : beat; // slow anthems cut on the half beat when there are many shots
+    const q = (s) => Math.max(2, Math.round(s / cut)) * cut; // shot lengths land on the beat
     let total = 0;
     const plan = [], parts = [];
     order.forEach((k, i) => {
@@ -255,8 +273,8 @@
       if (k === 'type') dur = obj.beats * beat;
       else if (k === 'teams') { const step = beat / 2 * obj.n <= 3.2 ? beat / 2 : beat / 4; dur = obj.n * step + beat; obj.step = step; }
       else if (k === 'pat') dur = 4 * beat; // one bar: the first cut lands on the anthem's drop
-      else dur = q({ pat: 2.3, trophy: 2.3, car: 2.2, map: 2.8, mosaic: 2.6, arena: 2.4, postcard: 2.8, versus: 2.3, stats: 2.4, ball: 2.0, tunnel: 2.2, scoreboard: 2.3, synth: 2.5, goal: 2.0, bracket: 2.6, passport: 2.3, glitch: 2.0, neonsign: 2.3, podium: 2.3, tactics: 2.4, filmstrip: 2.6 }[k]);
-      plan.push({ k, dur, tr: i ? tr[i % 2] : null });
+      else dur = q(pace * { pat: 2.3, trophy: 2.3, car: 2.2, map: 2.8, mosaic: 2.6, arena: 2.4, postcard: 2.8, versus: 2.3, stats: 2.4, ball: 2.0, tunnel: 2.2, scoreboard: 2.3, synth: 2.5, goal: 2.0, bracket: 2.6, passport: 2.3, glitch: 2.0, neonsign: 2.3, podium: 2.3, tactics: 2.4, filmstrip: 2.6, speedo: 2.2, compass: 2.2, boost: 2.1, jersey: 2.2, ticket: 2.2, wave: 2.2, lowerthird: 2.0, kaleido: 2.1, quad: 2.2, headline: 2.4 }[k]);
+      plan.push({ k, dur, tr: i ? tr[i % tr.length] : null });
       parts.push(`<div class="op-shot s-${k} ${obj.cls || ''}" style="--d:${dur.toFixed(3)}s${obj.step ? `;--step:${obj.step.toFixed(3)}s` : ''}">${obj.html}</div>`);
       total += dur;
     });
