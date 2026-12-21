@@ -6399,3 +6399,51 @@ html.ev[data-view="career"].sk-a4 :is(.fc-panel, .fc-side)::after { content: "";
 /* the Last Chance Qualifier field in the standings */
 table.st tr.lcq td.pos, .hub-st tr.lcq td.pos { color: #fbbf24; box-shadow: inset 3px 0 0 #fbbf24; }
 table.st tr.lcq td.l .tcell span::after, .hub-st tr.lcq td.l span::after { content: "LCQ"; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(251,191,36,.16); color: #fbbf24; font: 700 9.5px/1.4 var(--font); letter-spacing: .06em; vertical-align: 1px; }
+
+/* ---------- career mode on phones: less chrome, more content, everything reachable with a thumb ---------- */
+@media (max-width: 760px) {
+  /* the site's Main menu / Career / Teams tabs: career has its own bottom bar and a Main menu button */
+  html[data-view="career"] .topnav { display: none; }
+  /* club chip and actions share one slim row; the actions become icon buttons with their badges */
+  html[data-view="career"] body .fc-top { flex-wrap: nowrap; gap: 8px; align-items: stretch; }
+  html[data-view="career"] body .fc-club { flex: 1; min-width: 0; padding: 8px 10px 11px; gap: 10px; }
+  html[data-view="career"] body .fc-club .fc-club-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-view="career"] body .fc-top-r { width: auto; flex: none; gap: 2px; padding: 3px; align-items: center; }
+  html[data-view="career"] body .fc-top-r .fc-chip { position: relative; display: grid; place-items: center; width: 40px; min-width: 0; min-height: 40px; padding: 0; font-size: 0; letter-spacing: 0; }
+  html[data-view="career"] body .fc-top-r .fc-chip .ic { width: 19px; height: 19px; margin: 0; }
+  html[data-view="career"] body .fc-top-r .fc-chip i { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; font: 700 10px/16px var(--font); font-style: normal; }
+  /* tighter panels */
+  html[data-view="career"] body .fc-panel-body { padding: 14px 14px 16px; }
+  html[data-view="career"] body .fc-h { font-size: 22px; margin-bottom: 8px; }
+  /* notifications: the envelope beside the message instead of above it */
+  html[data-view="career"] body .hub-noti-b { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center; text-align: left; padding: 6px 0; }
+  html[data-view="career"] body .hub-noti-b .hub-env { grid-row: span 2; width: 44px; height: 44px; margin: 0; }
+  html[data-view="career"] body .hub-noti-b small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  /* scouting and squad lists: the name gets the room; 2v2, 1v1 and potential show in the player panel */
+  html[data-view="career"] body .th-row { grid-template-columns: 34px minmax(0, 1fr) 30px 38px 62px 12px; gap: 8px; padding: 8px 6px; }
+  html[data-view="career"] body .th-row .th-m, html[data-view="career"] body .th-row .hide-sm { display: none; }
+  /* bottom bar labels fit, including Transfers */
+  html[data-view="career"] body .fc-tabs .fc-tab-l { font-size: 10.5px; letter-spacing: 0; text-overflow: clip; }
+  html[data-view="career"] body .fc-tabs .fc-tab-ico .ic { width: 20px; height: 20px; }
+  /* big buttons: at least 44px tall */
+  html[data-view="career"] body .fc :is(.btn, .btn.sm) { min-height: 44px; }
+}
+@media (max-width: 400px) { html[data-view="career"] body .fc-tabs .fc-tab-l { font-size: 9.5px; } }
+@media (max-width: 760px) {
+  html[data-view="career"] body .fc-top { align-items: center; }
+  html[data-view="career"] body .fc-top-r { align-self: center; padding: 3px; }
+  html[data-view="career"] body .fc-top-r .fc-chip { width: 36px; min-height: 40px; margin: 0; }
+  html[data-view="career"] body .fc-club { padding: 8px 8px 11px 10px; }
+}
+@media (max-width: 760px) { html[data-view="career"] body .fc-top-r .fc-chip { display: flex; align-items: center; justify-content: center; } }
+/* career start on phones: the mode cards are compact so the club picker comes up sooner */
+@media (max-width: 760px) {
+  html[data-view="career"] body .cs-viewer { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 12px; row-gap: 10px; align-items: start; padding: 12px 14px; }
+  html[data-view="career"] body .cs-viewer .vw-eye { grid-row: 1; grid-column: 1; width: 36px; height: 36px; margin: 0; font-size: 18px; }
+  html[data-view="career"] body .cs-viewer .cs-viewer-t { grid-row: 1; grid-column: 2; min-width: 0; }
+  html[data-view="career"] body .cs-viewer .cs-viewer-t small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; font-size: 12.5px; }
+  html[data-view="career"] body .cs-viewer .cs-viewer-r { grid-row: 2; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; width: auto; }
+  html[data-view="career"] body .cs-viewer .cs-viewer-r .btn { flex: 1 1 auto; min-height: 42px; }
+  html[data-view="career"] body .cs-viewer .cs-viewer-r .seg { flex: 1 1 100%; display: flex; flex-wrap: wrap; }
+  html[data-view="career"] body .cs-viewer .cs-viewer-r .seg button { flex: 1 1 auto; min-height: 38px; }
+}
