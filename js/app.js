@@ -2488,8 +2488,8 @@
   const hxSec = (title, body, tools) => `<section class="hx-sec"><div class="hx-sh"><h2>${title}</h2>${tools || ''}</div>${body}</section>`;
 
   let LXV = 'home', mxHead = '';
-  /** home layout: 'min' (default, neo-minimalist take on the hub), 'max' (neo-maximalist), 'classic' or 'launcher' */
-  const homeMode = () => (['classic', 'launcher', 'max'].includes(state.settings.homeLayout) ? state.settings.homeLayout : 'min');
+  /** home layout: 'classic' (default), or the optional 'min' (neo-minimalist), 'max' (neo-maximalist) and 'launcher' */
+  const homeMode = () => (['min', 'launcher', 'max'].includes(state.settings.homeLayout) ? state.settings.homeLayout : 'classic');
   let mnHead = '';
   const LX_VIEWS = [
     { k: 'home', ic: 'home', t: 'Start', s: 'Pick where to begin.' },
@@ -2651,7 +2651,7 @@
         main = head + inner[vk]();
       }
       const lay = (k, n) => `<button class="${homeMode() === k ? 'on' : ''}" data-action="home-layout" data-v="${k}" aria-pressed="${homeMode() === k}">${n}</button>`;
-      const about = `<div class="hx-about"><b>About the simulator</b><div><span class="hx-lay"><small>Layout</small>${lay('min', 'Minimal')}${lay('max', 'Maximal')}${lay('classic', 'Classic')}${lay('launcher', 'Launcher')}</span><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>`;
+      const about = `<div class="hx-about"><b>About the simulator</b><div><span class="hx-lay"><small>Layout</small>${lay('classic', 'Original')}${lay('min', 'Minimal')}${lay('max', 'Maximal')}${lay('launcher', 'Launcher')}</span><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>`;
       // the maximal layout's masthead: a loud title, big numbers and two ticker bands
       const tick = [HAS27 ? 'RLCS 2027' : 'RLCS 2026', ko ? `London Kick-Off ${days > 0 ? 'in ' + days + ' days' : 'is live'}` : 'World Championship', `World champions: ${DATA.events[0].winner}`, 'Club Championship', 'Last Chance Qualifier', `${rankedTeams().length} teams`, '1,000 host cities', '1v1 & 2v2', 'Custom worlds', 'Player careers'];
       const band = (cls) => `<div class="mx-tick ${cls}" aria-hidden="true"><div>${[0, 1].map(() => `<span>${tick.map((x) => esc(x)).join('<i>✦</i>')}<i>✦</i></span>`).join('')}</div></div>`;
@@ -3027,7 +3027,7 @@
       case 'hx-comp': state.ui.hxComp = v; state.ui.compQuery = ''; renderHome(); break;
       case 'hx-all': state.ui.hxAll = !state.ui.hxAll; renderHome(); break;
       case 'hg-pick': state.ui.hg = v; state.ui.compQuery = ''; state.ui.homePath = []; window.scrollTo({ top: 0 }); renderHome(); break;
-      case 'home-layout': state.settings.homeLayout = ['classic', 'launcher', 'max'].includes(v) ? v : 'min'; save(); renderHome(); window.scrollTo({ top: 0 }); break;
+      case 'home-layout': state.settings.homeLayout = ['min', 'launcher', 'max'].includes(v) ? v : 'classic'; save(); renderHome(); window.scrollTo({ top: 0 }); break;
       case 'hub-back': hubGo(hubPath().slice(0, -1)); break;
       case 'hub-crumb': hubGo(hubPath().slice(0, +v)); break;
       case 'hub-teams': state.ui.rankRegion = v; go('teams'); break;
