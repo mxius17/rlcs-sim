@@ -6374,3 +6374,25 @@ html.ev.sk-m4 body { background: linear-gradient(180deg, color-mix(in srgb, var(
 .gal-card.gk-h2 .gal-prev b { font-family: "EB Garamond", Georgia, serif; font-style: italic; font-weight: 700; text-transform: none; font-size: 21px; }
 .gal-card.gk-h3 .gal-prev b { color: transparent; -webkit-text-stroke: 1.2px var(--e-on, #fff); }
 .gal-card.gk-h4 .gal-prev b { width: fit-content; max-width: calc(100% - 24px); background: linear-gradient(transparent 58%, color-mix(in srgb, var(--e3) 70%, transparent) 58%); padding: 0 .1em; }
+
+/* ---------- host city style kits on the career pages (the backdrop lighting already covers every page) ---------- */
+html.ev[data-view="career"].sk-p0 :is(.fc-panel, .fc-side) { background: color-mix(in srgb, var(--e2) 18%, rgba(8,10,24,.55)); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.13); }
+html.ev[data-view="career"].sk-p1 :is(.fc-panel, .fc-side) { background: color-mix(in srgb, var(--e2) 30%, #070912); border: 1px solid color-mix(in srgb, var(--e1) 35%, transparent); }
+html.ev[data-view="career"].sk-p2 :is(.fc-panel, .fc-side) { background: rgba(5,7,16,.4); border: 2px solid color-mix(in srgb, var(--e3) 55%, transparent); }
+html.ev[data-view="career"].sk-p3 :is(.fc-panel, .fc-side) { background: linear-gradient(160deg, color-mix(in srgb, var(--e1) 32%, #080a16), color-mix(in srgb, var(--e2) 24%, #05060e) 72%); border: 1px solid transparent; }
+html.ev[data-view="career"].sk-p4 :is(.fc-panel, .fc-side) { background: color-mix(in srgb, var(--e2) 20%, #06070f); border: 1px solid color-mix(in srgb, var(--e3) 42%, transparent); box-shadow: inset 0 0 0 5px rgba(0,0,0,.35), inset 0 0 0 6px color-mix(in srgb, var(--e3) 26%, transparent); }
+html.ev[data-view="career"].sk-c0 :is(.fc-panel, .fc-side, .fc-feature, .fc-tile) { border-radius: 0; }
+html.ev[data-view="career"].sk-c1 :is(.fc-panel, .fc-side, .fc-feature, .fc-tile) { border-radius: 8px; }
+html.ev[data-view="career"].sk-c2 :is(.fc-panel, .fc-side, .fc-feature, .fc-tile) { border-radius: 20px; }
+html.ev[data-view="career"].sk-c3 :is(.fc-panel, .fc-side, .fc-feature, .fc-tile) { border-radius: 0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+html.ev[data-view="career"].sk-c4 :is(.fc-panel, .fc-side, .fc-feature, .fc-tile) { border-radius: 22px 0 22px 0; }
+html.ev[data-view="career"].sk-h1 :is(.fc-h, .fc-side-head h2, .fc-tile b) { font-style: normal; font-weight: 700; letter-spacing: .08em; }
+html.ev[data-view="career"].sk-h2 :is(.fc-h, .fc-side-head h2, .fc-tile b) { font-family: "EB Garamond", Georgia, serif; font-style: italic; font-weight: 700; text-transform: none; letter-spacing: -.01em; }
+html.ev[data-view="career"].sk-h3 :is(.fc-h, .fc-side-head h2) { color: var(--e3); }
+html.ev[data-view="career"].sk-h3 .fc-side-head h2 { color: transparent; -webkit-text-stroke: 1.5px var(--e3); }
+html.ev[data-view="career"].sk-h4 :is(.fc-h, .fc-side-head h2) { width: fit-content; background: linear-gradient(transparent 62%, color-mix(in srgb, var(--e1) 75%, transparent) 62%); padding: 0 .08em; }
+html.ev[data-view="career"].sk-a1 :is(.fc-panel, .fc-side) { border-top: 3px solid var(--e3); }
+html.ev[data-view="career"].sk-a2 .fc-h { width: fit-content; padding-bottom: 5px; border-bottom: 3px solid var(--e3); }
+html.ev[data-view="career"].sk-a3 :is(.fc-h, .fc-side-head h2) { text-shadow: 0 0 18px color-mix(in srgb, var(--e3) 70%, transparent), 0 0 2px color-mix(in srgb, var(--e3) 50%, transparent); }
+html.ev[data-view="career"].sk-a4 :is(.fc-panel, .fc-side) { position: relative; }
+html.ev[data-view="career"].sk-a4 :is(.fc-panel, .fc-side)::after { content: ""; position: absolute; top: 0; right: 0; width: 22px; height: 22px; background: linear-gradient(225deg, var(--e3) 50%, transparent 50%); pointer-events: none; z-index: 2; }
