@@ -2487,7 +2487,9 @@
   }
   const hxSec = (title, body, tools) => `<section class="hx-sec"><div class="hx-sh"><h2>${title}</h2>${tools || ''}</div>${body}</section>`;
 
-  let LXV = 'home';
+  let LXV = 'home', mxHead = '';
+  /** home layout: 'max' (default, neo-maximalist take on the hub), 'classic' or 'launcher' */
+  const homeMode = () => (state.settings.homeLayout === 'classic' || state.settings.homeLayout === 'launcher' ? state.settings.homeLayout : 'max');
   const LX_VIEWS = [
     { k: 'home', ic: 'home', t: 'Start', s: 'Pick where to begin.' },
     { k: 'career', ic: 'person', t: 'Career', s: 'Run a club, become a pro or follow a whole season as a viewer.',
@@ -2511,7 +2513,6 @@
     const top = `<header class="hx-top">
         <button class="hx-brand" data-action="hub-crumb" data-v="0" aria-label="RL Esports Simulator: main menu"><span class="brand-mark">RL</span><span class="brand-text"><strong>ESPORTS</strong><small>SIMULATOR</small></span></button>
         <div class="hx-icons">
-          ${state.settings.homeLayout === 'classic' ? '<button class="hx-btn sm hx-newl" data-action="home-layout" data-v="guided">New layout</button>' : ''}
           <button class="hx-ib" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump">${ic('search')}</button>
           <button class="hx-ib" data-action="open-guide" title="How it works" aria-label="How it works">?</button>
           <button class="hx-ib hub-sfx" data-action="sfx-toggle" title="Sound effects" aria-label="Sound effects">${ic(window.RLSfx && !window.RLSfx.on ? 'mute' : 'sound')}</button>
@@ -2648,9 +2649,19 @@
         };
         main = head + inner[vk]();
       }
-      body = state.settings.homeLayout === 'classic' ? classicBody() + `<div class="hx-about"><b>About the simulator</b><div><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>` : main;
+      const lay = (k, n) => `<button class="${homeMode() === k ? 'on' : ''}" data-action="home-layout" data-v="${k}" aria-pressed="${homeMode() === k}">${n}</button>`;
+      const about = `<div class="hx-about"><b>About the simulator</b><div><span class="hx-lay"><small>Layout</small>${lay('max', 'Maximal')}${lay('classic', 'Classic')}${lay('launcher', 'Launcher')}</span><button class="hx-btn sm" data-action="open-guide">How it works</button><button class="hx-btn sm" data-action="jump">Quick jump</button><button class="hx-btn sm" data-action="open-settings">Settings</button></div></div>`;
+      // the maximal layout's masthead: a loud title, big numbers and two ticker bands
+      const tick = [HAS27 ? 'RLCS 2027' : 'RLCS 2026', ko ? `London Kick-Off ${days > 0 ? 'in ' + days + ' days' : 'is live'}` : 'World Championship', `World champions: ${DATA.events[0].winner}`, 'Club Championship', 'Last Chance Qualifier', `${rankedTeams().length} teams`, '1,000 host cities', '1v1 & 2v2', 'Custom worlds', 'Player careers'];
+      const band = (cls) => `<div class="mx-tick ${cls}" aria-hidden="true"><div>${[0, 1].map(() => `<span>${tick.map((x) => esc(x)).join('<i>✦</i>')}<i>✦</i></span>`).join('')}</div></div>`;
+      const nums = [[rankedTeams().length, 'teams'], [comps.length, 'events'], ['1,000', 'host cities'], [Object.keys(REGIONS).length, 'regions']];
+      mxHead = `<section class="mx-mast"><div class="mx-mast-t"><span class="mx-stk">★ ${HAS27 ? 'Season 2027' : 'Season 2026'} ★</span>
+          <h1><span class="w1">Rocket</span> <span class="w2">League</span> <span class="w3">esports</span> <span class="w4">Simulator</span></h1>
+          <p class="mx-script">every Open, every Major, every Worlds</p></div>
+        <div class="mx-nums">${nums.map(([n, l], i) => `<div class="mx-num n${i + 1}"><b>${n}</b><small>${l}</small></div>`).join('')}</div></section>${band('b1')}${band('b2')}`;
+      body = homeMode() === 'launcher' ? main : classicBody() + about;
     }
-    if (state.settings.homeLayout === 'classic') { app.innerHTML = `<div class="home hx">${top}<div class="hx-wrap${path.length ? ' sub' : ''}">${body}</div>${foot}</div>`; }
+    if (homeMode() !== 'launcher') { const mx = homeMode() === 'max'; app.innerHTML = `<div class="home hx${mx ? ' mx' : ''}">${top}${mx && !path.length ? mxHead : ''}<div class="hx-wrap${path.length ? ' sub' : ''}">${body}</div>${foot}</div>`; }
     else {
       const views = LX_VIEWS;
       const cur = path.length ? null : LXV;
@@ -2659,7 +2670,7 @@
         <nav class="lx-nav" aria-label="Main">${views.map(item).join('')}<span class="lx-nav-sep"></span>
           <button class="lx-nav-i" data-action="nav" data-v="teams">${ic('users')}<span>Teams</span></button><button class="lx-nav-i" data-action="nav" data-v="gallery">${ic('star')}<span>Theme gallery</span></button></nav>
         <div class="lx-side-foot"><button class="lx-ib" data-action="jump" title="Quick jump (Ctrl+K)" aria-label="Quick jump">${ic('search')}</button><button class="lx-ib" data-action="open-guide" title="How it works" aria-label="How it works">?</button><button class="lx-ib hub-sfx" data-action="sfx-toggle" title="Sound effects" aria-label="Sound effects">${ic(window.RLSfx && !window.RLSfx.on ? 'mute' : 'sound')}</button><button class="lx-ib" data-action="open-settings" title="Settings" aria-label="Settings">${ic('gear')}</button></div>
-        <button class="lx-classic" data-action="home-layout" data-v="classic">Classic layout</button></aside>`;
+        <span class="lx-classic"><button data-action="home-layout" data-v="max">Maximal layout</button> · <button data-action="home-layout" data-v="classic">Classic</button></span></aside>`;
       const topbar = `<div class="lx-top"><button class="lx-brand sm" data-action="hg-pick" data-v="home"><span class="brand-mark">RL</span><b>Esports Simulator</b></button><div class="lx-search">${ic('search')}<input class="input" id="compQuery" placeholder="Search events, e.g. Paris Major" value="${esc(state.ui.compQuery || '')}" aria-label="Search competitions" /></div><button class="lx-ib lx-ib-m" data-action="open-settings" aria-label="Settings">${ic('gear')}</button></div>`;
       const tabs = `<nav class="lx-tabs" aria-label="Main">${views.map((x) => `<button class="${x.k === cur ? 'on' : ''}" data-action="hg-pick" data-v="${x.k}">${ic(x.ic)}<span>${x.t}</span></button>`).join('')}</nav>`;
       const subBody = path.length ? `<div class="lx-subwrap">${body}</div>` : body;
@@ -3012,7 +3023,7 @@
       case 'hx-comp': state.ui.hxComp = v; state.ui.compQuery = ''; renderHome(); break;
       case 'hx-all': state.ui.hxAll = !state.ui.hxAll; renderHome(); break;
       case 'hg-pick': state.ui.hg = v; state.ui.compQuery = ''; state.ui.homePath = []; window.scrollTo({ top: 0 }); renderHome(); break;
-      case 'home-layout': state.settings.homeLayout = v === 'classic' ? 'classic' : 'guided'; save(); renderHome(); window.scrollTo({ top: 0 }); break;
+      case 'home-layout': state.settings.homeLayout = ['classic', 'launcher'].includes(v) ? v : 'max'; save(); renderHome(); window.scrollTo({ top: 0 }); break;
       case 'hub-back': hubGo(hubPath().slice(0, -1)); break;
       case 'hub-crumb': hubGo(hubPath().slice(0, +v)); break;
       case 'hub-teams': state.ui.rankRegion = v; go('teams'); break;
