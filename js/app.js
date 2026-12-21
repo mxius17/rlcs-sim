@@ -1916,13 +1916,31 @@
       ${ui.galListen && THEMES[ui.galListen] ? `<div class="gal-bar gal-now"><span>♪ Now playing: the <b>${esc(THEMES[ui.galListen].name)}</b> background music${window.RLSfx && !window.RLSfx.on ? ' · sound is muted (speaker button at the top)' : ''}</span><button class="btn sm" data-action="gal-listen" data-v="${esc(ui.galListen)}">Stop the music</button></div>` : ''}
       ${pick ? `<div class="gal-bar"><span>Previewing <b>${esc(pick.name)}</b> on the whole page</span>${pick.city && window.RLCutscene ? `<button class="btn sm" data-action="gal-intro" data-v="${esc(ui.galPick)}">${window.RLIcon ? window.RLIcon('play') : '▶'} Play the intro</button>` : ''}<button class="btn sm primary" data-action="gal-use" data-v="${esc(ui.galPick)}">Use for a custom tournament</button><button class="btn sm" data-action="gal-pick" data-v="">Stop preview</button></div>` : '<p class="help gal-help">Click a theme to preview it on the whole page. Every host city has its own colours and its own backdrop pattern.</p>'}
       <div class="gal-tools"><input class="input" id="galQ" placeholder="Search a city, country or event" value="${esc(ui.galQ || '')}" aria-label="Search themes" />
-        <div class="seg" role="group" aria-label="Kind">${GAL_KINDS.map(([k, n]) => `<button class="${k === kind ? 'active' : ''}" data-action="gal-kind" data-v="${k}">${n} <small>${cnt(k)}</small></button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="Kind">${GAL_KINDS.map(([k, n]) => `<button class="${k === kind ? 'active' : ''}" data-action="gal-kind" data-v="${k}">${n} <small>${cnt(k)}</small></button>`).join('')}<button class="${kind === 'pl' ? 'active' : ''} gal-pl-tab" data-action="gal-kind" data-v="pl">♪ Playlists <small>${cnt('host') + 1}</small></button></div>
         <div class="seg" role="group" aria-label="Region">${regs.map((r) => `<button class="${r === reg ? 'active' : ''}" data-action="gal-reg" data-v="${r}">${r === 'all' ? 'All regions' : r}</button>`).join('')}</div>
         ${window.RLCutscene ? `<button class="btn sm" data-action="gal-intro" data-v="*random" title="A random host city's intro">${window.RLIcon ? window.RLIcon('play') : '▶'} Random intro</button>` : ''}<label class="bt-inline">Sort<select class="select" id="galSort">${[['name', 'Name'], ['region', 'Region'], ['colour', 'Colour']].map(([k, n]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <p class="muted gal-count">${list.length} theme${list.length === 1 ? '' : 's'}</p>
-      <div class="gal-grid">${list.map((x) => galItem(x)).join('') || '<p class="muted">No theme matches.</p>'}</div></div>`;
+      ${kind === 'pl' ? playlistsHTML(all, reg, q) : `<p class="muted gal-count">${list.length} theme${list.length === 1 ? '' : 's'}</p>
+      <div class="gal-grid">${list.map((x) => galItem(x)).join('') || '<p class="muted">No theme matches.</p>'}</div>`}</div>`;
     const qi = $('#galQ'); if (qi) qi.addEventListener('input', () => { ui.galQ = qi.value; const pos = qi.selectionStart; render(); const n = $('#galQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const so = $('#galSort'); if (so) so.addEventListener('change', () => { ui.galSort = so.value; render(); });
+  }
+  /** The Playlists page of the theme gallery: every place's six songs, each one playable. */
+  function playlistsHTML(all, reg, q) {
+    const B = window.RLBgm; if (!B || !B.playlistFor) return '<p class="muted">Music is not available.</p>';
+    const order = { event: 0, league: 1, cup: 2, host: 3 };
+    const places = [{ k: '*home', t: { name: 'Main Menu', a: '#ff8a1f', b: '#1a2a6c', c: '#f6f6f4' }, kind: 'menu' }]
+      .concat(all.filter((x) => x.kind !== 'cup').sort((a, b) => order[a.kind] - order[b.kind] || a.t.name.localeCompare(b.t.name)))
+      .filter((x) => (reg === 'all' || x.kind === 'menu' || x.t.region === reg) && (!q || (x.t.name + ' ' + (x.t.country || '')).toLowerCase().includes(q)));
+    const shown = places.slice(0, state.ui.plN || 30), N = window.RLBgm.now ? window.RLBgm.now() : null, ctxId = window.RLBgm.context;
+    const card = (x) => {
+      const pl = B.playlistFor(x.k === '*home' ? { key: '', name: '' } : { key: x.k, name: x.t.name }), live = pl.id === ctxId && B.playing;
+      return `<article class="pl-card${live ? ' live' : ''}" style="--e1:${esc(x.t.a)};--e2:${esc(x.t.b)};--e3:${esc(x.t.c)}">
+        <header><span class="pl-dot"></span><div><b>${esc(x.k === '*home' ? 'Main Menu' : x.t.city || x.t.name)}</b><small>${esc(x.k === '*home' ? 'The title screen' : [x.t.country, x.t.region, { host: 'Host city', event: 'Event', league: 'League' }[x.kind]].filter(Boolean).join(' · '))}</small></div>${live ? '<em class="pl-live"><span class="bgm-eq"><b></b><b></b><b></b></span> Playing</em>' : ''}</header>
+        <ol>${pl.list.map((s) => `<li><button class="pl-song${live && N && N.i === s.i ? ' on' : ''}" data-action="pl-play" data-v="${esc(x.k)}|${s.i}"><i>${s.i + 1}</i><span><b>${esc(s.name)}</b><small>${esc(s.form)} · ${esc(s.lead)} · ${s.bpm} BPM</small></span>${window.RLIcon ? window.RLIcon('play') : '▶'}</button></li>`).join('')}</ol></article>`;
+    };
+    return `<p class="muted gal-count">${places.length} playlists · six songs each, all different: the theme plus five songs in the place's own sound (festival, ballad, street, club, cinematic, lo-fi, duet or acoustic)</p>
+      <div class="pl-grid">${shown.map(card).join('') || '<p class="muted">No playlist matches.</p>'}</div>
+      ${places.length > shown.length ? `<div class="pl-more"><button class="btn" data-action="pl-more">Show more playlists (${places.length - shown.length} left)</button></div>` : ''}`;
   }
   /** home page strip: a few host cities, a different set every day */
   function galStrip() {
@@ -3405,7 +3423,15 @@
       case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); bindColourSync(); if (v !== 'vermilion') achUnlock('accent'); } break;
       case 'hx-open': openTrophyRoom(); break;
       case 'gal-pick': if (state.view !== 'gallery') { state.ui.galPick = v || null; go('gallery'); window.scrollTo({ top: 0 }); break; } state.ui.galPick = v && v !== state.ui.galPick ? v : null; render(); break;
-      case 'gal-kind': state.ui.galKind = v; render(); break;
+      case 'gal-kind': state.ui.galKind = v; state.ui.plN = 30; render(); break;
+      case 'pl-more': state.ui.plN = (state.ui.plN || 30) + 30; render(); break;
+      case 'pl-play': {
+        const [k, i] = String(v).split('|');
+        if (window.RLSfx && !window.RLSfx.bgm) { window.RLSfx.set({ bgm: true }); toast('Background music turned on (Settings → Background music).'); }
+        state.ui.galListen = k; render();
+        if (window.RLBgm) { window.RLBgm.select(+i || 0); setTimeout(() => { if (state.view === 'gallery' && state.ui.galKind === 'pl') render(); }, 120); }
+        break;
+      }
       case 'gal-listen': {
         const was = state.ui.galListen; state.ui.galListen = v && v !== was ? v : null;
         if (state.ui.galListen && window.RLSfx && !window.RLSfx.bgm) { window.RLSfx.set({ bgm: true }); toast('Background music turned on (Settings → Background music).'); }

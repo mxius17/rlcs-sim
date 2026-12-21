@@ -18,10 +18,13 @@
  * cycle moves to a new key, progression and hook. Switching context crossfades to the new track, and each
  * track remembers where it was.
  *
- * Playlists: every place has six tracks. Track 1 is its theme above; the other five are variations built from the
- * same instruments and scales but composed from their own seed (After Dark, Full Boost, Unplugged, Anthem and
- * Last Call), so every host city and event has a playlist of its own. A track plays two cycles (64 bars, about
- * two and a half minutes), then the next one crossfades in; RLBgm.next/prev/select skip around.
+ * Playlists: every place has six songs. Song 1 is its theme above. Songs 2–6 are different pieces in the same
+ * vibe: the place draws five of eight song forms (festival, ballad, street, club, cinematic, lo-fi, duet,
+ * acoustic), each with its own arrangement, chord rhythm and way of writing melodies, played on instruments,
+ * scales and rhythms from the place's own musical style and its sister styles (js/music.js STYLE families).
+ * Leads, keys, progressions, melodies and titles all come from the place's seed, so every host city, every
+ * event and the main menu have playlists of their own. A song plays two cycles (64 bars), then the next one
+ * crossfades in; RLBgm.next/prev/select skip around, RLBgm.playlistFor lists any place's songs.
  */
 (function (global) {
   'use strict';
@@ -89,29 +92,88 @@
       return { id: 'city:' + city, city, country };
     }
     if (/major|^paris$|^boston$/i.test(key)) return { id: 'major' };
+    // any other event or theme: the house loop as its theme, and a playlist of its own in the main menu's sound
+    if (key && key !== '*home' && !/^host-/.test(key)) return { id: 'ev:' + key, name: name || key, home: true };
     return { id: 'home' };
   }
   const trackOf = (r) => (r.city ? cityTrack(r.city, r.country, r.style) : T[r.id] || T.home);
 
-  /* ---------- playlists: six tracks per place ---------- */
+  /* ---------- playlists: six songs per place ---------- */
   const bpmIn = (x) => Math.max(58, Math.min(128, Math.round(x)));
-  const VARIANTS = [
-    { n: 'Main Theme', f: (t) => t },
-    { n: 'After Dark', f: (t) => Object.assign({}, t, { bpm: bpmIn(t.bpm * 0.84), drums: 'lofi', bassPat: 'lofi', hook: t.hook2, hook2: t.hook, verb: 3.2, drumLvl: 0.5, acid: false }) },
-    { n: 'Full Boost', f: (t, r) => Object.assign({}, t, { bpm: bpmIn(t.bpm * 1.14), drums: pickOf(r, ['four', 'disco', 'synthwave', t.drums]), bassPat: 'eighth', arp: t.hook2, hook: t.hook, hook2: t.arp, drumLvl: Math.min(0.75, (t.drumLvl || 0.5) + 0.15), crowd: true }) },
-    { n: 'Unplugged', f: (t, r) => Object.assign({}, t, { bpm: bpmIn(t.bpm * 0.92), arp: t.hook2, hook: t.arp, hook2: t.hook, bassPat: pickOf(r, ['walk', 'half', 'long']), drumLvl: 0.28, pump: false, acid: false, verb: 2.6 }) },
-    { n: 'Anthem', f: (t) => Object.assign({}, t, { bpm: bpmIn(t.bpm * 0.9), pad: 'strings', choir: true, drums: 'epic', drumLvl: 0.45, bassPat: 'half', pump: false, acid: false }) },
-    { n: 'Last Call', f: (t, r) => { const minor = (t.scales || []).filter((x) => MINORISH.test(x)); return Object.assign({}, t, { bpm: bpmIn(t.bpm * 0.76), scales: minor.length ? minor : ['dorian', 'minor'], drums: pickOf(r, ['boombap', 'trap', 'lofi']), bassPat: 'half', verb: 3, drumLvl: 0.5, acid: false }); } },
-  ];
-  let PL_BARS = 64; // a track plays two 32-bar cycles, then the next one crossfades in
+  let PL_BARS = 64; // a song plays two 32-bar cycles, then the next one crossfades in
   const NAMES = { home: 'Main Menu', major: 'Majors', worlds: 'Worlds Week', ewc: 'Esports World Cup', enc: 'Esports Nations Cup', fifae: 'FIFAe World Cup', 'region-eu': 'Europe', 'region-na': 'North America', 'region-sam': 'South America', 'region-mena': 'Middle East & North Africa', 'region-oce': 'Oceania', 'region-apac': 'Asia-Pacific', 'region-ssa': 'Sub-Saharan Africa', duel: '1v1 Championship', doubles: '2v2 Championship' };
-  const placeOf = (r) => (r.city ? r.city : NAMES[r.id] || 'Main Menu');
-  const plIdx = {}; // each place's current track
-  /** track i of a place's playlist: its settings and its own id (which seeds its keys, progressions and hooks) */
-  function variantOf(r, i) {
-    const base = trackOf(r), v = VARIANTS[i] || VARIANTS[0];
-    return { tid: i ? r.id + '#' + i : r.id, tr: i ? v.f(base, seeded(r.id + '|var|' + i)) : base };
+  const placeOf = (r) => (r.city ? r.city : NAMES[r.id] || (r.home && r.name) || 'Main Menu');
+  /* the musical styles a place's songs draw on (js/music.js STYLE names); a host city uses its own style and its family */
+  const CTX_STYLES = {
+    home: ['synthwave', 'urban', 'dance', 'boombap', 'bossa', 'indiefolk'], major: ['dance', 'synthwave', 'urban', 'rock'], worlds: ['worlds', 'orchestral', 'opera'],
+    ewc: ['khaleeji', 'ardah', 'egypt'], enc: ['afrobeat', 'samba', 'highlife', 'salsa', 'cumbia'], fifae: ['dance', 'reggaeton', 'samba', 'urban'],
+    'region-eu': ['dance', 'techno', 'musette', 'british', 'swedish', 'italy'], 'region-na': ['synthwave', 'urban', 'boombap', 'rock', 'country', 'philly'],
+    'region-sam': ['bossa', 'samba', 'cumbia', 'tango', 'andes'], 'region-mena': ['khaleeji', 'egypt', 'levant', 'gnawa', 'maghreb'],
+    'region-oce': ['aussie', 'pubrock', 'aotearoa', 'indiefolk'], 'region-apac': ['edo', 'korea', 'china', 'gamelan', 'thai'],
+    'region-ssa': ['amapiano', 'afrobeat', 'highlife', 'benga', 'maskandi'], duel: ['techno', 'hardstyle', 'trap', 'metal'], doubles: ['dance', 'synthwave', 'reggaeton'],
+  };
+  const uniq = (a) => [...new Set(a.filter(Boolean))];
+  function shuffled(r, a) { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)) % (i + 1); [x[i], x[j]] = [x[j], x[i]]; } return x; }
+  /** the instruments, scales and rhythms a place's songs may use */
+  function paletteOf(r) {
+    const M = global.RLMusic, ST = (M && M.STYLE) || {};
+    let names;
+    if (r.city || r.style) {
+      const own = r.style && ST[r.style] ? r.style : M ? M.styleOf(r.city, r.country) : 'rock';
+      const fam = ST[own] ? ST[own].fam : null;
+      names = [own].concat(Object.keys(ST).filter((k) => k !== own && fam && ST[k].fam === fam).slice(0, 4));
+    } else names = CTX_STYLES[r.home ? 'home' : r.id] || CTX_STYLES.home;
+    const sts = names.map((n) => ST[n]).filter(Boolean), main = sts[0] || {};
+    const all = (f) => uniq(sts.flatMap((x) => x[f] || []));
+    const p = {
+      main, six8: !!main.six8, key: main.key || [55, 62], bpm: main.bpm || [92, 108],
+      leads: all('leads').filter((l) => l !== 'vuvuzela'), ost: all('ost'), ci: all('ci'), bass: all('bass'), bassPat: all('bassPat').filter((b) => b !== 'none'),
+      scales: all('scales'), drums: uniq(sts.filter((x) => !x.six8).flatMap((x) => x.drums || [])).filter((d) => d !== 'none'),
+    };
+    if (r.id === 'home' || r.home) { p.leads = uniq(['bell', 'epiano', 'kalimba', 'flute', 'sax', 'gtrlead', 'synth'].concat(p.leads)); p.ost = uniq(['pluck', 'epiano', 'marimba', 'guitar'].concat(p.ost)); }
+    ['leads', 'ost', 'ci'].forEach((k) => { if (!p[k].length) p[k] = ['epiano', 'pluck', 'bell']; });
+    if (!p.bass.length) p.bass = ['bass']; if (!p.bassPat.length) p.bassPat = ['long', 'half']; if (!p.scales.length) p.scales = ['minor', 'major']; if (!p.drums.length) p.drums = ['four'];
+    return p;
   }
+  /* the eight song forms: how the chords, the melody, the bass and the drums are played */
+  const FORMS = {
+    festival: { chord: 'stab', ost: true, lead: 'phrase', bass: 'pattern', drums: 'native', drumLvl: 0.6, hr: 1, bpm: (p) => p.bpm[1] + 4 },
+    ballad: { chord: 'broken', pad: 'strings', lead: 'long', bass: 'long', drums: 'native', drumLvl: 0.22, drumSecs: [2], hr: 2, bpm: (p) => p.bpm[0] * 0.78 },
+    street: { chord: 'chop', lead: 'sparse', bass: '808', drums: ['boombap', 'trap'], drumLvl: 0.6, perc: 0.22, hr: 2, bpm: () => 88 },
+    club: { chord: 'pad', pump: true, lead: 'riff', bass: 'offbeat', drums: ['four', 'disco', 'techno'], drumLvl: 0.55, perc: 0.2, hr: 1, sweep: true, bpm: () => 122 },
+    cinematic: { chord: 'pad', pad: 'strings', choir: true, ost: true, lead: 'long', bass: 'half', drums: ['epic'], drumLvl: 0.45, hr: 2, bpm: () => 84 },
+    lofi: { chord: 'soft', lead: 'phrase', density: 0.6, bass: '808', drums: ['lofi'], drumLvl: 0.7, perc: 0.15, hr: 2, swing: true, bpm: () => 80 },
+    duet: { chord: 'arp', lead: 'duet', bass: 'pattern', drums: 'native', drumLvl: 0.45, hr: 1, bpm: (p) => (p.bpm[0] + p.bpm[1]) / 2 },
+    acoustic: { chord: 'strum', lead: 'phrase', bass: 'walk', drums: 'native', drumLvl: 0.3, hr: 1, bpm: (p) => p.bpm[0] * 0.95 },
+  };
+  const FORM_NAMES = Object.keys(FORMS);
+  const ADJ = ['Golden', 'Midnight', 'Electric', 'Velvet', 'Northern', 'Crimson', 'Silver', 'Lucky', 'Wild', 'Blue', 'Endless', 'Hidden', 'Neon', 'Quiet', 'Burning', 'Paper', 'Distant', 'Open', 'Sunlit', 'Rolling'];
+  const NOUN = {
+    festival: ['Parade', 'Carnival', 'Streets', 'Lanterns', 'Market Day', 'Fireworks', 'Bloom'], ballad: ['Harbour Lights', 'Letters', 'Quiet Hours', 'Old Town', 'Rain', 'Homecoming', 'Tides'],
+    street: ['Block Party', 'Concrete', 'Late Train', 'Corner Store', 'Underpass', 'Rooftops', 'Alleyway'], club: ['Pulse', 'Afterhours', 'Strobe', 'Overdrive', 'Boost', 'Skyline', 'Voltage'],
+    cinematic: ['Arrival', 'Glory', 'Ascension', 'Crown', 'Legacy', 'The Final', 'Horizon'], lofi: ['Coffee', 'Study Break', 'Sunday', 'Window Seat', 'Daydream', 'Static', 'Postcards'],
+    duet: ['Two Voices', 'Conversation', 'Echoes', 'Crossing', 'Mirror', 'Dialogue', 'Reply'], acoustic: ['Campfire', 'Front Porch', 'Road Trip', 'Old Friends', 'Sunset', 'Wanderer', 'Long Way Home'],
+  };
+  const FORM_LABEL = { festival: 'Festival', ballad: 'Ballad', street: 'Street', club: 'Club', cinematic: 'Cinematic', lofi: 'Lo-fi', duet: 'Duet', acoustic: 'Acoustic' };
+  /** song i of a place's playlist (0 = its theme): form, instruments, key, scale, tempo and title */
+  function songOf(r, i) {
+    if (!i) return { tid: r.id, theme: true, name: placeOf(r) + ' Theme', form: 'theme', label: 'Theme', tr: trackOf(r) };
+    const rr = seeded(r.id + '|playlist'), forms = shuffled(rr, FORM_NAMES).slice(0, 5), form = forms[i - 1], F = FORMS[form];
+    const p = paletteOf(r), sr = seeded(r.id + '|song|' + i + '|' + form);
+    // leads: the place's other instruments first, so the songs do not all sound like the theme's lead
+    const themeLead = (trackOf(r) || {}).hook, pool = uniq(p.leads.filter((l) => l !== themeLead).concat(p.leads.length < 6 ? p.ost.concat(p.ci).filter((l) => l !== themeLead) : []));
+    const leads = shuffled(seeded(r.id + '|leads'), pool.length ? pool : p.leads), chords = shuffled(seeded(r.id + '|chords'), uniq(p.ci.concat(p.ost)));
+    const lead = leads[(i - 1) % leads.length], lead2 = leads[i % leads.length] !== lead ? leads[i % leads.length] : pickOf(sr, p.leads);
+    const drums = F.drums === 'native' ? pickOf(sr, p.drums) : pickOf(sr, F.drums);
+    const name = sr() < 0.35 ? pickOf(sr, NOUN[form]) : pickOf(sr, ADJ) + ' ' + pickOf(sr, NOUN[form]);
+    return {
+      tid: r.id + '#' + i + form, form, label: FORM_LABEL[form], name,
+      tr: { song: true, form, F, bpm: bpmIn(F.bpm(p)), S: 16, keys: p.key, scales: p.scales, scale: pickOf(sr, p.scales), lead, lead2, chordInst: chords[(i - 1) % chords.length], ostInst: pickOf(sr, p.ost),
+        bass: pickOf(sr, p.bass), bassPat: pickOf(sr, p.bassPat), drums, perc: F.perc ? pickOf(sr, p.drums) : null, drumLvl: F.drumLvl, verb: form === 'ballad' || form === 'cinematic' ? 3 : 2.2, pump: !!F.pump, style: p.main && Object.keys((global.RLMusic || {}).STYLE || {}).find((k) => global.RLMusic.STYLE[k] === p.main) },
+    };
+  }
+  const SONGS = 6;
+  const plIdx = {}; // each place's current song
 
   /* ---------- playing a track ---------- */
   const pos = {}; // each track's bar, so it picks up where it left off
@@ -119,7 +181,7 @@
   function start() {
     const A = global.RLSfx && global.RLSfx.bgmAudio && global.RLSfx.bgmAudio();
     if (!A || !global.RLMusic || !global.RLMusic.kit) return;
-    const M = global.RLMusic, { ctx, out, noise } = A, R = ctxNow, pi = plIdx[R.id] || 0, V = variantOf(R, pi), tr = V.tr;
+    const M = global.RLMusic, { ctx, out, noise } = A, R = ctxNow, pi = plIdx[R.id] || 0, V = songOf(R, pi), tr = V.tr;
     const S = tr.S || 16, st = S === 16 ? 60 / tr.bpm / 4 : 60 / tr.bpm / 3, L = st * S;
     const lvl = LEVEL[tr.style || R.id] || LEVEL[R.id] || 1;
     // master: fade in, a low-pass that opens in the lift sections; pads and arps duck on every beat (side-chain)
@@ -193,10 +255,92 @@
       st0.bar++;
       if (st0.bar - bar0 >= PL_BARS && cur) cur.done = true; // the end of this track: on to the next one
     };
+    // ---- a playlist song: its form decides how chords, melody, bass and drums are played ----
+    const songBar = (() => {
+      if (!tr.song) return null;
+      const F = tr.F, pg = ctx.createGain(); pg.gain.value = tr.perc ? F.perc : 0; pg.connect(lp);
+      const P2 = M.kit(ctx, pg, noise), sc = M.SC[tr.scale] || M.SC.minor, n = sc.length;
+      const up = (inst) => (UP.includes(inst) ? 12 : 0);
+      const cyc = (cyN) => {
+        const r = seeded(id + '|cycle|' + cyN), key = tr.keys[0] + Math.floor(r() * (tr.keys[1] - tr.keys[0] + 1));
+        const minor = MINORISH.test(tr.scale), prog = pickOf(r, minor ? PROG_MIN : PROG_MAJ);
+        const note = (d) => key + sc[((d % n) + n) % n] + 12 * Math.floor(d / n);
+        // melodies: two 8-bar phrases (A for the groove, B for the lift), written the way the form wants
+        const RH = { phrase: [[0, 4, 8, 12], [0, 3, 6, 8, 12], [0, 2, 4, 8, 10, 12], [0, 6, 8, 12, 14], [0, 4, 6, 8]], long: [[0], [0, 8], [0, 12], [0, 6, 8]], sparse: [[0, 3, 6], [], [2, 6, 10], [], [0, 6], [8, 11, 14]], riff: [[0, 3, 6, 10, 12], [0, 2, 6, 8, 11, 14]] };
+        const write = (kind, seed) => {
+          const w = seeded(id + '|mel|' + cyN + '|' + seed); let deg = pickOf(w, [0, 2, 4]) + n;
+          const bars = [];
+          for (let b = 0; b < 8; b++) {
+            let rh = kind === 'riff' ? RH.riff[b % 2] : kind === 'sparse' ? RH.sparse[b % RH.sparse.length] : pickOf(w, RH[kind === 'duet' ? 'phrase' : kind] || RH.phrase);
+            if (F.density && w() > F.density) rh = rh.filter((_, j) => j % 2 === 0);
+            if (kind === 'riff' && b >= 2) { bars.push(bars[b % 2].map(([k, d, l]) => [k, d + (b >= 4 ? 2 : 0) * (b % 4 >= 2 ? 1 : 0), l])); continue; }
+            const cd = prog[Math.floor(b / F.hr) % 4];
+            bars.push(rh.map((k, j) => {
+              if (k === 0 || k === 8) { const tones = [0, 2, 4].map((x) => cd + x).flatMap((x) => [x, x + n, x - n]); deg = tones.reduce((a2, c) => (Math.abs(c - deg) < Math.abs(a2 - deg) ? c : a2), tones[0]); }
+              else deg += pickOf(w, [-2, -1, -1, 1, 1, 2, -3, 3]);
+              deg = Math.max(n - 2, Math.min(2 * n + 3, deg));
+              const nk = rh[j + 1] != null ? rh[j + 1] : 16;
+              return [k, deg, Math.max(1, Math.min(nk - k, kind === 'long' ? 16 : 6))];
+            }));
+          }
+          return bars;
+        };
+        const kind = F.lead === 'duet' ? 'phrase' : F.lead;
+        return { key, prog, note, A: write(kind, 'A'), B: write(kind, 'B') };
+      };
+      let cy2 = cyc(Math.floor(st0.bar / 32));
+      const STAB = [[0, 6, 10], [0, 3, 8, 11], [2, 6, 10, 14], [0, 4, 8, 12]], stab = pickOf(seeded(id + '|stab'), STAB);
+      const OSTP = [[0, 2, 4, 6, 8, 10, 12, 14], [0, 3, 6, 8, 11, 14], [0, 2, 3, 6, 8, 10, 11, 14]], ostp = pickOf(seeded(id + '|ost'), OSTP);
+      return (t) => {
+        const bar = st0.bar, sec = Math.floor((bar % 32) / 8), bi = bar % 8, q = 4;
+        if (bar % 32 === 0) cy2 = cyc(bar / 32);
+        const { note, prog, key } = cy2, cd = prog[Math.floor(bi / F.hr) % 4];
+        const ch = [note(cd), note(cd + 2), note(cd + 4), note(cd + 6)];
+        const full = sec === 1 || sec === 2 || (sec === 3 && bi >= 4);
+        const drumsOn = F.drumSecs ? F.drumSecs.includes(sec) : full;
+        if (tr.pump) for (let b2 = 0; b2 < 4; b2++) { const at = t + b2 * q * st; pump.gain.setValueAtTime(drumsOn ? 0.35 : 0.85, at); pump.gain.linearRampToValueAtTime(1, at + st * q * 0.7); }
+        lp.frequency.setTargetAtTime(F.sweep ? (sec === 0 ? 900 + bi * 300 : sec === 3 && bi < 4 ? 1200 : 6000) : sec === 2 ? 5000 : sec === 0 ? 2400 : 3400, t, F.sweep ? 0.6 : 1.2);
+        // chords
+        const ci = tr.chordInst, cu = up(ci);
+        if (F.chord === 'pad' || F.pad) Pk[F.pad || 'pad'](ch.slice(0, F.pad === 'strings' ? 3 : 4), t, L * 0.98, sec === 0 ? 2.2 : 1.6, 1500);
+        if (F.chord === 'stab' && sec) stab.forEach((k) => ch.slice(0, 3).forEach((m) => Pk[ci](m + cu, t + k * st, st * 1.6, 0.45)));
+        if (F.chord === 'chop') [0, 3, 7, 10, 14].forEach((k, j) => { if ((bar + j) % 3) Pk[ci](ch[j % 3] + cu, t + k * st, st * 2, 0.55); });
+        if (F.chord === 'broken') for (let k = 0; k < 16; k += 2) Pk[ci](ch[[0, 1, 2, 1, 3, 2, 1, 2][k / 2]] + cu, t + k * st, st * 3, 0.5);
+        if (F.chord === 'arp') for (let k = 0; k < 16; k++) if (sec || k % 4 === 0) Pk[ci](ch[[0, 2, 1, 3][k % 4]] + cu + (k >= 8 ? 12 : 0), t + k * st, st * 1.5, 0.42);
+        if (F.chord === 'strum') [0, 4, 6, 10, 12, 14].forEach((k, j) => (j % 2 ? ch.slice(0, 3).reverse() : ch.slice(0, 3)).forEach((m, x) => Pk[ci](m + cu, t + k * st + x * 0.014, st * 2.5, j % 2 ? 0.32 : 0.45)));
+        if (F.chord === 'soft') { ch.forEach((m, x) => Pk[ci](m + cu, t + x * 0.03, L * 0.9, 0.35)); if (bi % 2) ch.slice(1).forEach((m, x) => Pk[ci](m + cu, t + 10 * st + x * 0.03, st * 5, 0.25)); }
+        if (F.choir && sec === 2) Pk.choir(ch.slice(0, 3).map((m) => m + 12), t, L, 1);
+        if (F.ost && sec) ostp.forEach((k, j) => Pk[tr.ostInst](ch[[0, 2, 1, 2][j % 4]] + up(tr.ostInst), t + k * st, st * 1.5, 0.38));
+        // melody: phrase A in the groove, B in the lift, a duet trades every two bars
+        if (sec === 1 || sec === 2) {
+          const mel = (sec === 1 ? cy2.A : cy2.B)[bi], two = F.lead === 'duet' && Math.floor(bi / 2) % 2 === 1;
+          const inst = two ? tr.lead2 : sec === 2 && F.lead !== 'duet' && bi >= 4 ? tr.lead2 : tr.lead;
+          mel.forEach(([k, d, l]) => Pk[inst](note(d) + up(inst), t + k * st, st * l, F.lead === 'long' ? 0.62 : 0.66));
+        }
+        // bass
+        if (full) {
+          if (F.bass === '808') [0, 7, 10].forEach((k, j) => I.sub808(ch[0] - 12 - (ch[0] - 12 > 50 ? 12 : 0), t + k * st, st * (j ? 2 : 4), 0.55));
+          else if (F.bass === 'offbeat') for (let b2 = 0; b2 < 4; b2++) I[tr.bass](ch[0] - 12, t + (b2 * 4 + 2) * st, st * 1.6, 0.7);
+          else { const pat = F.bass === 'pattern' ? tr.bassPat : F.bass; (M.BASS[pat] || M.BASS.long)(I, tr.bass, ch[0], t, L, st, 16); }
+        }
+        // drums (plus the place's own percussion, quietly, under the modern forms)
+        if (drumsOn) {
+          if (tr.drums === 'lofi') {
+            const sw = st * 0.2;
+            for (let k = 0; k < 16; k++) { const at = t + k * st + (k % 2 ? sw : 0); if (k === 0 || k === 8 || (k === 11 && bi % 2)) D.kick(at, 0.75); if (k === 4 || k === 12) { D.clap(at, 0.5); D.snap(at, 0.3); } if (k % 2 === 0) D.hat(at, 0.4, false); }
+          } else for (let k = 0; k < 16; k++) M.DRUMS[tr.drums](D, k, t + k * st, 16, bar, bi, key, st);
+          if (tr.perc && M.DRUMS[tr.perc]) for (let k = 0; k < 16; k++) M.DRUMS[tr.perc](P2, k, t + k * st, 16, bar, bi, key, st);
+        } else if (sec === 0 && F.drums !== 'native') for (let k = 2; k < 16; k += 4) I.shaker(t + k * st, 0.45);
+        if (sec === 3 && bi === 6) I.riser(t, L * 2, 0.4, key);
+        if (bar % 32 === 8 || bar % 32 === 16) I.crash(t, 0.28);
+        st0.bar++;
+        if (st0.bar - bar0 >= PL_BARS && cur) cur.done = true;
+      };
+    })();
     const timer = setInterval(() => {
       if (!cur || cur.timer !== timer) return;
       if (cur.done) { skip(1); return; }
-      while (next < ctx.currentTime + 0.5) { try { playBar(next); } catch (e) { if (global.__bgmErr) global.__bgmErr.push(String((e && e.stack) || e)); st0.bar++; } next += L; }
+      while (next < ctx.currentTime + 0.5) { try { (songBar || playBar)(next); } catch (e) { if (global.__bgmErr) global.__bgmErr.push(String((e && e.stack) || e)); st0.bar++; } next += L; }
     }, 80);
     cur = { timer, bus, ctx, id: R.id, tid: id, i: pi };
   }
@@ -223,20 +367,23 @@
   }
   /** Move through the current place's playlist (d = +1 next, -1 previous), crossfading. */
   function skip(d) {
-    const n = VARIANTS.length, k = ctxNow.id;
+    const n = SONGS, k = ctxNow.id;
     plIdx[k] = (((plIdx[k] || 0) + d) % n + n) % n;
     if (cur) stop(2.2);
     if (wanted()) start();
   }
-  function select(i) { const k = ctxNow.id; plIdx[k] = Math.max(0, Math.min(VARIANTS.length - 1, i | 0)); if (cur) stop(1.5); if (wanted()) start(); }
+  function select(i) { const k = ctxNow.id; plIdx[k] = Math.max(0, Math.min(SONGS - 1, i | 0)); if (cur) stop(1.5); if (wanted()) start(); }
   /** What is playing: the place, its playlist and the current track. */
+  const listOf = (r) => Array.from({ length: SONGS }, (_, j) => { const S2 = songOf(r, j); return { i: j, name: S2.name, form: S2.label, lead: S2.tr.lead || S2.tr.hook || '', bpm: S2.tr.bpm }; });
   function now() {
-    const i = plIdx[ctxNow.id] || 0, place = placeOf(ctxNow);
-    return { place, i, n: VARIANTS.length, name: VARIANTS[i].n, playing: !!cur, list: VARIANTS.map((v, j) => ({ i: j, name: v.n, bpm: variantOf(ctxNow, j).tr.bpm })) };
+    const i = plIdx[ctxNow.id] || 0, place = placeOf(ctxNow), list = listOf(ctxNow);
+    return { place, i, n: SONGS, name: list[i].name, form: list[i].form, playing: !!cur, list };
   }
+  /** any place's playlist without playing it: { place, list } for { key, name } */
+  function playlistFor(c) { const r = resolve(c); return { id: r.id, place: placeOf(r), current: plIdx[r.id] || 0, list: listOf(r) }; }
   /** Where the player is: { key: event theme key, name: its name } (js/app.js calls this on every render). */
   function setContext(c) { const r = resolve(c); if (r.id !== ctxNow.id) { ctxNow = r; sync(); } }
   setInterval(sync, 300);
   document.addEventListener('visibilitychange', sync);
-  global.RLBgm = { sync, start, stop, setContext, resolve, trackOf, next: () => skip(1), prev: () => skip(-1), select, now, VARIANTS, variantOf, _bars(n) { PL_BARS = n; }, TRACKS: T, LEVEL, _pos: pos, get context() { return ctxNow.id; }, get playing() { return !!cur; }, get track() { return cur && cur.id; } };
+  global.RLBgm = { sync, start, stop, setContext, resolve, trackOf, next: () => skip(1), prev: () => skip(-1), select, now, playlistFor, songOf, FORMS, _bars(n) { PL_BARS = n; }, TRACKS: T, LEVEL, _pos: pos, get context() { return ctxNow.id; }, get playing() { return !!cur; }, get track() { return cur && cur.id; } };
 })(window);
