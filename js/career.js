@@ -176,6 +176,7 @@
     (global.RL_MORE_HOSTS || []).forEach(([city, country, region, a, b, c]) => { if (!HOST_PAL[city]) { HOST_PAL[city] = [country, a, b, c]; CITY_REGION[city] = region; } if (!CITIES.includes(city)) CITIES.push(city); });
     Object.entries(global.RL_HOST_FIX || {}).forEach(([city, v]) => { if (HOST_PAL[city] && Array.isArray(v) && v.length === 3) HOST_PAL[city] = [HOST_PAL[city][0]].concat(v); });
     if (global.RLMotif) global.RLMotif.init(Object.keys(HOST_PAL));
+    if (global.RLStyleKit) global.RLStyleKit.init(Object.keys(HOST_PAL));
   })();
   (function registerHostThemes() {
     const T = (window.RL_EVENT_THEMES = window.RL_EVENT_THEMES || {});

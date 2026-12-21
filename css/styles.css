@@ -6333,3 +6333,44 @@ body.bgm-on .gm-foot { padding-right: 330px; }
 .pl-song:hover .ic, .pl-song.on .ic { opacity: 1; color: var(--e3); }
 .pl-more { display: flex; justify-content: center; margin-top: 16px; }
 @media (max-width: 640px) { .pl-grid { grid-template-columns: 1fr; } }
+
+/* ---------- host city style kits: every host city's own panels, corners, headings, accents and lighting ---------- */
+/* panels */
+html.ev.sk-p0 .app.event-theme :is(.tile, .table-card, .group-card) { background: color-mix(in srgb, var(--e2) 18%, rgba(8,10,24,.52)); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.13); }
+html.ev.sk-p1 .app.event-theme :is(.tile, .table-card, .group-card) { background: color-mix(in srgb, var(--e2) 30%, #070912); border: 1px solid color-mix(in srgb, var(--e1) 35%, transparent); }
+html.ev.sk-p2 .app.event-theme :is(.tile, .table-card, .group-card) { background: rgba(5,7,16,.36); border: 2px solid color-mix(in srgb, var(--e3) 55%, transparent); }
+html.ev.sk-p3 .app.event-theme :is(.tile, .table-card, .group-card) { background: linear-gradient(160deg, color-mix(in srgb, var(--e1) 32%, #080a16), color-mix(in srgb, var(--e2) 24%, #05060e) 72%); border: 1px solid transparent; }
+html.ev.sk-p4 .app.event-theme :is(.tile, .table-card, .group-card) { background: color-mix(in srgb, var(--e2) 20%, #06070f); border: 1px solid color-mix(in srgb, var(--e3) 42%, transparent); box-shadow: inset 0 0 0 5px rgba(0,0,0,.35), inset 0 0 0 6px color-mix(in srgb, var(--e3) 26%, transparent); }
+/* corners */
+html.ev.sk-c0 .app.event-theme :is(.tile, .table-card, .group-card, .page-head) { border-radius: 0; }
+html.ev.sk-c1 .app.event-theme :is(.tile, .table-card, .group-card, .page-head) { border-radius: 8px; }
+html.ev.sk-c2 .app.event-theme :is(.tile, .table-card, .group-card, .page-head) { border-radius: 20px; }
+html.ev.sk-c3 .app.event-theme :is(.tile, .table-card, .group-card, .page-head) { border-radius: 0; clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
+html.ev.sk-c4 .app.event-theme :is(.tile, .table-card, .group-card, .page-head) { border-radius: 24px 0 24px 0; }
+/* headings */
+html.ev.sk-h1 .app.event-theme :is(.page-head h1, .tile-head h2, .tile-head h3) { font-style: normal; font-weight: 700; letter-spacing: .08em; }
+html.ev.sk-h2 .app.event-theme :is(.page-head h1, .tile-head h2, .tile-head h3) { font-family: "EB Garamond", Georgia, serif; font-style: italic; font-weight: 700; text-transform: none; letter-spacing: -.01em; }
+html.ev.sk-h2 .app.event-theme .page-head h1 { font-size: clamp(36px, 4.6vw, 60px); }
+html.ev.sk-h3 .app.event-theme .page-head h1 { color: transparent; -webkit-text-stroke: 2px var(--e3); }
+html.ev.sk-h3 .app.event-theme .page-head h1 .muted { -webkit-text-stroke: 0; color: rgba(235,240,255,.7); }
+html.ev.sk-h3 .app.event-theme :is(.tile-head h2, .tile-head h3) { color: var(--e3); }
+html.ev.sk-h4 .app.event-theme :is(.page-head h1, .tile-head h2, .tile-head h3) { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--e1) 75%, transparent) 62%); -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 .08em; }
+/* accent marks (the slash before panel headings is mark 0) */
+html.ev:is(.sk-a1, .sk-a2, .sk-a3, .sk-a4) body .tile-head :is(h2, h3)::before { display: none; }
+html.ev.sk-a1 .app.event-theme :is(.tile, .table-card, .group-card) { border-top: 3px solid var(--e3); }
+html.ev.sk-a2 .app.event-theme .tile-head :is(h2, h3) { display: inline-block; padding-bottom: 5px; border-bottom: 3px solid var(--e3); }
+html.ev.sk-a3 .app.event-theme .tile-head :is(h2, h3) { text-shadow: 0 0 18px color-mix(in srgb, var(--e3) 70%, transparent), 0 0 2px color-mix(in srgb, var(--e3) 50%, transparent); }
+html.ev.sk-a4 .app.event-theme :is(.tile, .table-card, .group-card) { position: relative; }
+html.ev.sk-a4 .app.event-theme :is(.tile, .table-card, .group-card)::after { content: ""; position: absolute; top: 0; right: 0; width: 22px; height: 22px; background: linear-gradient(225deg, var(--e3) 50%, transparent 50%); pointer-events: none; }
+/* backdrop lighting (mood 0 is the corner glow every theme had) */
+html.ev.sk-m1 body { background: linear-gradient(118deg, color-mix(in srgb, var(--e1) 46%, #070a14) 0 47%, color-mix(in srgb, var(--e2) 52%, #05070e) 47% 100%); background-attachment: fixed; }
+html.ev.sk-m2 body { background: radial-gradient(1000px 640px at 50% -12%, color-mix(in srgb, var(--e3) 34%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--e2) 42%, #05070e), var(--ev-deep)); background-attachment: fixed; }
+html.ev.sk-m3 body { background: radial-gradient(900px 900px at 18% 82%, color-mix(in srgb, var(--e1) 58%, transparent), transparent 65%), radial-gradient(800px 800px at 86% 12%, color-mix(in srgb, var(--e3) 30%, transparent), transparent 62%), var(--ev-deep); background-attachment: fixed; }
+html.ev.sk-m4 body { background: linear-gradient(180deg, color-mix(in srgb, var(--e1) 52%, #070a14) 0%, color-mix(in srgb, var(--e2) 42%, #05070e) 55%, var(--ev-deep) 100%); background-attachment: fixed; }
+/* the gallery cards show each city's corners and heading type */
+.gal-card.gk-c0 { border-radius: 2px; } .gal-card.gk-c1 { border-radius: 8px; } .gal-card.gk-c2 { border-radius: 20px; } .gal-card.gk-c4 { border-radius: 22px 2px 22px 2px; }
+.gal-card.gk-c3 { border-radius: 0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+.gal-card.gk-h1 .gal-prev b { font-style: normal; letter-spacing: .07em; }
+.gal-card.gk-h2 .gal-prev b { font-family: "EB Garamond", Georgia, serif; font-style: italic; font-weight: 700; text-transform: none; font-size: 21px; }
+.gal-card.gk-h3 .gal-prev b { color: transparent; -webkit-text-stroke: 1.2px var(--e-on, #fff); }
+.gal-card.gk-h4 .gal-prev b { width: fit-content; max-width: calc(100% - 24px); background: linear-gradient(transparent 58%, color-mix(in srgb, var(--e3) 70%, transparent) 58%); padding: 0 .1em; }

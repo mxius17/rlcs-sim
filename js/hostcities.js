@@ -966,6 +966,23 @@
     list.forEach((c, i) => { const k = (i * stride + 5) % total; out[c] = { f: k % FAM.length, v: Math.floor(k / FAM.length) }; h++; });
     return out;
   }
+  /* ---------------- style kits ----------------
+     On top of its colours and motif, every host city gets its own design traits: panel style, corner shape,
+     heading type, accent mark and backdrop lighting (5 x 5 x 5 x 5 x 5 = 3125 kits), assigned like the motifs so
+     no two host cities share one. js/app.js puts them on <html> as sk-p0..4, sk-c0..4, sk-h0..4, sk-a0..4, sk-m0..4. */
+  let kits = null;
+  function assignKits(cities) {
+    const out = {}, list = Array.from(new Set(cities)).sort((x, y) => x.localeCompare(y)), total = 3125, stride = 1097; // coprime with 3125
+    list.forEach((c, i) => { const k = (i * stride + 7) % total; out[c] = [k % 5, Math.floor(k / 5) % 5, Math.floor(k / 25) % 5, Math.floor(k / 125) % 5, Math.floor(k / 625) % 5]; });
+    return out;
+  }
+  global.RLStyleKit = {
+    init(cities) { kits = assignKits(cities); },
+    /** [panel, corner, heading, accent, mood] for a host city */
+    of(city) { if (!city) return null; if (kits && kits[city]) return kits[city].slice(); let h = 0; for (const ch of String(city)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return [h % 5, (h >>> 3) % 5, (h >>> 6) % 5, (h >>> 9) % 5, (h >>> 12) % 5]; },
+    classes(city) { const k = this.of(city); return k ? ['sk-p' + k[0], 'sk-c' + k[1], 'sk-h' + k[2], 'sk-a' + k[3], 'sk-m' + k[4]] : []; },
+    PANELS: ['Glass', 'Solid', 'Outline', 'Gradient', 'Framed'], CORNERS: ['Sharp', 'Soft', 'Round', 'Bevel', 'Notched'], HEADS: ['Italic', 'Wide', 'Serif', 'Outline', 'Highlight'], ACCENTS: ['Slash', 'Top bar', 'Underline', 'Glow', 'Corner tag'], MOODS: ['Corner glow', 'Diagonal split', 'Spotlight', 'Haze', 'Fade'],
+  };
   global.RLMotif = {
     /** set the city list once (career.js calls this with every host city it knows) */
     init(cities) { table = assign(cities); },

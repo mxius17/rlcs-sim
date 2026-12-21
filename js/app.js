@@ -1884,7 +1884,8 @@
   function galCard(x, cls) {
     const t = x.t, pat = t.motif && window.RLMotif ? window.RLMotif.css(t.motif) : '';
     const title = t.city || t.name, sub = t.kind === 'host' ? [t.country, t.region, t.major ? 'Majors' : '', t.worlds ? 'Worlds' : ''].filter(Boolean).join(' · ') : { event: 'Event', league: 'League', cup: 'Cup' }[x.kind] || '';
-    return `<button class="gal-card${cls ? ' ' + cls : ''}${state.ui.galPick === x.k ? ' on' : ''}" data-action="gal-pick" data-v="${esc(x.k)}" style="--e1:${esc(t.a)};--e2:${esc(t.b)};--e3:${esc(t.c)};--e-on:${esc(t.on || '#fff')}${pat ? `;--pat:${esc(pat)}` : ''}" title="${esc(t.name)}">
+    const sk = t.kind === 'host' && t.motif && window.RLStyleKit ? window.RLStyleKit.of(t.motif) : null;
+    return `<button class="gal-card${cls ? ' ' + cls : ''}${sk ? ` gk-c${sk[1]} gk-h${sk[2]}` : ''}${state.ui.galPick === x.k ? ' on' : ''}" data-action="gal-pick" data-v="${esc(x.k)}" style="--e1:${esc(t.a)};--e2:${esc(t.b)};--e3:${esc(t.c)};--e-on:${esc(t.on || '#fff')}${pat ? `;--pat:${esc(pat)}` : ''}" title="${esc(t.name)}">
       <span class="gal-prev"><b>${esc(title)}</b><span class="gal-sw"><i style="background:${esc(t.a)}"></i><i style="background:${esc(t.b)}"></i><i style="background:${esc(t.c)}"></i></span></span>
       <span class="gal-meta"><b>${esc(t.name)}</b><small>${esc(sub)}</small></span></button>`;
   }
@@ -1924,7 +1925,7 @@
     const qi = $('#galQ'); if (qi) qi.addEventListener('input', () => { ui.galQ = qi.value; const pos = qi.selectionStart; render(); const n = $('#galQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const so = $('#galSort'); if (so) so.addEventListener('change', () => { ui.galSort = so.value; render(); });
   }
-  /** The Playlists page of the theme gallery: every place's six songs, each one playable. */
+  /** The Playlists page of the theme gallery: every place's ten songs, each one playable. */
   function playlistsHTML(all, reg, q) {
     const B = window.RLBgm; if (!B || !B.playlistFor) return '<p class="muted">Music is not available.</p>';
     const order = { event: 0, league: 1, cup: 2, host: 3 };
@@ -1938,7 +1939,7 @@
         <header><span class="pl-dot"></span><div><b>${esc(x.k === '*home' ? 'Main Menu' : x.t.city || x.t.name)}</b><small>${esc(x.k === '*home' ? 'The title screen' : [x.t.country, x.t.region, { host: 'Host city', event: 'Event', league: 'League' }[x.kind]].filter(Boolean).join(' · '))}</small></div>${live ? '<em class="pl-live"><span class="bgm-eq"><b></b><b></b><b></b></span> Playing</em>' : ''}</header>
         <ol>${pl.list.map((s) => `<li><button class="pl-song${live && N && N.i === s.i ? ' on' : ''}" data-action="pl-play" data-v="${esc(x.k)}|${s.i}"><i>${s.i + 1}</i><span><b>${esc(s.name)}</b><small>${esc(s.form)} · ${esc(s.lead)} · ${s.bpm} BPM</small></span>${window.RLIcon ? window.RLIcon('play') : '▶'}</button></li>`).join('')}</ol></article>`;
     };
-    return `<p class="muted gal-count">${places.length} playlists · six songs each, all different: the theme plus five songs in the place's own sound (festival, ballad, street, club, cinematic, lo-fi, duet or acoustic)</p>
+    return `<p class="muted gal-count">${places.length} playlists · ten songs each, all different: the theme plus nine songs in the place's own sound, from fourteen styles (festival, ballad, street, club, cinematic, lo-fi, duet, acoustic, jazz, synth-pop, island, march, ambient, rock)</p>
       <div class="pl-grid">${shown.map(card).join('') || '<p class="muted">No playlist matches.</p>'}</div>
       ${places.length > shown.length ? `<div class="pl-more"><button class="btn" data-action="pl-more">Show more playlists (${places.length - shown.length} left)</button></div>` : ''}`;
   }
@@ -3036,9 +3037,9 @@
     const B = window.RLBgm; if (!B) return;
     const draw = () => {
       const N = B.now();
-      return `${modalHead('Playlist · ' + N.place, 'Six tracks for this place, all built from its own sound. One plays after the other; pick any to jump to it.')}
+      return `${modalHead('Playlist · ' + N.place, 'Ten songs for this place, all in its own sound. One plays after the other; pick any to jump to it.')}
         <div class="modal-body pl-body">${N.list.map((t) => `<button class="pl-row${t.i === N.i ? ' on' : ''}" data-pl="${t.i}"><i>${t.i === N.i && N.playing ? '<span class="bgm-eq"><b></b><b></b><b></b></span>' : t.i + 1}</i><span><b>${esc(N.place)} · ${esc(t.name)}</b><small>${t.bpm} BPM${t.i === 0 ? ' · the original theme' : ''}</small></span>${t.i === N.i ? '<em>Now playing</em>' : bgmIc('play')}</button>`).join('')}
-          <p class="muted pl-note">Every host city and event has its own six tracks: open another one and its playlist plays.</p></div>
+          <p class="muted pl-note">Every host city and event has its own ten songs: open another one and its playlist plays.</p></div>
         <div class="modal-foot"><button class="btn" data-action="open-settings">Music settings</button><button class="btn primary" data-action="close-modal">Done</button></div>`;
     };
     openModal(draw(), { size: 'sm', cls: 'pl-modal' });
@@ -3238,6 +3239,9 @@
     if (pth) root.style.setProperty('--mn-hl', lightHex(pth.c) ? pth.a : pth.c); else if (accentHex(state.settings).toLowerCase() !== ACCENTS.vermilion.c) root.style.setProperty('--mn-hl', accentHex(state.settings)); else root.style.removeProperty('--mn-hl');
     if (pth && pth.art) root.style.setProperty('--ev-art', `url(${pth.art})`); else root.style.removeProperty('--ev-art');
     { const mp = pth && pth.motif && window.RLMotif ? window.RLMotif.css(pth.motif) : null; if (mp) root.style.setProperty('--ev-pat', mp); else root.style.removeProperty('--ev-pat'); root.classList.toggle('ev-pat', !!mp); }
+    // the host city's own style kit (panels, corners, headings, accents, backdrop lighting)
+    { const want = pth && pth.motif && window.RLStyleKit ? window.RLStyleKit.classes(pth.motif) : [];
+      [...root.classList].filter((c) => /^sk-[pcham]\d$/.test(c) && !want.includes(c)).forEach((c) => root.classList.remove(c)); want.forEach((c) => root.classList.add(c)); }
     app.classList.toggle('event-theme', !!th);
     app.classList.toggle('has-art', !!(th && th.art));
     if (th && th.art) { app.style.setProperty('--e-art', `url(${th.art})`); app.style.setProperty('--e-pos', th.pos || 'center'); } else { app.style.removeProperty('--e-art'); app.style.removeProperty('--e-pos'); }

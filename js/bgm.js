@@ -18,9 +18,9 @@
  * cycle moves to a new key, progression and hook. Switching context crossfades to the new track, and each
  * track remembers where it was.
  *
- * Playlists: every place has six songs. Song 1 is its theme above. Songs 2–6 are different pieces in the same
- * vibe: the place draws five of eight song forms (festival, ballad, street, club, cinematic, lo-fi, duet,
- * acoustic), each with its own arrangement, chord rhythm and way of writing melodies, played on instruments,
+ * Playlists: every place has ten songs. Song 1 is its theme above. Songs 2–10 are different pieces in the same
+ * vibe: the place draws nine of fourteen song forms (festival, ballad, street, club, cinematic, lo-fi, duet,
+ * acoustic, jazz, synth-pop, island, march, ambient, rock), each with its own arrangement, chord rhythm and way of writing melodies, played on instruments,
  * scales and rhythms from the place's own musical style and its sister styles (js/music.js STYLE families).
  * Leads, keys, progressions, melodies and titles all come from the place's seed, so every host city, every
  * event and the main menu have playlists of their own. A song plays two cycles (64 bars), then the next one
@@ -98,9 +98,10 @@
   }
   const trackOf = (r) => (r.city ? cityTrack(r.city, r.country, r.style) : T[r.id] || T.home);
 
-  /* ---------- playlists: six songs per place ---------- */
+  /* ---------- playlists: ten songs per place ---------- */
   const bpmIn = (x) => Math.max(58, Math.min(128, Math.round(x)));
   let PL_BARS = 64; // a song plays two 32-bar cycles, then the next one crossfades in
+  const SONGS = 10; // the theme plus nine songs
   const NAMES = { home: 'Main Menu', major: 'Majors', worlds: 'Worlds Week', ewc: 'Esports World Cup', enc: 'Esports Nations Cup', fifae: 'FIFAe World Cup', 'region-eu': 'Europe', 'region-na': 'North America', 'region-sam': 'South America', 'region-mena': 'Middle East & North Africa', 'region-oce': 'Oceania', 'region-apac': 'Asia-Pacific', 'region-ssa': 'Sub-Saharan Africa', duel: '1v1 Championship', doubles: '2v2 Championship' };
   const placeOf = (r) => (r.city ? r.city : NAMES[r.id] || (r.home && r.name) || 'Main Menu');
   /* the musical styles a place's songs draw on (js/music.js STYLE names); a host city uses its own style and its family */
@@ -145,6 +146,12 @@
     lofi: { chord: 'soft', lead: 'phrase', density: 0.6, bass: '808', drums: ['lofi'], drumLvl: 0.7, perc: 0.15, hr: 2, swing: true, bpm: () => 80 },
     duet: { chord: 'arp', lead: 'duet', bass: 'pattern', drums: 'native', drumLvl: 0.45, hr: 1, bpm: (p) => (p.bpm[0] + p.bpm[1]) / 2 },
     acoustic: { chord: 'strum', lead: 'phrase', bass: 'walk', drums: 'native', drumLvl: 0.3, hr: 1, bpm: (p) => p.bpm[0] * 0.95 },
+    jazz: { chord: 'soft', lead: 'phrase', bass: 'walk', drums: ['blues', 'bossa'], drumLvl: 0.35, perc: 0.12, hr: 2, swing: true, bpm: () => 96 },
+    synthpop: { chord: 'arp', pad: 'pad', lead: 'riff', bass: 'eighth', drums: ['synthwave', 'disco'], drumLvl: 0.5, perc: 0.15, hr: 1, sweep: true, bpm: () => 108 },
+    island: { chord: 'skank', lead: 'phrase', bass: 'half', drums: ['dembow', 'cumbia'], drumLvl: 0.5, perc: 0.2, hr: 2, bpm: () => 92 },
+    march: { chord: 'stab', lead: 'phrase', bass: 'oompah', drums: ['march', 'anthem'], drumLvl: 0.45, hr: 1, bpm: () => 112 },
+    ambient: { chord: 'broken', pad: 'pad', lead: 'long', density: 0.5, bass: 'long', drums: 'native', drumLvl: 0, drumSecs: [], hr: 2, bpm: () => 66 },
+    rock: { chord: 'power', lead: 'riff', bass: 'eighth', drums: ['rock', 'heavy'], drumLvl: 0.5, perc: 0.12, hr: 1, bpm: () => 120 },
   };
   const FORM_NAMES = Object.keys(FORMS);
   const ADJ = ['Golden', 'Midnight', 'Electric', 'Velvet', 'Northern', 'Crimson', 'Silver', 'Lucky', 'Wild', 'Blue', 'Endless', 'Hidden', 'Neon', 'Quiet', 'Burning', 'Paper', 'Distant', 'Open', 'Sunlit', 'Rolling'];
@@ -153,12 +160,15 @@
     street: ['Block Party', 'Concrete', 'Late Train', 'Corner Store', 'Underpass', 'Rooftops', 'Alleyway'], club: ['Pulse', 'Afterhours', 'Strobe', 'Overdrive', 'Boost', 'Skyline', 'Voltage'],
     cinematic: ['Arrival', 'Glory', 'Ascension', 'Crown', 'Legacy', 'The Final', 'Horizon'], lofi: ['Coffee', 'Study Break', 'Sunday', 'Window Seat', 'Daydream', 'Static', 'Postcards'],
     duet: ['Two Voices', 'Conversation', 'Echoes', 'Crossing', 'Mirror', 'Dialogue', 'Reply'], acoustic: ['Campfire', 'Front Porch', 'Road Trip', 'Old Friends', 'Sunset', 'Wanderer', 'Long Way Home'],
+    jazz: ['Blue Note', 'Late Set', 'Smoke Room', 'Moonlight Club', 'Brass Hour', 'Speakeasy', 'Cool Down'], synthpop: ['Polaroid', 'Arcade', 'Heartbeat', 'City Lights', 'Satellite', 'Neon Love', 'Replay'],
+    island: ['Lagoon', 'Palm Shade', 'Tidewater', 'Easy Breeze', 'Coral', 'Shoreline', 'Sunsplash'], march: ['Grand Entrance', 'Banners', 'Victory Lap', 'Champions Walk', 'Fanfare', 'Parade Ground', 'Honour Guard'],
+    ambient: ['Drift', 'Afterglow', 'Still Water', 'Fog', 'Night Air', 'Slow Orbit', 'Dawn'], rock: ['Thunder Road', 'Amplified', 'Full Throttle', 'Loud Crowd', 'Breakaway', 'Riot', 'Highway'],
   };
-  const FORM_LABEL = { festival: 'Festival', ballad: 'Ballad', street: 'Street', club: 'Club', cinematic: 'Cinematic', lofi: 'Lo-fi', duet: 'Duet', acoustic: 'Acoustic' };
+  const FORM_LABEL = { festival: 'Festival', ballad: 'Ballad', street: 'Street', club: 'Club', cinematic: 'Cinematic', lofi: 'Lo-fi', duet: 'Duet', acoustic: 'Acoustic', jazz: 'Jazz', synthpop: 'Synth-pop', island: 'Island', march: 'March', ambient: 'Ambient', rock: 'Rock' };
   /** song i of a place's playlist (0 = its theme): form, instruments, key, scale, tempo and title */
   function songOf(r, i) {
     if (!i) return { tid: r.id, theme: true, name: placeOf(r) + ' Theme', form: 'theme', label: 'Theme', tr: trackOf(r) };
-    const rr = seeded(r.id + '|playlist'), forms = shuffled(rr, FORM_NAMES).slice(0, 5), form = forms[i - 1], F = FORMS[form];
+    const rr = seeded(r.id + '|playlist'), forms = shuffled(rr, FORM_NAMES).slice(0, SONGS - 1), form = forms[i - 1], F = FORMS[form];
     const p = paletteOf(r), sr = seeded(r.id + '|song|' + i + '|' + form);
     // leads: the place's other instruments first, so the songs do not all sound like the theme's lead
     const themeLead = (trackOf(r) || {}).hook, pool = uniq(p.leads.filter((l) => l !== themeLead).concat(p.leads.length < 6 ? p.ost.concat(p.ci).filter((l) => l !== themeLead) : []));
@@ -172,7 +182,6 @@
         bass: pickOf(sr, p.bass), bassPat: pickOf(sr, p.bassPat), drums, perc: F.perc ? pickOf(sr, p.drums) : null, drumLvl: F.drumLvl, verb: form === 'ballad' || form === 'cinematic' ? 3 : 2.2, pump: !!F.pump, style: p.main && Object.keys((global.RLMusic || {}).STYLE || {}).find((k) => global.RLMusic.STYLE[k] === p.main) },
     };
   }
-  const SONGS = 6;
   const plIdx = {}; // each place's current song
 
   /* ---------- playing a track ---------- */
@@ -308,6 +317,8 @@
         if (F.chord === 'broken') for (let k = 0; k < 16; k += 2) Pk[ci](ch[[0, 1, 2, 1, 3, 2, 1, 2][k / 2]] + cu, t + k * st, st * 3, 0.5);
         if (F.chord === 'arp') for (let k = 0; k < 16; k++) if (sec || k % 4 === 0) Pk[ci](ch[[0, 2, 1, 3][k % 4]] + cu + (k >= 8 ? 12 : 0), t + k * st, st * 1.5, 0.42);
         if (F.chord === 'strum') [0, 4, 6, 10, 12, 14].forEach((k, j) => (j % 2 ? ch.slice(0, 3).reverse() : ch.slice(0, 3)).forEach((m, x) => Pk[ci](m + cu, t + k * st + x * 0.014, st * 2.5, j % 2 ? 0.32 : 0.45)));
+        if (F.chord === 'skank' && sec) [4, 12].forEach((k) => ch.slice(0, 3).forEach((m, x) => Pk[ci](m + cu, t + k * st + x * 0.008, st * 1.2, 0.48)));
+        if (F.chord === 'power' && sec) for (let k = 0; k < 16; k += 2) [ch[0], ch[0] + 7].forEach((m) => Pk[ci](m + cu - (cu ? 12 : 0), t + k * st, st * 1.8, k % 4 ? 0.34 : 0.46));
         if (F.chord === 'soft') { ch.forEach((m, x) => Pk[ci](m + cu, t + x * 0.03, L * 0.9, 0.35)); if (bi % 2) ch.slice(1).forEach((m, x) => Pk[ci](m + cu, t + 10 * st + x * 0.03, st * 5, 0.25)); }
         if (F.choir && sec === 2) Pk.choir(ch.slice(0, 3).map((m) => m + 12), t, L, 1);
         if (F.ost && sec) ostp.forEach((k, j) => Pk[tr.ostInst](ch[[0, 2, 1, 2][j % 4]] + up(tr.ostInst), t + k * st, st * 1.5, 0.38));
