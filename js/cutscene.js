@@ -311,6 +311,33 @@
   const FR_HEAD = { drop: 'The field', deal: 'Dealt in', flip: 'The field', ladder: 'Seeding', wall: 'The field', spot: 'Introducing' };
   const REVEAL_OF = (city) => FIELD_REVEALS[(hashN(city + '|field') >>> 4) % FIELD_REVEALS.length];
 
+  /* ---------- composition: camera framing, where the name sits, and a second event in the scene ---------- */
+  const FRAMINGS = ['wide', 'close', 'low', 'aerial', 'mirror', 'split'];
+  const PLACES = ['tl', 'bl', 'center', 'watermark', 'boxed'];
+  const AMBIENTS = { train: 'all', boat: 'tropic fog golden', blimp: 'golden fog tropic desert blossom snow', flock: 'golden tropic blossom fog desert', rainbow: 'fog tropic blossom', banner: 'golden tropic desert blossom', comets: 'starry aurora neon fireworks lantern snow', traffic: 'neon storm fog golden snow lantern', cars: 'all' };
+  function compose(city, mood) {
+    const h = hashN(city + '|compose');
+    let framing = FRAMINGS[h % FRAMINGS.length];
+    if (mood === 'tropic' && !['wide', 'mirror', 'split'].includes(framing)) framing = ['wide', 'mirror', 'split'][h % 3];
+    const place = framing === 'mirror' ? 'right' : framing === 'split' ? ['tl', 'boxed'][(h >>> 5) % 2] : PLACES[(h >>> 7) % PLACES.length];
+    const ok = Object.keys(AMBIENTS).filter((k) => AMBIENTS[k] === 'all' || AMBIENTS[k].split(' ').includes(mood));
+    const ambient = ok[(h >>> 11) % ok.length];
+    return { framing, place, ambient };
+  }
+  function ambientHtml(k, o, hello, rnd) {
+    const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+    if (k === 'train') return `<div class="amb-train"><i>${many(7, () => '<b></b>')}</i></div>`;
+    if (k === 'boat') return `<div class="amb-boat"><i></i></div>`;
+    if (k === 'blimp') return `<div class="amb-blimp"><i><span>${esc(o.city)}</span></i></div>`;
+    if (k === 'flock') return `<div class="amb-flock">${many(11, (i) => `<svg viewBox="0 0 40 16" style="--k:${i};--x:${(Math.abs(i - 5) * 26 + rnd() * 8).toFixed(0)}px;--y:${(i * 7 - Math.abs(i - 5) * 4 + rnd() * 6).toFixed(0)}px"><path d="M0 8 Q10 0 20 8 Q30 0 40 8 Q30 4 20 11 Q10 4 0 8Z"/></svg>`)}</div>`;
+    if (k === 'rainbow') return `<div class="amb-rainbow"><i></i></div>`;
+    if (k === 'banner') return `<div class="amb-banner"><i><svg viewBox="0 0 60 20"><path d="M2 10 L40 6 L56 9 L58 11 L40 14Z M30 3 L36 3 L40 10 L28 10Z"/></svg><em></em><span>${esc(hello)} ${esc(o.city)}!</span></i></div>`;
+    if (k === 'comets') return `<div class="amb-comets">${many(4, (i) => `<i style="--k:${i};left:${(20 + rnd() * 70).toFixed(0)}%;top:${(4 + rnd() * 26).toFixed(0)}%"></i>`)}</div>`;
+    if (k === 'traffic') return `<div class="amb-traffic">${many(10, (i) => `<i style="--k:${i};--y:${(i % 3) * 7}px;--dir:${i % 2 ? 1 : -1};--s:${(1.4 + rnd() * 1.2).toFixed(2)}s"></i>`)}</div>`;
+    if (k === 'cars') return `<div class="amb-cars">${many(3, (i) => `<i style="--k:${i};--col:${['var(--a)', 'var(--c)', '#fff'][i]}"><svg viewBox="0 0 64 22"><path d="M4 16 L8 9 L22 7 L32 2 L46 3 L56 9 L60 16 Z"/><circle cx="16" cy="17" r="5"/><circle cx="48" cy="17" r="5"/></svg></i>`)}</div>`;
+    return '';
+  }
+
   let cur = null;
   function stop() {
     if (!cur) return;
@@ -328,7 +355,9 @@
     const known = sceneOf(o.city), base = known || ['skyline', o.city, o.country];
     const info = sc ? [sc.lm || base[0], sc.lmName || (known ? base[1] : o.city), sc.nick || (known ? base[2] : o.country || '')] : base;
     const rnd = seeded(o.city + '|' + o.country);
-    const lmX = global.matchMedia && global.matchMedia('(max-width: 760px)').matches ? 800 : 1120, lmBody = (LM[info[0]] || LM.skyline)(lmX, rnd), lm = lmBody + (info[0] === 'windmill' ? sailsOf(lmX) : '');
+    const narrow = global.matchMedia && global.matchMedia('(max-width: 760px)').matches;
+    const cmp = o.worlds ? { framing: 'wide', place: 'tl', ambient: null } : compose(o.city, Object.assign(styleFor(o.city), sc && sc.mood ? { mood: sc.mood } : {}).mood);
+    const lmX = narrow ? 800 : cmp.framing === 'mirror' ? 480 : 1120, lmBody = (LM[info[0]] || LM.skyline)(lmX, rnd), lm = lmBody + (info[0] === 'windmill' ? sailsOf(lmX) : '');
     const lmFxHtml = lmFx(LM[info[0]] ? info[0] : 'skyline', lmX);
     const { a, b, c } = o.palette;
     const hello = (sc && sc.hello) || helloOf(o.city, o.country);
@@ -343,7 +372,7 @@
     const reveal = sty && !o.week ? REVEAL_OF(o.city) : 'drop';
     const act = sty && !o.week ? actOf(o.city) : 'classic', td = ACT_TD[act] || 0, pre = ACT_PRE[act] || 0;
     const el = document.createElement('div');
-    el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title} lm-${sty.reveal} act-is-${act} fr-${reveal}`) + (o.week ? ' has-week' : '');
+    el.className = 'cut' + (o.worlds ? ' cut-worlds' : ` mood-${sty.mood} open-${sty.open} title-${sty.title} lm-${sty.reveal} act-is-${act} fr-${reveal} fm-${cmp.framing} tp-${cmp.place}`) + (o.week ? ' has-week' : '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Major intro: ' + o.city);
     el.style.cssText = `--a:${a};--b:${b};--c:${c};--td:${td}s`;
     const mainHtml = `
@@ -353,6 +382,7 @@
       <div class="cfx cfx-back" aria-hidden="true">${layers.back}</div>
       ${o.worlds ? `<div class="cut-beams" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((k) => `<i style="--k:${k}"></i>`).join('')}</div>
       <svg class="cut-globe" viewBox="-110 -110 220 220" aria-hidden="true"><circle r="100" class="g-o"/>${[0, 1, 2, 3, 4, 5].map((k) => `<ellipse rx="100" ry="100" class="g-m" style="--k:${k}"/>`).join('')}${[-60, -30, 30, 60].map((y) => `<ellipse cy="${y}" rx="${Math.round(Math.sqrt(10000 - y * y))}" ry="${Math.round(Math.sqrt(10000 - y * y) * 0.22)}" class="g-p"/>`).join('')}<ellipse rx="100" ry="22" class="g-eq"/>${[[-42, -38], [-62, -22], [8, -30], [40, 6], [-30, 38], [70, 34], [22, 52]].map(([x, y], k) => `<circle cx="${x}" cy="${y}" r="4.5" class="g-dot" style="--k:${k}"/>`).join('')}</svg>` : ''}
+      ${cmp.place === 'watermark' ? `<div class="cut-wm" aria-hidden="true" style="--len:${o.city.length}">${esc(o.city)}</div>` : ''}
       <svg class="cut-city" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs><linearGradient id="cutLm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="#05070e"/></linearGradient>
           <linearGradient id="cutRim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset=".12" stop-color="${c}" stop-opacity="0"/><stop offset=".88" stop-color="${c}" stop-opacity="0"/><stop offset="1" stop-color="${c}" stop-opacity=".55"/></linearGradient>
@@ -373,6 +403,7 @@
         <path class="cut-lm" d="${lm}" fill="url(#cutLmR)"/>
         <rect class="cut-ground" x="0" y="${G}" width="1600" height="40"/>
       </svg><i class="cfx-ripple"></i></div>` : ''}
+      ${cmp.ambient ? `<div class="amb amb-is-${cmp.ambient}" aria-hidden="true" style="--lx:${(lmX / 16).toFixed(1)}%">${ambientHtml(cmp.ambient, o, hello, seeded(o.city + '|amb'))}</div>` : ''}
       <div class="cfx cfx-front" aria-hidden="true">${layers.front}</div>
       ${moment ? `<div class="cmo cmo-${moment}" aria-hidden="true" style="--lx:${(lmX / 16).toFixed(1)}%">${momentHtml(moment, o, seeded(o.city + '|mo'))}</div>` : ''}
       </div>
@@ -380,6 +411,7 @@
       ${pre ? '' : actHtml(act, o, hello, info[2])}
       <div class="cut-bands" aria-hidden="true"><i></i><i></i><i></i></div>
       ${sty && sty.open === 'shutter' ? `<div class="cut-shutter" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<i style="--k:${k}"></i>`).join('')}</div>` : ''}
+      ${cmp.framing === 'split' ? '<div class="cut-panel" aria-hidden="true"></div>' : ''}
       <div class="cut-text">
         ${o.worlds || o.chip ? `<span class="cut-wc">${esc(o.chip || 'World Championship')}</span>` : ''}<span class="cut-kicker">${esc(o.kicker)}</span>
         <span class="cut-hello">${esc(hello)}</span>
@@ -443,5 +475,5 @@
     if (op) { sfx('whoosh'); global.RLOpener.run(el.querySelector('.op'), op, S, startMain); } else startMain();
   }
 
-  global.RLCutscene = { play, stop, momentOf, actOf, fieldRevealOf: (c) => REVEAL_OF(c), has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
+  global.RLCutscene = { compose, play, stop, momentOf, actOf, fieldRevealOf: (c) => REVEAL_OF(c), has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
 })(window);
