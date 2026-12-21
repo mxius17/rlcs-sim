@@ -752,5 +752,12 @@
   function attach(api) { K = api; D.list.forEach(registerLogos); }
   const isReal = (id) => { const w = get(id); return !!(w && w.real); };
   const rules = (id) => { const w = get(id); if (!w) return null; const r = rulesOf(w); return Object.assign(r, { slotsM: slotsFor(w).major, slotsW: slotsFor(w).worlds, sched: isDefaultSeason(r) ? null : buildSeason(r) }); };
-  global.RLWorld = { attach, render, onAction, library, get, ready, isReal, rules, buildSeason, isDefaultSeason, RULE_DEF, REGIONS, MIN, get list() { return D.list.map((w) => ({ id: w.id, name: w.name })); } };
+  /** the season presets for careers with the real rosters (no custom world): their list, and one preset's built season */
+  const presets = () => presetList().map((p) => ({ k: p.k, n: p.n, d: p.d, leagues: p.leagues, opens: p.opens, majors: p.majors, steps: p.steps, free: !!p.patch.order, std: isDefaultSeason(Object.assign({}, RULE_DEF, p.patch)) }));
+  function presetSeason(k) {
+    const p = presetList().find((x) => x.k === k); if (!p) return null;
+    const r = Object.assign({}, RULE_DEF, p.patch); if (r.order) r.order = cleanOrder(r.order);
+    return { k: p.k, n: p.n, std: isDefaultSeason(r), lpTeams: r.lpTeams, lpLegs: r.lpLegs, lpPlayoffs: r.lpPlayoffs, sched: buildSeason(r) };
+  }
+  global.RLWorld = { attach, render, onAction, library, get, ready, isReal, rules, buildSeason, isDefaultSeason, presets, presetSeason, RULE_DEF, REGIONS, MIN, get list() { return D.list.map((w) => ({ id: w.id, name: w.name })); } };
 })(window);

@@ -899,6 +899,20 @@
     return `<div class="cs-viewer cs-world"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Play in a custom world</b><small>A whole scene of generated teams in every region, every team and player customisable. Build one, then start any kind of career in it.</small></div><div class="cs-viewer-r">${list.length ? `<div class="seg">${list.slice(0, 4).map((x) => `<button data-action="career-world-on" data-v="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : ''}<button class="btn" data-action="nav" data-v="world">${list.length ? 'Manage worlds' : 'Create a world'} ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
   }
 
+  /** Real-roster careers can use any season preset from the world editor (a custom world brings its own season instead). */
+  const seasonPick = () => { const k = api.state.ui.cseason, W = global.RLWorld; return k && k !== 'rlcs' && W && W.presets && W.presets().some((p) => p.k === k && !p.std) ? k : null; };
+  function seasonCard() {
+    const W = global.RLWorld; if (!W || !W.presets || worldId()) return '';
+    const k = seasonPick(), p = k && W.presets().find((x) => x.k === k);
+    return `<div class="cs-viewer cs-world cs-season${p ? ' on' : ''}"><span class="vw-eye" aria-hidden="true">🗓️</span><div class="cs-viewer-t"><b>Season format: ${esc(p ? p.n : 'RLCS 2027')}</b><small>${p ? esc(p.d) + ' Played with the real RLCS teams and players.' : 'The real calendar: Kick-Off, two splits of three Opens and a Major, the EWC, the Last Chance Qualifier and Worlds. Pick a preset to play the real rosters through a different season.'}</small></div><div class="cs-viewer-r"><button class="btn" data-action="career-season-pick">${global.RLIcon ? global.RLIcon('edit') : ''} ${p ? 'Change format' : 'Choose a format'}</button>${p ? '<button class="btn" data-action="career-season" data-v="rlcs">Back to RLCS</button>' : ''}</div></div>`;
+  }
+  function openSeasonPicker() {
+    const W = global.RLWorld; if (!W || !W.presets) return;
+    const cur = seasonPick() || 'rlcs';
+    const card = (p) => `<button type="button" class="wd-preset${(p.std ? 'rlcs' : p.k) === cur ? ' on' : ''}" data-action="career-season" data-v="${esc(p.std ? 'rlcs' : p.k)}"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${p.leagues ? p.leagues + ' League Play · ' : ''}${p.opens} Opens · ${p.majors} Major${p.majors === 1 ? '' : 's'} · ${p.steps} steps${p.free ? ' · free order' : ''}</em></button>`;
+    api.openModal(`${api.modalHead('Season format', 'Every season of this career follows the format you pick, with the real RLCS teams and players. The draws, points, qualification and Worlds work as usual.')}<div class="wd-preset-grid cs-season-grid">${W.presets().map(card).join('')}</div>`, { size: 'lg' });
+  }
+
   /* ---------------- new career ---------------- */
   function newCareer(teamId, level, vreg, org) {
     const wid = worldId(), lib = libTeams();
@@ -919,6 +933,8 @@
       if (teamId && cid === 'c:' + teamId) C.teams[cid].budget = Math.round((C.teams[cid].budget * diff().start) / 1000) * 1000;
     });
     if (wid && global.RLWorld.rules) { const R = global.RLWorld.rules(wid); if (R) { C.rules = { year: R.year, prize: R.prize, dev: R.dev, retire: R.retire, shifts: R.shifts, slots: R.slots, slotsM: R.slotsM, slotsW: R.slotsW, lpTeams: R.lpTeams, lpLegs: R.lpLegs, lpPlayoffs: R.lpPlayoffs }; C.season = R.year; if (R.sched) { C.sched = R.sched.steps; C.cal = R.sched.cal; } } }
+    const sk = !wid && seasonPick(), SP = sk && global.RLWorld.presetSeason(sk);
+    if (SP && SP.sched && SP.sched.fits) { C.rules = { preset: SP.k, presetName: SP.n, lpTeams: SP.lpTeams, lpLegs: SP.lpLegs, lpPlayoffs: SP.lpPlayoffs }; C.sched = SP.sched.steps; C.cal = SP.sched.cal; }
     if (wid) { C.world = wid; C.worldName = (global.RLWorld.get(wid) || {}).name || 'Custom world'; C.soloReal = !(global.RLWorld.isReal && global.RLWorld.isReal(wid)); C.talent0 = talentOf(lib); } // a custom world: its own star level; real 1v1 specialists only in a real-player world
     REGIONS.forEach((r) => { for (let i = 0; i < 6; i++) C.fa.push(makeRookie(r)); });
     seasonHosts(C.season);
@@ -3491,7 +3507,7 @@
     app.innerHTML = `
       <div class="cs ${motion}">
         <div class="cs-title"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button>${slotList().length ? `<button class="btn sm" data-action="career-saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves (${slotList().length})</button>` : ''}<h1>Choose your club</h1><span class="muted">${lib.length} teams · RLCS 2027</span></div>
-        ${worldCard()}${proCard()}${orgCard()}${viewerCard()}
+        ${worldCard()}${seasonCard()}${proCard()}${orgCard()}${viewerCard()}
         <div class="cs-card">
           <div class="cs-left">
             <div class="cs-box"><b>${esc(api.regions[t.region])}</b><span class="cs-region" style="--rc:${REG_COL[t.region] || 'var(--azure)'}">${esc(t.region)}</span></div>
@@ -4883,6 +4899,8 @@
       case 'career-edit-logo': { const t = C.teams[id]; if (!t || !readEditTeam(id)) return true; t.logoGen = true; t.logoSeed = ri(1, 9999); delete t.logoCustom; t.logoName = t.logoKey = 'gen:' + id; /* its own key: never overwrites a real logo */ refreshGenLogo(t); bump(); save(); openEditTeam(id); api.render(); return true; }
       case 'career-edit-player': openEditPlayer(id); return true;
       case 'career-edit-player-save': if (saveEditPlayer(id)) { bump(); save(); api.closeModal(); api.toast(C.players[id].name + ' saved.'); api.render(); } return true;
+      case 'career-season-pick': openSeasonPicker(); return true;
+      case 'career-season': api.state.ui.cseason = v === 'rlcs' ? null : v; api.closeModal && api.closeModal(); api.render(); return true;
       case 'career-world-on': api.state.ui.cworld = v; api.state.ui.cpick = null; api.render(); return true;
       case 'career-world-off': api.state.ui.cworld = null; api.state.ui.cpick = null; api.render(); return true;
       case 'career-duo-set': { C.duoPick = C.duoPick || {}; Object.keys(C.duoPick).forEach((k) => { if (k === id || C.duoPick[k] === id || (v && (k === v || C.duoPick[k] === v))) delete C.duoPick[k]; }); if (v) C.duoPick[id] = v; save(); openDuo(id); api.render(); api.toast(v ? `${C.players[id].name} will team up with ${C.players[v].name} in 2v2.` : `${C.players[id].name} picks a partner automatically.`); return true; }
