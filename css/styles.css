@@ -6447,3 +6447,7 @@ table.st tr.lcq td.l .tcell span::after, .hub-st tr.lcq td.l span::after { conte
   html[data-view="career"] body .cs-viewer .cs-viewer-r .seg { flex: 1 1 100%; display: flex; flex-wrap: wrap; }
   html[data-view="career"] body .cs-viewer .cs-viewer-r .seg button { flex: 1 1 auto; min-height: 38px; }
 }
+/* organisation worlds: shuffle options */
+.wd-orgopts { display: grid; gap: 6px; margin: 10px 0; padding-top: 10px; border-top: 1px dashed var(--line); }
+.wd-orgbar { flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.wd-orgbar .help { flex: 1 1 100%; margin: 2px 0 0; }
