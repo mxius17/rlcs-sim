@@ -7149,3 +7149,69 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 .s-teams.tv-split.on .op-tc.last { animation: tvSplitLast .5s calc(var(--i) * var(--step)) ease-out forwards; clip-path: none; justify-items: center; padding: 0; }
 @keyframes tvSplit { 0% { opacity: 1; transform: translateY(-6%); } 15% { transform: none; } 99% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes tvSplitLast { from { opacity: 1; transform: scale(1.2); } to { opacity: 1; transform: none; } }
+
+/* ---------- opener: a look for every shot (colours via inline vars, camera oc-*, texture ox-*, frame of-*, lettering ot-*) ---------- */
+.ocam { position: absolute; inset: 0; display: inherit; place-items: inherit; align-items: inherit; justify-content: inherit; }
+.op-shot.on.oc-push .ocam { animation: ocPush var(--d) ease-out both; }
+.op-shot.on.oc-pull .ocam { animation: ocPull var(--d) ease-out both; }
+.op-shot.on.oc-drift .ocam { animation: ocDrift var(--d) linear both; }
+.op-shot.on.oc-tilt .ocam { animation: ocTilt var(--d) ease-out both; }
+.op-shot.on.oc-shake .ocam { animation: ocShake .32s steps(4) infinite; }
+@keyframes ocPush { from { transform: scale(1); } to { transform: scale(1.09); } }
+@keyframes ocPull { from { transform: scale(1.14); } to { transform: scale(1); } }
+@keyframes ocDrift { from { transform: scale(1.07) translateX(2.5%); } to { transform: scale(1.07) translateX(-2.5%); } }
+@keyframes ocTilt { from { transform: scale(1.12) rotate(-4deg); } to { transform: scale(1.08) rotate(-2deg); } }
+@keyframes ocShake { 0% { transform: scale(1.04) translate(0, 0); } 25% { transform: scale(1.04) translate(-.5%, .4%); } 50% { transform: scale(1.04) translate(.4%, -.3%); } 75% { transform: scale(1.04) translate(-.3%, -.4%); } }
+.op-shot .ox, .op-shot .of { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.ox-scan .ox { background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 2px, transparent 2px 5px); }
+.ox-halftone .ox { background: radial-gradient(circle, rgba(0,0,0,.35) 1.2px, transparent 1.8px) 0 0 / 7px 7px; mix-blend-mode: multiply; }
+.ox-grain .ox { opacity: .16; background: repeating-conic-gradient(rgba(255,255,255,.9) 0 1%, rgba(0,0,0,.9) 1% 2.2%) 0 0 / 5px 5px; mix-blend-mode: overlay; animation: cutGrain .5s steps(3) infinite; inset: -10%; }
+.ox-leak .ox { background: radial-gradient(ellipse 50% 70% at 0% 20%, rgba(255,150,60,.55), transparent 70%), radial-gradient(ellipse 40% 50% at 100% 90%, rgba(255,60,120,.35), transparent 70%); mix-blend-mode: screen; animation: oxLeak var(--d) ease-in-out both; }
+@keyframes oxLeak { from { opacity: .2; transform: translateX(-6%); } 50% { opacity: 1; } to { opacity: .4; transform: translateX(4%); } }
+.ox-duo .ox { background: linear-gradient(135deg, var(--a), var(--c)); mix-blend-mode: color; opacity: .55; }
+.ox-fringe .ocam { filter: drop-shadow(3px 0 0 rgba(255,0,80,.55)) drop-shadow(-3px 0 0 rgba(0,220,255,.55)); }
+.of-corners .of b { position: absolute; width: 7vmin; height: 7vmin; border: 3px solid rgba(255,255,255,.85); }
+.of-corners .of b:nth-child(1) { left: 4vmin; top: 9vmin; border-right: 0; border-bottom: 0; } .of-corners .of b:nth-child(2) { right: 4vmin; top: 9vmin; border-left: 0; border-bottom: 0; }
+.of-corners .of b:nth-child(3) { left: 4vmin; bottom: 9vmin; border-right: 0; border-top: 0; } .of-corners .of b:nth-child(4) { right: 4vmin; bottom: 9vmin; border-left: 0; border-top: 0; }
+.of-bars .of b:nth-child(1), .of-bars .of b:nth-child(2) { position: absolute; left: 0; right: 0; height: 9vh; background: #000; }
+.of-bars .of b:nth-child(1) { top: 0; } .of-bars .of b:nth-child(2) { bottom: 0; }
+.of-inset .of { inset: 2.2vmin; border: 2px solid color-mix(in srgb, var(--c) 70%, #fff); border-radius: 22px; box-shadow: 0 0 0 3vmin rgba(0,0,0,.35); }
+.ot-cond { --display: var(--cond, 'Barlow Condensed', sans-serif); }
+.ot-cond b, .ot-cond .tn-text b, .ot-cond .gx-name { font-style: italic; }
+.ot-serif { --display: Georgia, 'Times New Roman', serif; }
+@media (prefers-reduced-motion: reduce) { .ocam { animation: none !important; } .ox { animation: none !important; } }
+
+/* ---------- opener fixes: readable text on any palette, long city names fit ---------- */
+.sb-top { color: var(--ia, #fff); }
+.vs-l { color: var(--ia, #fff); } .vs-r { color: var(--ic, #0a0a0a); }
+.tk-main { color: var(--ia, #fff); }
+.lt-tag { color: var(--ia, #fff); }
+.pd-s b, .tk-row em { text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.tn-text b, .wv-text b, .kd-name, .gx-name, .ns-sign b, .sy-name, .sb-main b, .bl-name b { font-size: min(clamp(40px, 11vw, 170px), calc(140vw / var(--clen, 8))); overflow-wrap: normal; }
+.tk-main b, .cp-cap b, .bo-city, .tc-cap b { font-size: min(clamp(28px, 6vw, 90px), calc(80vw / var(--clen, 8))); }
+.br-champ b { font-size: min(clamp(26px, 5vw, 76px), calc(44vw / var(--clen, 8))); }
+.pd-cap, .vs-side b { font-size: min(clamp(22px, 4.6vw, 64px), calc(60vw / var(--clen, 8))); }
+.nw h2 { font-size: min(clamp(24px, 5.2vw, 64px), calc(70vw / var(--clen, 8))); }
+.fs-f b { font-size: min(clamp(26px, 5vw, 72px), calc(42vw / var(--clen, 8))); }
+.lt-txt b { font-size: min(clamp(20px, 4vw, 48px), calc(70vw / var(--clen, 8))); }
+/* names that sit on one or two lines: also cap by the whole name's length */
+.ns-sign b, .gx-name, .tn-text b, .wv-text b, .kd-name, .sy-name, .sb-main b, .bl-name b { font-size: min(clamp(40px, 11vw, 170px), calc(140vw / var(--clen, 8)), calc(230vw / var(--cfull, 10))); }
+.ns-sign { left: 4vw; right: 4vw; }
+.pp-stamp b { font-size: min(clamp(28px, 6vw, 72px), calc(70vw / var(--cfull, 10))); white-space: nowrap; }
+.pp-stamp { max-width: 70%; }
+.pd-cap { top: 15%; padding: 0 4vw; }
+.sy-name { top: 11%; }
+.bo-city, .cp-cap { bottom: 11%; }
+.bo-city { padding: 0 4vw; }
+@media (max-width: 760px) {
+  .pp-page { width: 82vw; height: 46vh; transform: rotate(-2deg); }
+  .pp-stamp { left: 6%; top: 10%; padding: 10px 14px; }
+  .pp-stamp b { font-size: min(9vw, calc(60vw / var(--cfull, 10))); }
+  .pp-stamp.two { width: 110px; height: 110px; right: 6%; bottom: 8%; }
+  .sy-name { top: 16%; }
+  .vs-side b { font-size: clamp(16px, 5vw, 30px); }
+  .vs-side { gap: 8px; }
+  .tk { height: 30vh; } .tk-stub { width: 28%; }
+}
+.ns-sign b { font-size: min(clamp(40px, 11vw, 170px), calc(140vw / var(--clen, 8)), calc(190vw / var(--cfull, 10))); }
+@media (max-width: 760px) { .tk { width: 84vw; transform: rotate(-2deg); } @keyframes tkIn { from { transform: translateY(80vh) rotate(18deg); } to { transform: rotate(-2deg); } } }
