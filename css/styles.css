@@ -6188,3 +6188,10 @@ button.gm-logo { padding: 0; border: 0; background: none; color: inherit; font: 
 .gm-in .gm-shade { background: linear-gradient(90deg, rgba(4,6,16,.95) 0%, rgba(4,6,16,.8) 34%, rgba(4,6,16,.38) 58%, rgba(4,6,16,.3) 100%), linear-gradient(0deg, rgba(4,6,16,.9) 0%, rgba(4,6,16,0) 28%, rgba(4,6,16,0) 80%, rgba(4,6,16,.6) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 12%, transparent), color-mix(in srgb, var(--gc) 12%, transparent)); }
 .gm-item:not(.on) { text-shadow: 0 2px 12px rgba(0,0,0,.8); }
 @media (max-width: 980px) { .gm-shade, .gm-in .gm-shade { background: linear-gradient(180deg, rgba(4,6,16,.45) 0%, rgba(4,6,16,.8) 42%, rgba(4,6,16,.93) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 14%, transparent), color-mix(in srgb, var(--gc) 14%, transparent)); } }
+/* no preview cards: the photo fills the right side */
+.gm-main { grid-template-columns: minmax(300px, 560px) minmax(0, 1fr); }
+.gm-in .gm-main { grid-template-columns: minmax(320px, 560px) minmax(0, 1fr); }
+.gm-shade { background: linear-gradient(90deg, rgba(4,6,16,.93) 0%, rgba(4,6,16,.7) 30%, rgba(4,6,16,.18) 58%, rgba(4,6,16,.08) 100%), linear-gradient(0deg, rgba(4,6,16,.9) 0%, rgba(4,6,16,0) 26%, rgba(4,6,16,0) 82%, rgba(4,6,16,.5) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 10%, transparent), color-mix(in srgb, var(--gc) 10%, transparent)); }
+.gm-in .gm-shade { background: linear-gradient(90deg, rgba(4,6,16,.94) 0%, rgba(4,6,16,.76) 34%, rgba(4,6,16,.22) 60%, rgba(4,6,16,.1) 100%), linear-gradient(0deg, rgba(4,6,16,.9) 0%, rgba(4,6,16,0) 26%, rgba(4,6,16,0) 82%, rgba(4,6,16,.55) 100%), linear-gradient(0deg, color-mix(in srgb, var(--gc) 10%, transparent), color-mix(in srgb, var(--gc) 10%, transparent)); }
+.gm-photos:not(:empty) ~ .gm-wm { opacity: .16; }
+@media (max-width: 980px) { .gm-shade, .gm-in .gm-shade { background: linear-gradient(90deg, rgba(4,6,16,.82) 0%, rgba(4,6,16,.6) 70%, rgba(4,6,16,.45) 100%), linear-gradient(180deg, rgba(4,6,16,.35) 0%, rgba(4,6,16,.55) 50%, rgba(4,6,16,.85) 100%); } }
