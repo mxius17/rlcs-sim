@@ -205,8 +205,27 @@
       <div class="sb-main"><b>${esc(o.city)}</b></div><div class="sb-bot">${a ? `Up first · <em>${esc(a.short || a.name)}</em>` : esc(o.nick || '')}</div></div>`;
   };
   SH.synth = (o) => `<div class="sy-sun"></div><svg class="sy-lm" viewBox="880 0 480 600" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="${o.lm || ''}"/></svg><div class="sy-grid"></div><div class="sy-name">${esc(o.city)}</div>`;
+  /* ---------- a third set of shots ---------- */
+  SH.goal = (o, r) => `<div class="gl-flash"></div><div class="gl-burst">${Array.from({ length: 28 }, (_, k) => `<i style="--a:${(k * 360 / 28 + r() * 8).toFixed(0)}deg;--l:${(30 + r() * 25).toFixed(0)}vmax;--c2:var(--${['a', 'c', 'a', 'c'][k % 4]})"></i>`).join('')}</div><div class="gl-word">${'GOAL!'.split('').map((ch, k) => `<b style="--k:${k}">${ch}</b>`).join('')}</div><div class="gl-cap">${esc(o.city)}</div>`;
+  SH.bracket = (o) => {
+    const f = (o.field || []).slice(0, 16), n = Math.max(2, f.length), rows = Array.from({ length: n }, (_, i) => f[i] ? `<span style="--i:${i}">${esc(f[i].short || f[i].name)}</span>` : `<span style="--i:${i}">TBD</span>`).join('');
+    let lines = ''; let cnt = n, x = 0; while (cnt > 1) { const h = 100 / cnt; for (let k = 0; k < cnt; k += 2) lines += `<path d="M${x} ${(k + 0.5) * h} H${x + 10} V${(k + 1.5) * h} H${x} M${x + 10} ${(k + 1) * h} H${x + 20}" style="--r:${x / 20}"/>`; cnt /= 2; x += 20; }
+    return `<div class="br-list">${rows}</div><svg class="br-lines" viewBox="0 0 ${x + 4} 100" preserveAspectRatio="none">${lines}</svg><div class="br-champ"><small>One champion</small><b>${esc(o.city)}</b></div>`;
+  };
+  SH.passport = (o, r) => `<div class="pp-page"><div class="pp-lines"></div><div class="pp-stamp" style="--rot:${(-14 + r() * 28).toFixed(0)}deg"><small>${esc(o.sub)} · Entry</small><b>${esc(o.city)}</b><span>${esc(o.country || '')}</span><em>${esc(o.code)}</em></div><div class="pp-stamp two" style="--rot:${(-20 + r() * 40).toFixed(0)}deg"><b>${esc(o.hello)}</b></div></div>`;
+  SH.glitch = (o) => `<div class="gx-scan"></div><div class="gx-name" data-t="${esc(o.city)}">${esc(o.city)}</div><div class="gx-sub">${esc(o.nick || o.country || '')}</div><div class="gx-bars">${Array.from({ length: 6 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div>`;
+  SH.neonsign = (o) => `<div class="ns-wall"></div><div class="ns-sign"><small>${esc(o.hello)}</small><b>${esc(o.city)}</b></div>`;
+  SH.podium = (o) => `<div class="pd-light"></div><div class="pd-cup">${CUP}</div><div class="pd-steps"><div class="pd-s s2"><b>2</b></div><div class="pd-s s1"><b>1</b></div><div class="pd-s s3"><b>3</b></div></div><div class="pd-cap">${esc(o.city)} · ${esc(o.sub)}</div>`;
+  SH.tactics = (o, r) => {
+    const arr = Array.from({ length: 4 }, (_, k) => { const x0 = 15 + r() * 30, y0 = 20 + r() * 60, x1 = 55 + r() * 35, y1 = 15 + r() * 70; return `<path d="M${x0} ${y0} Q${(x0 + x1) / 2} ${Math.min(y0, y1) - 15} ${x1} ${y1}" style="--k:${k}"/><circle cx="${x0}" cy="${y0}" r="2.4" style="--k:${k}"/>`; }).join('');
+    return `<div class="tc-board"><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="tc-pitch"><rect x="2" y="4" width="96" height="92" rx="3"/><line x1="50" y1="4" x2="50" y2="96"/><circle cx="50" cy="50" r="12"/><rect x="2" y="34" width="9" height="32"/><rect x="89" y="34" width="9" height="32"/></svg><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="tc-plays">${arr}</svg></div><div class="tc-cap"><small>Game plan</small><b>${esc(o.city)}</b></div>`;
+  };
+  SH.filmstrip = (o) => {
+    const frames = [`<svg viewBox="880 0 480 600" preserveAspectRatio="xMidYMax meet"><path d="${o.lm || ''}"/></svg>`, `<b>${esc(o.hello)}</b>`, `<b class="big">${o.flag || esc(o.code)}</b>`, `<em>${esc(o.nick || '')}</em>`, `<b>${esc(o.city)}</b>`, `<small>${esc(o.lmName || '')}</small>`];
+    return `<div class="fs-strip"><div class="fs-run">${frames.concat(frames).map((f) => `<div class="fs-f">${f}</div>`).join('')}</div></div>`;
+  };
   const TRANS = ['wipe', 'iris', 'blinds', 'glitch', 'zoom', 'flash'];
-  const MID = ['type', 'trophy', 'car', 'map', 'mosaic', 'arena', 'versus', 'stats', 'ball', 'tunnel', 'scoreboard', 'synth'];
+  const MID = ['type', 'trophy', 'car', 'map', 'mosaic', 'arena', 'versus', 'stats', 'ball', 'tunnel', 'scoreboard', 'synth', 'goal', 'bracket', 'passport', 'glitch', 'neonsign', 'podium', 'tactics', 'filmstrip'];
 
   /**
    * Build the opener. o = { city, country, flag, pal:{a,b,c}, kicker, field, worlds, week, ewc, flavour, bpm, lm, lmName, nick, hello }
@@ -236,7 +255,7 @@
       if (k === 'type') dur = obj.beats * beat;
       else if (k === 'teams') { const step = beat / 2 * obj.n <= 3.2 ? beat / 2 : beat / 4; dur = obj.n * step + beat; obj.step = step; }
       else if (k === 'pat') dur = 4 * beat; // one bar: the first cut lands on the anthem's drop
-      else dur = q({ pat: 2.3, trophy: 2.3, car: 2.2, map: 2.8, mosaic: 2.6, arena: 2.4, postcard: 2.8, versus: 2.3, stats: 2.4, ball: 2.0, tunnel: 2.2, scoreboard: 2.3, synth: 2.5 }[k]);
+      else dur = q({ pat: 2.3, trophy: 2.3, car: 2.2, map: 2.8, mosaic: 2.6, arena: 2.4, postcard: 2.8, versus: 2.3, stats: 2.4, ball: 2.0, tunnel: 2.2, scoreboard: 2.3, synth: 2.5, goal: 2.0, bracket: 2.6, passport: 2.3, glitch: 2.0, neonsign: 2.3, podium: 2.3, tactics: 2.4, filmstrip: 2.6 }[k]);
       plan.push({ k, dur, tr: i ? tr[i % 2] : null });
       parts.push(`<div class="op-shot s-${k} ${obj.cls || ''}" style="--d:${dur.toFixed(3)}s${obj.step ? `;--step:${obj.step.toFixed(3)}s` : ''}">${obj.html}</div>`);
       total += dur;
