@@ -242,8 +242,8 @@
 
   /* ---------------- world rules ----------------
      Per-world settings a career in the world starts with (career.js reads them with RLWorld.rules(id)). */
-  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true, splits: [{ opens: 3, major: true }, { opens: 3, major: true }], kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true, lpTeams: 10, lpLegs: 1, lpPlayoffs: false };
-  const SEASON_KEYS = ['splits', 'kickoff', 'ewc', 'nations', 'side', 'cups', 'lpTeams', 'lpLegs', 'lpPlayoffs'];
+  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true, splits: [{ opens: 3, major: true }, { opens: 3, major: true }], kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true, lcq: true, lpTeams: 10, lpLegs: 1, lpPlayoffs: false };
+  const SEASON_KEYS = ['splits', 'kickoff', 'ewc', 'nations', 'side', 'cups', 'lcq', 'lpTeams', 'lpLegs', 'lpPlayoffs'];
   const LP_KEYS = ['lpTeams', 'lpLegs', 'lpPlayoffs'];
   const MAX_LEAGUES = 10;
   const MAX_STEPS = 330; // a career moves day by day through one year: every step needs at least one day of its own
@@ -260,6 +260,7 @@
     nations: { n: 'National-team events', o: [['pre', 'Before Worlds'], ['post', 'Off-season · RLCS'], ['off', 'Not held']], after: true },
     side: { n: '1v1 & 2v2 Championships', o: [[true, 'Yes'], [false, 'Not held']] },
     cups: { n: 'Off-season club cups', o: [[true, 'Yes'], [false, 'Not held']] },
+    lcq: { n: 'Last Chance Qualifier', o: [[true, 'Yes · the last Worlds spot per region'], [false, 'Not held · points decide every spot']] },
     lpTeams: { n: 'League Play: teams per region', o: [[8, '8 teams'], [10, '10 teams'], [12, '12 teams'], [16, '16 teams']] },
     lpLegs: { n: 'League Play: rounds', o: [[1, 'Single round robin'], [2, 'Double round robin (home and away)']] },
     lpPlayoffs: { n: 'League Play: playoffs', o: [[false, 'The table decides'], [true, 'Top 8 playoffs after the table']] },
@@ -284,7 +285,7 @@
     open: { n: 'Regional Open', multi: true, t: 'open' }, league: { n: 'League Play', multi: true, t: 'open' }, major: { n: 'Major', multi: true, t: 'major' }, window: { n: 'Transfer window', multi: true, t: 'window' },
     ko: { n: 'Kick-Off', t: 'kickoff' }, ewc: { n: 'Esports World Cup', t: 'ewc' }, enc: { n: 'Esports Nations Cup', t: 'nation' }, fifae: { n: 'FIFAe World Cup', t: 'nation' },
     d1: { n: '1v1 Opens', t: 'side' }, d2: { n: '2v2 Opens', t: 'side' }, wd1: { n: '1v1 World Championship', t: 'sidew' }, wd2: { n: '2v2 World Championship', t: 'sidew' },
-    w: { n: 'World Championship', t: 'worlds', must: true }, cups: { n: 'Off-season cups', t: 'cup' }, fs1: { n: 'Feer 1v1 Showmatch', t: 'show' }, fs2: { n: 'Feer 1v1 Invitational', t: 'show' },
+    lcq: { n: 'Last Chance Qualifier', t: 'lcq' }, w: { n: 'World Championship', t: 'worlds', must: true }, cups: { n: 'Off-season cups', t: 'cup' }, fs1: { n: 'Feer 1v1 Showmatch', t: 'show' }, fs2: { n: 'Feer 1v1 Invitational', t: 'show' },
   };
   function cleanOrder(v) {
     if (!Array.isArray(v)) return null;
@@ -311,6 +312,7 @@
       else if (x === 'fifae') out.push({ key: 'fifae', type: 'nation', name: 'FIFAe World Cup', short: 'FIFAe WC' });
       else if (x === 'd1' || x === 'd2') out.push({ key: x, type: 'side', mode: +x[1], name: x[1] + 'v' + x[1] + ' Opens', short: x[1] + 'v' + x[1] + ' Opens' });
       else if (x === 'wd1' || x === 'wd2') out.push({ key: x, type: 'sidew', mode: +x[2], name: x[2] + 'v' + x[2] + ' World Championship', short: 'Worlds ' + x[2] + 'v' + x[2] });
+      else if (x === 'lcq') out.push({ key: 'lcq', type: 'lcq', name: 'Last Chance Qualifier', short: 'LCQ' });
       else if (x === 'w') out.push({ key: 'w', type: 'worlds', name: 'World Championship', short: 'Worlds' });
       else if (x === 'cups') out.push({ key: 'cups', type: 'cup', name: 'Off-season cups', short: 'Cups' });
       else if (x === 'fs1') out.push({ key: 'fs1', type: 'show', mode: 1, n: 2, name: 'Feer 1v1 Showmatch', short: 'Feer Show' });
@@ -345,6 +347,7 @@
     if (r.side) { add({ key: 'd1', type: 'side', mode: 1, name: '1v1 Opens' }); add({ key: 'd2', type: 'side', mode: 2, name: '2v2 Opens' }); }
     if (ewcAt === 'pre') ewc();
     if (natAt === 'pre') nations();
+    if (r.lcq) add({ key: 'lcq', type: 'lcq', name: 'Last Chance Qualifier', short: 'LCQ' });
     if (r.side) { add({ key: 'wd1', type: 'sidew', mode: 1, name: '1v1 World Championship', short: 'Worlds 1v1' }); add({ key: 'wd2', type: 'sidew', mode: 2, name: '2v2 World Championship', short: 'Worlds 2v2' }); }
     add({ key: 'w', type: 'worlds', name: 'World Championship', short: 'Worlds' });
     if (r.cups) add({ key: 'cups', type: 'cup', name: 'Off-season cups', short: 'Cups' });
@@ -356,7 +359,7 @@
   function makeCal(out) {
     // dates: 1 December (season - 1) to 30 November. Every step keeps at least one day of its own; when the season is
     // crowded the events get shorter (down to a day each) before the gaps between them disappear.
-    const LEN = { window: 10, kickoff: 5, open: 4, major: 4, show: 1, side: 3, ewc: 4, sidew: 1, worlds: 4, cup: 4, nation: 4, review: 3 };
+    const LEN = { window: 10, kickoff: 5, open: 4, major: 4, show: 1, side: 3, ewc: 4, sidew: 1, worlds: 4, cup: 4, nation: 4, lcq: 3, review: 3 };
     const base = (st) => (st.key === 'pre' ? 8 : st.key === 'fs2' ? 2 : st.fmt === 'league' ? 21 : LEN[st.type] || 3);
     const main = out.filter((st) => st.type !== 'review'), DAYS = 362; // the review sits on the last three days
     const lens = main.map(base);
@@ -401,7 +404,7 @@
     if (r.slots === 'strength') { const wt = regionPower(w); return { major: share(16, wt), worlds: share(20, wt) }; }
     const p = SLOT_PRESETS[r.slots] || SLOT_PRESETS.rlcs; return { major: Object.assign({}, p.major), worlds: Object.assign({}, p.worlds) };
   }
-  const EV_COL = { window: '#64748b', kickoff: '#8b5cf6', open: '#3b82f6', major: '#eab308', show: '#a855f7', side: '#14b8a6', ewc: '#10b981', sidew: '#14b8a6', worlds: '#ef4444', cup: '#f97316', nation: '#ec4899', review: '#94a3b8' };
+  const EV_COL = { window: '#64748b', kickoff: '#8b5cf6', open: '#3b82f6', major: '#eab308', show: '#a855f7', side: '#14b8a6', ewc: '#10b981', lcq: '#0ea5e9', sidew: '#14b8a6', worlds: '#ef4444', cup: '#f97316', nation: '#ec4899', review: '#94a3b8' };
   const M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /** The free-order editor: every event as a row to drag or move, remove, or add to. */
   function orderHTML(r) {
@@ -409,6 +412,7 @@
     const warn = [];
     if (have.has('wd1') && (!have.has('d1') || r.order.indexOf('wd1') < r.order.indexOf('d1'))) warn.push('The 1v1 World Championship has no 1v1 Opens before it: the four best 1v1 players play it instead.');
     if (have.has('wd2') && (!have.has('d2') || r.order.indexOf('wd2') < r.order.indexOf('d2'))) warn.push('The 2v2 World Championship has no 2v2 Opens before it: the four best duos play it instead.');
+    if (have.has('lcq') && r.order.indexOf('lcq') > r.order.indexOf('w')) warn.push('The Last Chance Qualifier comes after the World Championship: it is played, but no longer gives a Worlds spot.');
     if (!have.has('major')) warn.push('No Majors: the World Championship field comes from Opens points and team strength alone.');
     const opts = Object.entries(EV).filter(([k, e]) => e.multi || !have.has(k)).map(([k, e]) => `<option value="${k}">${esc(e.n)}</option>`).join('');
     const row = (s2, i) => { const fixed = i === 0 || i === st.length - 1, j = i - 1, d = b.cal[s2.key][0];
@@ -448,7 +452,7 @@
     { k: 'marathon', n: 'Marathon', d: 'Five splits of four Opens and a Major, with every event on the calendar.', make: () => Object.assign({ splits: SP(5, 4), ewc: 's3', nations: 'post' }, ALL_ON) },
     { k: 'regional', n: 'Regional league', d: 'A long run of regional Opens and one Major at the end; no international side events.', make: () => ({ splits: [{ opens: 6, major: false }, { opens: 6, major: false }, { opens: 6, major: true }], kickoff: false, ewc: 'off', nations: 'off', side: true, cups: true }) },
     { k: 'international', n: 'International', d: 'Three splits of two Opens and a Major, the EWC after Major 1 and the nations events after Major 2.', make: () => Object.assign({ splits: SP(3, 2), ewc: 's1', nations: 's2' }, ALL_ON) },
-    { k: 'sprint', n: 'Sprint', d: 'A short season: three Opens, one Major and Worlds, nothing else.', make: () => ({ splits: SP(1, 3), kickoff: false, ewc: 'off', nations: 'off', side: false, cups: false }) },
+    { k: 'sprint', n: 'Sprint', d: 'A short season: three Opens, one Major and Worlds, nothing else.', make: () => ({ splits: SP(1, 3), kickoff: false, ewc: 'off', nations: 'off', side: false, cups: false, lcq: false }) },
     { k: 'threesplits', n: 'Three splits', d: 'The 2021–23 era: three splits of three Opens and a Major, no Kick-Off, no EWC.', make: () => ({ splits: SP(3, 3), kickoff: false, ewc: 'off', nations: 'post', side: true, cups: true }) },
     { k: 'grandslam', n: 'Grand Slam', d: 'Four Majors like tennis: two Opens before each, the EWC after Major 2, the nations events after Major 4.', make: () => Object.assign({ splits: SP(4, 2), ewc: 's2', nations: 's4' }, ALL_ON) },
     { k: 'worldtour', n: 'World Tour', d: 'Ten stops around the world: one Open and a Major each, the EWC halfway.', make: () => Object.assign({ splits: SP(10, 1), ewc: 's5', nations: 'post' }, ALL_ON) },
@@ -459,6 +463,12 @@
     { k: 'leaguemajors', n: 'League + Majors', d: 'Two splits: League Play, then an Open and a Major. Every other event on.', make: () => Object.assign({ splits: SP(2, 1).map((x) => Object.assign(x, { league: 1 })), ewc: 'pre', nations: 'post', lpTeams: 10, lpLegs: 1, lpPlayoffs: false }, ALL_ON) },
     { k: 'leagueseason', n: 'League season', d: 'Two splits of home-and-away League Play with 12 teams, each closed by a Major.', make: () => Object.assign({ splits: SP(2, 0).map((x) => Object.assign(x, { league: 1 })), ewc: 'pre', nations: 'post', lpTeams: 12, lpLegs: 2, lpPlayoffs: false }, ALL_ON) },
     { k: 'superleague', n: 'Super League', d: 'Three splits: a 16-team League Play with playoffs, two Opens and a Major each.', make: () => Object.assign({ splits: SP(3, 2).map((x) => Object.assign(x, { league: 1 })), ewc: 's2', nations: 'post', lpTeams: 16, lpLegs: 1, lpPlayoffs: true }, ALL_ON) },
+    { k: 'clubchamp', n: 'Club Championship (2027)', d: 'The new format: the Club Championship Kick-Off, a 12-team Club League per region, the Club Finale (the Major), then a Last Chance Qualifier for Worlds.', make: () => Object.assign({ splits: [{ opens: 0, major: true, league: 1 }], ewc: 'pre', nations: 'post', lcq: true, lpTeams: 12, lpLegs: 1, lpPlayoffs: false }, ALL_ON) },
+    { k: 'clubhalves', n: 'Club Championship · two halves', d: 'Two Club Leagues, each closed by a Club Finale, with the Kick-Off first and the LCQ before Worlds.', make: () => Object.assign({ splits: SP(2, 0).map((x) => Object.assign(x, { league: 1 })), ewc: 'pre', nations: 'post', lcq: true, lpTeams: 10, lpLegs: 1, lpPlayoffs: false }, ALL_ON) },
+    { k: 'clubopens', n: 'Club Championship + Opens', d: 'Club League, then two regional Opens and a Club Finale in each of two splits; the LCQ hands out the last Worlds places.', make: () => Object.assign({ splits: SP(2, 2).map((x) => Object.assign(x, { league: 1 })), ewc: 'pre', nations: 'post', lcq: true, lpTeams: 12, lpLegs: 1, lpPlayoffs: false }, ALL_ON) },
+    { k: 'clubplayoffs', n: 'Club Championship · playoffs', d: 'Home-and-away Club League with top-8 playoffs, then the Club Finale and the LCQ. A long league year.', make: () => Object.assign({ splits: [{ opens: 0, major: true, league: 1 }], ewc: 'pre', nations: 'post', lcq: true, lpTeams: 12, lpLegs: 2, lpPlayoffs: true }, ALL_ON) },
+    { k: 'clubtour', n: 'Club Championship · Majors tour', d: 'The Kick-Off, a Club League, then three Club Finales with an Open before each, and the LCQ.', make: () => Object.assign({ splits: [{ opens: 0, major: true, league: 1 }, { opens: 1, major: true }, { opens: 1, major: true }], ewc: 's2', nations: 'post', lcq: true, lpTeams: 10, lpLegs: 1, lpPlayoffs: false }, ALL_ON) },
+    { k: 'clubcalendar', n: 'Club Championship calendar', d: 'Free order: Kick-Off, Club League and Club Finale, the 1v1/2v2 and EWC block, the LCQ, then Worlds and the off-season.', make: () => ({ order: ['ko', 'league', 'major', 'window', 'fs1', 'league', 'major', 'd1', 'd2', 'ewc', 'lcq', 'wd1', 'wd2', 'w', 'cups', 'fs2', 'enc', 'fifae'] }) },
     { k: 'worldsopener', n: 'Worlds opener', d: 'Free order: the World Championship opens the year, then two splits, the EWC and the off-season.', make: () => Object.assign({ order: ['ko', 'w', 'window', 'open', 'open', 'open', 'major', 'window', 'fs1', 'open', 'open', 'open', 'major', 'd1', 'd2', 'wd1', 'wd2', 'ewc', 'cups', 'fs2', 'enc', 'fifae'] }, ALL_ON) },
     { k: 'festival', n: 'Summer festival', d: 'Free order: Split 1, then every international event in one midsummer block, then Split 2 and Worlds.', make: () => Object.assign({ order: ['ko', 'open', 'open', 'open', 'major', 'window', 'd1', 'd2', 'wd1', 'wd2', 'ewc', 'enc', 'fifae', 'cups', 'fs1', 'window', 'open', 'open', 'open', 'major', 'w', 'fs2'] }, ALL_ON) },
   ];
@@ -503,7 +513,7 @@
         <div class="tile-kicker" style="margin-top:12px">League Play</div>
         <p class="help" style="margin:2px 0 6px">Regional round-robin leagues, like RLCS Seasons 1–9: every team plays every other, the table hands out circuit points. Add them per split above${r.order ? ' or as events in the free order' : ''}.</p>
         <div class="wd-rule-grid">${LP_KEYS.map(sel).join('')}</div>
-        ${(() => { const b = buildSeason(r), C2 = { window: '#64748b', kickoff: '#8b5cf6', open: '#3b82f6', major: '#eab308', show: '#a855f7', side: '#14b8a6', ewc: '#10b981', sidew: '#14b8a6', worlds: '#ef4444', cup: '#f97316', nation: '#ec4899', review: '#94a3b8' };
+        ${(() => { const b = buildSeason(r), C2 = { window: '#64748b', kickoff: '#8b5cf6', open: '#3b82f6', major: '#eab308', show: '#a855f7', side: '#14b8a6', ewc: '#10b981', lcq: '#0ea5e9', sidew: '#14b8a6', worlds: '#ef4444', cup: '#f97316', nation: '#ec4899', review: '#94a3b8' };
           const M2 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
           const nM = b.steps.filter((x) => x.type === 'major').length;
           const nLp = b.steps.filter((x) => x.fmt === 'league').length;
