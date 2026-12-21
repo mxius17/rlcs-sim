@@ -2523,14 +2523,16 @@
     archive: ['img/menu/archive.webp', 'center 45%'], teams: ['img/menu/teams.webp', 'center 20%'],
     gallery: ['img/menu/gallery.webp', 'center 40%'], settings: ['img/menu/settings.webp', 'center 45%'],
     // entries inside a sub-menu ("section:value") and deeper pages ("archive:2024") with a photo of their own
-    'rlcs26:worlds': ['img/menu/rlcs26.webp', 'center 30%'], 'rlcs26:boston': ['img/menu/boston.webp', 'center 35%'], 'rlcs26:paris': ['img/menu/gallery.webp', 'center 40%'],
-    'archive:2025': ['img/menu/medal-kiss.webp', 'center 30%'], 'archive:2024': ['img/menu/more.webp', 'center 35%'],
+    'rlcs26:worlds': ['img/menu/walkout-worlds.webp', 'center 55%'], 'rlcs26:boston': ['img/menu/boston.webp', 'center 35%'], 'rlcs26:paris': ['img/menu/hug.webp', 'center 25%'],
+    'archive:2025': ['img/menu/medal-kiss.webp', 'center 30%'], 'archive:2024': ['img/menu/g2-desk.webp', 'center 30%'],
     'archive:2022-23': ['img/menu/spring-major.webp', 'center 35%'], 'archive:2021-22': ['img/menu/walkout-2022.webp', 'center 40%'],
-    'regions:EU': ['img/menu/nations.webp', 'center 40%'], 'regions:MENA': ['img/menu/falcons-hype.webp', 'center 30%'],
-    'teams:EU': ['img/menu/spring-major.webp', 'center 35%'], 'teams:NA': ['img/menu/g2-desk.webp', 'center 30%'], 'teams:MENA': ['img/menu/falcons-hype.webp', 'center 30%'],
+    'regions:EU': ['img/menu/nations.webp', 'center 40%'], 'regions:NA': ['img/menu/g2-stage.webp', 'center 35%'], 'regions:MENA': ['img/menu/falcons-hype.webp', 'center 30%'],
+    'teams:EU': ['img/menu/interview.webp', 'center 25%'], 'teams:NA': ['img/menu/spacestation.webp', 'center 30%'], 'teams:MENA': ['img/menu/falcons-hype.webp', 'center 30%'],
   };
   // the older seasons alternate between the classic trophy lift and the classic walkout
   ['SX', 'S9', 'S8', 'S7', 'S6', 'S5', 'S4', 'S3', 'S2', 'S1'].forEach((k, i) => { GM_BG['archive:' + k] = i % 2 ? ['img/menu/walkout-classic.webp', 'center 40%'] : ['img/menu/classic-trophy.webp', 'center 30%']; });
+  // the champions' own trophy lifts: Renault Vitality (Season 8), Dignitas (Season 6)
+  GM_BG['archive:S8'] = ['img/menu/vitality-trophy.webp', 'center 35%']; GM_BG['archive:S6'] = ['img/menu/dignitas-trophy.webp', 'center 30%'];
   /** Cross-fade the backdrop to a section's photo once it has loaded (a newer request wins). */
   function gmPhoto(root, key) {
     const box = root && root.querySelector('.gm-photos'); if (!box) return;
