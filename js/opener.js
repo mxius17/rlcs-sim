@@ -235,7 +235,7 @@
   SH.kaleido = (o) => `<div class="kd">${Array.from({ length: 6 }, (_, k) => `<i style="--k:${k}"><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg></i>`).join('')}</div><div class="kd-name">${esc(o.city)}</div>`;
   SH.quad = (o, r) => { const f = shuffle(r, (o.field || []).filter((t) => t && t.name)).slice(0, 4); return `<div class="qd">${Array.from({ length: 4 }, (_, k) => { const t = f[k]; return `<div class="qd-c" style="--k:${k}"><span class="qd-rec"><i></i>Cam ${k + 1}</span>${t ? `<div class="qd-b">${t.badge || ''}</div><b>${esc(t.short || t.name)}</b>` : `<b>${esc(o.city)}</b>`}</div>`; }).join('')}</div><div class="qd-mid">${esc(o.code)}</div>`; };
   SH.headline = (o) => `<div class="nw"><div class="nw-mast">The Daily Boost</div><div class="nw-date">${esc(o.sub)} · Special edition</div><h2>${esc(o.sub)} comes to ${esc(o.city)}</h2><div class="nw-cols"><p></p><p></p><p></p></div><div class="nw-pic"><svg viewBox="880 0 480 600" preserveAspectRatio="xMidYMax meet"><path d="${o.lm || ''}"/></svg></div></div>`;
-  const TRANS = ['wipe', 'iris', 'blinds', 'glitch', 'zoom', 'flash'];
+  const TRANS = ['wipe', 'iris', 'blinds', 'glitch', 'zoom', 'flash', 'doors', 'diag', 'circles', 'stripes', 'spin', 'pixel'];
   const MID = ['type', 'trophy', 'car', 'map', 'mosaic', 'arena', 'versus', 'stats', 'ball', 'tunnel', 'scoreboard', 'synth', 'goal', 'bracket', 'passport', 'glitch', 'neonsign', 'podium', 'tactics', 'filmstrip', 'speedo', 'compass', 'boost', 'jersey', 'ticket', 'wave', 'lowerthird', 'kaleido', 'quad', 'headline'];
 
   /**
@@ -282,7 +282,10 @@
       const tex = wl ? pick(rv, ['clean', 'clean', 'scan', 'halftone', 'grain', 'leak', 'duo', 'fringe']) : 'clean', frm = wl ? pick(rv, ['none', 'none', 'corners', 'bars', 'inset']) : 'none', typ = wl ? pick(rv, ['', '', 'cond', 'serif']) : '';
       const ca = scheme === 'swap' ? o.pal.c : o.pal.a, cc = scheme === 'swap' ? o.pal.a : scheme === 'white' ? '#ffffff' : o.pal.c;
       const sv = (scheme === 'swap' ? `;--a:${o.pal.c};--c:${o.pal.a}` : scheme === 'white' ? ';--c:#ffffff' : '') + `;--ia:${ink(ca)};--ic:${ink(cc)}`;
-      const inner = k === 'teams' ? obj.html : `<div class="ocam">${obj.html}</div>`;
+      const bgv = wl ? pick(rv, ['none', 'none', 'pattern', 'rays', 'bokeh', 'grid', 'stripes', 'stars']) : 'none', ptv = wl ? pick(rv, ['none', 'none', 'none', 'sparks', 'dust', 'confetti', 'streaks']) : 'none';
+      const bgH = bgv === 'none' ? '' : `<i class="obg obg-${bgv}">${bgv === 'pattern' ? '<svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg>' : bgv === 'bokeh' || bgv === 'stars' ? Array.from({ length: bgv === 'stars' ? 40 : 12 }, () => `<b style="left:${(rv() * 100).toFixed(1)}%;top:${(rv() * 100).toFixed(1)}%;--z:${(bgv === 'stars' ? 1 + rv() * 2 : 20 + rv() * 70).toFixed(0)}px;--t:${(rv() * 2).toFixed(2)}s"></b>`).join('') : ''}</i>`;
+      const ptH = ptv === 'none' ? '' : `<i class="opt opt-${ptv}">${Array.from({ length: ptv === 'streaks' ? 10 : 24 }, () => `<b style="left:${(rv() * 100).toFixed(1)}%;top:${(rv() * 100).toFixed(1)}%;--t:${(-rv() * 2).toFixed(2)}s;--s:${(0.8 + rv() * 1.4).toFixed(2)}s;--w:${Math.round(-40 + rv() * 80)}px"></b>`).join('')}</i>`;
+      const inner = k === 'teams' ? obj.html : `${bgH}<div class="ocam">${obj.html}</div>${ptH}`;
       parts.push(`<div class="op-shot s-${k} ${obj.cls || ''} oc-${cam} ox-${tex} of-${frm}${typ ? ' ot-' + typ : ''}" style="--d:${dur.toFixed(3)}s${obj.step ? `;--step:${obj.step.toFixed(3)}s` : ''}${sv}">${inner}${tex !== 'clean' ? '<i class="ox"></i>' : ''}${frm !== 'none' ? '<i class="of"><b></b><b></b><b></b><b></b></i>' : ''}</div>`);
       total += dur;
     });

@@ -7215,3 +7215,91 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 }
 .ns-sign b { font-size: min(clamp(40px, 11vw, 170px), calc(140vw / var(--clen, 8)), calc(190vw / var(--cfull, 10))); }
 @media (max-width: 760px) { .tk { width: 84vw; transform: rotate(-2deg); } @keyframes tkIn { from { transform: translateY(80vh) rotate(18deg); } to { transform: rotate(-2deg); } } }
+
+/* ---------- opener: six more transitions ---------- */
+.op-tr.t-doors i:nth-child(-n+2) { display: block; top: 0; bottom: 0; width: 50.5%; background: var(--a); animation: trDoorL .55s cubic-bezier(.7,0,.3,1) both; }
+.op-tr.t-doors i:nth-child(1) { left: 0; } .op-tr.t-doors i:nth-child(2) { right: 0; background: var(--c); animation-name: trDoorR; }
+@keyframes trDoorL { 0% { transform: translateX(-100%); } 45%, 55% { transform: none; } 100% { transform: translateX(-100%); } }
+@keyframes trDoorR { 0% { transform: translateX(100%); } 45%, 55% { transform: none; } 100% { transform: translateX(100%); } }
+.op-tr.t-diag i:nth-child(1) { display: block; left: -60%; top: -60%; width: 220%; height: 220%; background: linear-gradient(135deg, transparent 38%, var(--a) 38%, var(--a) 52%, var(--c) 52%, var(--c) 62%, transparent 62%); animation: trDiag .6s cubic-bezier(.6,0,.4,1) both; }
+@keyframes trDiag { from { transform: translate(-60%, -60%); } to { transform: translate(60%, 60%); } }
+.op-tr.t-circles i { display: block; width: 30vmax; height: 30vmax; margin: -15vmax 0 0 -15vmax; border-radius: 50%; background: var(--a); transform: scale(0); animation: trCirc .55s calc(var(--n, 0) * .03s) cubic-bezier(.6,0,.4,1) both; }
+.op-tr.t-circles i:nth-child(even) { background: var(--c); }
+.op-tr.t-circles i:nth-child(1) { left: 10%; top: 20%; --n: 0; } .op-tr.t-circles i:nth-child(2) { left: 40%; top: 10%; --n: 1; } .op-tr.t-circles i:nth-child(3) { left: 75%; top: 25%; --n: 2; } .op-tr.t-circles i:nth-child(4) { left: 90%; top: 70%; --n: 3; }
+.op-tr.t-circles i:nth-child(5) { left: 55%; top: 85%; --n: 4; } .op-tr.t-circles i:nth-child(6) { left: 20%; top: 80%; --n: 5; } .op-tr.t-circles i:nth-child(7) { left: 50%; top: 50%; --n: 2; } .op-tr.t-circles i:nth-child(8) { left: 0; top: 50%; --n: 4; }
+@keyframes trCirc { 0% { transform: scale(0); } 50% { transform: scale(1.6); } 100% { transform: scale(0); } }
+.op-tr.t-stripes i { display: block; left: 0; right: 0; height: 12.6%; background: var(--a); animation: trStripeL .55s calc(var(--n, 0) * .03s) cubic-bezier(.7,0,.3,1) both; }
+.op-tr.t-stripes i:nth-child(even) { background: var(--c); animation-name: trStripeR; }
+.op-tr.t-stripes i:nth-child(1) { top: 0; --n: 0; } .op-tr.t-stripes i:nth-child(2) { top: 12.5%; --n: 1; } .op-tr.t-stripes i:nth-child(3) { top: 25%; --n: 2; } .op-tr.t-stripes i:nth-child(4) { top: 37.5%; --n: 3; }
+.op-tr.t-stripes i:nth-child(5) { top: 50%; --n: 4; } .op-tr.t-stripes i:nth-child(6) { top: 62.5%; --n: 5; } .op-tr.t-stripes i:nth-child(7) { top: 75%; --n: 6; } .op-tr.t-stripes i:nth-child(8) { top: 87.5%; --n: 7; }
+@keyframes trStripeL { 0% { transform: translateX(-101%); } 45%, 55% { transform: none; } 100% { transform: translateX(101%); } }
+@keyframes trStripeR { 0% { transform: translateX(101%); } 45%, 55% { transform: none; } 100% { transform: translateX(-101%); } }
+.op-tr.t-spin i:nth-child(1) { display: block; left: 50%; top: 50%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax; background: conic-gradient(var(--a) 0 25%, var(--c) 0 50%, var(--a) 0 75%, var(--c) 0); animation: trSpin .6s cubic-bezier(.6,0,.4,1) both; }
+@keyframes trSpin { 0% { transform: rotate(-90deg) scale(0); } 50% { transform: rotate(45deg) scale(1); } 100% { transform: rotate(180deg) scale(0); } }
+.op-tr.t-pixel { animation: trPix .5s steps(5) both; background: conic-gradient(var(--a) 25%, var(--c) 0 50%, var(--a) 0 75%, var(--c) 0) 0 0 / 12vmin 12vmin; }
+@keyframes trPix { 0% { opacity: 0; background-size: 2vmin 2vmin; } 40%, 60% { opacity: 1; background-size: 12vmin 12vmin; } 100% { opacity: 0; background-size: 30vmin 30vmin; } }
+
+/* ---------- opener: background (obg-*) and particle (opt-*) layers per shot ---------- */
+.op-shot .obg, .op-shot .opt { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.op-shot .opt { z-index: 15; }
+.obg-pattern { opacity: .22; mix-blend-mode: screen; }
+.obg-rays { background: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--c) 22%, transparent) 0 6deg, transparent 6deg 18deg); mix-blend-mode: screen; }
+.op-shot.on .obg-rays { animation: obgRays 8s linear infinite; }
+@keyframes obgRays { to { transform: rotate(40deg) scale(1.4); } }
+.obg-bokeh b, .obg-stars b { position: absolute; width: var(--z); height: var(--z); border-radius: 50%; }
+.obg-bokeh b { background: radial-gradient(circle, color-mix(in srgb, var(--c) 55%, transparent), transparent 70%); mix-blend-mode: screen; opacity: .7; }
+.op-shot.on .obg-bokeh b { animation: obgFloat 3s var(--t) ease-in-out infinite alternate; }
+@keyframes obgFloat { to { transform: translate(14px, -18px) scale(1.2); } }
+.obg-stars b { background: #fff; opacity: .6; }
+.op-shot.on .obg-stars b { animation: cfxTwinkle 1.4s var(--t) ease-in-out infinite alternate; }
+.obg-grid { background: linear-gradient(color-mix(in srgb, var(--c) 18%, transparent) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent) 1px, transparent 1px) 0 0 / 48px 48px; mix-blend-mode: screen; }
+.obg-stripes { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--a) 22%, transparent) 0 22px, transparent 22px 60px); mix-blend-mode: screen; }
+.op-shot.on .obg-stripes { animation: obgSlide 1.2s linear infinite; }
+@keyframes obgSlide { to { background-position: 85px 0; } }
+.opt b { position: absolute; }
+.opt-sparks b { width: 4px; height: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.op-shot.on .opt-sparks b { animation: optRise var(--s) var(--t) linear infinite; }
+@keyframes optRise { from { transform: translateY(40vh); opacity: 1; } to { transform: translate(var(--w), -60vh); opacity: 0; } }
+.opt-dust b { width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,.7); }
+.op-shot.on .opt-dust b { animation: obgFloat calc(var(--s) * 2) var(--t) ease-in-out infinite alternate; }
+.opt-confetti b { width: 8px; height: 13px; background: var(--a); }
+.opt-confetti b:nth-child(3n) { background: var(--c); } .opt-confetti b:nth-child(3n+1) { background: #fff; }
+.op-shot.on .opt-confetti b { animation: optFall calc(var(--s) * 1.6) var(--t) linear infinite; }
+@keyframes optFall { from { transform: translate(0, -60vh) rotate(0); } to { transform: translate(var(--w), 60vh) rotate(540deg); } }
+.opt-streaks b { height: 2px; width: 22vw; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75)); }
+.op-shot.on .opt-streaks b { animation: optStreak calc(var(--s) * .5) var(--t) linear infinite; }
+@keyframes optStreak { from { transform: translateX(80vw); } to { transform: translateX(-120vw); } }
+@media (prefers-reduced-motion: reduce) { .opt { display: none; } .obg, .obg * { animation: none !important; } }
+
+/* ---------- city scene: more moments and second events ---------- */
+.cmo-beacon i { position: absolute; left: calc(var(--lx) - 22px); bottom: 40%; width: 44px; height: 0; background: linear-gradient(0deg, #fff, color-mix(in srgb, var(--c) 70%, transparent) 30%, transparent); filter: blur(4px); mix-blend-mode: screen; }
+.cut.moment .cmo-beacon i { animation: cmoBeam 1.1s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes cmoBeam { to { height: 70vh; } }
+.cmo-beacon b { position: absolute; left: calc(var(--lx) - 60px); bottom: calc(40% - 60px); width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, #fff, color-mix(in srgb, var(--c) 60%, transparent) 40%, transparent 70%); opacity: 0; }
+.cut.moment .cmo-beacon b { animation: cmoFlash 1.4s ease-out both; }
+.cmo-pulse i { position: absolute; left: var(--lx); top: 46%; width: 30vmin; height: 30vmin; margin: -15vmin 0 0 -15vmin; border-radius: 50%; border: 3px solid var(--c); opacity: 0; box-shadow: 0 0 24px var(--c), inset 0 0 24px var(--c); }
+.cut.moment .cmo-pulse i { animation: cmoPulse 2s calc(var(--k) * .45s) ease-out both; }
+@keyframes cmoPulse { 0% { opacity: .9; transform: scale(.2); } 100% { opacity: 0; transform: scale(3.6); } }
+.cmo-sky { position: absolute; left: calc(var(--lx) - 25vw); width: 50vw; top: 6%; text-align: center; }
+.cmo-sky b { display: inline-flex; gap: .1em; font: italic 900 clamp(60px, 11vw, 170px)/1 'Brush Script MT', cursive, var(--display); color: rgba(255,255,255,.88); filter: blur(1.2px) drop-shadow(0 0 12px rgba(255,255,255,.5)); }
+.cmo-sky span { opacity: 0; display: inline-block; }
+.cut.moment .cmo-sky span { animation: cmoWrite .5s calc(var(--k) * .45s) ease-out both, cmoDiss 3s calc(1.6s + var(--k) * .3s) ease-in forwards; }
+@keyframes cmoWrite { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes cmoDiss { to { opacity: .2; filter: blur(8px); transform: translateY(-10px) scale(1.15); } }
+.cmo-sky i { position: absolute; top: 40%; left: 0; width: 34px; height: 12px; border-radius: 6px 10px 10px 6px; background: #e9ecf2; opacity: 0; }
+.cut.moment .cmo-sky i { animation: cmoPlane 1.6s linear both; }
+@keyframes cmoPlane { 0% { opacity: 1; transform: translateX(0); } 95% { opacity: 1; } 100% { opacity: 0; transform: translateX(50vw); } }
+@media (max-width: 760px) { .cmo-sky { left: 5vw; width: 90vw; top: 28%; } .cmo-sky b { font-size: 22vw; } }
+.amb-heli i { position: absolute; left: 0; top: 14%; width: 90px; animation: ambHeli 9s .4s linear both; }
+.amb-heli svg { width: 90px; fill: color-mix(in srgb, var(--b) 40%, #000); }
+.amb-heli em { position: absolute; left: 30px; top: 26px; width: 160px; height: 60vh; transform-origin: 0 0; background: linear-gradient(180deg, rgba(255,250,220,.4), transparent 85%); clip-path: polygon(0 0, 18% 0, 100% 100%, 0 100%); mix-blend-mode: screen; animation: ambHeliBeam 2.2s ease-in-out infinite alternate; }
+@keyframes ambHeli { from { transform: translateX(105vw); } to { transform: translateX(20vw); } }
+@keyframes ambHeliBeam { from { transform: rotate(-14deg); } to { transform: rotate(18deg); } }
+.amb-kites i { position: absolute; top: 18%; width: 46px; height: 46px; animation: ambKite 2.6s calc(var(--k) * .4s) ease-in-out infinite alternate; }
+.amb-kites b { position: absolute; inset: 0; background: linear-gradient(135deg, var(--col) 50%, color-mix(in srgb, var(--col) 60%, #000) 50%); transform: rotate(45deg) scaleY(1.3); }
+.amb-kites em { position: absolute; left: 22px; top: 56px; width: 2px; height: 40vh; background: linear-gradient(180deg, rgba(255,255,255,.6), transparent); transform-origin: top; transform: rotate(-10deg); }
+@keyframes ambKite { from { transform: translate(0, 0) rotate(-6deg); } to { transform: translate(18px, -24px) rotate(8deg); } }
+.amb-jets i { position: absolute; left: 0; top: calc(10% + var(--k) * 6%); display: flex; align-items: center; animation: ambJet 1.6s calc(1.4s + var(--k) * .15s) cubic-bezier(.4,0,.8,1) both; }
+.amb-jets i::before { content: ''; width: 30vw; height: 6px; margin-right: -4px; border-radius: 6px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75)); filter: blur(2px); }
+.amb-jets svg { width: 60px; fill: #d8dde6; }
+@keyframes ambJet { from { transform: translateX(-40vw); } to { transform: translateX(120vw); } }

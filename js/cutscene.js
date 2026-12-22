@@ -267,7 +267,7 @@
   }
 
   /* ---------- the reveal moment: something happens over the landmark just before the field is shown ---------- */
-  const MOMENTS = ['drones', 'searchlights', 'burst', 'flyby', 'glint', 'balloons', 'confetti', 'lasers', 'sweep'];
+  const MOMENTS = ['drones', 'searchlights', 'burst', 'flyby', 'glint', 'balloons', 'confetti', 'lasers', 'sweep', 'beacon', 'pulse', 'skywrite'];
   function momentOf(city, mood) {
     let i = (hashN(city + '|moment') >>> 3) % MOMENTS.length;
     if ((mood === 'fireworks' && MOMENTS[i] === 'burst') || (mood === 'storm' && MOMENTS[i] === 'glint')) i = (i + 1) % MOMENTS.length;
@@ -283,6 +283,9 @@
     if (m === 'confetti') return `<div class="cmo-confetti">${many(46, (k) => `<i style="left:${(rnd() * 100).toFixed(1)}%;--t:${(rnd() * 0.8).toFixed(2)}s;--s:${(1.6 + rnd() * 1.4).toFixed(2)}s;--w:${Math.round(-60 + rnd() * 120)}px;--rot:${Math.round(360 + rnd() * 720)}deg;--col:${['var(--a)', 'var(--c)', '#fff'][k % 3]}"></i>`)}</div>`;
     if (m === 'lasers') return `<div class="cmo-lasers">${many(7, (k) => `<i style="--a0:${(-60 + k * 20).toFixed(0)}deg;--k:${k};--col:${k % 2 ? 'var(--c)' : 'var(--a)'}"></i>`)}</div>`;
     if (m === 'sweep') return `<div class="cmo-sweep"><i></i></div>`;
+    if (m === 'beacon') return `<div class="cmo-beacon"><i></i><b></b></div>`;
+    if (m === 'pulse') return `<div class="cmo-pulse">${many(4, (k) => `<i style="--k:${k}"></i>`)}</div>`;
+    if (m === 'skywrite') { const code = global.RLOpener && global.RLOpener.codeOf ? global.RLOpener.codeOf(o.city) : o.city.slice(0, 3).toUpperCase(); return `<div class="cmo-sky"><b>${Array.from(code).map((ch, k) => `<span style="--k:${k}">${esc(ch)}</span>`).join('')}</b><i></i></div>`; }
     return `<div class="cmo-glint"><i></i><b></b></div>`;
   }
 
@@ -314,7 +317,7 @@
   /* ---------- composition: camera framing, where the name sits, and a second event in the scene ---------- */
   const FRAMINGS = ['wide', 'close', 'low', 'aerial', 'mirror', 'split'];
   const PLACES = ['tl', 'bl', 'center', 'watermark', 'boxed'];
-  const AMBIENTS = { train: 'all', boat: 'tropic fog golden', blimp: 'golden fog tropic desert blossom snow', flock: 'golden tropic blossom fog desert', rainbow: 'fog tropic blossom', banner: 'golden tropic desert blossom', comets: 'starry aurora neon fireworks lantern snow', traffic: 'neon storm fog golden snow lantern', cars: 'all' };
+  const AMBIENTS = { train: 'all', boat: 'tropic fog golden', blimp: 'golden fog tropic desert blossom snow', flock: 'golden tropic blossom fog desert', rainbow: 'fog tropic blossom', banner: 'golden tropic desert blossom', comets: 'starry aurora neon fireworks lantern snow', traffic: 'neon storm fog golden snow lantern', cars: 'all', heli: 'neon storm fog golden snow lantern fireworks', kites: 'golden tropic blossom desert', jets: 'golden desert tropic fog snow blossom fireworks' };
   function compose(city, mood) {
     const h = hashN(city + '|compose');
     let framing = FRAMINGS[h % FRAMINGS.length];
@@ -334,6 +337,9 @@
     if (k === 'banner') return `<div class="amb-banner"><i><svg viewBox="0 0 60 20"><path d="M2 10 L40 6 L56 9 L58 11 L40 14Z M30 3 L36 3 L40 10 L28 10Z"/></svg><em></em><span>${esc(hello)} ${esc(o.city)}!</span></i></div>`;
     if (k === 'comets') return `<div class="amb-comets">${many(4, (i) => `<i style="--k:${i};left:${(20 + rnd() * 70).toFixed(0)}%;top:${(4 + rnd() * 26).toFixed(0)}%"></i>`)}</div>`;
     if (k === 'traffic') return `<div class="amb-traffic">${many(10, (i) => `<i style="--k:${i};--y:${(i % 3) * 7}px;--dir:${i % 2 ? 1 : -1};--s:${(1.4 + rnd() * 1.2).toFixed(2)}s"></i>`)}</div>`;
+    if (k === 'heli') return `<div class="amb-heli"><i><svg viewBox="0 0 80 30"><path d="M10 14 Q14 6 30 6 L44 6 Q52 8 52 14 L52 20 L20 20 Q10 20 10 14Z M52 12 L76 10 L76 14 L52 16Z M4 3 H58 V5 H4Z M30 20 L28 26 H46 L44 20"/></svg><em></em></i></div>`;
+    if (k === 'kites') return `<div class="amb-kites">${many(4, (i) => `<i style="--k:${i};left:${(12 + i * 22 + rnd() * 8).toFixed(0)}%;--col:${['var(--a)', 'var(--c)', '#fff', 'var(--a)'][i]}"><b></b><em></em></i>`)}</div>`;
+    if (k === 'jets') return `<div class="amb-jets">${many(2, (i) => `<i style="--k:${i}"><svg viewBox="0 0 60 20"><path d="M2 10 L22 8 L34 0 L38 0 L32 8 L50 8 L58 10 L50 12 L32 12 L38 20 L34 20 L22 12Z"/></svg></i>`)}</div>`;
     if (k === 'cars') return `<div class="amb-cars">${many(3, (i) => `<i style="--k:${i};--col:${['var(--a)', 'var(--c)', '#fff'][i]}"><svg viewBox="0 0 64 22"><path d="M4 16 L8 9 L22 7 L32 2 L46 3 L56 9 L60 16 Z"/><circle cx="16" cy="17" r="5"/><circle cx="48" cy="17" r="5"/></svg></i>`)}</div>`;
     return '';
   }
