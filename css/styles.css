@@ -7476,3 +7476,17 @@ html.cer-open .scroll-line { display: none; }
 .adv-seg { flex: none; }
 .cs-adv .pill { margin-left: 6px; font-size: 11px; vertical-align: middle; }
 @media (max-width: 760px) { .adv-row { flex-direction: column; align-items: stretch; gap: 8px; } .adv-seg { display: flex; } .adv-seg button { flex: 1; } }
+
+/* ---------- home menu: the selected entry, in its own colour (desktop; phones and tablets keep their tiles) ---------- */
+@media (min-width: 821px) {
+  .gm-item::before { background: linear-gradient(90deg, color-mix(in srgb, var(--ic, #ff8a1f) 78%, #0a0f26) 0%, color-mix(in srgb, var(--ic, #ff8a1f) 58%, #0a0f26) 45%, color-mix(in srgb, var(--ic, #ff8a1f) 30%, transparent) 75%, transparent 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 10px 30px -12px color-mix(in srgb, var(--ic, #ff8a1f) 70%, transparent); }
+  .gm-item::after { background: #fff; width: 4px; box-shadow: 0 0 12px rgba(255,255,255,.7); }
+  .gm-item.on { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .gm-item.on small { color: rgba(255,255,255,.86); }
+  .gm-item.on .gm-item-t::after { content: ''; flex: none; width: .3em; height: .3em; margin-left: .12em; border-top: 3px solid currentColor; border-right: 3px solid currentColor; transform: rotate(45deg) skewX(-8deg); opacity: .9; animation: gmNudge 1.4s ease-in-out infinite; }
+  @keyframes gmNudge { 0%, 100% { translate: 0 0; } 50% { translate: 4px 0; } }
+  .gm-item.on .gm-item-t em { background: #fff; color: #d61f1f; }
+  .gm-item:focus-visible::before { box-shadow: 0 0 0 3px #fff, inset 0 1px 0 rgba(255,255,255,.22); }
+}
+@media (prefers-reduced-motion: reduce) { .gm-item.on .gm-item-t::after { animation: none; } }
+@media (min-width: 821px) { .gm-item:focus-visible::before { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 10px 30px -12px color-mix(in srgb, var(--ic, #ff8a1f) 70%, transparent); } }
