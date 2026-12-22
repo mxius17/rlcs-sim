@@ -242,6 +242,8 @@
    * Build the opener. o = { city, country, flag, pal:{a,b,c}, kicker, field, worlds, week, ewc, flavour, bpm, lm, lmName, nick, hello }
    * Returns { html, plan:[{k, dur, tr}], total, beat } or null when the opener should not play.
    */
+  // phones and touch devices: leave out the heaviest effects so the opener stays smooth
+  const isLite = () => !!(global.matchMedia && global.matchMedia('(max-width: 760px), (pointer: coarse)').matches);
   function build(o) {
     if (global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
     const r = seeded((o.worlds ? 'worlds|' : '') + o.city + '|opener');
@@ -257,7 +259,8 @@
     else {
       // four to six middle shots, cut faster the more there are; one of them is the city's postcard
       const n = 4 + Math.floor(r() * 3);
-      mid = shuffle(r, MID.filter((k) => k !== 'map' || GEO[o.city])).slice(0, n);
+      const lite = isLite();
+      mid = shuffle(r, MID.filter((k) => (k !== 'map' || GEO[o.city]) && !(lite && (k === 'kaleido' || k === 'wave')))).slice(0, n);
       if (o.ewc && !mid.includes('arena')) mid[n - 1] = 'arena';
       if (o.lm) { const free = mid.map((k, i) => i).filter((i) => mid[i] !== 'type' && !(o.ewc && mid[i] === 'arena')); mid[free[Math.floor(r() * free.length)]] = 'postcard'; }
     }
@@ -277,12 +280,12 @@
       else dur = q(pace * { pat: 2.3, trophy: 2.3, car: 2.2, map: 2.8, mosaic: 2.6, arena: 2.4, postcard: 2.8, versus: 2.3, stats: 2.4, ball: 2.0, tunnel: 2.2, scoreboard: 2.3, synth: 2.5, goal: 2.0, bracket: 2.6, passport: 2.3, glitch: 2.0, neonsign: 2.3, podium: 2.3, tactics: 2.4, filmstrip: 2.6, speedo: 2.2, compass: 2.2, boost: 2.1, jersey: 2.2, ticket: 2.2, wave: 2.2, lowerthird: 2.0, kaleido: 2.1, quad: 2.2, headline: 2.4 }[k]);
       plan.push({ k, dur, tr: i ? tr[i % tr.length] : null });
       // a look of its own for every shot: colours, camera move, texture, frame and lettering
-      const rv = seeded(o.city + '|' + k + '|look' + i), wl = !o.worlds;
-      const scheme = wl ? pick(rv, ['', '', 'swap', 'white']) : '', cam = wl && k !== 'teams' ? pick(rv, ['still', 'push', 'pull', 'drift', 'tilt', 'shake']) : 'still';
-      const tex = wl ? pick(rv, ['clean', 'clean', 'scan', 'halftone', 'grain', 'leak', 'duo', 'fringe']) : 'clean', frm = wl ? pick(rv, ['none', 'none', 'corners', 'bars', 'inset']) : 'none', typ = wl ? pick(rv, ['', '', 'cond', 'serif']) : '';
+      const rv = seeded(o.city + '|' + k + '|look' + i), wl = !o.worlds, lite = isLite();
+      const scheme = wl ? pick(rv, ['', '', 'swap', 'white']) : '', cam = wl && k !== 'teams' ? pick(rv, lite ? ['still', 'push', 'pull', 'drift', 'tilt', 'still'] : ['still', 'push', 'pull', 'drift', 'tilt', 'shake']) : 'still';
+      const tex = wl ? pick(rv, lite ? ['clean', 'clean', 'scan', 'halftone', 'clean', 'leak', 'duo', 'scan'] : ['clean', 'clean', 'scan', 'halftone', 'grain', 'leak', 'duo', 'fringe']) : 'clean', frm = wl ? pick(rv, ['none', 'none', 'corners', 'bars', 'inset']) : 'none', typ = wl ? pick(rv, ['', '', 'cond', 'serif']) : '';
       const ca = scheme === 'swap' ? o.pal.c : o.pal.a, cc = scheme === 'swap' ? o.pal.a : scheme === 'white' ? '#ffffff' : o.pal.c;
       const sv = (scheme === 'swap' ? `;--a:${o.pal.c};--c:${o.pal.a}` : scheme === 'white' ? ';--c:#ffffff' : '') + `;--ia:${ink(ca)};--ic:${ink(cc)}`;
-      const bgv = wl ? pick(rv, ['none', 'none', 'pattern', 'rays', 'bokeh', 'grid', 'stripes', 'stars']) : 'none', ptv = wl ? pick(rv, ['none', 'none', 'none', 'sparks', 'dust', 'confetti', 'streaks']) : 'none';
+      const bgv = wl ? pick(rv, lite ? ['none', 'none', 'pattern', 'none', 'none', 'grid', 'stripes', 'none'] : ['none', 'none', 'pattern', 'rays', 'bokeh', 'grid', 'stripes', 'stars']) : 'none', ptv = wl && !lite ? pick(rv, ['none', 'none', 'none', 'sparks', 'dust', 'confetti', 'streaks']) : 'none';
       const bgH = bgv === 'none' ? '' : `<i class="obg obg-${bgv}">${bgv === 'pattern' ? '<svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#opPat)"/></svg>' : bgv === 'bokeh' || bgv === 'stars' ? Array.from({ length: bgv === 'stars' ? 40 : 12 }, () => `<b style="left:${(rv() * 100).toFixed(1)}%;top:${(rv() * 100).toFixed(1)}%;--z:${(bgv === 'stars' ? 1 + rv() * 2 : 20 + rv() * 70).toFixed(0)}px;--t:${(rv() * 2).toFixed(2)}s"></b>`).join('') : ''}</i>`;
       const ptH = ptv === 'none' ? '' : `<i class="opt opt-${ptv}">${Array.from({ length: ptv === 'streaks' ? 10 : 24 }, () => `<b style="left:${(rv() * 100).toFixed(1)}%;top:${(rv() * 100).toFixed(1)}%;--t:${(-rv() * 2).toFixed(2)}s;--s:${(0.8 + rv() * 1.4).toFixed(2)}s;--w:${Math.round(-40 + rv() * 80)}px"></b>`).join('')}</i>`;
       const inner = k === 'teams' ? obj.html : `${bgH}<div class="ocam">${obj.html}</div>${ptH}`;

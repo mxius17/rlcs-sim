@@ -7303,3 +7303,37 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 .amb-jets i::before { content: ''; width: 30vw; height: 6px; margin-right: -4px; border-radius: 6px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75)); filter: blur(2px); }
 .amb-jets svg { width: 60px; fill: #d8dde6; }
 @keyframes ambJet { from { transform: translateX(-40vw); } to { transform: translateX(120vw); } }
+
+/* ---------- intros on phones and touch devices: lighter effects, framing that keeps the landmark on screen ---------- */
+@media (max-width: 760px), (pointer: coarse) {
+  .cut-grain { display: none; }
+  .cut-team, .cut-local, .cut-week .cut-day { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .cut-team { background: color-mix(in srgb, var(--nv-050812, #050812) 88%, transparent); }
+  .cut-far { filter: none; }
+  .cut-haze, .cut-rim { mix-blend-mode: normal; }
+  .cut-rim { opacity: .5 !important; animation: none; }
+  .cut-win rect { animation: none; opacity: .55; }
+  .obg-rays, .obg-stripes { animation: none !important; }
+  .lt-bg { filter: blur(14px); }
+  .lmfx-mist, .lmfx-smoke, .lmfx-glow { filter: blur(6px); }
+  .lmfx-beam { mix-blend-mode: normal; opacity: .7; }
+  .cmo-lasers i, .cmo-beams i, .cmo-sweep i, .cmo-beacon i { mix-blend-mode: normal; }
+  .amb-rainbow i, .cut-wm { filter: none; }
+  .mood-desert .cut-city { animation: none; }
+  .fm-close .cut-city:not(.cut-refl) { transform: scale(1.14); transform-origin: 50% 100%; }
+  .fm-low .cut-city:not(.cut-refl) { transform: scale(1.06, 1.14); transform-origin: 50% 100%; }
+  .fm-aerial .cut-city:not(.cut-refl) { transform: translateY(5%); }
+  .fm-close.beat2 .cut-city:not(.cut-refl), .fm-low.beat2 .cut-city:not(.cut-refl) { transform: none; }
+  .op-shot .ox { mix-blend-mode: normal; }
+  .ox-halftone .ox { opacity: .5; }
+  .ox-duo .ox { mix-blend-mode: normal; opacity: .22; }
+  .obg-pattern { mix-blend-mode: normal; opacity: .14; }
+}
+.cut-main.pre { display: none; }
+@media (max-width: 760px), (pointer: coarse) {
+  .op-tc .tc-name { display: none; }
+  .tv-stack .op-tc, .tv-ticker .op-tc { box-shadow: none; }
+  .tv-stack .op-tc { border-width: 3px; }
+  .pp-page, .tk, .nw, .sb { box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .op-tick { will-change: transform; }
+}

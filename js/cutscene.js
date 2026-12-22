@@ -413,7 +413,7 @@
       <div class="cfx cfx-front" aria-hidden="true">${layers.front}</div>
       ${moment ? `<div class="cmo cmo-${moment}" aria-hidden="true" style="--lx:${(lmX / 16).toFixed(1)}%">${momentHtml(moment, o, seeded(o.city + '|mo'))}</div>` : ''}
       </div>
-      <div class="cut-vig" aria-hidden="true"></div><svg class="cut-grain" aria-hidden="true"><filter id="cutNoise"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter><rect width="100%" height="100%" filter="url(#cutNoise)"/></svg>
+      <div class="cut-vig" aria-hidden="true"></div>${narrow ? '' : `<svg class="cut-grain" aria-hidden="true"><filter id="cutNoise"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter><rect width="100%" height="100%" filter="url(#cutNoise)"/></svg>`}
       ${pre ? '' : actHtml(act, o, hello, info[2])}
       <div class="cut-bands" aria-hidden="true"><i></i><i></i><i></i></div>
       ${sty && sty.open === 'shutter' ? `<div class="cut-shutter" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<i style="--k:${k}"></i>`).join('')}</div>` : ''}
@@ -465,7 +465,9 @@
       S.later(pre, startMain);
       return;
     }
-    el.querySelector('.cut-main').innerHTML = mainHtml + (pre ? actH.replace('class="act ', 'class="act leave ') : '');
+    const mainEl = el.querySelector('.cut-main');
+    if (S.preBuilt && !pre) mainEl.classList.remove('pre'); // the city scene was built during the opener: just show it
+    else { mainEl.classList.remove('pre'); mainEl.innerHTML = mainHtml + (pre ? actH.replace('class="act ', 'class="act leave ') : ''); }
     el.classList.add('main-on');
     if (!op) sfx('whoosh');
     const T0 = td * 1000;
@@ -478,7 +480,11 @@
     if (o.week) S.timers.push(setTimeout(() => { if (!S.dead) el.classList.add('beat3'); }, 10200));
     S.timers.push(setTimeout(() => { const g = el.querySelector('.cut-go'); if (g && !S.dead) { g.classList.add('on'); g.focus({ preventScroll: true }); } }, (o.week ? 12000 : o.worlds ? 7200 : 6200) + T0));
     };
-    if (op) { sfx('whoosh'); global.RLOpener.run(el.querySelector('.op'), op, S, startMain); } else startMain();
+    if (op) {
+      sfx('whoosh'); global.RLOpener.run(el.querySelector('.op'), op, S, startMain);
+      // build the city scene while the opener's first shot plays, hidden, so showing it later does not stall
+      if (!pre) S.later(700, () => { const m = el.querySelector('.cut-main'); if (m && !el.classList.contains('main-on')) { m.classList.add('pre'); m.innerHTML = mainHtml; S.preBuilt = true; } });
+    } else startMain();
   }
 
   global.RLCutscene = { compose, play, stop, momentOf, actOf, fieldRevealOf: (c) => REVEAL_OF(c), has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
