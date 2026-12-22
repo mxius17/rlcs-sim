@@ -281,8 +281,8 @@
       plan.push({ k, dur, tr: i ? tr[i % tr.length] : null });
       // a look of its own for every shot: colours, camera move, texture, frame and lettering
       const rv = seeded(o.city + '|' + k + '|look' + i), wl = !o.worlds, lite = isLite();
-      const scheme = wl ? pick(rv, ['', '', 'swap', 'white']) : '', cam = wl && k !== 'teams' ? pick(rv, lite ? ['still', 'push', 'pull', 'drift', 'tilt', 'still'] : ['still', 'push', 'pull', 'drift', 'tilt', 'shake']) : 'still';
-      const tex = wl ? pick(rv, lite ? ['clean', 'clean', 'scan', 'halftone', 'clean', 'leak', 'duo', 'scan'] : ['clean', 'clean', 'scan', 'halftone', 'grain', 'leak', 'duo', 'fringe']) : 'clean', frm = wl ? pick(rv, ['none', 'none', 'corners', 'bars', 'inset']) : 'none', typ = wl ? pick(rv, ['', '', 'cond', 'serif']) : '';
+      const scheme = wl ? pick(rv, ['', '', 'swap', 'white']) : '', cam = wl && k !== 'teams' ? pick(rv, lite ? ['still', 'push', 'pull', 'drift', 'still', 'push'] : ['still', 'push', 'pull', 'drift', 'tilt', 'shake']) : 'still';
+      const tex = wl ? pick(rv, lite ? ['clean', 'clean', 'clean', 'leak', 'duo', 'clean', 'leak', 'clean'] : ['clean', 'clean', 'scan', 'halftone', 'grain', 'leak', 'duo', 'fringe']) : 'clean', frm = wl && !lite ? pick(rv, ['none', 'none', 'corners', 'bars', 'inset']) : 'none', typ = wl ? pick(rv, ['', '', 'cond', 'serif']) : '';
       const ca = scheme === 'swap' ? o.pal.c : o.pal.a, cc = scheme === 'swap' ? o.pal.a : scheme === 'white' ? '#ffffff' : o.pal.c;
       const sv = (scheme === 'swap' ? `;--a:${o.pal.c};--c:${o.pal.a}` : scheme === 'white' ? ';--c:#ffffff' : '') + `;--ia:${ink(ca)};--ic:${ink(cc)}`;
       const bgv = wl ? pick(rv, lite ? ['none', 'none', 'pattern', 'none', 'none', 'grid', 'stripes', 'none'] : ['none', 'none', 'pattern', 'rays', 'bokeh', 'grid', 'stripes', 'stars']) : 'none', ptv = wl && !lite ? pick(rv, ['none', 'none', 'none', 'sparks', 'dust', 'confetti', 'streaks']) : 'none';

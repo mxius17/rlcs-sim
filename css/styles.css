@@ -7337,3 +7337,78 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
   .pp-page, .tk, .nw, .sb { box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .op-tick { will-change: transform; }
 }
+
+/* =========================================================================
+   Intros on phones: one clean top bar, the field as a bottom sheet, a big start button
+   ========================================================================= */
+@keyframes sheetUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) {
+  /* opener chrome: progress line at the very top, LIVE tag left, skip pill right, no ticker */
+  .op-tick { display: none !important; }
+  .op-bar { top: 0 !important; bottom: auto !important; height: 3px; }
+  .op-hud { top: calc(12px + env(safe-area-inset-top, 0px)) !important; left: 14px !important; right: 110px !important; }
+  .op-live { font-size: 12px !important; padding: 6px 10px !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .op-hk { display: none !important; }
+  /* skip: a small pill top right; let's go: a full-width button at the bottom */
+  .cut .cut-ui, .cut.has-op:not(.main-on) .cut-ui { left: auto !important; right: 12px !important; top: calc(10px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important; flex-wrap: nowrap; }
+  .cut-ui .cut-skip { flex: none !important; min-height: 32px !important; padding: 0 14px !important; border-radius: 999px !important; font-size: 13px !important; background: rgba(4,6,14,.55) !important; border: 1px solid rgba(255,255,255,.22) !important; backdrop-filter: none !important; }
+  .cut-ui .cut-skip::before { display: none !important; }
+  .cut-ui .cut-go { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); min-height: 54px !important; justify-content: center; border-radius: 16px !important; font-size: 20px !important; box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 -4px 0 var(--c) !important; }
+  .cut-ui .cut-go::before { display: none; }
+  .cut-ui:has(.cut-go.on) .cut-skip { display: none !important; }
+
+  /* the city name: below the top bar, clean spacing */
+  .cut-text { left: 18px !important; right: 18px !important; top: calc(62px + env(safe-area-inset-top, 0px)) !important; gap: 6px !important; max-width: none !important; }
+  .cut-kicker { font-size: 11px; letter-spacing: .22em; }
+  .cut-lmname { font-size: 13px; line-height: 1.35; }
+  .cut-local { font-size: 11.5px !important; padding: 4px 10px !important; }
+  .act-is-cinema .cut-text { top: calc(9vh + 18px) !important; }
+  /* when the field comes in, the name becomes a compact header */
+  .cut.beat2 .cut-text { transform: scale(.74) !important; transform-origin: 0 0 !important; opacity: 1 !important; }
+  .cut.beat2 .cut-hello, .cut.beat2 .cut-lmname, .cut.beat2 .cut-local, .cut.beat2 .cut-wc { opacity: 0; height: 0; margin: 0; overflow: hidden; transition: opacity .3s; }
+  .cut.beat2 .act-bars i { transform: scaleY(0) !important; }
+
+  /* the field: a bottom sheet over the city, leaving the landmark visible above it */
+  .cut .cut-field, .fr-ladder .cut-field, .cut-worlds .cut-field { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; transform: none !important; align-items: stretch !important; gap: 10px !important;
+    padding: 16px 12px calc(84px + env(safe-area-inset-bottom, 0px)) !important; border-radius: 22px 22px 0 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--b) 55%, rgba(6,9,20,.86)) 0%, rgba(6,9,20,.95) 30%, rgba(6,9,20,.98)); box-shadow: 0 -16px 40px rgba(0,0,0,.45); border-top: 1px solid rgba(255,255,255,.14); }
+  .cut.beat2 .cut-field { animation: sheetUp .5s cubic-bezier(.2,.8,.2,1) both; }
+  .cut.has-week.beat2:not(.beat3) .cut-field { animation: none; }
+  .cut-field::before { content: ''; align-self: center; width: 40px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.28); margin: -6px 0 2px; }
+  .cut-fh { justify-content: center; font-size: 11px !important; letter-spacing: .2em !important; }
+  .cut-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; width: 100% !important; }
+  .cut-team { padding: 7px 2px 6px !important; gap: 4px !important; border-radius: 10px !important; border: 1px solid rgba(255,255,255,.08) !important; background: rgba(255,255,255,.05) !important; }
+  .cut-team .badge { width: 28px !important; height: 28px !important; }
+  .cut-team small { font-size: 9.5px !important; letter-spacing: .01em; }
+  .cut-team.mine { background: #f6f6f4 !important; }
+  .fr-ladder .cut-grid { grid-template-columns: 1fr 1fr !important; gap: 4px 8px !important; }
+  .fr-ladder .cut-team { padding: 4px 8px !important; }
+  .cut-note, .cut-holder { font-size: 12px; text-align: center; }
+
+  /* moments and second events play in the middle band, clear of the name */
+  .cmo-drones { top: 44% !important; }
+  .cmo-glint i, .cmo-glint b, .cmo-pulse i { top: 50% !important; }
+  .cmo-sky { top: 46% !important; }
+  .amb-blimp i { top: 42% !important; transform-origin: center; scale: .8; }
+  .amb-banner i { top: 44% !important; scale: .85; }
+  .amb-heli i { top: 40% !important; }
+  .amb-jets i, .amb-flock svg { top: 46% !important; }
+  .amb-kites i { top: 40% !important; }
+
+  /* opener shots: room under the top bar, captions above the bottom edge */
+  .s-postcard .pc-card, .pc-right .pc-card { top: calc(70px + env(safe-area-inset-top, 0px)) !important; }
+  .pc-centre .pc-card { top: 20% !important; }
+  .st-cap, .gl-cap, .vs-cap, .js-cap, .sp-city, .cp-cap, .bo-city, .bl-name, .tc-cap { bottom: calc(26px + env(safe-area-inset-bottom, 0px)) !important; }
+  .pd-cap, .sy-name { top: calc(64px + env(safe-area-inset-top, 0px)) !important; }
+  .br-list, .br-lines { top: 70px !important; }
+}
+@media (max-width: 760px) {
+  .cut.beat2 .cut-local, .cut.beat2 .cut-lmname, .cut.beat2 .cut-hello { display: none !important; }
+  /* lift the skyline above the bottom sheet so the landmark stays in view */
+  .cut .cut-city:not(.cut-refl), .cut .cfx-water { transition: transform .9s cubic-bezier(.6,0,.2,1); }
+  .cut.beat2:not(.cut-worlds) .cut-city:not(.cut-refl), .cut.beat2:not(.cut-worlds) .cfx-water { transform: translateY(-34vh) scale(.92) !important; transform-origin: 50% 100% !important; }
+  .cut.beat2:not(.cut-worlds) .cut-sun { top: 28% !important; transition: top .9s; }
+  .cut.beat2 .amb, .cut.beat2 .cmo, .cut.beat2 .lmfx { opacity: 0; transition: opacity .4s; }
+  .st-cap { font-size: min(9vw, calc(78vw / var(--cfull, 10))) !important; left: 18px; right: 18px; white-space: nowrap; overflow: hidden; text-align: right; }
+  .st-row b { color: var(--c); filter: brightness(1.25); }
+}
