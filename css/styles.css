@@ -7569,3 +7569,8 @@ html.cer-open .scroll-line { display: none; }
   .fac-card p, .fac-fx { grid-column: 1 / -1; } .fac-card .btn, .fac-max { grid-column: 1 / -1; justify-self: stretch; align-self: stretch; } .fac-card .btn { min-height: 44px; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .td-i { transition: none; } .td-i:hover { transform: none; } }
+
+/* ---------- settings: storage meter ---------- */
+.stor-bar { height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.stor-bar i { display: block; height: 100%; border-radius: 6px; background: var(--accent, #4aa3ff); transition: width .4s; }
+.stor-bar.full i { background: #f59e0b; }

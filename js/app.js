@@ -891,6 +891,7 @@
           <div style="min-width:140px"><div class="progress" title="${pct}% complete"><i style="width:${pct}%"></i></div><div class="muted mono" style="font-size:11px;margin-top:4px">${played} series played · ${esc(cs.name)}</div></div>
           ${pkEligible(T) ? (T.pick ? `<span class="pk-chip" title="Your pick’em">🎯 ${esc(getTeam(T.pick.champ).tag || getTeam(T.pick.champ).name)} over ${esc(getTeam(T.pick.final).tag || getTeam(T.pick.final).name)}${played ? '' : ' <button class="pk-edit" data-action="pk-open" aria-label="Change picks">Edit</button>'}</span>` : !played ? '<button class="btn sm" data-action="pk-open">🎯 Pick’em</button>' : '') : ''}
           ${fnEligible(T) || (T.fantasy && T.fantasy.lock && !T.finished) ? (T.fantasy && T.fantasy.lock ? `<button class="pk-chip fn-chip" data-action="fn-open" title="Your fantasy lineup">🧩 Fantasy: ${T.fantasy.picks.length} picked</button>` : !played ? '<button class="btn sm" data-action="fn-open">🧩 Fantasy</button>' : '') : ''}
+          ${T.finished && T.champion ? '<button class="btn sm" data-action="copy-results" title="Copy a short summary of the results">Copy results</button>' : ''}
           <button class="btn sm" data-action="sim-day" ${ready.length && !isLive ? '' : 'disabled'}>Simulate ${cs.type === 'bracket' ? 'round' : 'matchday'}</button>
           <button class="btn sm orange" data-action="sim-all" ${ready.length && !isLive ? '' : 'disabled'}>Simulate all</button>
         </div>
@@ -1125,6 +1126,14 @@
     live = { phys, mid, res, gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: performance.now() + 2000, cdStart: performance.now() + 300, cdEnd: performance.now() + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: 'Game 1 — kickoff!' }] };
     T.featured = mid;
     render();
+  }
+  /* the browser tab shows the live series score while a match plays, so it can be followed from another tab */
+  let baseTitle = 'RL Esports Simulator', liveTitleTimer = null;
+  function liveTitle() {
+    clearInterval(liveTitleTimer); liveTitleTimer = null;
+    if (!live || !state.T) return;
+    const tick = () => { if (!live || !state.T) { clearInterval(liveTitleTimer); liveTitleTimer = null; document.title = baseTitle; return; } const m = state.T.matches[live.mid]; if (!m) return; const ta = getTeam(m.a) || {}, tb = getTeam(m.b) || {}; document.title = `● ${ta.tag || ta.name} ${live.sa}–${live.sb} ${tb.tag || tb.name} · ${baseTitle}`; };
+    tick(); liveTitleTimer = setInterval(tick, 1000);
   }
   function stopLive() { if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
 
@@ -1420,6 +1429,26 @@
   function simMatches(list) {
     const T = state.T;
     list.forEach((m) => { if (E.isReady(m)) { const res = E.simSeries(T, m, getTeam); applyResult(m, res); } });
+  }
+  /* ---------------- undo a simulation: a snapshot of the tournament before the click, offered back in a toast ---------------- */
+  function simSnap() { const T = state.T; if (!T || T.career || T.side) return null; try { return { json: JSON.stringify(T), played: playedCount(T) }; } catch (e) { return null; } }
+  function playedCount(T) { return Object.values(T.matches || {}).filter((m) => m.result && !m.result.bye).length; }
+  function simUndo(u, label) {
+    const T = state.T; if (!u || !T || T.finished) return; // a finished event is already in the history: no undo past the trophy
+    const n = playedCount(T) - u.played; if (n <= 0) return;
+    toast(`${label}: ${n} series`, { label: 'Undo', fn: () => { stopLive(); closeModal(); state.T = JSON.parse(u.json); save(); render(); toast('Back to how it was.'); } });
+  }
+  function storageUse() {
+    let total = 0; const parts = {};
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), n = (k.length + (localStorage.getItem(k) || '').length) * 2; total += n; const g = /career|cslot/i.test(k) ? 'Career' : /koPool|cache|Cache/i.test(k) ? 'Caches' : k === STORE_KEY ? 'Tournaments and teams' : 'Other'; parts[g] = (parts[g] || 0) + n; } } catch (e) { /* blocked */ }
+    return { total, parts };
+  }
+  const fmtKB = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+  function storageMeter() {
+    const { total, parts } = storageUse(), cap = 5 * 1048576, pct = Math.min(100, Math.round((total / cap) * 100));
+    const bits = Object.entries(parts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${fmtKB(n)}`).join(' · ');
+    return `<div class="stor"><div class="stor-bar${pct > 80 ? ' full' : ''}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Storage used"><i style="width:${Math.max(2, pct)}%"></i></div>
+      <p class="help" style="margin:6px 0 8px">${fmtKB(total)} of about 5 MB used${bits ? ' · ' + bits : ''}.</p>${parts.Caches ? '<button type="button" class="btn sm" data-action="clear-caches">Clear caches</button> <span class="help">Rebuilt when needed; your saves are not touched.</span>' : ''}</div>`;
   }
   function simDay() {
     const T = state.T;
@@ -2154,6 +2183,7 @@
         <div class="field"><label for="setConfirm">Live matches</label><label class="sfx-switch"><input type="checkbox" id="setConfirm" ${st.confirmLeave !== false ? 'checked' : ''} /> <span>Ask before leaving a series mid-game</span></label></div>
         <hr class="divider" />
         <p class="help">Data: ${esc(DATA.source)} · updated ${esc(DATA.updated)}.</p>
+        <div class="field"><label>Storage on this device</label>${storageMeter()}</div>
         <div class="field"><label>Backup</label><p class="help" style="margin:0 0 8px">Everything in one file: tournaments, career, custom teams, roster edits and settings. Use it to move to another browser or keep a safe copy.</p><div class="toolbar"><button class="btn" data-action="backup-all">Back up all data</button><button class="btn" data-action="restore-all">Restore from backup</button></div></div>
         <button class="btn danger" data-action="reset-all">Reset all saved data</button>
       </div>
@@ -3280,7 +3310,9 @@
     }
     const root = document.documentElement;
     { const tt = state.view === 'tournament' && state.T ? (state.T.title || E.FORMATS[state.T.format].name) : state.view === 'career' ? 'Career' : state.view === 'studio' ? 'Theme studio' : state.view === 'gallery' ? 'Theme gallery' : state.view === 'builder' ? 'Tournament builder' : state.view === 'world' ? 'Custom worlds' : state.view === 'setup' ? 'Custom tournament' : state.view === 'teams' ? 'Teams' : state.view === 'team' ? (getTeam(state.ui.teamId || '').name || 'Team') : '';
-      document.title = tt ? tt + ' · RL Esports Simulator' : 'RL Esports Simulator'; }
+      baseTitle = tt ? tt + ' · RL Esports Simulator' : 'RL Esports Simulator';
+      const un = state.view === 'career' && window.RLCareer && window.RLCareer.unread ? window.RLCareer.unread() : 0;
+      document.title = (un ? `(${Math.min(99, un)}) ` : '') + baseTitle; liveTitle(); }
     root.classList.toggle('menu-home', state.view === 'home'); // the home menu carries its own top bar, tabs and credits
     root.dataset.view = state.view; // menu-styled pages (tournament, career) hook their look on this
     root.classList.toggle('ev', !!pth);
@@ -3450,9 +3482,9 @@
       case 'feature': if (live) { toast('Finish or reveal the live series first.'); break; } state.T.featured = id; render(); document.getElementById('matchCentre')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break;
       case 'feature-next': state.T.featured = null; render(); break;
       case 'play-live': startLive(id); break;
-      case 'sim-one': { const m = state.T.matches[id]; simMatches([m]); render(); afterResults(); break; }
-      case 'sim-day': simDay(); break;
-      case 'sim-all': simAll(); break;
+      case 'sim-one': { const u = simSnap(); const m = state.T.matches[id]; simMatches([m]); render(); afterResults(); simUndo(u, 'Series simulated'); break; }
+      case 'sim-day': { const u = simSnap(); simDay(); simUndo(u, 'Round simulated'); break; }
+      case 'sim-all': { const u = simSnap(); simAll(); simUndo(u, 'Everything simulated'); break; }
       case 'live-pause': if (live) { live.playing = !live.playing; el.textContent = live.playing ? 'Pause' : 'Resume'; } break;
       case 'live-speed': if (live) { live.speed = +v; state.settings.speed = +v; save(); el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === el)); } break;
       case 'live-view': state.settings.view = v === '2d' ? '2d' : '3d'; save(); if (live) { live.no3d = false; } render(); break;
@@ -3561,6 +3593,26 @@
         try { const url = URL.createObjectURL(new Blob([$('#jsonOut').value], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = v || 'rl-sim.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Download started.'); } catch (e) { toast('Downloads are blocked here. Use Copy instead.'); }
         break;
       }
+      case 'clear-caches': {
+        const keep = state.T && (state.T.teams || []).some((id) => String(id).startsWith('ko:'));
+        try { Object.keys(localStorage).filter((k) => /koPool|cache|Cache/i.test(k)).forEach((k) => { if (!(keep && k === KO_KEY)) localStorage.removeItem(k); }); } catch (e) { /* blocked */ }
+        if (!keep) { koList = null; koCache = {}; }
+        toast(keep ? 'Caches cleared (the all-teams knockout in progress keeps its field).' : 'Caches cleared.');
+        const m = document.querySelector('.stor'); if (m) m.outerHTML = storageMeter();
+        break;
+      }
+      case 'copy-results': {
+        const T = state.T; if (!T || !T.champion) break;
+        const nm = (id) => (getTeam(id) || {}).name || '?', { ms } = champRun(T), fin = ms[ms.length - 1];
+        const rows = Object.values(T.stats || {}).filter((x) => x && x.name), mvp = rows.filter((x) => x.team === T.champion).sort((a, b) => b.score - a.score)[0], top = rows.slice().sort((a, b) => b.g - a.g)[0];
+        const lines = [`🏆 ${T.title || E.FORMATS[T.format].name} (${entrants(T)})`, `Champions: ${nm(T.champion)}`];
+        if (fin && fin.result) { const opp = fin.a === T.champion ? fin.b : fin.a, w = fin.a === T.champion ? fin.result.sa : fin.result.sb, l = fin.a === T.champion ? fin.result.sb : fin.result.sa; lines.push(`Final: ${nm(T.champion)} ${w}–${l} ${nm(opp)}`); }
+        if (mvp) lines.push(`MVP: ${mvp.name}`); if (top && top.g) lines.push(`Top scorer: ${top.name} (${top.g} goals)`);
+        lines.push('Simulated in RL Esports Simulator');
+        const txt = lines.join('\n');
+        try { navigator.clipboard.writeText(txt).then(() => toast('Results copied.'), () => toast('Copying was blocked by the browser.')); } catch (e) { toast('Copying was blocked by the browser.'); }
+        break;
+      }
       case 'copy-json': {
         const ta = $('#jsonOut');
         const done = () => toast('Copied to clipboard.');
@@ -3592,7 +3644,7 @@
     else if (['size', 'groupSize', 'advance', 'legs'].includes(k)) s[k] = +el.value;
     else s[k] = el.value;
     if (k === 'groupSize') { snapSize(); s.advance = Math.min(s.advance, s.groupSize - 1); if (s.teams.length) s.teams = arrangeForFormat(s.teams); }
-    if (['size', 'format', 'groupSize', 'legs'].includes(k)) s.title = null;
+    if (['size', 'format', 'groupSize', 'legs'].includes(k) && !(k === 'size' && s.preset === 'mega')) s.title = null;
     if (k === 'size') { if (s.teams.length > s.size) toast('Removed ' + (s.teams.length - s.size) + ' team(s) to fit the new field.'); snapSize(); }
     if (['size', 'groupSize', 'advance', 'legs', 'seriesBo', 'finalBo', 'thirdPlace'].includes(k)) s.overrides = {};
     persistRender();
@@ -3696,7 +3748,13 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-22', items: [
+  const WHATS_NEW = { v: '2026-12-22b', items: [
+    ['↩️', 'Undo a simulation', 'Simulated a round, a series or everything by mistake? The toast that follows has an Undo button.'],
+    ['📋', 'Copy results', 'A finished tournament has a Copy results button: champion, final score, MVP and top scorer, ready to paste.'],
+    ['🔴', 'Score in the tab', 'While a match plays live, the browser tab shows the series score; in career it shows your unread news.'],
+    ['💾', 'Storage meter', 'Settings shows how much space your saves use, with a button to clear caches.'],
+    ['🌐', 'All-teams knockout', 'Quick play: every current team, former club and sports club in one bracket.'],
+    ['🏢', 'Career', 'Facilities, club trends and a to-do card in career mode.'],
     ['★', 'Favourite teams', 'Star a team on its page: favourites come first in Quick jump (Ctrl+K) and get a star in the rankings.'],
     ['⏱', 'Recently viewed', 'Quick jump lists the teams you looked at last, so you can get back to them in two keys.'],
     ['🎬', 'Intro length', 'Settings → Intros: full, short (just the city) or off.'],
