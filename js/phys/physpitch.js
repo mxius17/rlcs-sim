@@ -76,8 +76,9 @@
     if (!this.roles || this.tickN % 6 === 0 || this.kickoffPhase) this.roles = new Map([...global.RLBots.teamRoles(S, this.pred, this.bots, 0, this.kickoffPhase), ...global.RLBots.teamRoles(S, this.pred, this.bots, 1, this.kickoffPhase)]);
     const roles = this.roles;
     S.kickoffPhase = this.kickoffPhase;
-    this.bots.forEach((b) => phys.control(b.i, b.think(S, this.pred, roles.get(b), TICK)));
-    global.RLBots.airAssist(phys, this.bots, S, TICK); // air control help for aerials and air dribbles (js/phys/bots.js)
+    // a bot that hits an error resets its plan and coasts for the tick: the match never stalls on one bad decision
+    this.bots.forEach((b) => { let o; try { o = b.think(S, this.pred, roles.get(b), TICK); } catch (e) { b.seq = null; b.aer = null; b.carry = null; o = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false }; if (!this.botErr) { this.botErr = 1; console.warn('bot error', e); } } phys.control(b.i, o); });
+    try { global.RLBots.airAssist(phys, this.bots, S, TICK); } catch (e) { /* the air control help is optional */ } // (js/phys/bots.js)
     phys.step(1);
     const A = this.nextS = phys.read();
     this.kickT += TICK;

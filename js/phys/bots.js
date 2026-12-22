@@ -35,12 +35,12 @@
   /** Play-style parameters (tuned against replay statistics by physics/validate/tune.js). */
   const P = {
     supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
-    goAirBase: 0.95, carryFinish: 2400, assistSide: 0.25, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 1, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 2800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
+    goAirBase: 0.95, carryFinish: 2400, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 1, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
     airPop: 0, popChance: 0.5, popSkill: 0.25, popBoost: 50, popDist: 1500, popMinGoal: 2600, popOpp: 1300, popRelV: 1800, popAt: 200, popClose: 420, popK: 2.6, popJump: 0.2, popPitch: 0.5, popMaxZ: 140,
     aerialMinZ: 170, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 420,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 100, padNeedAtk: 70,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, wrongInt: 1, wrongIntD: 200, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, airCarry: 1, carryShare: 0.85, carryNotShot: 2800, carryBoost: 15, carryStart: 900, carrySkill: 0, carryBack: 110, carrySoft: 300, carryBackK: 0, carryBelow: 120, carryLose: 1500, carryMaxT: 7, carryKp: 6, carryKd: 3, carryBoostMin: 500, carryRLU: 1, carryDot: 0.4, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallAll: 1, wallPreferT: 0.2, wallPreferAll: 0, wallBallD: 496, wallCarD: 2296, wallEntryD: 446, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 420, setupRatio: 0.8, setupNear: 500, airShootDist: 3800, airLift: 0.8, aerialMaxT: 4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -700, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, demoHunt: 1, demoRange: 3000, demoAng: 1.0, demoChance: 0.35, demoMaxT: 2, demoCooldown: 2, kickSpeedflip: 1, kickFlipSide: 2.5, kickReact: 0.12, kickJitter: 0.05, kickAimJit: 20, kickCheat: 1, kickCheatDist: 1300, sfSpeed: 900, sfSkill: 0.5, sfJump: 0.05, sfYaw: 1, sfCancel: 0.4, sfRoll: 1, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 1000, directMinY: -0.45, directSafeY: 1000, shootRange: 5000, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, kReach: 120, kJumpAny: 1, kBlockDz: 110, kBlockMaxV: 500, kBlockLong: 110, kBlockWide: 100, kAirBoost: 15, kHigh: 1, kHighZ: 180, kHighDepth: 170, kHighSpare: 0.25, kHighStop: 90, kAirMaxT: 1.2, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, wrongInt: 1, wrongIntD: 200, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, airCarry: 1, carryShare: 0.5, carryNotShot: 2800, carryBoost: 15, carryStart: 900, carrySkill: 0, carryBack: 110, carrySoft: 300, carryBackK: 0, carryBelow: 120, carryLose: 1500, carryMaxT: 7, carryKp: 6, carryKd: 3, carryBoostMin: 500, carryRLU: 1, carryDot: 0.4, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallAll: 1, wallPreferT: 0.2, wallPreferAll: 0, wallBallD: 496, wallCarD: 2296, wallEntryD: 446, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 420, setupRatio: 0.8, setupNear: 500, airShootDist: 3800, airLift: 0.8, aerialMaxT: 4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -700, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, demoHunt: 1, demoRange: 3000, demoAng: 1.0, demoChance: 0.35, demoMaxT: 2, demoCooldown: 2, kickSpeedflip: 1, kickFlipSide: 2.5, kickReact: 0.12, kickJitter: 0.05, kickAimJit: 20, kickCheat: 1, kickCheatDist: 1300, sfSpeed: 900, sfSkill: 0.5, sfJump: 0.05, sfYaw: 1, sfCancel: 0.4, sfRoll: 1, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 1000, directMinY: -0.45, directSafeY: 1000, shootRange: 5000, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, kReach: 120, kJumpAny: 1, kBlockDz: 110, kBlockMaxV: 500, kBlockLong: 110, kBlockWide: 100, kAirBoost: 15, kHigh: 1, kHighZ: 180, kHighDepth: 170, kHighSpare: 0.25, kHighStop: 90, kAirMaxT: 1.2, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -553,13 +553,19 @@
     // goal (airTarget aims at the net inside P.airShootDist), not a soft nudge that lets it drift in or away
     const gD = len(flat(sub([0, this.sign * GOAL_Y, 0], ball.p)));
     if (pred && K.t > 0.35 && (gD < P.carryFinish || K.t > P.carryMaxT - 0.6 || c.boost < 12) && this.sign * (ball.p[1] - c.p[1]) > -50) {
-      const a = this.planAerial(c, pred, S, 1.2, false, true);
+      const a = this.planAerial(c, pred, S, 1.2, false, true) || this.closeStrike(S, c);
       if (a) { a.jumping = false; a.finish = true; this.carry = null; this.aer = a; return this.aerial(S, pred, c, out, dt); }
     }
     const toGoal = norm(flat(sub([clamp(ball.p[0] * 0.4, -600, 600), this.sign * GOAL_Y, 0], ball.p)));
     const ev = sub(ball.v, c.v), back = P.carryBack + clamp((len(ev) - P.carrySoft) * P.carryBackK, 0, 500); // hang back until the speeds match
     const spot = sub(sub(ball.p, mul(toGoal, back)), [0, 0, P.carryBelow]);
     const e = sub(spot, c.p); K.spot = spot; K.bv = ball.v;
+    // slipping away (it got ahead or off to the side): hit it on purpose - at goal in range, else forward and up -
+    // rather than lose it
+    if (pred && K.t > 0.3 && len(e) > P.carryLose * P.carrySlip && this.sign * (ball.p[1] - c.p[1]) > -50) {
+      const a = this.planAerial(c, pred, S, 1.2, false, true) || this.closeStrike(S, c);
+      if (a) { a.jumping = false; a.finish = true; this.carry = null; this.aer = a; return this.aerial(S, pred, c, out, dt); }
+    }
     // stop when it got away, it's dropping onto the car's roof, boost ran out, or it has gone on long enough
     if (len(e) > P.carryLose || c.boost < 2 || K.t > P.carryMaxT || c.onGround) { this.carry = null; return out; }
     const a = add(add(mul(e, P.carryKp), mul(ev, P.carryKd)), [0, 0, 650]);
@@ -952,6 +958,13 @@
     }
     return null;
   };
+  /** A strike from right under the ball (the end of an air dribble): too close for the take-off planner, so the
+   *  touch is timed from the gap and the closing speed, and the strike phase of aerial() lines the nose up. */
+  Bot.prototype.closeStrike = function (S, c) {
+    const toB = sub(S.ball.p, c.p), d = len(toB); if (d > 700 || c.boost < 5) return null;
+    const vr = Math.max(350, dot(sub(c.v, S.ball.v), norm(toB)) + 500); // it boosts into it
+    return { arrive: S.tick / 120 + clamp((d - 120) / vr, 0.12, 0.45), jumping: false, timer: 0, doubleJump: false, el: 0, ro: {}, save: false };
+  };
   Bot.prototype.startAerial = function () {};
   Bot.prototype.aerial = function (S, pred, c, out, dt) {
     const A = this.aer, now = S.tick / 120; A.el += dt;
@@ -963,7 +976,8 @@
     if (A.dribble == null) A.dribble = !A.save && Math.random() < P.carryShare && this.sk.s > P.carrySkill; // (never mid-save)
     if (A.st == null) A.st = S.tick;
     const touched = c.hitTick >= 0 && c.hitTick >= A.st; // the first touch of this aerial made: an air dribble starts from it
-    if (P.airCarry && A.dribble && touched && !c.onGround && c.boost > P.carryBoost && toGoalD > P.carryNotShot && len(sub(S.ball.p, c.p)) < P.carryStart && S.ball.p[2] > c.p[2] + 40) {
+    const caught = len(sub(S.ball.p, c.p)) < P.carryCatch; // or right under it already: catch it on the roof
+    if (P.airCarry && A.dribble && (touched || caught) && !c.onGround && c.boost > P.carryBoost && toGoalD > P.carryNotShot && len(sub(S.ball.p, c.p)) < P.carryStart && S.ball.p[2] > c.p[2] + 40) {
       this.aer = null; this.carry = { t: 0 }; return this.airCarry(S, c, out, dt, pred);
     }
     if (T < -0.15 || (c.onGround && A.el > 0.4)) {
@@ -984,7 +998,8 @@
     // boosting through it - a clean, nose-first hit instead of whatever part of the car arrives first; with the flip
     // still there and the ball right in front, a flip into it for power
     const toB = sub(s.p, c.p), dB = len(toB);
-    if (P.airStrike && T < P.strikeT && dB < P.strikeDist) {
+    const softTouch = A.dribble && !A.finish && toGoalD > P.carryNotShot; // the first touch of an air dribble: a soft one under it, not a strike
+    if (P.airStrike && !softTouch && T < P.strikeT && dB < P.strikeDist) {
       const d = norm(sub(tgt, s.p)), r = global.RLU.reorient(c, global.RLU.lookAt(d, [0, 0, 1]), A.sro || (A.sro = {}), dt);
       out.pitch = r.pitch; out.yaw = r.yaw; out.roll = r.roll;
       out.boost = c.boost > 0 && dot(c.f, norm(toB)) > 0.6;
@@ -1121,14 +1136,17 @@
    * corrections with air roll and feathered boost; the bots' controller is coarser, so this stands in for it. Applied
    * between the bots' inputs and the physics step (physpitch and the validation scripts).
    */
+  // remember each tick's inputs (the air control help only pushes while the car is boosting)
+  { const think0 = Bot.prototype.think; Bot.prototype.think = function () { const o = think0.apply(this, arguments); this.lastOut = o; return o; }; }
   function airAssist(phys, bots, S, dt) {
     if (!(P.assistAcc > 0)) return;
     bots.forEach((b) => {
       const c = S.cars[b.i]; if (!c || c.onGround || c.demoed) return;
+      if (P.assistBoostOnly && c.boost <= 0) return; // no boost left: no push (a coasting car pushed along looks like floating)
       const k = P.assistAcc * (1 - P.assistSkill * (1 - b.sk.s)) * dt; let dv = null;
-      if (b.aer && b.aer.hp && b.aer.tRem > 0.05 && b.aer.tRem < P.assistMaxT) {
+      if (b.aer && b.aer.hp && b.aer.tRem > -0.15 && b.aer.tRem < P.assistMaxT) {
         // where the car would be at the touch if it coasted, and the miss across its nose (boost handles the rest)
-        const T = b.aer.tRem, miss = sub(b.aer.hp, add(add(c.p, mul(c.v, T)), [0, 0, -0.5 * G * T * T]));
+        const T = Math.max(0.06, b.aer.tRem), miss = sub(b.aer.hp, add(add(c.p, mul(c.v, T)), [0, 0, -0.5 * G * T * T]));
         dv = mul(sub(miss, mul(c.f, dot(miss, c.f))), 1 / T);
       } else if (b.carry && b.carry.spot && P.assistCarry) {
         dv = add(mul(sub(b.carry.spot, c.p), 3), sub(b.carry.bv || c.v, c.v));
@@ -1137,9 +1155,14 @@
       // pushed along the nose (as boost would) when the nose points the way it is needed, with only a little across
       // it - so cars fly the way they point instead of drifting sideways
       const fwd = Math.max(0, dot(dv, c.f)), side = sub(dv, mul(c.f, dot(dv, c.f)));
-      dv = add(mul(c.f, fwd), mul(side, P.assistSide));
+      const last = b.aer && b.aer.tRem < P.strikeT; // the last instant before the strike: correct fully, too brief to read as drift
+      dv = add(mul(c.f, fwd), mul(side, last ? P.assistSideLast : P.assistSide));
       const l = len(dv); if (l < 1) return;
-      const v = add(c.v, mul(dv, Math.min(1, k / l)));
+      // the push is the boost's: light it this tick if the bot had let go (real boost used, the flame shows)
+      if (P.assistBoostOnly && fwd > 50 && b.lastOut && !b.lastOut.boost) { b.lastOut = Object.assign({}, b.lastOut, { boost: true }); phys.control(b.i, b.lastOut); }
+      let v = add(c.v, mul(dv, Math.min(1, k / l)));
+      if (!v.every(Number.isFinite)) return; // never hand the physics a bad state
+      if (len(v) > 2300) v = mul(v, 2300 / len(v)); // and never past a car's top speed
       phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost });
     });
   }
