@@ -77,6 +77,7 @@
     const roles = this.roles;
     S.kickoffPhase = this.kickoffPhase;
     this.bots.forEach((b) => phys.control(b.i, b.think(S, this.pred, roles.get(b), TICK)));
+    global.RLBots.airAssist(phys, this.bots, S, TICK); // air control help for aerials and air dribbles (js/phys/bots.js)
     phys.step(1);
     const A = this.nextS = phys.read();
     this.kickT += TICK;

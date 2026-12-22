@@ -1133,13 +1133,13 @@
     let kind, variant = ST ? ST.variant || null : null;
     const r = Math.random();
     if (ST) kind = ST.kind;
-    else if ((!passer || (!e.assist && Math.random() < 0.5)) && avail > airDur + 1.2 && Math.random() < (e.type === 'goal' ? 0.4 : 0.3)) { kind = 'airdribble'; passer = null; }
+    else if ((!passer || (!e.assist && Math.random() < 0.5)) && avail > airDur + 1.2 && Math.random() < (e.type === 'goal' ? 0.62 : 0.5)) { kind = 'airdribble'; passer = null; }
     else if (passer) kind = r < 0.03 && avail > 2.5 ? 'teampinch' : r < 0.66 ? 'redirect' : 'pass';
     else {
       // solo finishes: pinches, double taps, chips and a wide range of struck shots
       kind = r < 0.11 ? 'pinch' : r < 0.29 ? 'doubletap' : r < 0.36 ? 'chip' : 'power';
       if (kind === 'pinch' && Math.random() < 0.35) variant = 'cornerpinch';
-      if (kind === 'power') { const r2 = Math.random(); variant = r2 < 0.14 ? 'wallshot' : r2 < 0.26 ? 'longrange' : r2 < 0.40 ? 'aerial' : r2 < 0.48 ? 'airroll' : r2 < 0.57 ? 'doublejump' : r2 < 0.66 ? 'speedflip' : null; }
+      if (kind === 'power') { const r2 = Math.random(); variant = r2 < 0.10 ? 'wallshot' : r2 < 0.18 ? 'longrange' : r2 < 0.42 ? 'aerial' : r2 < 0.56 ? 'airroll' : r2 < 0.68 ? 'doublejump' : r2 < 0.74 ? 'speedflip' : null; }
     }
     const wing = sgn(b.y || rnd(-1, 1));
     let spot = [s * rnd(L - 3000, L - 1300), rnd(-1500, 1500)], spotZ = BR;

@@ -23,7 +23,7 @@ RLPhys.load().then((phys) => {
       else { const age = (tickN - predTick) * TICK; pred = predRaw.filter((q) => q.t > age + 1e-4).map((q) => ({ p: q.p, v: q.v, t: q.t - age })); }
       if (!roles || tickN % 6 === 0 || kickoff) roles = new Map([...teamRoles(S, pred, bots, 0, kickoff), ...teamRoles(S, pred, bots, 1, kickoff)]);
       S.kickoffPhase = kickoff;
-      bots.forEach((b) => phys.control(b.i, b.think(S, pred, roles.get(b), TICK)));
+      bots.forEach((b) => phys.control(b.i, b.think(S, pred, roles.get(b), TICK))); RLBots.airAssist(phys, bots, S, TICK);
       phys.step(1); simT += TICK;
       const A = phys.read();
       A.cars.forEach((c, i) => {

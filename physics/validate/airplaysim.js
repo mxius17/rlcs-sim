@@ -13,7 +13,7 @@ RLPhys.load().then((phys) => {
     for (let tick = 0; tick < 120 * 150; tick++) {
       const S = phys.read(); if (tick % 12 === 0) pred = phys.predict(160, 3);
       const roles = new Map([...teamRoles(S, pred, bots, 0, kickoff), ...teamRoles(S, pred, bots, 1, kickoff)]);
-      bots.forEach((b) => phys.control(b.i, b.think(S, pred, roles.get(b), 1 / 120)));
+      bots.forEach((b) => phys.control(b.i, b.think(S, pred, roles.get(b), 1 / 120))); RLBots.airAssist(phys, bots, S, 1 / 120);
       phys.step(1); if (phys.goal() >= 0) { phys.kickoff(tick); kickoff = true; continue; }
       const A = phys.read(); live++;
       A.cars.forEach((c, k) => {
