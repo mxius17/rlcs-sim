@@ -6800,7 +6800,7 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 /* scoreboard */
 .s-scoreboard { background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--a) 40%, #111), #030406 70%); display: grid; place-items: center; }
 .s-scoreboard.on { display: grid; }
-.sb { width: min(1000px, 90vw); border-radius: 14px; overflow: hidden; background: #08090d; box-shadow: 0 0 0 6px #1a1c22, 0 40px 120px rgba(0,0,0,.7), 0 0 80px color-mix(in srgb, var(--a) 35%, transparent); background-image: radial-gradient(circle, rgba(255,255,255,.06) 1px, transparent 1.5px); background-size: 6px 6px; }
+.s-scoreboard .sb { width: min(1000px, 90vw); border-radius: 14px; overflow: hidden; background: #08090d; box-shadow: 0 0 0 6px #1a1c22, 0 40px 120px rgba(0,0,0,.7), 0 0 80px color-mix(in srgb, var(--a) 35%, transparent); background-image: radial-gradient(circle, rgba(255,255,255,.06) 1px, transparent 1.5px); background-size: 6px 6px; }
 .sb-top { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; background: var(--a); color: #fff; font: 900 clamp(16px, 2.4vw, 30px)/1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
 .sb-clock { font-variant-numeric: tabular-nums; background: #000; padding: 6px 12px; border-radius: 6px; color: var(--c); }
 .sb-clock i { font-style: normal; }
@@ -7334,7 +7334,7 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
   .op-tc .tc-name { display: none; }
   .tv-stack .op-tc, .tv-ticker .op-tc { box-shadow: none; }
   .tv-stack .op-tc { border-width: 3px; }
-  .pp-page, .tk, .nw, .sb { box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .pp-page, .tk, .nw, .s-scoreboard .sb { box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .op-tick { will-change: transform; }
 }
 
