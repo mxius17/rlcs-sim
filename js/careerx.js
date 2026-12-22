@@ -88,8 +88,9 @@
     if (!mine()) return;
     K.userTeam().roster.forEach((id) => {
       const p = C().players[id]; if (!p) return; persOf(p);
-      p.morale += (65 - p.morale) * 0.12;
-      if (p.morale < 28 && (p.pers === 'ambitious' || p.pers === 'mercenary' || p.pers === 'hothead') && !p.wantsOut && Math.random() < 0.5) {
+      const lv = (C().fac && C().fac.lounge) || 0;
+      p.morale += (65 + lv * 5 - p.morale) * 0.12;
+      if (p.morale < 28 - lv * 3 && (p.pers === 'ambitious' || p.pers === 'mercenary' || p.pers === 'hothead') && !p.wantsOut && Math.random() < 0.5) {
         p.wantsOut = true;
         K.news('rumour', `<span class="tag-hot">Unsettled</span> <b>${esc(p.name)}</b> has told the club he wants to leave. A transfer request is on the table.`, { pid: p.id });
         post(playerAcct(p), pick(['Need a change of scenery. 🤐', 'Some things need to be said. Not today.', '...', 'Grateful for everything. Time to think about my future.']), { kind: 'player', mood: 'bad' });

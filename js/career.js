@@ -1706,7 +1706,8 @@
       if (!C.teams[id]) return;
       const f = fansOf(id);
       const g = place === 1 ? (kind === 'worlds' ? 0.22 : big ? 0.1 : kind === 'cup' ? 0.03 : 0.04) : place === 2 ? (big ? 0.04 : 0.015) : place <= Math.max(4, n / 4) ? (big ? 0.015 : 0.005) : place > n * 0.75 ? -0.012 : 0;
-      C.fans[id] = Math.max(2000, Math.round(f * (1 + g * rnd(0.8, 1.2)) / 100) * 100);
+      const gg = g > 0 && id === C.user ? g * (1 + 0.15 * facLv('studio')) : g;
+      C.fans[id] = Math.max(2000, Math.round(f * (1 + gg * rnd(0.8, 1.2)) / 100) * 100);
     });
   }
   const merchRate = () => 0.03;
@@ -1867,6 +1868,99 @@
     return b.length ? `<div class="ca-row"><small>Club actions</small>${b.join('')}</div>` : '';
   }
 
+
+  /* ---------------- club facilities: one-off builds with a running cost, each with a lasting effect ---------------- */
+  const FAC = {
+    train: { n: 'Training ground', ico: '🏋️', d: 'Young players in your squad (23 and under) improve faster.', fx: (l) => `+${l * 10}% development` },
+    studio: { n: 'Content studio', ico: '🎥', d: 'Your club grows its fanbase faster and sells more merchandise.', fx: (l) => `+${l * 15}% fan growth · +${l * 10}% merch` },
+    lounge: { n: 'Player lounge', ico: '🛋️', d: 'Players settle at a happier mood and are slower to ask to leave.', fx: (l) => `mood settles at ${65 + l * 5}` },
+  };
+  const FAC_COST = [150000, 350000, 700000], FAC_UPKEEP = 40000;
+  const facLv = (k) => (C && C.fac && C.fac[k]) || 0;
+  const facOn = () => C && C.user && !V() && !P();
+  const facUpkeep = () => Object.keys(FAC).reduce((s, k) => s + facLv(k) * FAC_UPKEEP, 0);
+  function facilitiesHTML() {
+    if (!facOn()) return '';
+    const me = userTeam();
+    const cards = Object.entries(FAC).map(([k, f]) => {
+      const l = facLv(k), max = l >= FAC_COST.length, cost = max ? 0 : FAC_COST[l], ok = me.budget >= cost;
+      return `<div class="fac-card${l ? ' built' : ''}"><div class="fac-top"><span class="fac-ico" aria-hidden="true">${f.ico}</span><div><b>${esc(f.n)}</b><div class="fac-pips" role="img" aria-label="Level ${l} of 3">${[1, 2, 3].map((i) => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</div></div></div>
+        <p>${esc(f.d)}</p><div class="fac-fx">${l ? esc(f.fx(l)) : 'Not built yet'}${max ? '' : `<small>next: ${esc(f.fx(l + 1))}</small>`}</div>
+        ${max ? '<span class="fac-max">Fully built</span>' : `<button class="btn sm${ok ? ' primary' : ''}" data-action="career-fac" data-v="${k}" ${ok ? '' : 'disabled'}>${l ? 'Upgrade' : 'Build'} · ${money(cost)}</button>`}</div>`;
+    }).join('');
+    const up = facUpkeep();
+    return `<section class="fc-panel fac"><div class="fc-panel-body"><h3 class="fc-h">Facilities <span class="pill">${up ? money(up) + ' upkeep / season' : 'none built'}</span></h3>
+      <p class="muted fac-note">Each level costs ${money(FAC_UPKEEP)} a season to run, paid with salaries at the end of the season.</p><div class="fac-grid">${cards}</div></div></section>`;
+  }
+  function buildFac(k) {
+    const me = userTeam(), l = facLv(k);
+    if (!facOn() || !FAC[k] || l >= FAC_COST.length || me.budget < FAC_COST[l]) return;
+    me.budget -= FAC_COST[l]; C.fac = C.fac || {}; C.fac[k] = l + 1;
+    C.seasonFin.facilities = (C.seasonFin.facilities || 0) + FAC_COST[l];
+    news('career', `${FAC[k].ico} <b>${esc(me.name)}</b> ${l ? 'upgraded the' : 'opened a new'} <b>${esc(FAC[k].n.toLowerCase())}</b> (level ${l + 1}).`);
+    save(); api.toast && api.toast(`${FAC[k].n} level ${l + 1} ready`); api.render();
+  }
+
+  /* ---------------- club trends: one snapshot per calendar step ---------------- */
+  function snapTrend() {
+    if (!facOn() || !C.teams[C.user]) return;
+    const me = userTeam(), reg = me.region, rank = standings(reg, 'season').indexOf(C.user) + 1;
+    C.trend = C.trend || [];
+    const last = C.trend[C.trend.length - 1], row = { s: C.season, k: C.step, b: me.budget, o: ovr(C.user), f: fansOf(C.user), r: rank || null };
+    if (last && last.s === row.s && last.k === row.k) C.trend[C.trend.length - 1] = row; else C.trend.push(row);
+    if (C.trend.length > 160) C.trend.splice(0, C.trend.length - 160);
+  }
+  function spark(rows, key, o) {
+    const pts = rows.map((r, i) => [i, r[key]]).filter((p) => p[1] != null);
+    if (pts.length < 2) return '<div class="tr-empty">Builds up as the season goes on</div>';
+    const W = 240, H = 64, pad = 4, vs = pts.map((p) => p[1]);
+    let lo = Math.min(...vs), hi = Math.max(...vs); if (hi === lo) { hi += 1; lo -= 1; }
+    const n = rows.length - 1 || 1, x = (i) => pad + (i / n) * (W - pad * 2), y = (v) => (o.inv ? pad + ((v - lo) / (hi - lo)) * (H - pad * 2) : H - pad - ((v - lo) / (hi - lo)) * (H - pad * 2));
+    const line = pts.map((p, j) => (j ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join(' ');
+    const area = `${line} L${x(pts[pts.length - 1][0]).toFixed(1)} ${H} L${x(pts[0][0]).toFixed(1)} ${H} Z`;
+    const seasons = rows.map((r, i) => (i && r.s !== rows[i - 1].s ? `<line class="tr-sep" x1="${x(i)}" x2="${x(i)}" y1="0" y2="${H}"/>` : '')).join('');
+    const hits = pts.map((p) => { const r = rows[p[0]]; return `<g class="tr-pt"><rect x="${(x(p[0]) - W / n / 2).toFixed(1)}" y="0" width="${Math.max(4, W / n).toFixed(1)}" height="${H}"/><circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="4"/><title>${r.s} · ${esc(o.fmt(p[1]))}</title></g>`; }).join('');
+    const lp = pts[pts.length - 1];
+    return `<svg class="tr-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(o.label)} over time">${seasons}<path class="tr-area" d="${area}"/><path class="tr-line" d="${line}"/><circle class="tr-end" cx="${x(lp[0]).toFixed(1)}" cy="${y(lp[1]).toFixed(1)}" r="3.5"/>${hits}</svg>`;
+  }
+  function trendsHTML() {
+    if (!facOn()) return '';
+    snapTrend();
+    const rows = C.trend || [], first = rows[0] || {}, last = rows[rows.length - 1] || {};
+    const M = [['b', 'Budget', money, false], ['o', 'Squad rating', (v) => String(v), false], ['f', 'Fans', fmtFans, false], ['r', 'Region rank', (v) => '#' + v, true]];
+    const tiles = M.map(([k, l, fmt, inv]) => {
+      const a = first[k], b = last[k], d = a != null && b != null ? b - a : 0, good = inv ? d < 0 : d > 0, bad = inv ? d > 0 : d < 0;
+      const delta = d ? `<span class="tr-d ${good ? 'up' : bad ? 'down' : ''}">${good ? '▲' : '▼'} ${esc(k === 'r' ? String(Math.abs(d)) + ' places' : k === 'b' ? money(Math.abs(d)) : k === 'f' ? fmtFans(Math.abs(d)) : String(Math.abs(d)))}</span>` : '<span class="tr-d">no change</span>';
+      return `<div class="tr-tile"><small>${esc(l)}</small><b>${b != null ? esc(fmt(b)) : '–'}</b>${delta}${spark(rows, k, { inv, fmt, label: l })}</div>`;
+    }).join('');
+    const since = rows.length ? `since ${first.s === last.s ? 'the start of ' + first.s : first.s}` : '';
+    const table = `<details class="tr-table"><summary>Show as a table</summary><div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th>Budget</th><th>Rating</th><th>Fans</th><th>Rank</th></tr></thead><tbody>${rows.slice(-24).reverse().map((r) => `<tr><td class="l">${r.s}</td><td>${money(r.b)}</td><td>${r.o}</td><td>${fmtFans(r.f)}</td><td>${r.r ? '#' + r.r : '–'}</td></tr>`).join('')}</tbody></table></div></details>`;
+    return `<section class="fc-panel tr"><div class="fc-panel-body"><h3 class="fc-h">Club trends <span class="pill">${esc(since)}</span></h3><div class="tr-grid">${tiles}</div>${table}</div></section>`;
+  }
+
+  /* ---------------- to-do: what needs the manager's attention right now ---------------- */
+  function todoHTML() {
+    if (!facOn() || !C.teams[C.user]) return '';
+    const me = userTeam(), ro = me.roster.map((id) => C.players[id]).filter(Boolean), T = [];
+    const add = (ico, t, act, v, tone) => T.push(`<button class="td-i ${tone || ''}" data-action="${act}"${v ? ` data-v="${v}"` : ''}><span aria-hidden="true">${ico}</span><span>${t}</span><svg class="ic" aria-hidden="true"><use href="#i-right"></use></svg></button>`);
+    if (ro.length < 3) add('🚨', `Only <b>${ro.length}</b> players: sign ${3 - ro.length} more`, 'career-tab', 'transfers', 'hot');
+    if (me.budget < 0) add('💸', `Budget is <b>${money(me.budget)}</b>`, 'career-tab', 'office', 'hot');
+    const out = ro.filter((p) => p.wantsOut);
+    if (out.length) add('😤', `<b>${esc(out[0].name)}</b>${out.length > 1 ? ` and ${out.length - 1} more` : ''} want${out.length > 1 ? '' : 's'} to leave`, 'career-tab', 'squad', 'hot');
+    const low = ro.filter((p) => !p.wantsOut && p.morale != null && p.morale < 40);
+    if (low.length) add('😟', `<b>${low.length}</b> unhappy player${low.length > 1 ? 's' : ''}`, 'career-tab', X() ? 'tactics' : 'squad', 'warn');
+    const exp = ro.filter((p) => p.contract <= 1);
+    if (exp.length) add('📝', `<b>${exp.length}</b> contract${exp.length > 1 ? 's' : ''} ending this season`, 'career-tab', 'squad', 'warn');
+    if (pressOpen()) add('🎙️', 'Press conference waiting', 'career-press-open');
+    if (campOpen()) add('🏕️', 'Bootcamp available before the event', 'career-camp-open');
+    if (isWindow()) add('🔁', 'Transfer window is open', 'career-tab', 'transfers');
+    const u = unreadCount(); if (u) add('📰', `<b>${u}</b> unread news`, 'career-view', 'news');
+    const cheap = Object.keys(FAC).find((k) => facLv(k) < FAC_COST.length && me.budget - FAC_COST[facLv(k)] > 400000);
+    if (cheap && T.length < 6) add(FAC[cheap].ico, `You can afford the <b>${esc(FAC[cheap].n.toLowerCase())}</b>`, 'career-tab', 'office');
+    if (!T.length) return `<div class="td td-ok"><span aria-hidden="true">✅</span> Nothing needs your attention. Ready for the next step.</div>`;
+    return `<section class="td" aria-label="To do"><div class="td-h"><b>To do</b><span class="pill">${T.length}</span></div><div class="td-list">${T.join('')}</div></section>`;
+  }
+
   /* ---------------- club season log and club profiles ---------------- */
   /** End of season: one line per club in C.seasonLog[id] — region rank, points, Worlds finish, 3v3 titles. */
   function logClubSeason() {
@@ -2020,7 +2114,7 @@
   function advance() {
     C.step++;
     if (C.step >= SCH().length) C.step = SCH().length - 1;
-    calSync(); delete C.calPending;
+    calSync(); delete C.calPending; snapTrend();
     Object.keys(drawsFor()).forEach((d) => { if (sIdx(drawsFor()[d].at) === C.step) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${drawsFor()[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
     if (step().key === 'mid') sceneChanges('mid');
     if (X()) X().onStep();
@@ -2977,8 +3071,9 @@
     const bonus = Math.min(0.24, seasonTrophies * 0.08) + (worlds ? 0.05 : 0) + (okN === 2 ? 0.03 : 0);
     sponsor = Math.round((TIERS[myTier].sponsor * diff().sponsor * (1 + bonus)) / 1000) * 1000;
     upkeep = (C.acLevel || 1) * AC_UPKEEP;
-    me.budget += sponsor - salaries - upkeep;
-    const fansNow = fansOf(C.user), merch = Math.round(fansNow * merchRate() / 1000) * 1000; me.budget += merch; C.seasonFin.merch = merch;
+    const facUp = facUpkeep(); C.seasonFin.facUpkeep = facUp;
+    me.budget += sponsor - salaries - upkeep - facUp;
+    const fansNow = fansOf(C.user), merch = Math.round(fansNow * merchRate() * (1 + 0.1 * facLv('studio')) / 1000) * 1000; me.budget += merch; C.seasonFin.merch = merch;
     const fs = C.fanStart && C.fanStart.season === C.season ? C.fanStart.n : null;
     news('career', `🛍️ Merchandise brought in <b>${money(merch)}</b> from ${fmtFans(fansNow)} fans${fs ? ` (${fansNow >= fs ? '+' : ''}${fmtFans(Math.abs(fansNow - fs)).replace(/^/, fansNow >= fs ? '' : '−')} this season)` : ''}.`);
     C.seasonFin.salaries = salaries; C.seasonFin.sponsor = sponsor; C.seasonFin.academy = upkeep;
@@ -3010,7 +3105,7 @@
       const ea = p.age + ({ early: 1.5, late: -2 }[p.curve] || 0); // the age the body "feels" on this curve
       let d;
       if (ea <= 20) d = rnd(1, 5); else if (ea <= 23) d = rnd(0, 3); else if (ea <= 26) d = rnd(-1, 1.5); else if (ea <= 28) d = rnd(-3, 0.5); else d = rnd(-5, -1);
-      if (d > 0) d *= devScale();
+      if (d > 0) d *= devScale() * (p.team && p.team === C.user && p.age <= 23 ? 1 + 0.1 * facLv('train') : 1);
       if (p.rating + d > p.pot) d = Math.min(d, Math.max(0, p.pot - p.rating)) + (d < 0 ? d : 0);
       if (p.stats.gp > 30) d += clamp((p.stats.score / p.stats.gp - 380) / 120, -1, 1.5) * 0.5; // in-season form already moved ratings
       p.rating = clamp(Math.round(p.rating + d), 45, 99);
@@ -3972,6 +4067,7 @@
           <div><small>Prize money this season</small><b>${money(fin.prize || 0)}</b></div><div><small>Spent on transfers</small><b>${money(fin.transfers || 0)}</b></div>
           <div><small>Circuit points</small><b data-count="${C.points[C.user].season}">${C.points[C.user].season}</b><small>Split 1: ${C.points[C.user].s1} · Split 2: ${C.points[C.user].s2}</small></div><div><small>Region rank</small><b>${regionRankLabel()}</b><small>${esc(api.regions[reg])}</small></div>
           <div class="of-org"><small>Organisation size</small><b>${esc(tierName(tierOf(C.user)))}</b><small>Sponsorship ~${money(Math.round(TIERS[tierOf(C.user)].sponsor * diff().sponsor / 1000) * 1000)} a season · the org keeps ${Math.round(diff().prize * 100)}% of prize money · ${(C.rep || 0) > 0 && (C.rep || 0) < diff().growNeed ? 'one more strong season to grow' : (C.rep || 0) < 0 ? 'another poor season and sponsors pull back' : (diff().growNeed === 1 ? 'a strong season grows the club' : 'two strong seasons in a row grow the club')}</small><span class="of-tiers" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= tierOf(C.user) ? 'f' : ''}"></i>`).join('')}</span></div></div></div></section>
+        ${trendsHTML()}${facilitiesHTML()}
         <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Board</h3>
           <div class="of-board"><div class="of-meter"><b>${C.board}%</b><small>Confidence</small><div class="progress"><i style="width:${C.board}%"></i></div></div><p>${mood}</p></div>
           <div class="tile-kicker" style="margin-top:14px">Season objectives</div>${objHtml}
@@ -3994,7 +4090,7 @@
       const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${matchTile() || notifTile()}${standTile(reg, table, slots, seasonView ? 'season' : splitKey, lcqSet, wqSet)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
       if ((!C.pred || C.pred.season !== C.season) && C.step <= 1) { makePredictions(); save(); }
       if (!V() && C.user && (!C.fanStart || C.fanStart.season !== C.season) && C.step <= 1) { C.fanStart = { season: C.season, n: fansOf(C.user) }; save(); }
-      body = `${hub}${predHTML()}${tiles}`;
+      body = `${hub}${todoHTML()}${predHTML()}${tiles}`;
     }
     else if (tab === 'season') body = `${(() => { const w = calWhat(); return w ? `<div class="fc-season-adv">${advanceStrip(w.what)}</div>` : ''; })()}<div class="fc-central"><section class="fc-panel fc-main">${view === 'next' ? calendarHTML() : mainView}</section>${sideCard}</div>${tiles}`;
     app.innerHTML = `
@@ -5010,6 +5106,7 @@
       case 'career-press': if (C) answerPress(v); return true;
       case 'career-camp-open': if (C) openCamp(); return true;
       case 'career-camp': if (C) doCamp(v); return true;
+      case 'career-fac': if (C) buildFac(v); return true;
       case 'career-cupw': if (C && V() && step().type === 'cup') {
           const held = cupsHeld(), done = cupDone();
           let w = cupWatch().map((x) => x.id);
