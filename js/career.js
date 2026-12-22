@@ -3971,34 +3971,7 @@
     if (ms) ms.addEventListener('change', () => { ui.tmSort = ms.value; api.render(); });
     const ts = app.querySelector('#thSort');
     if (ts) ts.addEventListener('change', () => { ui.thSort = ts.value; ui.thSel = null; api.render(); });
-    // first time a Major comes up: its host-city intro plays once
-    const week = st.type === 'worlds' || st.type === 'sidew';
-    const cutKey = C.season + '|' + (week ? 'week' : st.key);
-    const autoI = api.state.settings.autoIntros !== false;
-    // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
-    const dn = Object.keys(drawsFor()).find((d) => C.step >= sIdx(drawsFor()[d].at) && C.step <= sIdx(drawsFor()[d].ev));
-    let drawing = false;
-    if (C.step === 0 && tab === 'central' && !activeEvent && !(C.cutSeen || []).includes('scene|' + C.season) && sceneEntries(C.season).length) {
-      C.cutSeen = (C.cutSeen || []).concat('scene|' + C.season).slice(-40); save();
-      drawing = true;
-      setTimeout(() => playSceneOverview(C.season, () => api.render()), 350);
-    }
-    if (!drawing && dn && tab === 'central' && !activeEvent && autoI && !(C.cutSeen || []).includes('draw|' + C.season + '|' + dn)) {
-      C.cutSeen = (C.cutSeen || []).concat('draw|' + C.season + '|' + dn).slice(-40); save();
-      drawing = true;
-      setTimeout(() => playHostDraw(dn, () => api.render()), 350);
-    }
-    if (!drawing && (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && tab === 'central' && !activeEvent && window.RLCutscene && autoI && !(C.cutSeen || []).includes(cutKey)) {
-      C.cutSeen = (C.cutSeen || []).concat(cutKey).slice(-40); save();
-      setTimeout(() => playMajorIntro(st), 350);
-    }
-    if (st.type === 'nation' && tab === 'central' && !activeEvent && window.RLNationsIntro && autoI && !(C.cutSeen || []).includes(cutKey) && eventCfg(st).cfg.size) {
-      C.cutSeen = (C.cutSeen || []).concat(cutKey).slice(-40); save();
-      setTimeout(() => playNationIntro(st), 350);
-    }
-    // the season's awards ceremony plays once when the review is reached
-    if (st.type === 'review' && tab === 'central' && X() && X().hasAwards() && !X().awardsSeen() && autoI && !document.querySelector('#modalRoot .modal, .side-cer, .cut')) { X().markAwards(); setTimeout(() => X().openAwards(C.season), 450); }
-    else if (st.type === 'review' && X() && X().hasAwards() && !autoI) X().markAwards();
+    autoShows(); // intros, host draws and ceremonies that are due play on whichever career page you are on
     // the 1v1 and 2v2 Opens keep their branding but have no intro
   }
   /** National-team intro (js/nations.js): the parade of flags, then the favourites or the two FIFAe groups. */
@@ -4016,6 +3989,29 @@
       holder: prev && prev !== '—' ? prev : null, note: V() ? `${cfg.teams.length} nations, three players each.` : dutyIds.length ? 'Your players on international duty are highlighted.' : 'None of your players were called up this time.' });
   }
 
+  /** Intros, host draws, the season overview and the awards that are due, once each: on every career page, and on the
+      event's own page (js/app.js calls this when it shows a career event). Nothing starts over another show or a dialog. */
+  function autoShows() {
+    if (!C || !global.document) return;
+    if (document.querySelector('.cut, .hdraw, .scov, .side-cer, .ni, #modalRoot .modal')) return; // something is already showing: try again on the next render
+    const st = step(); if (!st) return;
+    const week = st.type === 'worlds' || st.type === 'sidew';
+    const cutKey = C.season + '|' + (week ? 'week' : st.key);
+    const autoI = api.state.settings.autoIntros !== false;
+    const seen = (k) => (C.cutSeen || []).includes(k);
+    const mark = (k) => { C.cutSeen = (C.cutSeen || []).concat(k).slice(-40); save(); };
+    const replay = () => api.render();
+    // the season's scene overview, at the very start of a season
+    if (C.step === 0 && !seen('scene|' + C.season) && sceneEntries(C.season).length) { mark('scene|' + C.season); setTimeout(() => playSceneOverview(C.season, replay), 350); return; }
+    // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
+    const dn = Object.keys(drawsFor()).find((d) => C.step >= sIdx(drawsFor()[d].at) && C.step <= sIdx(drawsFor()[d].ev));
+    if (dn && autoI && !seen('draw|' + C.season + '|' + dn)) { mark('draw|' + C.season + '|' + dn); setTimeout(() => playHostDraw(dn, replay), 350); return; }
+    if ((st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && global.RLCutscene && autoI && !seen(cutKey)) { mark(cutKey); setTimeout(() => playMajorIntro(st), 350); return; }
+    if (st.type === 'nation' && global.RLNationsIntro && autoI && !seen(cutKey) && eventCfg(st).cfg.size) { mark(cutKey); setTimeout(() => playNationIntro(st), 350); return; }
+    // the season's awards ceremony plays once when the review is reached
+    if (st.type === 'review' && X() && X().hasAwards() && !X().awardsSeen() && autoI) { X().markAwards(); setTimeout(() => X().openAwards(C.season), 450); }
+    else if (st.type === 'review' && X() && X().hasAwards() && !autoI) X().markAwards();
+  }
   /** One event's host draw: a reel of candidate cities spinning down to the host, then the season's hosts so far. */
   function playHostDraw(slot, after) {
     if (!C || !drawsFor()[slot]) return;
@@ -5119,6 +5115,8 @@
     countries: ROOKIE_COUNTRIES,
   };
   global.RLCareer = {
+    /** Play any intro, host draw or ceremony that is due (called from the event page during a career event). */
+    autoShows() { try { if (C && api) autoShows(); } catch (e) { /* never block the page */ } },
     theme() { try { return C && api && api.state.view === 'career' ? hostTheme(step()) : null; } catch (e) { return null; } },
     /** The theme key of the upcoming event (for its background music, js/bgm.js). */
     themeKey() { try { return C && api && api.state.view === 'career' ? themeKeyFor(step()) : null; } catch (e) { return null; } },

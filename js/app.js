@@ -841,6 +841,8 @@
   }
 
   function renderTournament() {
+    // a career event: its intro, host draw or ceremony plays here too if it has not been shown yet (never over a live match)
+    if (state.T && state.T.career && window.RLCareer && window.RLCareer.autoShows && !(live && live.playing)) setTimeout(() => { if (state.view === 'tournament' && !(live && live.playing)) window.RLCareer.autoShows(); }, 0);
     const T = state.T;
     E.refresh(T);
     const fm = featuredMatch(T);
