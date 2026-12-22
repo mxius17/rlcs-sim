@@ -11,7 +11,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const REGIONS = DATA.regions;
   const QUICK_FILLS = {
-    top: 'Top ranked', random: 'Random teams', worlds: 'Worlds 2026 field', EU: 'European teams', NA: 'North American teams', SAM: 'South American teams',
+    top: 'Top ranked', favs: 'Favourites first', random: 'Random teams', worlds: 'Worlds 2026 field', EU: 'European teams', NA: 'North American teams', SAM: 'South American teams',
     MENA: 'MENA teams', OCE: 'Oceanian teams', APAC: 'Asia-Pacific teams', SSA: 'Sub-Saharan African teams', underdogs: 'Underdogs',
   };
   const SPEEDS = [1, 2, 4, 8, 16, 32];
@@ -378,6 +378,7 @@
     if (kind === 'random') order = E.shuffle(pool);
     else if (kind === 'underdogs') order = pool.slice().reverse();
     else if (kind === 'worlds') order = pool.filter((t) => t.worlds).concat(pool.filter((t) => !t.worlds));
+    else if (kind === 'favs') { const fs = new Set(favs().map((n) => String(n).toLowerCase())); order = pool.filter((t) => fs.has(String(t.name).toLowerCase())).concat(pool.filter((t) => !fs.has(String(t.name).toLowerCase()))); if (!fs.size) toast('No favourites yet: star teams on their page. Filled with the top ranked.'); }
     else if (REGIONS[kind]) order = pool.filter((t) => t.region === kind).concat(pool.filter((t) => t.region !== kind));
     else order = pool;
     const need = s.size - base.length;
@@ -1005,8 +1006,15 @@
     const r = st.rounds && st.rounds.find((x) => x.ids.includes(m.id));
     return r ? r.name : st.name;
   }
+  function favStripHTML(T) {
+    const fs = new Set(favs().map((n) => String(n).toLowerCase()));
+    if (!fs.size) return '';
+    const mine = (T.teams || []).filter((id) => fs.has(String(getTeam(id).name).toLowerCase()));
+    if (!mine.length) return '';
+    return `<div class="fav-strip"><span class="fav-strip-h">★ Your teams</span>${mine.map((id) => { const t = getTeam(id), st = T.champion === id ? ['win', '🏆 Champions'] : (T.eliminated || {})[id] ? ['out', 'Out'] : ['in', 'Still in']; return `<button class="fav-chip" data-action="trun-pick" data-v="${esc(t.name)}">${badge(t)}<b>${esc(t.name)}</b><small class="trun-st ${st[0]}">${st[1]}</small></button>`; }).join('')}</div>`;
+  }
   function teamRunHTML(T, filter) {
-    if (!filter) return '';
+    if (!filter) return favStripHTML(T);
     const hits = (T.teams || []).filter((id) => getTeam(id).name.toLowerCase().includes(filter));
     const id = hits.length === 1 ? hits[0] : hits.find((x) => getTeam(x).name.toLowerCase() === filter);
     if (!id) return hits.length > 1 && hits.length <= 8 ? `<div class="trun-pick"><span class="muted">Which team?</span>${hits.map((x) => `<button class="pill" data-action="trun-pick" data-v="${esc(getTeam(x).name)}">${esc(getTeam(x).name)}</button>`).join('')}</div>` : '';
@@ -3775,7 +3783,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-22c', items: [
+  const WHATS_NEW = { v: '2026-12-22d', items: [
+    ['★', 'Favourites everywhere', 'Your starred teams get a strip in every tournament they play, a Favourites first auto-fill, and Quick jump (Ctrl+K) finds any team in the current tournament.'],
     ['🔎', 'Follow a team', 'Type a team in a tournament\'s filter box: a card shows its run, every result and a button to its next match.'],
     ['⌨️', 'Tournament keys', 'S simulates the round, Shift+S everything, U undoes the last simulation. Press ? for all keys.'],
     ['↩️', 'Undo a simulation', 'Simulated a round, a series or everything by mistake? The toast that follows has an Undo button.'],
@@ -3820,6 +3829,7 @@
     add('Page', 'Custom worlds', 'Generated teams in every region, for your own career mode', () => go('world'));
     add('Page', 'Tournament builder', 'Your own tournament: branding, teams and players', () => go('builder'));
     if (state.T) add('Page', 'Resume tournament', state.T.title || E.FORMATS[state.T.format].name, () => go('tournament'));
+    if (state.T && !state.T.career) { const T = state.T, tt = T.title || E.FORMATS[T.format].name; (T.teams || []).forEach((id) => { const t = getTeam(id); if (!t || !t.name) return; const st = T.champion === id ? 'Champions' : (T.eliminated || {})[id] ? 'Out' : 'Still in'; add('In this tournament', t.name, `${tt} · ${st} · OVR ${t.ovr}`, () => { state.ui.filter = t.name; go('tournament'); setTimeout(() => { const c = document.querySelector('.trun'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); }, state.view === 'tournament' ? 60 : 0); }); }
     add('Action', 'Settings', 'Speed, sound, display, backup', () => openSettings());
     add('Action', 'Compare teams', 'Head to head odds for any two teams', () => openH2H());
     add('Action', 'Keyboard shortcuts', 'All the keys', () => openShortcuts());

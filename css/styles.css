@@ -7586,3 +7586,8 @@ html.cer-open .scroll-line { display: none; }
 .trun-c:hover { background: rgba(255,255,255,.08); }
 .trun-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 2px; } .trun-pick .pill { cursor: pointer; border: 0; }
 @media (max-width: 760px) { .trun { grid-template-columns: auto 1fr; } .trun .btn { grid-column: 1 / -1; min-height: 44px; justify-content: center; } }
+.fav-strip { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.fav-strip-h { flex: none; font: 800 11px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; color: #fbbf24; }
+.fav-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 10px 5px 6px; border-radius: 11px; border: 1px solid rgba(251,191,36,.3); background: rgba(251,191,36,.06); color: inherit; font: 600 13px/1.2 var(--font); cursor: pointer; }
+.fav-chip:hover { background: rgba(251,191,36,.12); }
+.fav-chip .badge, .fav-chip [class*="badge"] { width: 26px; height: 26px; }
