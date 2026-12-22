@@ -46,7 +46,9 @@
   }
   const VW = 1100, VH = 820;
   let CAR_VIS = 1.4, BALL_VIS = 1.15; // cars and ball a little larger than life so they read on a broadcast shot (true size for real physics, where contact must look exact)
-  const BLUE = '#1f8bff', ORANGE = '#f2542d';
+  // team colours: blue and orange, or the host city's own two colours when the event has one (js/pitch.js sets RLTeamColors)
+  let BLUE = '#1f8bff', ORANGE = '#f2542d';
+  const syncTeamColors = () => { const t = global.RLTeamColors; BLUE = (t && t.A) || '#1f8bff'; ORANGE = (t && t.B) || '#f2542d'; };
   const REPLAY_PRE = 3.1, REPLAY_POST = 0.45; // seconds of play before / after the goal in a replay
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -369,7 +371,11 @@
   }
   /** materials for one side: paint and body trim in the side's colour, the rest from the model's textures */
   function fennecMats(T, side) {
-    if (FENNEC.mats[side]) return FENNEC.mats[side];
+    if (FENNEC.mats[side]) { // cached: repaint in this match's team colour (host colours change from event to event)
+      const m = FENNEC.mats[side], c = new T.Color(side === 'A' ? BLUE : ORANGE);
+      m['Paint'].color.copy(c); m['Fennec - Body'].color.copy(c.clone().multiplyScalar(0.32));
+      return m;
+    }
     const col = new T.Color(side === 'A' ? BLUE : ORANGE), tx = FENNEC.tex;
     const trim = col.clone().multiplyScalar(0.32);
     return (FENNEC.mats[side] = {
@@ -466,6 +472,7 @@
 
   /* ================= the view ================= */
   function View3D(pitch, opts) {
+    syncTeamColors();
     CAR_VIS = pitch && pitch.physics ? 1 : 1.4; BALL_VIS = pitch && pitch.physics ? 1 : 1.15;
     const T = global.THREE;
     if (!T) throw new Error('three.js missing');

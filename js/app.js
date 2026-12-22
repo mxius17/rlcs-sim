@@ -1167,7 +1167,7 @@
   function liveLine(e, A, B) { const c = liveComm(A, B); return c ? window.RLComm.event(c, e) : eventText(e, A, B); }
   function showGoalFlash() {
     if (!live || !live.flashSide) return;
-    const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = `<div class="goal-flash ${live.flashSide === 'A' ? 'blue' : 'orange'}">GOAL!</div>`;
+    const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = `<div class="goal-flash ${live.flashSide === 'A' ? 'blue' : 'orange'}" style="--gfc:${(window.RLTeamColors && window.RLTeamColors[live.flashSide === 'A' ? 'A' : 'B']) || ''}">GOAL!</div>`;
     live.flashSide = null;
   }
   function tickLive(dt, now) {

@@ -237,7 +237,29 @@
   const TOUCH = 195; // contact distance: ball radius + half a car, as drawn (cars and ball are shown a little larger than life)
   const VW = 1100, VH = 820;
   const S = Math.min((VW - 40) / (2 * (L + GD)), (VH - 96) / (2 * W));
-  const BLUE = '#1f8bff', ORANGE = '#f2542d'; // Azure Blue / Vermilion Orange
+  // Team colours: Azure Blue / Vermilion Orange by default; inside a themed event (a host city) the two teams wear
+  // the host's own colours instead. Set whenever a pitch gets its theme (see the theme setter below).
+  const DEF_A = '#1f8bff', DEF_B = '#f2542d';
+  let BLUE = DEF_A, ORANGE = DEF_B;
+  const rgbOf = (h) => { const m = String(h || '').trim().match(/^#?([0-9a-f]{6})$/i); if (!m) return null; const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const hexOf = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const lumOf = (c) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+  const mixW = (c, k) => c.map((v) => v + (255 - v) * k);
+  const dist = (p, q) => Math.sqrt((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2);
+  /** Two car colours from a host city's palette {a, b, c}: clearly different and bright enough to see on the pitch. */
+  function teamColors(th) {
+    const a0 = th && rgbOf(th.a); if (!a0) return [DEF_A, DEF_B];
+    const lift = (c) => (lumOf(c) < 0.16 ? mixW(c, 0.45) : lumOf(c) < 0.26 ? mixW(c, 0.22) : c);
+    const sat = (c) => { const mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
+    const pool = [th.a, th.c, th.b].map(rgbOf).filter(Boolean).map(lift);
+    // the host's main colour leads, unless it is grey or near-white and the palette has a real colour
+    let A = pool[0];
+    if (sat(A) < 0.18) A = pool.find((c) => sat(c) >= 0.35) || A;
+    const rest = pool.filter((c) => c !== A).concat([mixW(A, 0.75), [255 - A[0], 255 - A[1], 255 - A[2]]]);
+    const B = rest.find((c) => dist(c, A) > 120 && (sat(c) >= 0.3 || lumOf(c) > 0.8)) || rest.find((c) => dist(c, A) > 120) || [255 - A[0], 255 - A[1], 255 - A[2]];
+    return [hexOf(A), hexOf(B)];
+  }
+  function applyTeamColors(th) { [BLUE, ORANGE] = teamColors(th); global.RLTeamColors = { A: BLUE, B: ORANGE }; }
   // RLCS kickoff spawns for blue (orange mirrors): diagonals, off-centres, back centre
   const SPAWNS = [[-2560, -2048], [-2560, 2048], [-3840, -256], [-3840, 256], [-4608, 0]];
   const SMALL_PADS = [[0, -4240], [-1792, -4184], [1792, -4184], [-940, -3308], [940, -3308], [0, -2816], [-3584, -2484], [3584, -2484], [-1788, -2300], [1788, -2300], [-2048, -1036], [0, -1024], [2048, -1036], [-1024, 0], [1024, 0], [-2048, 1036], [0, 1024], [2048, 1036], [-1788, 2300], [1788, 2300], [-3584, 2484], [3584, 2484], [0, 2816], [-940, 3310], [940, 3308], [-1792, 4184], [1792, 4184], [0, 4240]].map(([x, y]) => [y, x]);
@@ -2129,5 +2151,7 @@
   global.RLPitch.carFrame = carFrame;
   global.RLPitch.dodgeAngle = dodgeAngle;
   global.RLPitch.contactNormal = contactNormal;
+  Object.defineProperty(Pitch.prototype, 'theme', { configurable: true, get() { return this._theme || null; }, set(v) { this._theme = v || null; applyTeamColors(this._theme); } });
+  Pitch.teamColors = teamColors;
   global.RLPitch.RAMP = RAMP;
 })(window);

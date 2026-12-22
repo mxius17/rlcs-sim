@@ -7412,3 +7412,5 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
   .st-cap { font-size: min(9vw, calc(78vw / var(--cfull, 10))) !important; left: 18px; right: 18px; white-space: nowrap; overflow: hidden; text-align: right; }
   .st-row b { color: var(--c); filter: brightness(1.25); }
 }
+/* goal flash in the team's own colour (the host city's colours inside a themed event) */
+.goal-flash[style*="--gfc:#"] { color: color-mix(in srgb, var(--gfc) 55%, #fff) !important; text-shadow: 0 0 30px var(--gfc) !important; }
