@@ -96,19 +96,20 @@
     return tx;
   }
   /** The turf: mowing stripes, team-tinted halves, white lines, goal boxes, centre circle (in the event's colours). */
+  const rgbaOf = (hex, a) => { const n = parseInt(String(hex).replace('#', ''), 16) || 0; return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
   function turfTexture(T, theme) {
     const FL = L + GD;
     return canvasTex(T, 2048, Math.round((2048 * W) / FL), (g, w, h) => {
       const X = (x) => ((x + FL) / (2 * FL)) * w, Y = (y) => ((y + W) / (2 * W)) * h, S = w / (2 * FL);
       g.fillStyle = '#2b6a34'; g.fillRect(0, 0, w, h);
       for (let k = -6; k < 6; k++) { g.fillStyle = k % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)'; g.fillRect(X(k * 853), 0, 853 * S, h); }
-      // team ends: a blue glow at the blue goal (team A defends -x), orange at the other
+      // team ends: each half glows in its team's colour (blue and orange, or the host city's two colours)
       const tint = g.createLinearGradient(X(-L), 0, X(L), 0);
-      tint.addColorStop(0, 'rgba(31,139,255,0.26)'); tint.addColorStop(0.22, 'rgba(31,139,255,0.0)'); tint.addColorStop(0.78, 'rgba(242,84,45,0.0)'); tint.addColorStop(1, 'rgba(242,84,45,0.26)');
+      tint.addColorStop(0, rgbaOf(BLUE, 0.42)); tint.addColorStop(0.3, rgbaOf(BLUE, 0)); tint.addColorStop(0.7, rgbaOf(ORANGE, 0)); tint.addColorStop(1, rgbaOf(ORANGE, 0.42));
       g.fillStyle = tint; g.fillRect(0, 0, w, h);
-      // goal floors
-      g.fillStyle = 'rgba(31,139,255,0.55)'; g.fillRect(X(-L - GD), Y(-GW), GD * S, 2 * GW * S);
-      g.fillStyle = 'rgba(242,84,45,0.55)'; g.fillRect(X(L), Y(-GW), GD * S, 2 * GW * S);
+      // goal floors, in the team colours
+      g.fillStyle = rgbaOf(BLUE, 0.7); g.fillRect(X(-L - GD), Y(-GW), GD * S, 2 * GW * S);
+      g.fillStyle = rgbaOf(ORANGE, 0.7); g.fillRect(X(L), Y(-GW), GD * S, 2 * GW * S);
       // a little grain so it reads as turf up close
       for (let i = 0; i < 26000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
       g.strokeStyle = 'rgba(255,255,255,0.78)'; g.lineWidth = 5;
@@ -117,7 +118,7 @@
       if (theme) { g.strokeStyle = theme.c || theme.a; g.lineWidth = 9; g.beginPath(); g.arc(X(0), Y(0), 1000 * S - 12, 0, Math.PI * 2); g.stroke(); }
       g.lineWidth = 5;
       [-1, 1].forEach((s) => {
-        g.strokeStyle = s < 0 ? 'rgba(120,190,255,0.85)' : 'rgba(255,160,120,0.85)';
+        g.strokeStyle = rgbaOf(s < 0 ? BLUE : ORANGE, 0.9);
         g.beginPath(); g.moveTo(X(s * L), Y(-1800)); g.lineTo(X(s * (L - 1300)), Y(-1800)); g.lineTo(X(s * (L - 1300)), Y(1800)); g.lineTo(X(s * L), Y(1800)); g.stroke();
         g.beginPath(); g.arc(X(s * (L - 1300)), Y(0), 380 * S, s < 0 ? -Math.PI / 2 : Math.PI / 2, s < 0 ? Math.PI / 2 : Math.PI * 1.5); g.stroke();
       });
@@ -261,7 +262,7 @@
     D = D || DESIGNS[0];
     const K = CLASSES[D.cls];
     const g = new T.Group();
-    const body = new T.MeshStandardMaterial({ color: bodyHex, metalness: 0.25, roughness: 0.32, envMapIntensity: 1 });
+    const body = new T.MeshStandardMaterial({ color: bodyHex, metalness: 0.18, roughness: 0.34, envMapIntensity: 1, emissive: bodyHex, emissiveIntensity: 0.2 });
     const dark = new T.MeshStandardMaterial({ color: 0x0c111d, metalness: 0.4, roughness: 0.55 });
     const glass = new T.MeshStandardMaterial({ color: 0x0d1628, metalness: 0.95, roughness: 0.08, emissive: 0x0a1a33, emissiveIntensity: 0.4 });
     const accent = new T.MeshStandardMaterial({ color: accentHex, metalness: 0.35, roughness: 0.35, emissive: accentHex, emissiveIntensity: 0.3 });
@@ -307,7 +308,7 @@
     }));
     // boost nozzle(s) and flame
     const flame = new T.Group();
-    const outerM = new T.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const outerM = new T.MeshBasicMaterial({ color: bodyHex, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
     const innerM = new T.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
     let outer = null, inner = null;
     D.nozzles.forEach(([x, y, z]) => {
@@ -373,13 +374,13 @@
   function fennecMats(T, side) {
     if (FENNEC.mats[side]) { // cached: repaint in this match's team colour (host colours change from event to event)
       const m = FENNEC.mats[side], c = new T.Color(side === 'A' ? BLUE : ORANGE);
-      m['Paint'].color.copy(c); m['Fennec - Body'].color.copy(c.clone().multiplyScalar(0.32));
+      m['Paint'].color.copy(c); m['Paint'].emissive && m['Paint'].emissive.copy(c); m['Fennec - Body'].color.copy(c.clone().multiplyScalar(0.32));
       return m;
     }
     const col = new T.Color(side === 'A' ? BLUE : ORANGE), tx = FENNEC.tex;
     const trim = col.clone().multiplyScalar(0.32);
     return (FENNEC.mats[side] = {
-      'Paint': new T.MeshStandardMaterial({ color: col, metalness: 0.35, roughness: 0.3 }),
+      'Paint': new T.MeshStandardMaterial({ color: col, metalness: 0.2, roughness: 0.32, emissive: col, emissiveIntensity: 0.22 }),
       'Fennec - Body': new T.MeshStandardMaterial({ color: trim, metalness: 0.45, roughness: 0.4 }),
       'Fennec Chassis': new T.MeshStandardMaterial({ map: tx.chassis, normalMap: tx.chassisN, metalness: 0.35, roughness: 0.6 }),
       'Alpha Rim': new T.MeshStandardMaterial({ map: tx.rim, normalMap: tx.rimN, metalness: 0.85, roughness: 0.28 }),
@@ -539,7 +540,7 @@
     Object.assign(key.shadow.camera, { left: -62, right: 62, top: 46, bottom: -46, near: 10, far: 160 });
     key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
     sc.add(key); sc.add(key.target);
-    [[-1, BLUE], [1, ORANGE]].forEach(([s, col]) => { const pl = new T.PointLight(hexNum(col), 0.9, 70, 2); pl.position.set(s * (L - 300) * SC, 8, 0); sc.add(pl); });
+    [[-1, BLUE], [1, ORANGE]].forEach(([s, col]) => { const pl = new T.PointLight(hexNum(col), 1.5, 80, 2); pl.position.set(s * (L - 300) * SC, 8, 0); sc.add(pl); });
     if (th) { const tl = new T.PointLight(hexNum(th.a), 0.6, 120, 2); tl.position.set(0, 18, 0); sc.add(tl); }
     this.flash = new T.PointLight(0xffffff, 0, 60, 2); sc.add(this.flash); this.flashT = 0; // goal explosions
     this.buildArena(th);
@@ -585,7 +586,7 @@
         g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; if (i) g.lineTo(px, py); else g.moveTo(px, py); } g.closePath(); g.stroke();
       }
     }, { repeat: [1, 1] });
-    const hexMat = (col) => new T.MeshBasicMaterial({ map: hexTex, color: hexNum(col), transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false, side: T.FrontSide });
+    const hexMat = (col) => new T.MeshBasicMaterial({ map: hexTex, color: hexNum(col), transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false, side: T.FrontSide });
     const hexA = hexMat(BLUE), hexB = hexMat(ORANGE);
     const panel = (x1, y1, x2, y2, z1, z2) => {
       // face the inside of the arena: wind the quad so its normal points toward the centre
@@ -1294,6 +1295,7 @@
       g.font = `700 ${Math.round(12 * K)}px Inter, system-ui, sans-serif`;
       const w = g.measureText(name).width + 14 * K, x = clamp(s[0], w / 2 + 4, VW - w / 2 - 4), y = clamp(s[1], 18 * K, VH - 70);
       g.fillStyle = 'rgba(8,12,24,0.72)'; rr(g, x - w / 2, y - 15 * K, w, 19 * K, 6 * K); g.fill();
+      g.strokeStyle = cv.k.side === 'A' ? BLUE : ORANGE; g.lineWidth = 1.6 * K; rr(g, x - w / 2, y - 15 * K, w, 19 * K, 6 * K); g.stroke(); // the team colour round each name
       g.fillStyle = cv.k.side === 'A' ? BLUE : ORANGE; g.fillRect(x - w / 2 + 3 * K, y + K, (w - 6 * K) * clamp((k.boost == null ? cv.k.boost : k.boost) / 100, 0, 1), 2.5 * K);
       g.fillStyle = '#fff'; g.fillText(name, x, y - K);
     });
