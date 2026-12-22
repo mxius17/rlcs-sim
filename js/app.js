@@ -303,7 +303,7 @@
     const el = document.createElement('div');
     el.className = 'toast'; el.dataset.msg = msg; el.title = 'Click to dismiss';
     el.addEventListener('click', (e) => { if (!e.target.closest('button')) el.remove(); });
-    el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
+    el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}<i class="toast-t" aria-hidden="true" style="--t:${action ? 6 : 2.8}s"></i>`;
     if (action) el.querySelector('button').onclick = () => { action.fn(); el.remove(); };
     root.appendChild(el);
     setTimeout(() => el.remove(), action ? 6000 : 2800);
@@ -3624,6 +3624,25 @@
     if (document.hidden) { if (live && live.playing) { live.playing = false; live.autoPaused = true; const b = document.querySelector('[data-action="live-pause"]'); if (b) b.textContent = 'Resume'; } }
     else if (live && live.autoPaused) { live.autoPaused = false; toast('Paused while you were away.', { label: 'Resume', fn: () => { const b = document.querySelector('[data-action="live-pause"]'); if (b && live && !live.playing) b.click(); } }); }
   });
+
+  /* ---------------- Quiet polish: fading edges on side-scrolling strips, a scroll line on long pages ---------------- */
+  const SCROLLERS = '.table-wrap, .fc-tabs, .archive-seg, .seg, .th-tabs, .gal-tabs, .hub-tabs, .cut-days, .tabs';
+  function edgeFade(el) {
+    const max = el.scrollWidth - el.clientWidth;
+    el.classList.toggle('fx-l', max > 4 && el.scrollLeft > 4);
+    el.classList.toggle('fx-r', max > 4 && el.scrollLeft < max - 4);
+  }
+  function edgeFadeAll() { document.querySelectorAll(SCROLLERS).forEach(edgeFade); }
+  document.addEventListener('scroll', (e) => { const el = e.target; if (el && el.matches && el.matches(SCROLLERS)) edgeFade(el); }, true);
+  window.addEventListener('resize', () => requestAnimationFrame(edgeFadeAll));
+  { const a0 = document.getElementById('app'); if (a0 && window.MutationObserver) { let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; edgeFadeAll(); }); }).observe(a0, { childList: true, subtree: true }); } }
+  { const bar = document.createElement('div'); bar.className = 'scroll-line'; bar.setAttribute('aria-hidden', 'true'); document.body.appendChild(bar);
+    let hideT = 0, raf = 0;
+    window.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (max < window.innerHeight * 0.6) { bar.classList.remove('on'); return; } // short pages: no line
+      bar.style.transform = `scaleX(${Math.min(1, Math.max(0, window.scrollY / max))})`; bar.classList.add('on');
+      clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove('on'), 900); }); }, { passive: true }); }
 
   /* ---------------- Quality of life: favourites, recently viewed, intro length, screen on, goal buzz, what's new ---------------- */
   function favs() { return (state.settings.favs = Array.isArray(state.settings.favs) ? state.settings.favs : []); }

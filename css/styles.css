@@ -7434,3 +7434,36 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 .rp-t b { font-size: 14.5px; } .rp-t small { font-size: 12px; color: var(--muted, #9aa6cc); } .rp-t em { font-style: normal; color: var(--hl, #ff8a1f); }
 .rp-row .btn { flex: none; }
 @media (max-width: 760px) { .rp-row { padding: 8px 10px; gap: 10px; } .rp-row .btn { padding: 0 10px; } }
+
+/* =========================================================================
+   Quiet polish: details that tidy the interface without adding anything to look at
+   ========================================================================= */
+/* slim scrollbars in the interface's own colours */
+html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hl, #ff8a1f) 35%, #3a4258) transparent; }
+::-webkit-scrollbar { width: 10px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--hl, #ff8a1f) 30%, #3a4258); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--hl, #ff8a1f) 55%, #3a4258); }
+/* text selection in the accent colour */
+::selection { background: color-mix(in srgb, var(--hl, #ff8a1f) 38%, transparent); color: #fff; }
+/* one focus ring for keyboard users everywhere (mouse clicks never show it) */
+:where(a, button, [role="button"], [tabindex], summary, select, input, textarea):focus-visible { outline: 2px solid var(--hl, #ff8a1f); outline-offset: 2px; }
+:where(a, button, [role="button"], [tabindex]):focus:not(:focus-visible) { outline: none; }
+/* calmer wrapping: balanced headings, no lonely last words in paragraphs */
+:where(h1, h2, h3, .modal-head h2, .tile-head h2) { text-wrap: balance; }
+:where(p, .help, .muted) { text-wrap: pretty; }
+/* numbers line up wherever they are counted */
+:where(.big, .tp-ovr b, .tp-stats b, [data-count], .pill, .fc-ring) { font-variant-numeric: tabular-nums; }
+/* side-scrolling strips fade at the edge that has more to show */
+.fx-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.fx-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.fx-l.fx-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+/* toasts: a thin line shows how long they stay */
+.toast { position: relative; overflow: hidden; }
+.toast-t { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--hl, #ff8a1f); opacity: .7; transform-origin: 0 50%; animation: toastT var(--t, 3s) linear forwards; pointer-events: none; }
+@keyframes toastT { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* long pages: a hairline at the top shows how far down you are, only while scrolling */
+.scroll-line { position: fixed; left: 0; right: 0; top: 0; height: 2px; z-index: 300; background: linear-gradient(90deg, var(--hl, #ff8a1f), color-mix(in srgb, var(--hl, #ff8a1f) 50%, #fff)); transform: scaleX(0); transform-origin: 0 50%; opacity: 0; transition: opacity .35s; pointer-events: none; }
+.scroll-line.on { opacity: .85; }
+html.cer-open .scroll-line { display: none; }
+@media (prefers-reduced-motion: reduce) { .toast-t { animation: none; opacity: 0; } .scroll-line { transition: none; } }
