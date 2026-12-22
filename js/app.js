@@ -1167,7 +1167,7 @@
   function liveLine(e, A, B) { const c = liveComm(A, B); return c ? window.RLComm.event(c, e) : eventText(e, A, B); }
   function showGoalFlash() {
     if (!live || !live.flashSide) return;
-    const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = `<div class="goal-flash ${live.flashSide === 'A' ? 'blue' : 'orange'}" style="--gfc:${(window.RLTeamColors && window.RLTeamColors[live.flashSide === 'A' ? 'A' : 'B']) || ''}">GOAL!</div>`;
+    goalBuzz(); const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = `<div class="goal-flash ${live.flashSide === 'A' ? 'blue' : 'orange'}" style="--gfc:${(window.RLTeamColors && window.RLTeamColors[live.flashSide === 'A' ? 'A' : 'B']) || ''}">GOAL!</div>`;
     live.flashSide = null;
   }
   function tickLive(dt, now) {
@@ -2120,7 +2120,8 @@
         <div class="field"><label for="setAccentC">Accent colour</label><div class="acc-row" role="radiogroup" aria-label="Accent colour">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" role="radio" aria-checked="${(st.accent || 'vermilion') === k}" class="acc-sw${(st.accent || 'vermilion') === k ? ' on' : ''}" style="--sw:${a.c}" data-action="set-accent" data-v="${k}" title="${a.n}"><i></i><span>${a.n}</span></button>`).join('')}<label class="acc-pick" title="Any colour"><input type="color" id="setAccentC" value="${accentHex(st)}" /><span>Any colour</span></label></div></div>
         <div class="field"><label for="setBgC">Background colour</label><div class="acc-row" role="radiogroup" aria-label="Background colour">${Object.entries(BG_PRESETS).map(([k, [n, c]]) => `<button type="button" role="radio" aria-checked="false" class="acc-sw bg-sw" style="--sw:${c}" data-action="set-bg" data-c="${c}" title="${n}"><i></i><span>${n}</span></button>`).join('')}<label class="acc-pick" title="Any colour"><input type="color" id="setBgC" value="${okColor(st.bg) ? st.bg : BG_PRESETS.navy[1]}" /><span>Any colour</span></label></div><p class="help" id="bgNote" style="margin:4px 0 0"></p>
           <button type="button" class="btn sm" data-action="reset-colours" style="margin-top:6px">Reset colours</button></div>
-        <div class="field"><label for="setIntros">Intros and ceremonies</label><label class="sfx-switch"><input type="checkbox" id="setIntros" ${st.autoIntros !== false ? 'checked' : ''} /> <span>Play automatically</span></label><p class="help" style="margin:4px 0 0">When off, Major intros and trophy ceremonies wait for you to start them (the Watch intro and Replay ceremony buttons).</p></div>
+        <div class="field"><label for="setIntros">Intros and ceremonies</label><select class="select" id="setIntros">${[['full', 'Play the full intro'], ['short', 'Short: skip the broadcast opener, show the city'], ['off', 'Off: start them yourself']].map(([k, n]) => `<option value="${k}" ${(st.autoIntros === false ? 'off' : st.introLen || 'full') === k ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="help" style="margin:4px 0 0">Off: Major intros and trophy ceremonies wait for you to start them (the Watch intro and Replay ceremony buttons).</p></div>
+        <div class="field"><label for="setWake">Phones and tablets</label><label class="sfx-switch"><input type="checkbox" id="setWake" ${st.wake !== false ? 'checked' : ''} /> <span>Keep the screen on during matches and intros</span></label><label class="sfx-switch"><input type="checkbox" id="setBuzz" ${st.buzz !== false ? 'checked' : ''} /> <span>Vibrate on goals</span></label></div>
         <div class="field"><label for="setConfirm">Live matches</label><label class="sfx-switch"><input type="checkbox" id="setConfirm" ${st.confirmLeave !== false ? 'checked' : ''} /> <span>Ask before leaving a series mid-game</span></label></div>
         <hr class="divider" />
         <p class="help">Data: ${esc(DATA.source)} · updated ${esc(DATA.updated)}.</p>
@@ -3152,6 +3153,7 @@
     const t = allTeams().find((x) => x.id === state.ui.teamId);
     if (!t) { state.view = 'teams'; renderTeamsPage(); return; }
     ensurePhotos();
+    noteRecent(t.name);
     const P = window.RL_PHOTOS || {}, PAGES = window.RL_PLAYER_PAGES || {}, B = window.RL_BIRTHS || {};
     const se = t.season || curSeason();
     const seasonTeams = rankedTeams(se).filter((x) => !x.custom);
@@ -3180,7 +3182,7 @@
             <div class="tp-name">
               <span class="tp-eyebrow">${esc(seasonLabel(se))} · ${esc(REGIONS[t.region] || t.region)}</span>
               <h1>${esc(t.name)}</h1>
-              <div class="tp-tags"><span class="region-tag">${esc(t.region)}</span><span class="pill">${esc(t.tag || '')}</span>${titles ? `<span class="pill gold" title="Real titles at the events in the simulator">🏆 ${titles} title${titles === 1 ? '' : 's'}</span>` : ''}</div>
+              <div class="tp-tags"><button type="button" class="tp-fav${isFav(t.name) ? ' on' : ''}" data-action="fav-team" data-v="${esc(t.name)}" aria-pressed="${isFav(t.name)}" title="${isFav(t.name) ? 'Remove from your favourites' : 'Add to your favourites: they come first in Quick jump and get a star in the rankings'}">${isFav(t.name) ? '★ Favourite' : '☆ Add to favourites'}</button><span class="region-tag">${esc(t.region)}</span><span class="pill">${esc(t.tag || '')}</span>${titles ? `<span class="pill gold" title="Real titles at the events in the simulator">🏆 ${titles} title${titles === 1 ? '' : 's'}</span>` : ''}</div>
             </div>
             <div class="tp-ovr"><b>${t.ovr}</b><small>Team rating</small></div>
           </div>
@@ -3226,7 +3228,7 @@
             <div class="toolbar"><div class="search"><input class="input" id="rankQ" placeholder="Search teams or players" value="${esc(state.ui.rankQuery || '')}" aria-label="Search teams or players" /></div></div></div>
           <div class="seg" style="margin-bottom:12px">${[['all', 'All'], ...Object.keys(REGIONS).map((k) => [k, k])].map(([k, v]) => `<button class="${k === reg ? 'active' : ''}" data-action="rank-region" data-v="${k}" title="${esc(REGIONS[k] || 'All regions')}">${v}</button>`).join('')}</div>
           <div class="table-wrap"><table class="st rank-table"><thead><tr><th>#</th><th class="l">Team</th><th class="l">Region</th><th class="l hide-sm">Roster</th>${curSeason() === '2026' ? '<th class="l hide-sm">Worlds 2026</th>' : ''}<th>OVR</th></tr></thead><tbody>
-          ${list.slice(0, 300).map((t) => `<tr data-action="edit-team" data-id="${esc(t.id)}" role="button" tabindex="0" style="cursor:pointer"><td class="pos">${t.rank}</td><td class="l"><div class="tcell"><button class="team-link" data-action="team-page" data-id="${esc(t.id)}" title="Open the ${esc(t.name)} team page" aria-label="Open the ${esc(t.name)} team page">${badge(t, 'sm')}</button><span>${esc(t.name)}</span></div></td><td class="l"><span class="region-tag">${t.region}</span></td><td class="l hide-sm muted">${esc(t.players.slice(0, 3).map((p) => (p.flag || '') + ' ' + p.name).join('  '))}</td>${curSeason() === '2026' ? `<td class="l hide-sm">${t.worlds ? `<span class="pill ${t.worlds === '1st' ? 'gold' : ''}">${esc(t.worlds)}</span>` : '<span class="muted">—</span>'}</td>` : ''}<td><b>${t.ovr}</b></td></tr>`).join('') || '<tr><td colspan="6" class="l muted">No teams match.</td></tr>'}
+          ${list.slice(0, 300).map((t) => `<tr data-action="edit-team" data-id="${esc(t.id)}" role="button" tabindex="0" style="cursor:pointer"><td class="pos">${t.rank}</td><td class="l"><div class="tcell"><button class="team-link" data-action="team-page" data-id="${esc(t.id)}" title="Open the ${esc(t.name)} team page" aria-label="Open the ${esc(t.name)} team page">${badge(t, 'sm')}</button><span>${isFav(t.name) ? '<i class="fav-star" title="Favourite">★</i>' : ''}${esc(t.name)}</span></div></td><td class="l"><span class="region-tag">${t.region}</span></td><td class="l hide-sm muted">${esc(t.players.slice(0, 3).map((p) => (p.flag || '') + ' ' + p.name).join('  '))}</td>${curSeason() === '2026' ? `<td class="l hide-sm">${t.worlds ? `<span class="pill ${t.worlds === '1st' ? 'gold' : ''}">${esc(t.worlds)}</span>` : '<span class="muted">—</span>'}</td>` : ''}<td><b>${t.ovr}</b></td></tr>`).join('') || '<tr><td colspan="6" class="l muted">No teams match.</td></tr>'}
           </tbody></table></div>
         </section>
       </div>`;
@@ -3440,9 +3442,11 @@
         break;
       }
       case 'open-settings': openSettings(); break;
-      case 'save-settings': state.settings.speed = +$('#setSpeed').value; state.settings.mode = $('#setMode').value; if ($('#setMotion')) state.settings.motion = $('#setMotion').value; if ($('#setIntros')) state.settings.autoIntros = $('#setIntros').checked; if ($('#setConfirm')) state.settings.confirmLeave = $('#setConfirm').checked; if (window.RLSfx && $('#setSfx')) window.RLSfx.set({ on: $('#setSfx').checked, vol: +$('#setVol').value / 100, music: $('#setMusic').checked, mvol: +$('#setMVol').value / 100, bgm: $('#setBgm').checked, bvol: +$('#setBVol').value / 100 }); syncSfxBtn(); applyDisplay(); closeModal(); persistRender(); break;
+      case 'save-settings': state.settings.speed = +$('#setSpeed').value; state.settings.mode = $('#setMode').value; if ($('#setMotion')) state.settings.motion = $('#setMotion').value; if ($('#setIntros')) { const v = $('#setIntros').value; state.settings.autoIntros = v !== 'off'; state.settings.introLen = v === 'off' ? (state.settings.introLen || 'full') : v; applyIntroPrefs(); } if ($('#setWake')) state.settings.wake = $('#setWake').checked; if ($('#setBuzz')) state.settings.buzz = $('#setBuzz').checked; if ($('#setConfirm')) state.settings.confirmLeave = $('#setConfirm').checked; if (window.RLSfx && $('#setSfx')) window.RLSfx.set({ on: $('#setSfx').checked, vol: +$('#setVol').value / 100, music: $('#setMusic').checked, mvol: +$('#setMVol').value / 100, bgm: $('#setBgm').checked, bvol: +$('#setBVol').value / 100 }); syncSfxBtn(); applyDisplay(); closeModal(); persistRender(); break;
       case 'sfx-toggle': if (window.RLSfx) { window.RLSfx.toggle(); syncSfxBtn(); toast(window.RLSfx.on ? 'Sound effects on' : 'Sound effects off'); if (state.view === 'home') renderHome(); } break;
       case 'jump': openJump(); break;
+      case 'fav-team': { const f = favs(), i = f.indexOf(v); if (i >= 0) f.splice(i, 1); else f.unshift(v); save(); toast(i >= 0 ? v + ' removed from your favourites.' : '★ ' + v + ' added to your favourites. Find them first in Quick jump (Ctrl+K).'); render(); break; }
+      case 'whats-new': closeModal(); openWhatsNew(); break;
       case 'set-bg': { const c = el.dataset.c; if (okColor(c)) { state.settings.bg = c.toLowerCase() === BG_PRESETS.navy[1] ? null : c; applyDisplay(); save(); bindColourSync(); } break; }
       case 'reset-colours': state.settings.accent = 'vermilion'; state.settings.accentHex = null; state.settings.bg = null; applyDisplay(); save(); bindColourSync(); toast('Colours reset.'); break;
       case 'set-accent': if (ACCENTS[v]) { state.settings.accent = v; el.parentElement.querySelectorAll('.acc-sw').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyDisplay(); save(); bindColourSync(); if (v !== 'vermilion') achUnlock('accent'); } break;
@@ -3619,10 +3623,45 @@
     else if (live && live.autoPaused) { live.autoPaused = false; toast('Paused while you were away.', { label: 'Resume', fn: () => { const b = document.querySelector('[data-action="live-pause"]'); if (b && live && !live.playing) b.click(); } }); }
   });
 
+  /* ---------------- Quality of life: favourites, recently viewed, intro length, screen on, goal buzz, what's new ---------------- */
+  function favs() { return (state.settings.favs = Array.isArray(state.settings.favs) ? state.settings.favs : []); }
+  function isFav(name) { return favs().includes(name); }
+  function noteRecent(name) {
+    const r = (state.settings.recent = Array.isArray(state.settings.recent) ? state.settings.recent : []);
+    if (r[0] === name) return; const i = r.indexOf(name); if (i >= 0) r.splice(i, 1); r.unshift(name); r.length = Math.min(r.length, 8); save();
+  }
+  const teamByName = (name) => rankedTeams().find((x) => x.name === name) || allTeams().find((x) => x.name === name);
+  function applyIntroPrefs() { window.RLIntroPrefs = { short: state.settings.autoIntros !== false && state.settings.introLen === 'short' }; }
+  // keep the screen on while a match plays or an intro runs (phones dim and lock otherwise)
+  let wakeLock = null;
+  function syncWake() {
+    const want = state.settings.wake !== false && !document.hidden && !!((live && live.playing) || document.documentElement.classList.contains('cer-open'));
+    if (want && !wakeLock && navigator.wakeLock && navigator.wakeLock.request) { wakeLock = 'pending'; navigator.wakeLock.request('screen').then((l) => { wakeLock = l; l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; }); }, () => { wakeLock = null; }); }
+    else if (!want && wakeLock && wakeLock !== 'pending') { const l = wakeLock; wakeLock = null; l.release().catch(() => {}); }
+  }
+  setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
+  function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
+  const WHATS_NEW = { v: '2026-12-22', items: [
+    ['★', 'Favourite teams', 'Star a team on its page: favourites come first in Quick jump (Ctrl+K) and get a star in the rankings.'],
+    ['⏱', 'Recently viewed', 'Quick jump lists the teams you looked at last, so you can get back to them in two keys.'],
+    ['🎬', 'Intro length', 'Settings → Intros: full, short (just the city) or off.'],
+    ['📱', 'Phones', 'Intros run smoother and look cleaner, the screen stays on during matches, and goals give a short buzz.'],
+    ['🎨', 'Host colours', 'In a host city’s event both teams, the goals and the pitch wear that city’s colours.'],
+    ['🌆', 'Every intro its own', '1,000 host cities with their own landmark, welcome, sky, structure, moments and opener shots.'],
+  ] };
+  function openWhatsNew() {
+    state.settings.seenNew = WHATS_NEW.v; save();
+    openModal(`${modalHead('What’s new', 'The latest changes to the simulator')}<div class="modal-body"><div class="wn-list">${WHATS_NEW.items.map(([i, t, d]) => `<div class="wn-it"><span class="wn-ic" aria-hidden="true">${i}</span><div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`).join('')}</div></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Got it</button></div>`, { size: 'sm' });
+  }
+
   /* ---------------- Quick jump (Ctrl/Cmd + K): go anywhere by typing ---------------- */
   function jumpItems() {
     const items = [];
     const add = (k, label, sub, run, w) => items.push({ k, label, sub, run, w: w || 0, hay: (label + ' ' + sub + ' ' + k + (/world championship/i.test(label) ? ' worlds wc' : '') + (/esports world cup/i.test(label) ? ' ewc' : '') + (/settings/i.test(label) ? ' options preferences' : '')).toLowerCase() });
+    // your favourite teams, then the ones you looked at last: shown when nothing is typed
+    favs().forEach((n) => { const t = teamByName(n); if (t) items.push({ k: 'Starred', label: n, sub: (REGIONS[t.region] || t.region || '') + ' · OVR ' + t.ovr, run: () => { state.ui.teamId = t.id; go('team'); }, only: true, hay: '' }); });
+    (state.settings.recent || []).filter((n) => !isFav(n)).slice(0, 5).forEach((n) => { const t = teamByName(n); if (t) items.push({ k: 'Recent', label: n, sub: 'Viewed recently · ' + (REGIONS[t.region] || t.region || ''), run: () => { state.ui.teamId = t.id; go('team'); }, only: true, hay: '' }); });
+    add('Page', 'What’s new', 'The latest changes', () => openWhatsNew());
     add('Page', 'Main menu', 'Home', () => { state.ui.homePath = []; go('home'); });
     add('Page', 'Career', 'Your club or neutral viewer', () => go('career'));
     if (window.RLCareer.has()) [['central', 'Central'], ['season', 'Season'], ['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']].forEach(([k, l]) => add('Career', 'Career · ' + l, 'Career tab', () => { state.ui.ctab = k; go('career'); }));
@@ -3661,7 +3700,7 @@
       // rank: whole words that start with what you typed, the full phrase, then strength (big teams first)
       const qs = t.join(' ');
       const score = (x) => { const l = x.label.toLowerCase(), words = l.split(/[^a-z0-9]+/); return (l === qs ? 200 : 0) + (l.startsWith(qs) ? 15 : 0) + t.filter((w) => words.some((y) => y.startsWith(w))).length * 30 + (l.includes(qs) ? 20 : 0) + (x.k === 'Page' || x.k === 'Career' ? 12 : 0) + x.w; };
-      shown = (t.length ? items.filter((x) => t.every((w) => x.hay.includes(w))).map((x) => [x, score(x)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]) : items.filter((x) => x.k !== 'Team')).slice(0, 40);
+      shown = (t.length ? items.filter((x) => !x.only && t.every((w) => x.hay.includes(w))).map((x) => [x, score(x)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]) : items.filter((x) => x.k !== 'Team')).slice(0, 40);
       sel = Math.min(sel, Math.max(0, shown.length - 1));
       list.innerHTML = shown.map((x, i) => `<button type="button" role="option" aria-selected="${i === sel}" class="jump-it${i === sel ? ' on' : ''}" data-i="${i}"><i class="jk jk-${x.k.toLowerCase()}">${esc(x.k)}</i><b>${esc(x.label)}</b><small>${esc(x.sub || '')}</small></button>`).join('') || '<p class="muted jump-none">Nothing matches.</p>';
       const on = list.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
@@ -3686,6 +3725,8 @@
   }
   syncSfxBtn();
   applyDisplay();
+  applyIntroPrefs();
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: favourite teams, intro length and smoother intros on phones.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

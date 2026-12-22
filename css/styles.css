@@ -7414,3 +7414,14 @@ html body .modal-head::before { content: ""; top: 12px; width: 30px; height: 3px
 }
 /* goal flash in the team's own colour (the host city's colours inside a themed event) */
 .goal-flash[style*="--gfc:#"] { color: color-mix(in srgb, var(--gfc) 55%, #fff) !important; text-shadow: 0 0 30px var(--gfc) !important; }
+
+/* ---------- quality of life: favourites, recently viewed, what's new ---------- */
+.tp-fav { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: inherit; font: 700 12px var(--font); cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.tp-fav:hover { background: rgba(255,255,255,.12); }
+.tp-fav.on { background: color-mix(in srgb, #f6c344 22%, transparent); border-color: #f6c344; color: #ffd76a; }
+.fav-star { font-style: normal; color: #f6c344; margin-right: 5px; }
+.jk-starred { background: rgba(246,195,68,.24); color: #ffd76a; } .jk-recent { background: rgba(148,163,184,.22); color: #cbd5e1; }
+.wn-list { display: flex; flex-direction: column; gap: 12px; }
+.wn-it { display: flex; gap: 12px; align-items: flex-start; }
+.wn-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--hl, #ff8a1f) 18%, transparent); font-size: 18px; }
+.wn-it b { display: block; font-size: 15px; } .wn-it p { margin: 2px 0 0; font-size: 13px; color: var(--muted, #9aa6cc); line-height: 1.45; }
