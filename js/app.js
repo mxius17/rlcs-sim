@@ -999,12 +999,32 @@
     </tbody></table></div>`;
   }
 
+  /* the team run card: when the filter narrows the field to one team, its whole tournament at a glance */
+  function roundLabel(T, m) {
+    const st = T.stages.find((x) => x.id === m.stage); if (!st) return '';
+    const r = st.rounds && st.rounds.find((x) => x.ids.includes(m.id));
+    return r ? r.name : st.name;
+  }
+  function teamRunHTML(T, filter) {
+    if (!filter) return '';
+    const hits = (T.teams || []).filter((id) => getTeam(id).name.toLowerCase().includes(filter));
+    const id = hits.length === 1 ? hits[0] : hits.find((x) => getTeam(x).name.toLowerCase() === filter);
+    if (!id) return hits.length > 1 && hits.length <= 8 ? `<div class="trun-pick"><span class="muted">Which team?</span>${hits.map((x) => `<button class="pill" data-action="trun-pick" data-v="${esc(getTeam(x).name)}">${esc(getTeam(x).name)}</button>`).join('')}</div>` : '';
+    const t = getTeam(id), ms = T.order.map((x) => T.matches[x]).filter((m) => m.a === id || m.b === id);
+    const done = ms.filter((m) => m.result && !m.result.bye), next = ms.find((m) => !m.result && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE');
+    const lost = done.find((m) => m.result.loser === id && (T.eliminated || {})[id]);
+    const status = T.champion === id ? '<b class="trun-st win">🏆 Champions</b>' : (T.eliminated || {})[id] ? `<b class="trun-st out">Out${lost ? ` in the ${esc(roundLabel(T, lost))}` : ''}</b>` : '<b class="trun-st in">Still in</b>';
+    const chips = done.map((m) => { const me = m.a === id, w = m.result.winner === id, opp = getTeam(me ? m.b : m.a); return `<button class="trun-c ${w ? 'w' : 'l'}" data-action="feature" data-id="${esc(m.id)}" title="${esc(roundLabel(T, m))}"><small>${esc(roundLabel(T, m))}</small><span>${w ? 'W' : 'L'} ${me ? m.result.sa : m.result.sb}–${me ? m.result.sb : m.result.sa}</span><em>${esc(opp.tag || opp.name)}</em></button>`; }).join('');
+    const nx = next ? (() => { const opp = getTeam(next.a === id ? next.b : next.a); return `<button class="btn sm primary" data-action="feature" data-id="${esc(next.id)}">Next: ${esc(roundLabel(T, next))} vs ${esc(opp.name)}</button>`; })() : '';
+    return `<div class="trun">${badge(t)}<div class="trun-h"><b>${esc(t.name)}</b>${status}<span class="muted">OVR ${t.ovr} · ${done.filter((m) => m.result.winner === id).length}–${done.filter((m) => m.result.winner !== id).length} in series</span></div>${nx}<div class="trun-list">${chips || '<span class="muted">No series played yet.</span>'}</div></div>`;
+  }
   function stageTile(T) {
     const st = T.stages.find((s) => s.id === state.ui.stageTab);
     const filter = state.ui.filter.toLowerCase();
     const matchFilter = (m) => !filter || [m.a, m.b].some((id) => id && id !== 'BYE' && getTeam(id).name.toLowerCase().includes(filter));
     let head = `<div class="tile-head"><div class="tabs">${T.stages.map((s) => `<button class="${s.id === st.id ? 'active' : ''}" data-action="stage-tab" data-v="${s.id}">${esc(s.name)}</button>`).join('')}</div>
-      <div class="toolbar"><div class="search"><input class="input" id="teamFilter" placeholder="Filter by team" value="${esc(state.ui.filter)}" aria-label="Filter by team" /></div>${st.groups && st.type !== 'league' ? `<button class="btn sm" data-action="toggle-groups">${state.ui.hideGroups ? 'Show groups' : 'Hide groups'}</button>` : ''}</div></div>`;
+      <div class="toolbar"><div class="search"><input class="input" id="teamFilter" placeholder="Filter by team" value="${esc(state.ui.filter)}" aria-label="Filter by team" list="teamFilterList" autocomplete="off" /><datalist id="teamFilterList">${(T.teams || []).map((id) => `<option value="${esc(getTeam(id).name)}">`).join('')}</datalist></div>${st.groups && st.type !== 'league' ? `<button class="btn sm" data-action="toggle-groups">${state.ui.hideGroups ? 'Show groups' : 'Hide groups'}</button>` : ''}</div></div>`;
+    head += teamRunHTML(T, filter);
     let body = '';
     if (st.type === 'groups' || st.type === 'league') {
       if (!state.ui.hideGroups) {
@@ -1431,12 +1451,15 @@
     list.forEach((m) => { if (E.isReady(m)) { const res = E.simSeries(T, m, getTeam); applyResult(m, res); } });
   }
   /* ---------------- undo a simulation: a snapshot of the tournament before the click, offered back in a toast ---------------- */
+  let lastUndo = null, lastUndoT = 0;
   function simSnap() { const T = state.T; if (!T || T.career || T.side) return null; try { return { json: JSON.stringify(T), played: playedCount(T) }; } catch (e) { return null; } }
   function playedCount(T) { return Object.values(T.matches || {}).filter((m) => m.result && !m.result.bye).length; }
   function simUndo(u, label) {
     const T = state.T; if (!u || !T || T.finished) return; // a finished event is already in the history: no undo past the trophy
     const n = playedCount(T) - u.played; if (n <= 0) return;
-    toast(`${label}: ${n} series`, { label: 'Undo', fn: () => { stopLive(); closeModal(); state.T = JSON.parse(u.json); save(); render(); toast('Back to how it was.'); } });
+    const undo = () => { lastUndo = null; stopLive(); closeModal(); state.T = JSON.parse(u.json); save(); render(); toast('Back to how it was.'); };
+    lastUndo = undo; clearTimeout(lastUndoT); lastUndoT = setTimeout(() => { lastUndo = null; }, 30000);
+    toast(`${label}: ${n} series (U to undo)`, { label: 'Undo', fn: undo });
   }
   function storageUse() {
     let total = 0; const parts = {};
@@ -2195,6 +2218,7 @@
     ['Main menu', [['← →', 'Move between sections and tiles'], ['⏎', 'Open'], ['Esc', 'Back a level'], ['/', 'Search competitions']]],
     ['Live series', [['F', 'Fullscreen'], ['Space', 'Pause / resume'], ['1 – ' + SPEEDS.length, 'Playback speed'], ['[ ]', 'Slower / faster'], ['N', 'Skip this game'], ['R', 'Reveal the result'], ['V', '2D / 3D view'], ['C', 'Next camera (3D)']]],
     ['Intros & ceremonies', [['Space / → / ⏎', 'Next'], ['Esc', 'Skip'], ['F', 'Fullscreen']]],
+    ['Tournaments', [['S', 'Simulate the round / matchday'], ['Shift + S', 'Simulate everything'], ['U', 'Undo the last simulation (30 s)'], ['/', 'Find a team: its run and next match']]],
     ['Career', [['N', 'Next step (simulate / close window)'], ['Q E', 'Previous / next tab'], ['1 – 6', 'Hub tiles']]],
   ];
   const shortcutsHTML = () => `<div class="kb-grid">${SHORTCUTS.map(([h, rows]) => `<div class="kb-sec"><b>${esc(h)}</b>${rows.map(([k, d]) => `<div class="kb-row"><span>${k.split(' ').map((x, _, all) => (all.length > 1 && ['+', '/', '–'].includes(x) ? `<i>${esc(x)}</i>` : `<kbd>${esc(x)}</kbd>`)).join('')}</span><em>${esc(d)}</em></div>`).join('')}</div>`).join('')}</div>`;
@@ -3498,6 +3522,7 @@
       case 'playstyle': state.T.playstyle = v; save(); render(); break;
       case 'leader-tab': state.ui.leaderTab = v; render(); break;
       case 'stage-tab': state.ui.stageTab = v; render(); break;
+      case 'trun-pick': state.ui.filter = v; render(); break;
       case 'toggle-groups': state.ui.hideGroups = !state.ui.hideGroups; render(); break;
       case 'show-champion': openChampion(); break;
       case 'replay-team': { const T0 = state.T; const cfg = Object.assign({}, T0.cfg || s, { managed: T0.cfg ? T0.cfg.managed : T0.managed }); closeModal(); state.T = null; launch(cfg, T0.title); break; }
@@ -3677,6 +3702,8 @@
         if (ev.key === '?') { ev.preventDefault(); openShortcuts(); return; }
         if (ev.key === '/' && state.view !== 'home') { const box = [...app.querySelectorAll('input[type=search], input[id$="Q"], input[id*="Filter"], input[id*="Query"], .search input')].find((x) => x.offsetParent); if (box) { ev.preventDefault(); box.focus(); box.select(); return; } }
         if (ev.key === 'm' || ev.key === 'M') { const b = document.getElementById('sfxBtn'); if (b) b.click(); return; }
+        if (state.view === 'tournament' && state.T && !live && (ev.key === 's' || ev.key === 'S')) { const b = document.querySelector(`[data-action="${ev.shiftKey ? 'sim-all' : 'sim-day'}"]:not([disabled])`); if (b) { ev.preventDefault(); b.click(); } return; }
+        if (state.view === 'tournament' && (ev.key === 'u' || ev.key === 'U') && lastUndo) { ev.preventDefault(); const f = lastUndo; lastUndo = null; f(); return; }
         // live series controls
         if (live && !live.done && document.getElementById('matchCentre')) {
           const q = (a, v) => document.querySelector(`#matchCentre [data-action="${a}"]${v != null ? `[data-v="${v}"]` : ''}`);
@@ -3748,7 +3775,9 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-22b', items: [
+  const WHATS_NEW = { v: '2026-12-22c', items: [
+    ['🔎', 'Follow a team', 'Type a team in a tournament\'s filter box: a card shows its run, every result and a button to its next match.'],
+    ['⌨️', 'Tournament keys', 'S simulates the round, Shift+S everything, U undoes the last simulation. Press ? for all keys.'],
     ['↩️', 'Undo a simulation', 'Simulated a round, a series or everything by mistake? The toast that follows has an Undo button.'],
     ['📋', 'Copy results', 'A finished tournament has a Copy results button: champion, final score, MVP and top scorer, ready to paste.'],
     ['🔴', 'Score in the tab', 'While a match plays live, the browser tab shows the series score; in career it shows your unread news.'],

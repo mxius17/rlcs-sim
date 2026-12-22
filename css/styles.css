@@ -7574,3 +7574,15 @@ html.cer-open .scroll-line { display: none; }
 .stor-bar { height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
 .stor-bar i { display: block; height: 100%; border-radius: 6px; background: var(--accent, #4aa3ff); transition: width .4s; }
 .stor-bar.full i { background: #f59e0b; }
+
+/* ---------- tournament: team run card (filter narrowed to one team) ---------- */
+.trun { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px 14px; margin: 12px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); }
+.trun-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; } .trun-h > b { font-size: 16px; }
+.trun-st { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.08); } .trun-st.in { color: #34d399; } .trun-st.out { color: #f87171; } .trun-st.win { color: #fbbf24; }
+.trun-list { grid-column: 1 / -1; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.trun-c { flex: none; display: grid; gap: 1px; padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); color: inherit; text-align: left; cursor: pointer; font: 600 13px/1.2 var(--font); }
+.trun-c small { font-size: 10.5px; color: var(--muted, #9aa3c0); font-weight: 500; } .trun-c em { font-style: normal; font-size: 12px; color: var(--muted, #9aa3c0); }
+.trun-c.w { box-shadow: inset 0 -3px 0 #34d399; } .trun-c.l { box-shadow: inset 0 -3px 0 #f87171; }
+.trun-c:hover { background: rgba(255,255,255,.08); }
+.trun-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 2px; } .trun-pick .pill { cursor: pointer; border: 0; }
+@media (max-width: 760px) { .trun { grid-template-columns: auto 1fr; } .trun .btn { grid-column: 1 / -1; min-height: 44px; justify-content: center; } }
