@@ -3956,7 +3956,7 @@
       <div class="fc ${enter ? 'fc-enter' : ''} ${tabChanged ? 'fc-tabin' : ''}${hostTheme(st) ? ' fc-host' : ''}" style="${hostVars(hostTheme(st))}">
         <div class="fc-top">
           ${viewer && PA() ? PA().chipHTML() : viewer ? `<button class="fc-club vw-club" data-action="nav" data-v="home" title="Main menu"><span class="vw-eye" aria-hidden="true"><svg class="ic ic-eye" aria-hidden="true"><use href="#i-eye"></use></svg></span><span class="fc-club-name">Neutral viewer</span><span class="vw-sub">${esc(reg)}</span></button>` : ''}<button class="fc-club${viewer ? ' hidden' : ''}" data-action="nav" data-v="home" title="Back to modes">${api.badge(t, 'sm')}<span class="fc-club-name">${esc(t.name)}</span><i class="fc-club-bar" style="--b:${C.board}%"></i><span class="fc-thumb ${C.board >= 60 ? 'good' : C.board >= 35 ? 'mid' : 'bad'}" aria-label="Board ${C.board}%">${C.board >= 60 ? '<svg class="ic ic-thumb-up" aria-hidden="true"><use href="#i-thumb-up"></use></svg>' : C.board >= 35 ? '<svg class="ic ic-hand" aria-hidden="true"><use href="#i-hand"></use></svg>' : '<svg class="ic ic-thumb-down" aria-hidden="true"><use href="#i-thumb-down"></use></svg>'}</span></button>
-          <div class="fc-top-r"><button class="fc-chip" data-action="career-view" data-v="news" aria-label="Inbox${unread ? ', ' + unread + ' unread' : ''}"><svg class="ic ic-mail" aria-hidden="true"><use href="#i-mail"></use></svg> Inbox${unread ? ` <i>${Math.min(99, unread)}</i>` : ''}</button><button class="fc-chip" data-action="${viewer ? 'career-vmarket' : 'career-market'}"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg> ${viewer ? 'Transfers' : 'Market'}</button><button class="fc-chip" data-action="career-saves" title="Career saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves</button><button class="fc-chip" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button>${viewer ? '<button class="fc-chip" data-action="career-quit" title="End this career"><svg class="ic ic-power" aria-hidden="true"><use href="#i-power"></use></svg> End</button>' : ''}</div>
+          <div class="fc-top-r"><button class="fc-chip" data-action="career-view" data-v="news" aria-label="Inbox${unread ? ', ' + unread + ' unread' : ''}"><svg class="ic ic-mail" aria-hidden="true"><use href="#i-mail"></use></svg> Inbox${unread ? ` <i>${Math.min(99, unread)}</i>` : ''}</button><button class="fc-chip" data-action="${viewer ? 'career-vmarket' : 'career-market'}"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg> ${viewer ? 'Transfers' : 'Market'}</button><button class="fc-chip" data-action="career-replays" title="Watch this season's intros, host draws and ceremonies again"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Replays</button><button class="fc-chip" data-action="career-saves" title="Career saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves</button><button class="fc-chip" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button>${viewer ? '<button class="fc-chip" data-action="career-quit" title="End this career"><svg class="ic ic-power" aria-hidden="true"><use href="#i-power"></use></svg> End</button>' : ''}</div>
         </div>
         <div class="fc-tabs" role="tablist" style="--tabs:${TABS.length}"><span class="fc-key" aria-hidden="true">Q</span>${TABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="career-tab" data-v="${k}"><span class="fc-tab-ico" aria-hidden="true">${{ player: '<svg class="ic ic-person" aria-hidden="true"><use href="#i-person"></use></svg>', central: '<svg class="ic ic-home" aria-hidden="true"><use href="#i-home"></use></svg>', season: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', squad: '<svg class="ic ic-users" aria-hidden="true"><use href="#i-users"></use></svg>', tactics: '<svg class="ic ic-target" aria-hidden="true"><use href="#i-target"></use></svg>', transfers: '<svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg>', teams: '<svg class="ic ic-grid" aria-hidden="true"><use href="#i-grid"></use></svg>', office: '<svg class="ic ic-office" aria-hidden="true"><use href="#i-office"></use></svg>', history: '<svg class="ic ic-star" aria-hidden="true"><use href="#i-star"></use></svg>' }[k]}</span><span class="fc-tab-l">${l}</span></button>`).join('')}<span class="fc-key" aria-hidden="true">E</span></div>
         ${body}
@@ -4011,6 +4011,28 @@
     // the season's awards ceremony plays once when the review is reached
     if (st.type === 'review' && X() && X().hasAwards() && !X().awardsSeen() && autoI) { X().markAwards(); setTimeout(() => X().openAwards(C.season), 450); }
     else if (st.type === 'review' && X() && X().hasAwards() && !autoI) X().markAwards();
+  }
+  /** This season's shows to watch again: the season overview, the host draws so far, the intros of every event whose
+      host is known (played or upcoming) and the awards night once it has happened. */
+  function openReplays() {
+    if (!C) return;
+    const rows = [];
+    const row = (ic, t, sub, v, when) => rows.push(`<div class="rp-row"><span class="rp-ic" aria-hidden="true">${ic}</span><div class="rp-t"><b>${esc(t)}</b><small>${esc(sub)}${when ? ` · <em>${esc(when)}</em>` : ''}</small></div><button class="btn sm" data-action="career-rp" data-v="${esc(v)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Play</button></div>`);
+    if (sceneEntries(C.season).length) row('🗺', 'Season overview', 'RLCS ' + C.season + ': who is where this season', 'scene');
+    const D = drawsFor();
+    Object.keys(D).forEach((d) => { if (C.step >= sIdx(D[d].at)) row('🎲', 'Host draw · ' + D[d].name.replace('Club Championship ', ''), 'How its host city was drawn', 'draw:' + d); });
+    let weekDone = false;
+    SCH().forEach((st, i) => {
+      const t = st.type, week = t === 'worlds' || t === 'sidew';
+      if (!(t === 'major' || t === 'kickoff' || t === 'ewc' || week || t === 'nation')) return;
+      if (week) { if (weekDone) return; weekDone = true; }
+      if (t === 'nation' ? i > C.step || !global.RLNationsIntro || !eventCfg(st).cfg.size : !shownHost(st)) return;
+      const city = week ? worldsCity() : hostCity(st);
+      const when = i < C.step ? 'played' : i === C.step ? 'now' : 'coming up';
+      row(week ? '🏆' : t === 'nation' ? '🚩' : '🎬', (week ? 'Worlds Week' : eventTitle(st, homeReg())), week ? 'Intro' + (city ? ' · ' + city : '') : t === 'nation' ? 'Parade of flags' : 'Host city intro', 'intro:' + (week ? (SCH().find((x) => x.type === 'worlds') || st).key : st.key), when);
+    });
+    if (X() && X().hasAwards && X().hasAwards() && X().awardsSeen && X().awardsSeen()) row('🏅', 'Awards night', 'RLCS ' + C.season + ' season awards', 'awards');
+    api.openModal(`${api.modalHead('Replays', 'This season’s intros, host draws and ceremonies, to watch again')}<div class="modal-body"><div class="rp-list">${rows.length ? rows.join('') : '<p class="muted">Nothing to replay yet: intros and host draws appear here once they have played.</p>'}</div></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'sm' });
   }
   /** One event's host draw: a reel of candidate cities spinning down to the host, then the season's hosts so far. */
   function playHostDraw(slot, after) {
@@ -4918,6 +4940,18 @@
       case 'career-preview-odds': previewOdds(); return true;
       case 'career-viewer': newCareer(null, 'normal', v || 'EU'); api.state.ui.ctab = 'central'; api.state.ui.cview = 'next'; api.go('career'); return true;
       case 'career-scene': playSceneOverview(C.season); return true;
+      case 'career-replays': openReplays(); return true;
+      case 'career-rp': {
+        api.closeModal();
+        const [k, x] = String(v || '').split(':');
+        setTimeout(() => {
+          if (k === 'scene') playSceneOverview(C.season);
+          else if (k === 'draw' && drawsFor()[x]) playHostDraw(x);
+          else if (k === 'awards' && X()) X().openAwards(C.season);
+          else if (k === 'intro') { const st = SCH().find((e) => e.key === x); if (st) { if (st.type === 'nation') playNationIntro(st); else playMajorIntro(st); } }
+        }, 150);
+        return true;
+      }
       case 'career-draw': if (drawNow()) playHostDraw(drawNow()); return true;
       case 'career-intro': { const st = step(); if (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') playMajorIntro(st); else if (st.type === 'nation') playNationIntro(st); return true; }
       case 'career-vpick': api.state.ui.vreg = v; api.render(); return true;
