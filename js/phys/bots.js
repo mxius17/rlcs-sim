@@ -35,7 +35,7 @@
   /** Play-style parameters (tuned against replay statistics by physics/validate/tune.js). */
   const P = {
     supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
-    goAirBase: 0.95, carryFinish: 2400, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 1, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
+    goAirBase: 0.95, carryFinish: 2400, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 30, takeoffFacing: -1, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 1, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
     airPop: 0, popChance: 0.5, popSkill: 0.25, popBoost: 50, popDist: 1500, popMinGoal: 2600, popOpp: 1300, popRelV: 1800, popAt: 200, popClose: 420, popK: 2.6, popJump: 0.2, popPitch: 0.5, popMaxZ: 140,
     aerialMinZ: 170, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 420,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
@@ -950,6 +950,8 @@
       const tgt = this.airTarget(c, s.p);
       if (this.sign * (tgt[1] - s.p[1]) <= 0) continue;
       const hp = airHitPoint(s.p, tgt, P.aerialAim);
+      // off the ground: only roughly facing it (a take-off at an angle flies sideways); otherwise turn first
+      if (c.onGround && c.u[2] > 0.9 && !save && !popped && dot(norm(flat(c.f)), norm(flat(sub(hp, c.p)))) < P.takeoffFacing) continue;
       const v = RLU.aerialViable(c, hp, s.t, c.boost);
       // coming in across the aim line, the car's own speed drags the ball off it: only go for ones it meets roughly along the aim
       if (v && P.aerialApproach < 180 && !save) { const t2 = this.airTarget(c, s.p, v.vEst), va = flat(v.vEst), da = flat(sub(t2, s.p)); if (len(va) > 300 && Math.acos(clamp(dot(norm(va), norm(da)), -1, 1)) * 57.3 > (P.wallAerial && c.onGround && c.u[2] < 0.7 ? P.wallApproach : P.aerialApproach)) continue; }
@@ -994,6 +996,16 @@
     const tgt = this.airTarget(c, s.p, c.v), hp = airHitPoint(s.p, tgt, P.aerialAim); A.hp = hp; A.tRem = T;
     const o = global.RLU.aerialStep(c, A, hp, Math.max(T, 0.02), dt, [0, 0, 1]);
     Object.assign(out, o);
+    // in flight (after the take-off): the nose looks partway from where it must push toward the ball itself, the way
+    // a player keeps the ball in front of them - the air control help makes up the push that costs
+    if (P.lookBlend > 0 && !c.onGround && A.el > 0.25 && T > P.strikeT && T < 2.5) {
+      const Tq = Math.max(T, 0.1), need = mul(sub(sub(hp, add(c.p, mul(c.v, Tq))), [0, 0, -0.5 * G * Tq * Tq]), 2 / (Tq * Tq));
+      const dA = len(need) > 1 ? norm(need) : norm(sub(hp, c.p)), dT = norm(sub(hp, c.p));
+      const f = norm(add(mul(dA, 1 - P.lookBlend), mul(dT, P.lookBlend)));
+      const r = global.RLU.reorient(c, global.RLU.lookAt(f, [0, 0, 1]), A.lro || (A.lro = {}), dt);
+      out.pitch = r.pitch; out.yaw = r.yaw; out.roll = r.roll;
+      out.boost = c.boost > 0 && len(need) > 250 && dot(c.f, dA) > 0.5;
+    }
     // the strike: in the last moment, the nose along the line the ball should take (through it, toward the target),
     // boosting through it - a clean, nose-first hit instead of whatever part of the car arrives first; with the flip
     // still there and the ball right in front, a flip into it for power
@@ -1013,7 +1025,7 @@
   Bot.prototype.position = function (S, pred, c, role, out) {
     const ball = S.ball.p, own = [0, -this.sign * GOAL_Y, 0];
     // the support player goes up for a high ball in front of it (the follow-up), when it has the boost for it
-    if (role === 'support' && c.onGround && c.boost > 30 && ball[2] > P.supportAerialZ && this.sign * (ball[1] - c.p[1]) > 300) {
+    if (role === 'support' && c.onGround && c.boost > P.supportAerialBoost && ball[2] > P.supportAerialZ && this.sign * (ball[1] - c.p[1]) > 300) {
       const a = this.planAerial(c, pred, S);
       if (a) { this.aer = a; return this.aerial(S, pred, c, out, 1 / 120); }
     }
