@@ -796,6 +796,17 @@
   }
 
   function attach(api) { K = api; D.list.forEach(registerLogos); }
+  /** Every organisation the scene knows (current teams, former RLCS clubs, sports clubs), staffed with real players
+      where there are any and generated ones after that; for the all-teams knockout in Quick play. */
+  function allOrgTeams(o) {
+    o = Object.assign({ cur: true, former: true, sport: true }, o || {});
+    const w = { regions: {} };
+    w.regions = pickOrgs(w, { cur: o.cur, former: o.former, sport: o.sport, size: 'all' });
+    staffOrgs(w, true, 'keep');
+    const out = [];
+    RK.forEach((r) => (w.regions[r] || []).forEach((t) => out.push({ name: t.name, tag: t.tag, color: t.color, region: r, src: t.src, realLogo: t.realLogo, players: t.players.slice(0, 4).map((p) => ({ name: p.name, country: p.country || '', rating: p.rating })) })));
+    return out;
+  }
   const isReal = (id) => { const w = get(id); return !!(w && w.real); };
   const rules = (id) => { const w = get(id); if (!w) return null; const r = rulesOf(w); return Object.assign(r, { slotsM: slotsFor(w).major, slotsW: slotsFor(w).worlds, sched: isDefaultSeason(r) ? null : buildSeason(r) }); };
   /** the season presets for careers with the real rosters (no custom world): their list, and one preset's built season */
@@ -805,5 +816,5 @@
     const r = Object.assign({}, RULE_DEF, p.patch); if (r.order) r.order = cleanOrder(r.order);
     return { k: p.k, n: p.n, std: isDefaultSeason(r), lpTeams: r.lpTeams, lpLegs: r.lpLegs, lpPlayoffs: r.lpPlayoffs, sched: buildSeason(r) };
   }
-  global.RLWorld = { attach, render, onAction, library, get, ready, isReal, rules, buildSeason, isDefaultSeason, presets, presetSeason, RULE_DEF, REGIONS, MIN, get list() { return D.list.map((w) => ({ id: w.id, name: w.name })); } };
+  global.RLWorld = { attach, allOrgTeams, render, onAction, library, get, ready, isReal, rules, buildSeason, isDefaultSeason, presets, presetSeason, RULE_DEF, REGIONS, MIN, get list() { return D.list.map((w) => ({ id: w.id, name: w.name })); } };
 })(window);

@@ -111,7 +111,29 @@
   }
   const teamMap = () => { const m = {}; allTeams().forEach((t) => (m[t.id] = t)); return m; };
   let tmap = null;
-  function getTeam(id) { if (typeof id === 'string' && id.startsWith('dr:')) { const dt = draftTeam(id); if (dt) return dt; } if (typeof id === 'string' && /^xn:/.test(id)) { const nt = nationTeam(id); if (nt) return nt; } if (typeof id === 'string' && /^x[12]:/.test(id)) { const st = sideTeam(id); if (st) return st; } if (typeof id === 'string' && id.startsWith('c:') && window.RLCareer) { const ct = window.RLCareer.teamObj(id); if (ct) return ct; } if (!tmap) tmap = teamMap(); return tmap[id] || { id, name: 'Unknown', tag: '??', color: '#555', players: [{ name: 'P1', rating: 60 }, { name: 'P2', rating: 60 }, { name: 'P3', rating: 60 }], region: 'EU' }; }
+  /* ---------------- all-teams knockout: every current team, former club and sports club (js/world.js), kept so a bracket survives a reload ---------------- */
+  const KO_KEY = 'rlsim.koPool';
+  let koList = null, koCache = {};
+  function koPool(rebuild) {
+    if (koList && !rebuild) return koList;
+    if (!rebuild) try { const raw = JSON.parse(localStorage.getItem(KO_KEY) || 'null'); if (raw && raw.v === 1 && Array.isArray(raw.teams) && raw.teams.length) koList = raw.teams; } catch (e) { /* rebuild */ }
+    if ((!koList || rebuild) && window.RLWorld && window.RLWorld.allOrgTeams) {
+      koList = window.RLWorld.allOrgTeams().map((t, i) => Object.assign({ id: 'ko:' + i }, t));
+      try { localStorage.setItem(KO_KEY, JSON.stringify({ v: 1, teams: koList })); } catch (e) { /* storage full: it lives for this visit */ }
+    }
+    koCache = {};
+    return koList || [];
+  }
+  function koTeam(id) {
+    if (koCache[id]) return koCache[id];
+    const t = koPool().find((x) => x.id === id); if (!t) return null;
+    const o = Object.assign({ season: 'all', ko: true }, t, { players: t.players.map((p) => Object.assign({}, p)) });
+    o.ovr = Math.round(E.teamStrength(o));
+    return (koCache[id] = o);
+  }
+  const KO_SRC = { cur: 'current teams', former: 'former clubs', sport: 'sports clubs' };
+  function koSummary() { const by = {}; koPool().forEach((t) => (by[t.src] = (by[t.src] || 0) + 1)); return Object.keys(KO_SRC).filter((k) => by[k]).map((k) => by[k] + ' ' + KO_SRC[k]).join(' · '); }
+  function getTeam(id) { if (typeof id === 'string' && id.startsWith('ko:')) { const kt = koTeam(id); if (kt) return kt; } if (typeof id === 'string' && id.startsWith('dr:')) { const dt = draftTeam(id); if (dt) return dt; } if (typeof id === 'string' && /^xn:/.test(id)) { const nt = nationTeam(id); if (nt) return nt; } if (typeof id === 'string' && /^x[12]:/.test(id)) { const st = sideTeam(id); if (st) return st; } if (typeof id === 'string' && id.startsWith('c:') && window.RLCareer) { const ct = window.RLCareer.teamObj(id); if (ct) return ct; } if (!tmap) tmap = teamMap(); return tmap[id] || { id, name: 'Unknown', tag: '??', color: '#555', players: [{ name: 'P1', rating: 60 }, { name: 'P2', rating: 60 }, { name: 'P3', rating: 60 }], region: 'EU' }; }
   function invalidateTeams() { teamCache = null; tmap = null; sideCache = {}; natCache = {}; natPool = {}; }
 
   /* ---------------- national teams (Esports Nations Cup, FIFAe World Cup) ----------------
@@ -321,7 +343,12 @@
   const modalHead = (title, sub) => `<div class="modal-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="close-x" data-action="close-modal" aria-label="Close">×</button></div>`;
 
   /* ---------------- Setup helpers ---------------- */
-  function setupValidSizes() { return E.validSizes(state.setup.format, state.setup); }
+  function setupValidSizes() {
+    const v = E.validSizes(state.setup.format, state.setup);
+    if (state.setup.preset !== 'mega' || state.setup.format !== 'knockout') return v;
+    const n = koPool().length;
+    return Array.from(new Set(v.concat([160, 192, 256, 320, 384, 512].filter((x) => x < n), n ? [n] : []))).sort((a, b) => a - b);
+  }
   function snapSize() {
     const sizes = setupValidSizes();
     if (!sizes.includes(state.setup.size)) {
@@ -346,7 +373,7 @@
     const kind = s.quickFill;
     let base = replace ? [] : s.teams.slice();
     const taken = new Set(base);
-    let pool = rankedTeams().filter((t) => !taken.has(t.id));
+    let pool = (s.preset === 'mega' ? koPool().map((t) => koTeam(t.id)).filter(Boolean).sort((a, b) => b.ovr - a.ovr) : rankedTeams()).filter((t) => !taken.has(t.id));
     let order;
     if (kind === 'random') order = E.shuffle(pool);
     else if (kind === 'underdogs') order = pool.slice().reverse();
@@ -2451,12 +2478,12 @@
           { t: 'Flags: Twemoji', s: 'Flag images (CC-BY 4.0).', m: 'FL', c: '#475569', href: 'https://github.com/jdecked/twemoji' },
         ] },
       more: { label: 'More modes', icon: '+', c: '#8b5cf6', fig: HUB_CAR, eyebrow: 'Simulators', title: 'More <em>modes</em>',
-        text: 'Build your own tournament, play one series, run a 128-team knockout or a full league season.',
-        art: `<div class="hub-art-modes"><span>Bracket</span><span>Bo7</span><span>128</span><span>League</span></div>`, head: 'Simulators and help',
+        text: 'Build your own tournament, play one series, run a knockout with every club there is or a full league season.',
+        art: `<div class="hub-art-modes"><span>Bracket</span><span>Bo7</span><span>All</span><span>League</span></div>`, head: 'Simulators and help',
         tiles: () => [
           { t: 'Custom tournament', s: 'Build the field and control the format.', m: 'CT', c: '#2f8cff', a: 'nav', v: 'setup', big: true },
           { t: 'Custom match', s: 'Play one series between any two teams.', m: 'Bo7', c: '#ff8a1f', a: 'custom-match', v: '' },
-          { t: '128-team knockout', s: "Every region's best in one enormous bracket.", m: '128', c: '#8b5cf6', a: 'mega', v: '' },
+          { t: 'All-teams knockout', s: 'Every current team, former club and sports club in one bracket.', m: 'ALL', c: '#8b5cf6', a: 'mega', v: '' },
           { t: 'Build a league', s: 'Pick a field and play a full round-robin season.', m: 'LG', c: '#14b8a6', a: 'build-league', v: '' },
           { t: 'Career mode', s: 'Seasons, transfers, Majors and Worlds.', m: 'GM', c: '#d4a017', a: 'nav', v: 'career' },
           live ? { t: 'Resume tournament', s: `${esc(T.title || E.FORMATS[T.format].name)} · ${played} series played`, m: 'LIVE', c: '#22c55e', a: 'resume', v: '' } : null,
@@ -2603,7 +2630,7 @@
     items.push({ k: 'career', t: 'Career', id: 'hubTab-career', c: TABS.career.c, a: 'hub-path', v: 'career', s: 'Manage a club, play as a pro or just watch', badge: window.RLCareer.unread() ? Math.min(99, window.RLCareer.unread()) : 0, prev: tabPrev('career', ways) });
     if (TABS.rlcs27 && HAS27) items.push({ k: 'rlcs27', t: 'RLCS 2027', c: TABS.rlcs27.c, a: 'hub-path', v: 'rlcs27', s: ko ? `London Kick-Off${days > 0 ? ' · ' + days + ' days' : ' · now'}` : 'The current season', tag: 'Live', prev: tabPrev('rlcs27', ko ? oddsPrev('k27', 'Kick-Off') : null), after: ko ? oddsAfter : null });
     items.push({ k: 'rlcs26', t: 'RLCS 2026', c: TABS.rlcs26.c, a: 'hub-path', v: 'rlcs26', s: 'Worlds, Majors and every Open', prev: tabPrev('rlcs26', oddsPrev('worlds', 'World Championship')), after: oddsAfter });
-    items.push({ k: 'more', t: 'Quick play', wm: 'Play', c: TABS.more.c, a: 'hub-path', v: 'more', s: 'Custom events, 128-team knockout, daily challenge', prev: tabPrev('more') });
+    items.push({ k: 'more', t: 'Quick play', wm: 'Play', c: TABS.more.c, a: 'hub-path', v: 'more', s: 'Custom events, all-teams knockout, daily challenge', prev: tabPrev('more') });
     items.push({ k: 'side', t: '1v1 & 2v2', wm: '1v1 2v2', c: TABS.side.c, a: 'hub-path', v: 'side', s: 'Solo and duo championships', prev: tabPrev('side') });
     items.push({ k: 'regions', t: 'Regions', c: TABS.regions.c, a: 'hub-path', v: 'regions', s: 'A league season in every region', prev: tabPrev('regions') });
     if (nat.length) items.push({ k: 'nations', t: 'Nations', c: TABS.nations.c, a: 'hub-path', v: 'nations', s: 'National-team cups', prev: tabPrev('nations') });
@@ -2822,7 +2849,7 @@
       // more simulators
       const sim = (t, s, a, v, extra) => `<button class="hx-sim" type="button" data-action="${a}" data-v="${v || ''}">${extra || ''}<b>${t}</b><small>${s}</small></button>`;
       const sims = [
-        sim('128-team knockout', "Every region's best in one enormous bracket.", 'mega', '', '<span class="hx-sim-n">128</span>'),
+        sim('All-teams knockout', 'Every current team, former club and sports club in one bracket.', 'mega', '', '<span class="hx-sim-n">ALL</span>'),
         sim('Custom tournament', 'Build the field and control the format.', 'custom-tourn'),
         sim('Custom match', 'One series between any two teams.', 'custom-match'),
         sim('Build a league', 'Pick a field and play a full round-robin season.', 'build-league'),
@@ -3338,7 +3365,14 @@
         go('setup'); toast(REGIONS[v] + ' League loaded — adjust anything, then start.'); break;
       }
       case 'custom-tourn': if (state.setup && state.setup.preset) state.setup = defaultSetup(); go('setup'); break; // (a preset left behind - 128-team knockout, a league - is not a custom tournament: start fresh)
-      case 'mega': state.setup = Object.assign(defaultSetup(), { format: 'knockout', size: 128, quickFill: 'top', title: '128-team knockout', preset: 'mega' }); state.setup.teams = rankedTeams().slice(0, 128).map((t) => t.id); go('setup'); break;
+      case 'mega': {
+        const pool = koPool(v === 'reroll').map((t) => koTeam(t.id)).filter(Boolean).sort((a, b) => b.ovr - a.ovr);
+        if (!pool.length) { toast('The team list is still loading. Try again in a moment.'); break; }
+        state.setup = Object.assign(defaultSetup(), { format: 'knockout', size: pool.length, quickFill: 'top', title: 'All-teams knockout', preset: 'mega' });
+        state.setup.teams = pool.map((t) => t.id); go('setup');
+        if (v === 'reroll') toast('New squads dealt for every club without a current roster.');
+        break;
+      }
       case 'build-league': state.setup = Object.assign(defaultSetup(), { format: 'league', size: 10, legs: 2, quickFill: 'top', title: null, preset: 'league' }); go('setup'); toast('Pick a field with Add teams or Auto-fill, then start the season.'); break;
       case 'custom-match': openCustomMatch(); break;
       case 'h2h': openH2H(el.dataset.id || null, null); break;
