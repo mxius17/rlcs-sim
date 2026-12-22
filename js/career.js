@@ -385,6 +385,23 @@
     normal: { name: 'Normal', blurb: 'A fair challenge: small clubs build up over a few seasons.', start: 1.25, sponsor: 1.3, prize: 0.3, boardBoth: 20, boardOne: 6, boardNone: -15, gap: 0.6, growEasy: true, growNeed: 2 },
     hard: { name: 'Hard', blurb: 'Tight budgets, a strict board and stars who only want big orgs.', start: 1, sponsor: 1, prize: PRIZE_SHARE, boardBoth: 20, boardOne: 2, boardNone: -25, gap: 0.9, growEasy: false, growNeed: 2 },
   };
+  /* ---- advanced career settings (chosen before a career starts, kept for the next one) ---- */
+  const ADV_KEY = 'rlsim.careerAdv';
+  const ADV = [
+    { k: 'prize', name: 'Prize money', help: 'How much events pay out.', opts: [[0.5, 'Low'], [1, 'Normal'], [1.5, 'High'], [2.5, 'Huge']] },
+    { k: 'budget', name: 'Your starting budget', help: 'The money your club starts with (on top of the difficulty).', opts: [[0.5, 'Tight'], [1, 'Normal'], [2, 'Rich'], [5, 'Loaded']] },
+    { k: 'dev', name: 'Player development', help: 'How fast players improve and decline.', opts: [[0.7, 'Slow'], [1, 'Normal'], [1.4, 'Fast'], [2, 'Very fast']] },
+    { k: 'retire', name: 'Retirements', help: 'When players hang up their boost.', opts: [[-2, 'Earlier'], [0, 'Normal'], [3, 'Later'], [8, 'Much later']] },
+    { k: 'talent', name: 'Breakout talents', help: 'How often a player suddenly becomes the talk of the scene.', opts: [[0.4, 'Rare'], [1, 'Normal'], [2, 'Frequent']] },
+    { k: 'market', name: 'Transfer market', help: 'How busy the other clubs are in the windows.', opts: [[0.5, 'Quiet'], [1, 'Normal'], [1.6, 'Busy']] },
+    { k: 'scene', name: 'Clubs joining and leaving', help: 'Organisations entering Rocket League, returning or disbanding.', opts: [[1, 'On'], [0, 'Off']] },
+    { k: 'shifts', name: 'Regional power shifts', help: 'Major and Worlds slots moving between regions as they get stronger or weaker.', opts: [[1, 'On'], [0, 'Off']] },
+  ];
+  const ADV_DEF = Object.fromEntries(ADV.map((a) => [a.k, a.opts.find((o) => o[1] === 'Normal' || o[1] === 'On')[0]]));
+  function advGet() { try { return Object.assign({}, ADV_DEF, JSON.parse(localStorage.getItem(ADV_KEY) || '{}')); } catch (e) { return Object.assign({}, ADV_DEF); } }
+  function advSet(o) { try { localStorage.setItem(ADV_KEY, JSON.stringify(o)); } catch (e) { /* storage full or blocked */ } }
+  const advChanged = (o) => ADV.filter((a) => o[a.k] !== ADV_DEF[a.k]);
+  const advK = (k) => (C && C.adv && C.adv[k] != null ? +C.adv[k] : 1);
   const narrow = () => window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
   const diff = () => DIFF[(C && C.diff) || 'normal'] || DIFF.normal;
   const ELITE_ORGS = ['Team Vitality', 'Team Falcons', 'Karmine Corp', 'NRG', 'FaZe Clan', 'FURIA', 'Gen.G Mobil1 Racing', 'Manchester City Esports', 'Team Heretics', 'Ninjas in Pyjamas', 'MIBR', 'Virtus.pro', 'Twisted Minds', 'Shopify Rebellion', 'Spacestation Gaming', 'Gentle Mates', 'G2 Esports', 'G2 Stride', 'Team BDS', 'Team Liquid', 'OG', 'TSM', 'Complexity Gaming', '100 Thieves', 'Dignitas', 'Moist Esports', 'Guild Esports'];
@@ -902,6 +919,22 @@
 
   /** Real-roster careers can use any season preset from the world editor (a custom world brings its own season instead). */
   const seasonPick = () => { const k = api.state.ui.cseason, W = global.RLWorld; return k && k !== 'rlcs' && W && W.presets && W.presets().some((p) => p.k === k && !p.std) ? k : null; };
+  /** The Advanced settings card on the start screen, and its window. */
+  function advCard() {
+    const A = advGet(), ch = advChanged(A);
+    const sum = ch.length ? ch.map((a) => a.name + ': ' + a.opts.find((o) => o[0] === A[a.k])[1]).join(' · ') : 'Prize money, budgets, player development, retirements, the transfer market and the scene, all at their normal settings.';
+    return `<div class="cs-viewer cs-world cs-adv${ch.length ? ' on' : ''}"><span class="vw-eye" aria-hidden="true">⚙️</span><div class="cs-viewer-t"><b>Advanced settings${ch.length ? ` <span class="pill">${ch.length} changed</span>` : ''}</b><small>${esc(sum)}</small></div><div class="cs-viewer-r"><button class="btn" data-action="career-adv">${global.RLIcon ? global.RLIcon('edit') : ''} ${ch.length ? 'Change' : 'Adjust'}</button>${ch.length ? '<button class="btn" data-action="career-adv-reset">Reset</button>' : ''}</div></div>`;
+  }
+  function openAdvanced() {
+    const A = advGet();
+    const rows = ADV.map((a) => `<div class="adv-row"><div class="adv-t"><b>${esc(a.name)}</b><small>${esc(a.help)}</small></div><div class="seg adv-seg" role="radiogroup" aria-label="${esc(a.name)}">${a.opts.map(([v, n]) => `<button type="button" role="radio" aria-checked="${A[a.k] === v}" class="${A[a.k] === v ? 'active' : ''}" data-adv="${a.k}" data-val="${v}">${esc(n)}</button>`).join('')}</div></div>`).join('');
+    api.openModal(`${api.modalHead('Advanced settings', 'For the next career you start. Your choices are kept for later careers too.')}<div class="modal-body"><div class="adv-list">${rows}</div></div><div class="modal-foot"><button class="btn" data-action="career-adv-reset">Reset to normal</button><button class="btn primary" data-action="career-adv-done">Done</button></div>`, { size: 'md' });
+    const root = document.getElementById('modalRoot');
+    if (root) root.querySelectorAll('[data-adv]').forEach((b) => b.addEventListener('click', () => {
+      const o = advGet(); o[b.dataset.adv] = +b.dataset.val; advSet(o);
+      b.parentNode.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-checked', on); });
+    }));
+  }
   function seasonCard() {
     const W = global.RLWorld; if (!W || !W.presets || worldId()) return '';
     const k = seasonPick(), p = k && W.presets().find((x) => x.k === k);
@@ -943,6 +976,18 @@
     resetPoints();
     bump();
     if (org) startAsOrg(org);
+    { // advanced settings picked on the start screen
+      const A = advGet(); C.adv = A;
+      if (advChanged(A).length) {
+        C.rules = C.rules || {};
+        if (A.prize !== 1) C.rules.prize = (+C.rules.prize || 1) * A.prize;
+        if (A.dev !== 1) C.rules.dev = (+C.rules.dev || 1) * A.dev;
+        if (A.retire) C.rules.retire = (+C.rules.retire || 0) + A.retire;
+        if (!A.shifts) C.rules.shifts = false;
+        if (!A.scene) C.noScene = true;
+        if (A.budget !== 1 && !V() && C.user && C.teams[C.user]) C.teams[C.user].budget = Math.round((C.teams[C.user].budget * A.budget) / 1000) * 1000;
+      }
+    }
     C.startSeason = C.season; C.date = (C.season - 1) + '-12-01';
     setObjectives();
     news('career', V() ? `You follow the ${C.season} RLCS season as a neutral viewer, with ${esc(api.regions[C.vreg])} as your home region.` : `You take charge of <b>${esc(userTeam().name)}</b> for the ${C.season} RLCS season.`);
@@ -2824,7 +2869,7 @@
     const signed = {}, sold = {}, headlines = [];
     let moves = 0;
     // ---- phase A: ambitious clubs chase a marquee upgrade from anywhere in their region (stars also across regions) ----
-    const chance = pre ? [0, 0, 0, 0.15, 0.28, 0.4] : [0, 0, 0, 0.03, 0.05, 0.07];
+    const chance = (pre ? [0, 0, 0, 0.15, 0.28, 0.4] : [0, 0, 0, 0.03, 0.05, 0.07]).map((x) => Math.min(0.9, x * advK('market')));
     for (let pass = 0; pass < 2; pass++) {
       const buyers = ai.filter((id) => (C.teams[id].tier || 1) >= 3 && !signed[id]).sort(() => Math.random() - 0.5).sort((a, b) => (C.teams[b].tier || 1) - (C.teams[a].tier || 1));
       for (const buyer of buyers) {
@@ -2959,7 +3004,7 @@
       // surprises: some youngsters break out (higher ceiling), some stall (lower ceiling)
       if (p.age <= 22 && (p.team || p.academy || C.fa.includes(p.id))) {
         const r = Math.random();
-        if (r < 0.09) { const was = p.pot; p.pot = clamp(p.pot + ri(3, 9), p.rating, 97); if (was < 90 && p.pot >= 90 && p.rating >= 74 && breakNews < 3) { breakNews++; news('academy', `<span class="tag-hot">Breakout</span> <b>${esc(p.name)}</b> (${p.age}${p.team && C.teams[p.team] ? ', ' + esc(C.teams[p.team].name) : ''}) is suddenly the talk of the scene: scouts now see a future star.`, { pid: p.id }); } }
+        if (r < 0.09 * advK('talent')) { const was = p.pot; p.pot = clamp(p.pot + ri(3, 9), p.rating, 97); if (was < 90 && p.pot >= 90 && p.rating >= 74 && breakNews < 3) { breakNews++; news('academy', `<span class="tag-hot">Breakout</span> <b>${esc(p.name)}</b> (${p.age}${p.team && C.teams[p.team] ? ', ' + esc(C.teams[p.team].name) : ''}) is suddenly the talk of the scene: scouts now see a future star.`, { pid: p.id }); } }
         else if (r < 0.17) p.pot = Math.max(p.rating, p.pot - ri(2, 7));
       }
       const ea = p.age + ({ early: 1.5, late: -2 }[p.curve] || 0); // the age the body "feels" on this curve
@@ -3583,7 +3628,7 @@
     app.innerHTML = `
       <div class="cs ${motion}">
         <div class="cs-title"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button>${slotList().length ? `<button class="btn sm" data-action="career-saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves (${slotList().length})</button>` : ''}<h1>Choose your club</h1><span class="muted">${lib.length} teams · RLCS 2027</span></div>
-        ${worldCard()}${seasonCard()}${proCard()}${orgCard()}${viewerCard()}
+        ${worldCard()}${seasonCard()}${advCard()}${proCard()}${orgCard()}${viewerCard()}
         <div class="cs-card">
           <div class="cs-left">
             <div class="cs-box"><b>${esc(api.regions[t.region])}</b><span class="cs-region" style="--rc:${REG_COL[t.region] || 'var(--azure)'}">${esc(t.region)}</span></div>
@@ -4754,7 +4799,8 @@
   }
   /** AI clubs bid for each other's players on window days: some bids are accepted, others turned down. */
   function aiDailyBids() {
-    const n = Math.random() < 0.55 ? 1 : Math.random() < 0.5 ? 2 : 0;
+    let n = Math.random() < 0.55 ? 1 : Math.random() < 0.5 ? 2 : 0;
+    { const mk = advK('market'); if (Math.random() < Math.abs(mk - 1)) n = Math.max(0, n + (mk > 1 ? 1 : -1)); } // Advanced settings: transfer market
     for (let k = 0; k < n; k++) {
       const buyer = pick(Object.keys(C.teams).filter((id) => !sceneLocked(id) && C.teams[id].roster.length >= 3 && C.teams[id].budget > 60000));
       if (!buyer) continue;
@@ -4786,7 +4832,7 @@
   /** Small things happen on quiet window days: AI clubs bid for players and pick up free agents. */
   function windowDay() {
     aiDailyBids();
-    if (Math.random() > 0.35) return;
+    if (Math.random() > Math.min(0.9, 0.35 * advK('market'))) return;
     const fa = C.fa.map((id) => C.players[id]).filter((p) => p && p.rating >= 70).sort((a, b) => b.rating - a.rating).slice(0, 12);
     const p = pick(fa); if (!p) return;
     const club = pick(Object.keys(C.teams).filter((id) => id !== C.user && C.teams[id].region === (p.region || C.teams[id].region) && C.teams[id].roster.length < 4 && keepsRegion(id, p, null)));
@@ -4941,6 +4987,9 @@
       case 'career-viewer': newCareer(null, 'normal', v || 'EU'); api.state.ui.ctab = 'central'; api.state.ui.cview = 'next'; api.go('career'); return true;
       case 'career-scene': playSceneOverview(C.season); return true;
       case 'career-replays': openReplays(); return true;
+      case 'career-adv': openAdvanced(); return true;
+      case 'career-adv-done': api.closeModal(); api.render(); { const n = advChanged(advGet()).length; api.toast(n ? n + ' advanced setting' + (n === 1 ? '' : 's') + ' will apply to your new career.' : 'Advanced settings are back to normal.'); } return true;
+      case 'career-adv-reset': advSet(Object.assign({}, ADV_DEF)); if (document.querySelector('#modalRoot .adv-list')) { api.closeModal(); openAdvanced(); } else api.render(); api.toast('Advanced settings reset to normal.'); return true;
       case 'career-rp': {
         api.closeModal();
         const [k, x] = String(v || '').split(':');
