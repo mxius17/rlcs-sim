@@ -1476,8 +1476,11 @@
     }
     return T;
   }
+  /** Keeps a finished event so that its series can be watched later (Replays › Rewatch a series). */
+  const archive = (T, st, region, title) => { if (!api.archive) return; if (!C.arch) C.arch = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); api.archive(T, { arch: C.arch, season: C.season, step: C.step, region, title, theme: T.theme || (st.type === 'cup' ? 'cup-' + region : region ? 'region-' + String(region).toLowerCase() : themeKeyFor(st) || st.key) }); };
   /** Apply a finished event: points, prize money, player stats, news. */
   function applyEvent(T, st, region, title) {
+    archive(T, st, region, title);
     recordH2H(T, title);
     const list = placements(T);
     const kind = st.type;
@@ -1518,6 +1521,7 @@
 
   /** Finished 1v1/2v2 event: prize money to each player's club, results, news and trophies. No 3v3 points or stats. */
   function applySide(T, st, region, title) {
+    archive(T, st, region, title);
     const list = placements(T);
     const prizes = FEER_PRIZE[st.key] || SIDE_PRIZE[st.type][st.mode];
     list.forEach(({ id, place }) => {
@@ -1555,6 +1559,7 @@
   }
   /** A national-team event: results, news, your players on international duty. No club money, no RLCS points. */
   function applyNation(T, st, title) {
+    archive(T, st, null, title);
     const list = placements(T);
     const champ = T.champion, co = nationObj(champ);
     const mine = V() ? [] : userTeam().roster.map((pid) => C.players[pid]).filter((p) => p && list.some((x) => x.id === 'c:~n:' + p.country && nationPlayers(p.country).some((q) => q.id === p.id)));
@@ -4177,7 +4182,7 @@
       row(week ? '🏆' : t === 'nation' ? '🚩' : '🎬', (week ? 'Worlds Week' : eventTitle(st, homeReg())), week ? 'Intro' + (city ? ' · ' + city : '') : t === 'nation' ? 'Parade of flags' : 'Host city intro', 'intro:' + (week ? (SCH().find((x) => x.type === 'worlds') || st).key : st.key), when);
     });
     if (X() && X().hasAwards && X().hasAwards() && X().awardsSeen && X().awardsSeen()) row('🏅', 'Awards night', 'RLCS ' + C.season + ' season awards', 'awards');
-    api.openModal(`${api.modalHead('Replays', 'This season’s intros, host draws and ceremonies, to watch again')}<div class="modal-body"><div class="rp-list">${rows.length ? rows.join('') : '<p class="muted">Nothing to replay yet: intros and host draws appear here once they have played.</p>'}</div></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'sm' });
+    api.openModal(`${api.modalHead('Replays', 'This season’s intros, host draws and ceremonies, to watch again')}<div class="modal-body"><button class="rw-cta" type="button" data-action="career-rewatch"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg><span><b>Rewatch a series</b><small>Any match of the last three seasons, also the ones you simulated</small></span></button><div class="rp-list">${rows.length ? rows.join('') : '<p class="muted">Nothing to replay yet: intros and host draws appear here once they have played.</p>'}</div></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'sm' });
   }
   /** One event's host draw: a reel of candidate cities spinning down to the host, then the season's hosts so far. */
   function playHostDraw(slot, after) {
@@ -5087,6 +5092,7 @@
       case 'career-viewer': newCareer(null, 'normal', v || 'EU'); api.state.ui.ctab = 'central'; api.state.ui.cview = 'next'; api.go('career'); return true;
       case 'career-scene': playSceneOverview(C.season); return true;
       case 'career-replays': openReplays(); return true;
+      case 'career-rewatch': api.openArchive(C.arch || 'none'); return true;
       case 'career-adv': openAdvanced(); return true;
       case 'career-adv-done': api.closeModal(); api.render(); { const n = advChanged(advGet()).length; api.toast(n ? n + ' advanced setting' + (n === 1 ? '' : 's') + ' will apply to your new career.' : 'Advanced settings are back to normal.'); } return true;
       case 'career-adv-reset': advSet(Object.assign({}, ADV_DEF)); if (document.querySelector('#modalRoot .adv-list')) { api.closeModal(); openAdvanced(); } else api.render(); api.toast('Advanced settings reset to normal.'); return true;

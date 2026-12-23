@@ -89,7 +89,7 @@
   }
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ setup: state.setup, customTeams: state.customTeams, teamEdits: state.teamEdits, T: state.T, settings: state.settings, view: state.view }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ setup: state.setup, customTeams: state.customTeams, teamEdits: state.teamEdits, T: state.arch ? state.arch.T : state.T, settings: state.settings, view: state.arch ? 'career' : state.view }));
     } catch (e) { saveFailed(); }
   }
 
@@ -133,7 +133,7 @@
   }
   const KO_SRC = { cur: 'current teams', former: 'former clubs', sport: 'sports clubs' };
   function koSummary() { const by = {}; koPool().forEach((t) => (by[t.src] = (by[t.src] || 0) + 1)); return Object.keys(KO_SRC).filter((k) => by[k]).map((k) => by[k] + ' ' + KO_SRC[k]).join(' · '); }
-  function getTeam(id) { if (typeof id === 'string' && id.startsWith('ko:')) { const kt = koTeam(id); if (kt) return kt; } if (typeof id === 'string' && id.startsWith('dr:')) { const dt = draftTeam(id); if (dt) return dt; } if (typeof id === 'string' && /^xn:/.test(id)) { const nt = nationTeam(id); if (nt) return nt; } if (typeof id === 'string' && /^x[12]:/.test(id)) { const st = sideTeam(id); if (st) return st; } if (typeof id === 'string' && id.startsWith('c:') && window.RLCareer) { const ct = window.RLCareer.teamObj(id); if (ct) return ct; } if (!tmap) tmap = teamMap(); return tmap[id] || { id, name: 'Unknown', tag: '??', color: '#555', players: [{ name: 'P1', rating: 60 }, { name: 'P2', rating: 60 }, { name: 'P3', rating: 60 }], region: 'EU' }; }
+  function getTeam(id) { if (state.T && state.T.archived && state.T.snap[id]) return state.T.snap[id]; /* a past event: the teams as they were */ if (typeof id === 'string' && id.startsWith('ko:')) { const kt = koTeam(id); if (kt) return kt; } if (typeof id === 'string' && id.startsWith('dr:')) { const dt = draftTeam(id); if (dt) return dt; } if (typeof id === 'string' && /^xn:/.test(id)) { const nt = nationTeam(id); if (nt) return nt; } if (typeof id === 'string' && /^x[12]:/.test(id)) { const st = sideTeam(id); if (st) return st; } if (typeof id === 'string' && id.startsWith('c:') && window.RLCareer) { const ct = window.RLCareer.teamObj(id); if (ct) return ct; } if (!tmap) tmap = teamMap(); return tmap[id] || { id, name: 'Unknown', tag: '??', color: '#555', players: [{ name: 'P1', rating: 60 }, { name: 'P2', rating: 60 }, { name: 'P3', rating: 60 }], region: 'EU' }; }
   function invalidateTeams() { teamCache = null; tmap = null; sideCache = {}; natCache = {}; natPool = {}; }
 
   /* ---------------- national teams (Esports Nations Cup, FIFAe World Cup) ----------------
@@ -822,7 +822,7 @@
     const status = m.result ? (m.result.bye ? 'Bye' : 'FT') : 'Bo' + m.bo;
     const tag = opts.draw ? (ov ? '<span class="ov-tag">Edited</span>' : '<span class="muted">Normal rules</span>') : (ov && !m.result ? '<span class="ov-tag">Edited</span>' : '');
     return `<div class="fx ${featured ? 'featured' : ''} ${mine ? 'mine' : ''}" ${opts.draw ? '' : `data-action="feature" data-id="${esc(m.id)}" role="button" tabindex="0"`}>
-      <div class="fx-top"><span>${esc(m.label)}</span><span class="mono">${status}</span></div>
+      <div class="fx-top"><span>${esc(m.label)}</span><span class="mono">${status}</span>${!opts.draw && state.T === T && canRewatch(m) ? `<button class="fx-rw" data-action="rewatch" data-id="${esc(m.id)}" aria-label="Rewatch this series" title="Rewatch this series"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg></button>` : ''}</div>
       ${line('a')}${line('b')}
       <div class="fx-top" style="align-items:center">${tag}${(opts.draw || (!m.result && state.T === T)) ? `<button class="btn xs" data-action="edit-match" data-id="${esc(m.id)}" data-t="${opts.draw ? 0 : 1}">Edit match</button>` : ''}</div>
     </div>`;
@@ -885,8 +885,8 @@
     const isLive = live && live.mid === (fm && fm.id);
 
     app.innerHTML = `
-      <div class="page-head" data-crumb="${esc((T.career ? 'Career  ›  ' : '') + (T.title || E.FORMATS[T.format].name))}">
-        ${T.career ? '<button class="btn sm" data-action="nav" data-v="career"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Career</button>' : `<button class="btn sm" data-action="go-setup"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> ${(T.cfg && T.cfg.custom) || T.side || T.from === 'home' ? 'Main menu' : 'Back to settings'}</button>`}
+      <div class="page-head" data-crumb="${esc((T.career || T.archived ? 'Career  ›  ' : '') + (T.title || E.FORMATS[T.format].name))}">
+        ${T.career || T.archived ? '<button class="btn sm" data-action="nav" data-v="career"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Career</button>' : `<button class="btn sm" data-action="go-setup"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> ${(T.cfg && T.cfg.custom) || T.side || T.from === 'home' ? 'Main menu' : 'Back to settings'}</button>`}
         <h1>${themeOf(T.theme) && themeOf(T.theme).logo ? `<img class="ev-brand-logo" src="${themeOf(T.theme).logo}" alt="" />` : ''}${esc(T.title || E.FORMATS[T.format].name)} <span class="muted" style="font-size:.55em;font-family:var(--font)">· ${entrants(T)}</span></h1>
         <div class="head-actions">
           <div style="min-width:140px"><div class="progress" title="${pct}% complete"><i style="width:${pct}%"></i></div><div class="muted mono" style="font-size:11px;margin-top:4px">${played} series played · ${esc(cs.name)}</div></div>
@@ -931,7 +931,7 @@
     const players = {};
     res.games.forEach((g) => g.pstats.forEach((p) => { const k = p.side + p.name; const o = players[k] || (players[k] = { name: p.name, side: p.side, g: 0, a: 0, sv: 0, sh: 0, score: 0 }); o.g += p.g; o.a += p.a; o.sv += p.sv; o.sh += p.sh; o.score += p.score; }));
     const rows = Object.values(players).sort((x, y) => (x.side > y.side ? 1 : x.side < y.side ? -1 : y.score - x.score));
-    return `<section class="tile"><div class="tile-head"><h2>Stats</h2>${partial ? '<span class="pill good">Live</span>' : '<span class="pill">Series</span>'}</div>
+    return `<section class="tile"><div class="tile-head"><h2>Stats</h2>${partial ? `<span class="pill good">${live.rewatch ? 'Rewatch' : 'Live'}</span>` : '<span class="pill">Series</span>'}</div>
       <div class="stat-bars">${statBar('Goals', ga, gb)}${statBar('Shots', sha, shb)}${statBar('Saves', tot('A', 'sv'), tot('B', 'sv'))}${statBar('Assists', tot('A', 'a'), tot('B', 'a'))}${statBar('Demos', tot('A', 'dm'), tot('B', 'dm'))}${statBar('Shooting %', sha ? Math.round((ga / sha) * 100) : 0, shb ? Math.round((gb / shb) * 100) : 0)}</div>
       <hr class="divider" />
       <div class="table-wrap"><table class="scorecard"><thead><tr><th>Player</th><th title="Score">Pts</th><th title="Goals">G</th><th title="Assists">A</th><th title="Saves">Sv</th><th title="Shots">Sh</th></tr></thead><tbody>
@@ -1060,16 +1060,16 @@
     if (!m) {
       return `<section class="tile mc"><div class="empty-state">No playable series right now.</div></section>`;
     }
-    const A = getTeam(m.a), B = getTeam(m.b);
+    const isLive = live && live.mid === m.id, rw = isLive && live.rewatch;
+    const A = rw ? live.teams.a : getTeam(m.a), B = rw ? live.teams.b : getTeam(m.b);
     const res = m.result && !m.result.bye ? m.result : null;
-    const isLive = live && live.mid === m.id;
     const mode = state.settings.mode;
     const scoreA = isLive ? live.sa : res ? res.sa : 0, scoreB = isLive ? live.sb : res ? res.sb : 0;
     const pips = (isLive ? live.res.games.slice(0, live.gi + 1) : res ? res.games : []).map((g, i) => {
       const cur = isLive && i === live.gi;
       const done = !cur;
       const cls = cur ? 'live' : g.ga > g.gb ? 'a' : 'b';
-      return `<span class="game-pip ${cls}">G${i + 1} ${done ? g.ga + '-' + g.gb + (g.ot ? ' OT' : '') : 'live'}</span>`;
+      return `<span class="game-pip ${cls}">G${i + 1} ${done ? g.ga + '-' + g.gb + (g.ot ? ' OT' : '') : live.rewatch ? 'now' : 'live'}</span>`;
     }).join('');
     const mine = T.managed && (m.a === T.managed || m.b === T.managed);
     return `<section class="tile mc" id="matchCentre">
@@ -1080,7 +1080,7 @@
       </div>
       <div class="scoreboard">
         <div class="sb-team blue" style="--tc:${esc(A.color || '#2f8cff')}">${badge(A, 'lg')}<span class="nm">${esc(A.name)}</span><span class="rt">OVR ${A.ovr} ${flagsOf(A)}</span></div>
-        <div class="sb-mid"><div class="sb-score"><span id="scA">${scoreA}</span><span class="dash">-</span><span id="scB">${scoreB}</span></div><div class="sb-sub" id="sbSub">${isLive ? 'GAME ' + (live.gi + 1) : res ? 'FINAL' : 'SERIES'}</div></div>
+        <div class="sb-mid"><div class="sb-score"><span id="scA">${scoreA}</span><span class="dash">-</span><span id="scB">${scoreB}</span></div><div class="sb-sub" id="sbSub">${isLive ? (rw ? 'REWATCH · G' : 'GAME ') + (live.gi + 1) : res ? 'FINAL' : 'SERIES'}</div></div>
         <div class="sb-team orange" style="--tc:${esc(B.color || '#ff8a1f')}">${badge(B, 'lg')}<span class="nm">${esc(B.name)}</span><span class="rt">OVR ${B.ovr} ${flagsOf(B)}</span></div>
       </div>
       <div class="game-pips" id="pips">${pips}</div>
@@ -1092,15 +1092,15 @@
         <div class="live-bar">
           <button class="btn sm" data-action="live-pause">${live.playing ? 'Pause' : 'Resume'}</button>
           <div class="seg" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="${live.speed === s ? 'active' : ''}" data-action="live-speed" data-v="${s}">${s}×</button>`).join('')}</div>
-          <button class="btn sm" data-action="live-skip-game">Skip game</button>
-          <button class="btn sm orange" data-action="live-reveal">Reveal result <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>
+          ${rw ? `<div class="seg" aria-label="Game">${live.res.games.map((g, i) => `<button class="${i === live.gi ? 'active' : ''}" data-action="rw-game" data-v="${i}">G${i + 1}</button>`).join('')}</div><button class="btn sm" data-action="live-reveal">Stop rewatching</button>` : `<button class="btn sm" data-action="live-skip-game">Skip game</button>
+          <button class="btn sm orange" data-action="live-reveal">Reveal result <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>`}
         </div>
         <p class="live-keys" aria-hidden="true"><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>${SPEEDS.length}</kbd> speed · <kbd>N</kbd> skip game · <kbd>R</kbd> reveal · <kbd>?</kbd> all shortcuts</p>
         <div class="feed" id="feed"></div>`
       : res ? `
         <div class="result-line">${esc(getTeam(res.winner).name)} win ${Math.max(res.sa, res.sb)}-${Math.min(res.sa, res.sb)}${res.upset ? ' · <b style="color:var(--orange)">UPSET</b>' : ''}</div>
         ${gameSummary(res, A, B, m.bo)}
-        <div class="live-bar">${nextMatchButton(T)}</div>`
+        <div class="live-bar">${canRewatch(m) ? `<button class="btn${E.readyMatches(T).length ? '' : ' primary'}" data-action="rewatch" data-id="${esc(m.id)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Rewatch series</button>` : ''}${nextMatchButton(T)}</div>`
       : `
         <div class="result-line">${mine ? 'Your team is up next. Pick a playstyle, then play the series.' : 'Watch it live with commentary and a top-down pitch, or simulate instantly.'}</div>
         <div class="live-bar"><button class="btn primary" data-action="play-live" data-id="${esc(m.id)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Play this series</button><button class="btn" data-action="sim-one" data-id="${esc(m.id)}">Quick sim</button></div>`}
@@ -1144,7 +1144,7 @@
     return `<div class="live-bar view-bar"><div class="seg" aria-label="View"><button class="${v3 ? '' : 'active'}" data-action="live-view" data-v="2d">2D</button><button class="${v3 ? 'active' : ''}" data-action="live-view" data-v="3d">3D</button></div>
       ${v3 ? `<div class="seg" aria-label="Camera">${cams.map(([k, l]) => `<button class="${(state.settings.cam || 'auto') === k ? 'active' : ''}" data-action="live-cam" data-v="${k}">${l}</button>`).join('')}</div>
       <button class="btn sm ${state.settings.replays !== false ? 'on' : ''}" data-action="live-replays" aria-pressed="${state.settings.replays !== false}">Goal replays: ${state.settings.replays !== false ? 'on' : 'off'}</button>` : ''}
-      ${window.RLPhysPitch && window.RLPhysPitch.available() ? `<button class="btn sm ${state.settings.physics !== false ? 'on' : ''}" data-action="live-physics" aria-pressed="${state.settings.physics !== false}" title="Real physics: the game is played out by bots on Rocket League's physics engine and decides the result. Scripted: the match engine decides and the pitch acts it out. Applies from the next series.">${live && live.phys ? 'Real physics' : 'Scripted play'} (next series: ${state.settings.physics !== false ? 'physics' : 'scripted'})</button>` : ''}
+      ${window.RLPhysPitch && window.RLPhysPitch.available() && !(live && live.rewatch) ? `<button class="btn sm ${state.settings.physics !== false ? 'on' : ''}" data-action="live-physics" aria-pressed="${state.settings.physics !== false}" title="Real physics: the game is played out by bots on Rocket League's physics engine and decides the result. Scripted: the match engine decides and the pitch acts it out. Applies from the next series.">${live && live.phys ? 'Real physics' : 'Scripted play'} (next series: ${state.settings.physics !== false ? 'physics' : 'scripted'})</button>` : ''}
       <button class="btn sm" data-action="live-fullscreen" title="Full screen (F)">⛶ Full screen</button></div>`;
   }
   const use3d = () => state.settings.view !== '2d' && !!(window.RLPitch3D && window.RLPitch3D.supported()) && !(live && live.no3d);
@@ -1184,6 +1184,7 @@
   ['pointerdown', 'pointermove'].forEach((ev) => document.addEventListener(ev, (e) => { if (live && live.full && (ev === 'pointerdown' || e.pointerType === 'mouse')) wakeCtl(); }, { passive: true }));
   function nextMatchButton(T) {
     const r = E.readyMatches(T);
+    if (T.archived) return '';
     if (!r.length) return T.champion ? `<button class="btn primary" data-action="show-champion"><svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg> View champion</button>` : '';
     return `<button class="btn primary" data-action="feature-next">Next series <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>`;
   }
@@ -1216,6 +1217,60 @@
     if (!live || !state.T) return;
     const tick = () => { if (!live || !state.T) { clearInterval(liveTitleTimer); liveTitleTimer = null; document.title = baseTitle; return; } const m = state.T.matches[live.mid]; if (!m) return; const ta = getTeam(m.a) || {}, tb = getTeam(m.b) || {}; document.title = `● ${ta.tag || ta.name} ${live.sa}–${live.sb} ${tb.tag || tb.name} · ${baseTitle}`; };
     tick(); liveTitleTimer = setInterval(tick, 1000);
+  }
+  /* ---------------- rewatching a series (js/rewatch.js) ---------------- */
+  const newUid = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+  const recKey = (T, mid) => (T.uid || (T.uid = newUid())) + '|' + mid;
+  const canRewatch = (m) => !!(window.RLRewatch && m && m.result && !m.result.bye && m.result.games && m.result.games.length);
+  /** Watch a finished series: exactly as it was when it had been watched live, else played out to the recorded result. */
+  async function startRewatch(mid) {
+    const T = state.T, m = T && T.matches[mid]; if (!canRewatch(m)) return;
+    if (live) { toast('Finish or leave the series that is on first.'); return; }
+    if (state.view !== 'tournament') go('tournament');
+    const res = m.result, phys = state.settings.physics !== false && window.RLPhysPitch && window.RLPhysPitch.available();
+    const rec = phys ? await window.RLRewatch.find(recKey(T, mid), res) : null; if (live || state.T !== T) return;
+    // the line-ups that played (a career club may have other players by now)
+    const team = (id, side) => { const t = getTeam(id), ps = res.games[0].pstats.filter((p) => p.side === side); return Object.assign({}, t, { players: ps.map((p) => t.players.find((q) => q.name === p.name) || { name: p.name, rating: t.ovr || 80, flag: '' }) }); };
+    const copy = (g) => Object.assign({}, g, { phys: false, events: g.events.filter((e) => rec || !phys || e.type === 'goal').map((e) => Object.assign({}, e)) });
+    const at = performance.now(), place = stadiumOf(0, m.bo);
+    live = { rewatch: true, exact: !!rec, made: phys && !rec, teams: { a: team(m.a, 'A'), b: team(m.b, 'B') }, rec, phys: false, mid, res: Object.assign({}, res, { games: res.games.map(copy) }), gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: at + 2000, cdStart: at + 300, cdEnd: at + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: `Rewatch · Game 1${place ? ' at ' + place.name : ''}` }] };
+    T.featured = mid; render();
+    const c = document.getElementById('matchCentre'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  /** On to game i of the series being rewatched. */
+  function rewatchGame(i) {
+    if (!live || !live.rewatch || !live.res.games[i]) return; const at = performance.now(), before = live.res.games.slice(0, i);
+    Object.assign(live, { gi: i, t: 0, ei: 0, sa: before.filter((g) => g.ga > g.gb).length, sb: before.filter((g) => g.gb > g.ga).length, otAnnounced: false, needKick: false, flashSide: null, playing: true, pauseUntil: at + 2000, cdStart: at + 300, cdEnd: at + 2000 });
+    if (live.pitch) { if (live.pitch.toGame) live.pitch.toGame(i); else live.pitch.newGame(); } if (live.view) live.view.reset();
+    live.feed.unshift({ t: 0, txt: `Rewatch · Game ${i + 1}` }); render();
+  }
+  /* Past career events, kept whole (teams as they were, every game's goals) so that their series can be watched later. */
+  let archQ = Promise.resolve();
+  function archiveEvent(T, meta) { // meta: { arch: the career's own id, season, step, region, title }
+    if (!window.RLRewatch || !T || !T.matches) return;
+    try {
+      const ids = new Set(T.teams || []); Object.values(T.matches).forEach((m) => [m.a, m.b].forEach((x) => x && x !== 'BYE' && ids.add(x)));
+      const snap = {}; ids.forEach((id) => { const t = getTeam(id); if (t) snap[id] = Object.assign({}, t, { players: (t.players || []).slice(0, 4).map((p) => ({ name: p.name, rating: p.rating, flag: p.flag, country: p.country })) }); });
+      const slim = (m) => (!m.result || !m.result.games ? m : Object.assign({}, m, { result: Object.assign({}, m.result, { games: m.result.games.map((g) => ({ ga: g.ga, gb: g.gb, ot: g.ot, otTime: g.otTime, pstats: g.pstats, events: g.events.filter((e) => e.type === 'goal').map((e) => Object.assign({}, e, { facts: undefined, reelId: undefined })) })) }) }));
+      const th = themeOf(meta.theme || T.theme); // (a host city's look belongs to its season: kept as it is now)
+      const O = Object.assign({}, T, { title: meta.title, theme: th ? 'archived' : undefined, themeSnap: th || undefined, matches: Object.fromEntries(Object.entries(T.matches).map(([k, m]) => [k, slim(m)])), stories: [], reels: undefined, career: undefined, calDate: undefined, cfg: undefined, uid: T.uid || newUid(), snap, archived: { season: meta.season, title: meta.title }, mapSeason: meta.season, championShown: true });
+      const json = JSON.stringify(O), champ = snap[T.champion], key = [meta.arch, meta.season, String(meta.step).padStart(2, '0'), meta.region || '', newUid()].join('|'), idx = 'idx|' + meta.arch, D = window.RLRewatch.db;
+      const row = { key, season: meta.season, step: meta.step, region: meta.region || '', title: meta.title, champion: champ ? champ.name : '', n: Object.values(T.matches).filter(canRewatch).length };
+      archQ = archQ.then(async () => { await D.put('events', key, { json }); const l = ((await D.get('events', idx)) || []).concat(row), old = l.filter((x) => x.season < meta.season - 2); for (const x of old) await D.del('events', x.key); await D.put('events', idx, l.filter((x) => !old.includes(x))); }).catch(() => {});
+    } catch (e) { /* the career goes on without it */ }
+  }
+  async function openArchiveList(arch, season) {
+    await archQ; const l = (await window.RLRewatch.db.get('events', 'idx|' + arch)) || [], seasons = [...new Set(l.map((x) => x.season))].sort((a, b) => b - a), se = seasons.includes(+season) ? +season : seasons[0];
+    const rows = l.filter((x) => x.season === se).reverse();
+    openModal(`${modalHead('Rewatch a series', 'Pick an event, then any of its series. The last three seasons are kept.')}
+      <div class="modal-body">${seasons.length > 1 ? `<div class="seg rw-seasons" aria-label="Season">${seasons.map((s) => `<button class="${s === se ? 'active' : ''}" data-action="arch-list" data-id="${esc(arch)}" data-v="${s}">RLCS ${s}</button>`).join('')}</div>` : ''}
+        <div class="rp-list">${rows.length ? rows.map((x) => `<div class="rp-row"><span class="rp-ic" aria-hidden="true">🏆</span><div class="rp-t"><b>${esc(x.title)}</b><small>${x.champion ? 'Won by ' + esc(x.champion) + ' · ' : ''}${x.n} series</small></div><button class="btn sm" data-action="arch-open" data-v="${esc(x.key)}">Open</button></div>`).join('') : '<p class="muted">No finished events yet. Every event appears here once it is over, whether you watched it or not.</p>'}</div></div>
+      <div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'sm' });
+  }
+  async function openArchived(key) {
+    const r = await window.RLRewatch.db.get('events', key); if (!r || !r.json) { toast('This event is no longer stored.'); return; }
+    if (live) { toast('Finish or leave the series that is on first.'); return; }
+    const T = JSON.parse(r.json); closeModal(); if (!state.arch) state.arch = { T: state.T }; state.T = T; state.ui.stageTab = null; state.ui.filter = ''; go('tournament');
   }
   function stopLive() { if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
 
@@ -1255,8 +1310,9 @@
     if (!live) return;
     const cv = $('#pitch');
     const mm = state.T.matches[live.mid];
-    if (!live.pitch) { live.pitch = live.phys ? new window.RLPhysPitch(cv, getTeam(mm.a), getTeam(mm.b)) : new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); if (live.pitch.theme && state.T.title) live.pitch.theme = Object.assign({}, live.pitch.theme, { short: (state.T.title.match(/RLCS|EWC|Worlds|Major|Open|Cup|Coupe|Copa|Pokal|Feer|Kick-Off/i) || [''])[0].toUpperCase() || undefined }); }
+    if (!live.pitch) { live.pitch = live.rewatch ? (live.exact || live.made ? new window.RLRewatch.Pitch(cv, live.teams.a, live.teams.b, live.res.games, live.rec) : new window.RLPitch(cv, live.teams.a, live.teams.b)) : live.phys ? new window.RLPhysPitch(cv, getTeam(mm.a), getTeam(mm.b)) : new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); if (live.pitch.theme && state.T.title) live.pitch.theme = Object.assign({}, live.pitch.theme, { short: (state.T.title.match(/RLCS|EWC|Worlds|Major|Open|Cup|Coupe|Copa|Pokal|Feer|Kick-Off/i) || [''])[0].toUpperCase() || undefined }); }
     else live.pitch.attach(cv);
+    if (live.phys && window.RLRewatch && !live.pitch.recording) window.RLRewatch.record(live.pitch); // for watching it again
     live.pitch.stadium = (stadiumOf(live.gi, mm.bo) || {}).id;
     if (live.cardGi !== live.gi && live.t === 0) { live.cardGi = live.gi; stadiumCard(live.gi, mm.bo); }
     // the 3D broadcast view draws the same simulation (one WebGL view per series, moved into the new page on re-render)
@@ -1338,6 +1394,12 @@
     if (g.phys && !g.ot && g.ga === g.gb && live.t >= 299.5) { g.ot = true; g.otTime = 1e6; } // tied at 0:00: overtime, next goal wins
     const endT = g.ot ? 300 + g.otTime : 300;
     const t0 = live.t;
+    if (live.rewatch && live.pitch && live.pitch.work) { // the scenes are made ahead; a kickoff waits for its own
+      if (!document.hidden) live.pitch.work(live.t, live.speed);
+      const wait = !live.needKick && live.pitch.waiting(live.t), ov = $('#pitchOverlay'), w = ov && ov.querySelector('.rw-wait');
+      if (wait) { live.cdStart = now + 250; live.cdEnd = live.pauseUntil = now + 1900; }
+      if (ov && wait && !w && now - (live.waitAt || (live.waitAt = now)) > 900) ov.insertAdjacentHTML('beforeend', '<div class="rw-wait"><i></i>Setting up the scene</div>'); else if (!wait) { live.waitAt = 0; if (w) w.remove(); }
+    }
     // 3D goal replays: the kickoff waits until the replay has played (the countdown keeps its length)
     if (live.needKick && live.view && use3d() && state.settings.mode !== 'commentary' && live.view.holdPlay() && now + 60 >= live.kickAt) { const cd = Math.max(900, live.pauseUntil - live.kickAt); live.kickAt = now + 60; live.pauseUntil = live.kickAt + cd; }
     if (live.flashSide && !(live.pitch && live.pitch.pendingGoal)) showGoalFlash(); // the shot that was still being played out is in
@@ -1351,6 +1413,7 @@
         if (!next || next.t - live.t > 3) rate *= 6;
       }
       live.t = Math.min(endT, live.t + dt * rate);
+      if (live.rewatch && live.pitch && live.pitch.limit) live.t = Math.min(live.t, Math.max(t0, live.pitch.limit(t0)));
       if (g.ot && !live.otAnnounced && t0 < 300) live.t = Math.min(live.t, 300); // the clock stops at 0:00 for overtime
       // consume events
       while (live.ei < g.events.length && g.events[live.ei].t <= live.t) {
@@ -1494,11 +1557,14 @@
     return true;
   }
   function finishLive() {
+    if (live && live.rewatch) { stopLive(); render(); return; } // the result stands as it was
     if (live && live.phys && !live.done && live.res.games[live.gi] && live.res.games[live.gi].phys) { if (live.playingOut) return; live.done = true; if (physPlayOut(true, finishLive)) return; live.phys = false; }
     const T = state.T; const mid = live.mid; const res = live.res;
     achUnlock('live'); if (live.phys) achUnlock('live3d');
+    const segs = live.phys && live.pitch && live.pitch.recording;
     stopLive();
     applyResult(T.matches[mid], res);
+    if (segs) window.RLRewatch.keep(recKey(T, mid), segs, res).catch(() => {});
     render();
     afterResults();
   }
@@ -2385,7 +2451,7 @@
   const THEMES = window.RL_EVENT_THEMES || {};
   /** true when a colour is light enough to need dark text on it */
   const lightHex = (hex) => { if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return false; const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] > 0.45; };
-  const themeOf = (key) => (key && THEMES[key]) || null;
+  const themeOf = (key) => state.T && state.T.archived && key && key === state.T.theme ? state.T.themeSnap : (key && THEMES[key]) || null;
   const themeVars = (th) => (th ? `--c:${th.a};--e1:${th.a};--e2:${th.b};--e3:${th.c};--e-on:${th.on || '#fff'};--mn-hl:${lightHex(th.c) ? th.a : th.c}` : '');
   function compTile(c) {
     const th = themeOf(c.theme);
@@ -2481,7 +2547,7 @@
   const scrollKey = () => state.view + (state.view === 'team' ? '/' + (state.ui.teamId || '') : '');
   function rememberScroll() { scrollMem[scrollKey()] = window.scrollY; }
   /** True while a series is being watched and has not finished: leaving would throw the live view away. */
-  const liveBusy = () => !!(live && !live.done && state.settings.confirmLeave !== false);
+  const liveBusy = () => !!(live && !live.rewatch && !live.done && state.settings.confirmLeave !== false);
   function confirmLeaveLive(then) {
     openModal(`${modalHead('Leave the live series?', 'The series is still being played. If you leave now it stops and is not counted.')}<div class="modal-foot"><button class="btn" data-action="close-modal">Keep watching</button><button class="btn danger" id="leaveLive">Leave</button></div>`, { size: 'sm' });
     $('#leaveLive').onclick = () => { closeModal(); stopLive(); then(); };
@@ -3092,7 +3158,7 @@
       if (extra) Object.assign(T, extra);
       if (cfg.custom) { const m = T.matches[T.order[0]]; m.label = 'Showmatch'; m.roundName = 'Showmatch'; T.stages[0].name = 'Showmatch'; T.stages[0].rounds[0].name = 'Showmatch'; }
       E.refresh(T);
-      state.T = T; state.ui.stageTab = null; state.ui.filter = '';
+      state.arch = null; T.uid = newUid(); state.T = T; state.ui.stageTab = null; state.ui.filter = '';
       go('tournament');
       // a theme from the Theme studio can bring its own intro
       if (T.theme && window.RLStudio && window.RLStudio.introOn(T.theme) && state.settings.autoIntros !== false && !cfg.custom) {
@@ -3435,6 +3501,7 @@
       const bth = themeOf(bk);
       window.RLBgm.setContext({ key: bk || '', name: (bth && bth.name) || (state.view === 'tournament' && state.T ? state.T.title || '' : '') });
     }
+    if (state.arch && state.view !== 'tournament') { state.T = state.arch.T; state.arch = null; } // back from a past event
     const root = document.documentElement;
     { const tt = state.view === 'tournament' && state.T ? (state.T.title || E.FORMATS[state.T.format].name) : state.view === 'career' ? 'Career' : state.view === 'studio' ? 'Theme studio' : state.view === 'gallery' ? 'Theme gallery' : state.view === 'builder' ? 'Tournament builder' : state.view === 'world' ? 'Custom worlds' : state.view === 'setup' ? 'Custom tournament' : state.view === 'teams' ? 'Teams' : state.view === 'team' ? (getTeam(state.ui.teamId || '').name || 'Team') : '';
       baseTitle = tt ? tt + ' · RL Esports Simulator' : 'RL Esports Simulator';
@@ -3621,7 +3688,11 @@
       case 'live-replays': state.settings.replays = state.settings.replays === false; save(); if (live && live.view) live.view.setReplays(state.settings.replays); el.classList.toggle('on', state.settings.replays); el.setAttribute('aria-pressed', String(state.settings.replays)); el.textContent = 'Goal replays: ' + (state.settings.replays ? 'on' : 'off'); break;
       case 'live-fullscreen': pitchFullscreen(); break;
       case 'fs-tap': { const b = document.querySelector(`#matchCentre .live-bar [data-action="${v}"]${el.dataset.to ? `[data-v="${el.dataset.to}"]` : ''}`); if (b) b.click(); wakeCtl(); break; }
-      case 'live-skip-game': if (live) { const g = live.res.games[live.gi]; if (!live.playingOut && live.ei >= g.events.length && live.t >= (g.ot ? 300 + g.otTime : 300) - 0.02 && (g.ot || g.ga !== g.gb)) { live.pauseUntil = 0; live.needKick = false; live.playing = true; break; } /* already decided: only its celebration is left */ if (live.phys && g.phys) { if (!live.playingOut) physPlayOut(false); break; } live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
+      case 'rewatch': startRewatch(id); break;
+      case 'rw-game': rewatchGame(+v); break;
+      case 'arch-open': openArchived(v); break;
+      case 'arch-list': openArchiveList(id, v); break;
+      case 'live-skip-game': if (live && live.rewatch) { endLiveGame(); break; } if (live) { const g = live.res.games[live.gi]; if (!live.playingOut && live.ei >= g.events.length && live.t >= (g.ot ? 300 + g.otTime : 300) - 0.02 && (g.ot || g.ga !== g.gb)) { live.pauseUntil = 0; live.needKick = false; live.playing = true; break; } /* already decided: only its celebration is left */ if (live.phys && g.phys) { if (!live.playingOut) physPlayOut(false); break; } live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
       case 'live-reveal': if (live) finishLive(); break;
       case 'view-mode': state.settings.mode = v; save(); render(); break;
       case 'playstyle': state.T.playstyle = v; save(); render(); break;
@@ -3881,7 +3952,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-23d', items: [
+  const WHATS_NEW = { v: '2026-12-23e', items: [
+    ['⏪', 'Rewatch any series', 'Every finished series has a Rewatch button, whether you watched it, simulated it or played the whole round at once. In career, Replays opens every event of the last three seasons.'],
     ['🗺️', 'Map rotations', 'Every season has its own rotation out of 16 stadiums, with new and returning maps each year. Neo Tokyo is always game 6 and Champions Field always decides. Open it with the Maps button of a series.'],
     ['🏟️', 'A stadium for every game', 'Each game of a live series is played in the next stadium of the season\'s rotation.'],
     ['📺', 'Full match overlay', 'Live matches look like the broadcast: scoreboard, every player\'s boost, a card with photo and live stats for the player on the ball, and a boost dial, in the host city\'s colours.'],
@@ -3981,7 +4053,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 16 stadiums and a map rotation for every season.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: rewatch any series, 16 stadiums and map rotations.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
@@ -4007,9 +4079,10 @@
   window.RLCareer.init({
     E, state, esc, badge, toast, openModal, closeModal, modalHead, launch, go, render: () => render(), getTeam,
     // career calendar: build an event in the background, save it, and play one of its matches live
-    prepare: (cfg, title, extra) => { stopLive(); const T = E.buildTournament(cfg, getTeam); T.cfg = JSON.parse(JSON.stringify(cfg)); T.title = title || null; if (extra) Object.assign(T, extra); E.refresh(T); state.T = T; state.ui.stageTab = null; save(); return T; },
+    prepare: (cfg, title, extra) => { stopLive(); const T = E.buildTournament(cfg, getTeam); T.cfg = JSON.parse(JSON.stringify(cfg)); T.title = title || null; if (extra) Object.assign(T, extra); E.refresh(T); T.uid = newUid(); state.arch = null; state.T = T; state.ui.stageTab = null; save(); return T; },
     saveApp: () => save(),
     playLive: (mid) => { go('tournament'); startLive(mid); },
+    archive: archiveEvent, openArchive: openArchiveList,
     regions: REGIONS, libraryTeams: () => rankedTeams(HAS27 ? '2027' : '2026').filter((t) => !t.custom).map((t) => Object.assign({}, t)),
   });
   if (state.T) { try { E.refresh(state.T); } catch (e) { state.T = null; state.view = 'setup'; } }

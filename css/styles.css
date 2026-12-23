@@ -7738,3 +7738,15 @@ html.fs-on .to-top, html.fs-on #toastRoot, html.fs-on nav, html.fs-on header { v
 @media (max-width: 700px) { .maps-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; } .map-card, .map-card:nth-child(n + 4) { grid-column: span 1; } .map-card.final { grid-column: 1 / -1; } .map-card b { font-size: 13px; } .map-card span { display: none; } .map-card figcaption { padding: 22px 9px 7px; } }
 .maps-nav .btn:disabled { visibility: hidden; }
 .link-btn { appearance: none; background: none; border: 0; padding: 4px 2px; margin: -4px 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* rewatching a series */
+.fx-rw { appearance: none; border: 0; background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; border-radius: 6px; width: 26px; height: 22px; display: inline-grid; place-items: center; cursor: pointer; margin-left: 6px; position: relative; }
+.fx-rw::after { content: ''; position: absolute; inset: -10px -8px; } /* a finger's room */
+.fx-rw:hover { background: var(--azure); color: #fff; } .fx-rw .ic { width: 12px; height: 12px; }
+.rw-wait { position: absolute; left: 50%; bottom: 24%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 99px; background: rgba(6, 9, 18, 0.78); color: #fff; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.rw-wait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #fff; animation: rw-spin 0.9s linear infinite; }
+@keyframes rw-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rw-wait i { animation: none; } }
+.rw-cta { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; margin-bottom: 14px; border: 0; border-radius: 12px; background: var(--azure, #1f8bff); color: #fff; text-align: left; cursor: pointer; font: inherit; }
+.rw-cta .ic { width: 20px; height: 20px; flex: none; } .rw-cta b { display: block; font-size: 16px; } .rw-cta small { opacity: 0.9; }
+.rw-seasons { margin-bottom: 12px; }

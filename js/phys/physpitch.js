@@ -124,6 +124,7 @@
       const r2 = (x) => Math.round(x * 100) / 100, bp = toOurs(A.ball.p), fr = [Math.round(bp[0]), Math.round(bp[1]), Math.round(bp[2])];
       A.cars.forEach((c) => { const p = toOurs(c.p), f = toOurs(c.f), u = toOurs(c.u); fr.push(Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), r2(f[0]), r2(f[1]), r2(f[2]), r2(u[0]), r2(u[1]), r2(u[2]), (c.boosting && !c.demoed ? 1 : 0) + (c.demoed ? 2 : 0) + 4 * Math.round(c.boost)); }); // flags: boosting 1, demoed 2, boost amount x4
       (this.reelBuf = this.reelBuf || []).push(fr); if (this.reelBuf.length > 210) this.reelBuf.shift();
+      if (this.onFrame) this.onFrame(fr, A); // the whole series is being recorded, or a scene made (js/rewatch.js)
       // the pads: each time one is taken (frame number, our pad index, its cooldown); at a recording's first frame,
       // every pad that is down already. A replay works out each pad's timer from these.
       this.reelN = (this.reelN || 0) + 1;
