@@ -35,7 +35,7 @@
   /** Play-style parameters (tuned against replay statistics by physics/validate/tune.js). */
   const P = {
     supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
-    goAirBase: 0.95, carryFinish: 2400, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 30, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 950, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 950, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
+    airSense: 1, airGoT: 2.3, airContest: 0.25, rehMiss: 140, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, goAirBase: 0.95, carryFinish: 2400, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 30, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
     airPop: 0, popChance: 0.5, popSkill: 0.25, popBoost: 50, popDist: 1500, popMinGoal: 2600, popOpp: 1300, popRelV: 1800, popAt: 200, popClose: 420, popK: 2.6, popJump: 0.2, popPitch: 0.5, popMaxZ: 140,
     aerialMinZ: 170, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 420,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
@@ -182,8 +182,27 @@
   Bot.prototype.startSeq = function (kind, opt) {
     // game sense before a touch: a flip / jump shot in our half that would send the ball at our own goal is not made
     // (saves are: the ball is going in anyway)
-    if (P.ogGuard && (kind === 'dodge' || kind === 'jumpshot') && this.S && this.ownGoalRisk(this.S) && !this.ballGoingIn()) { this.dbg = 'og-hold'; return; }
+    if (P.ogGuard && (kind === 'dodge' || kind === 'jumpshot') && !(opt && opt.speed) && this.S && this.ownGoalRisk(this.S) && !this.ballGoingIn()) { this.dbg = 'og-hold'; return; }
+    if (P.connect && (kind === 'dodge' || kind === 'jumpshot') && !(opt && opt.speed) && !this.saving && this.S && this.pred && !this.S.kickoffPhase && this.S.cars[this.i].u[2] > 0.7 && !this.connects(kind, opt || {})) { this.dbg = 'hold'; return; }
     this.seq = Object.assign({ kind, t: 0 }, opt || {});
+  };
+  /** Will this flip / jump shot meet the ball? The car's path through it (its speed, the jump, the flip's push) against
+   *  the ball's: true when they come within reach of each other. A flip that misses costs a second and the play. */
+  Bot.prototype.connects = function (kind, o) {
+    const c = this.S.cars[this.i], flip = kind === 'dodge' ? 0.1 : o.dodgeAt || 9, end = kind === 'dodge' ? 0.75 : o.dbl ? 1.15 : 0.95;
+    let d = null;
+    for (const q of this.pred) {
+      if (q.t > end) break;
+      if (d == null && q.t >= flip) { // the push of the flip: along the stick for a dodge, at the ball out of a jump shot
+        d = kind === 'dodge' ? norm(add(mul(flat(c.f), o.fx || 0), mul(flat(c.r), o.rx || 0))) : norm(flat(sub(q.p, add(c.p, mul(c.v, q.t)))));
+      }
+      let v = flat(c.v); if (d) { const w = add(v, mul(d, 500)), sp = len(w); v = sp > 2300 ? mul(w, 2300 / sp) : w; }
+      const x = add(add(flat(c.p), mul(flat(c.v), Math.min(q.t, flip))), mul(v, Math.max(0, q.t - flip)));
+      const z = kind === 'dodge' ? 17 + 292 * Math.min(q.t, 0.1) + (q.t > 0.1 ? 340 * (q.t - 0.1) - 325 * (q.t - 0.1) * (q.t - 0.1) : 0) : jumpZ(q.t, !!o.dbl);
+      const r = flat(sub(q.p, x)), dz = q.p[2] - Math.max(17, z) - 15;
+      if (len(r) < P.connectR && Math.abs(dz) < P.connectZ) return true;
+    }
+    return false;
   };
   /** Would a touch now send the ball toward our own goal? The ball leaves roughly along the car-to-ball line (plus the
    *  car's speed): if that line, carried on, crosses our goal line inside the posts (with a margin) and the ball is in
@@ -641,7 +660,7 @@
   Bot.prototype.speedFlip = function (c, target, out) {
     const d = len(flat(sub(target, c.p))), fs = dot(c.v, c.f), ang = Math.abs(Math.atan2(dot(sub(target, c.p), c.r), dot(sub(target, c.p), c.f)));
     if (c.onGround && !out.boost && ang < P.speedFlipAng && fs > 1000 && fs < 2050 && d > P.speedFlipDist && (this.flipCd || 0) <= 0 && Math.abs(c.u[2]) > 0.95) {
-      this.flipCd = 1.6; this.startSeq('dodge', { fx: 1, rx: 0 }); return true;
+      this.flipCd = 1.6; this.startSeq('dodge', { fx: 1, rx: 0, speed: true }); return true;
     }
     return false;
   };
@@ -973,10 +992,36 @@
    * Find an aerial (RLUtilities' viability test, js/phys/rlu.js): the first predicted ball position this car can fly to
    * in time with the boost it has, that sends the ball the right way. Returns the plan or null.
    */
+  Bot.prototype.rehearse = function (c, hp, T, dbl) {
+    // The flight run through in the head before going: jump(s), the nose turning toward the push needed at the rate a
+    // car turns, thrust along it while the boost lasts (with the air control help). Returns how far off the car would be.
+    const dt = 1 / 30, help = P.assistAcc * (1 - P.assistSkill * (1 - this.sk.s)) * P.rehHelp;
+    let p = c.p, v = c.v, f = c.f, boost = c.boost, w = 0;
+    if (c.onGround) v = add(v, mul(c.u, 292));
+    for (let t = 0; t < T - 1e-6; t += dt) {
+      const left = T - t, need = mul(sub(sub(hp, add(p, mul(v, left))), [0, 0, -0.5 * G * left * left]), 2 / (left * left)), n = len(need);
+      let a = [0, 0, -G];
+      if (c.onGround && t < 0.2) a = add(a, mul(c.u, 1458));
+      if (c.onGround && dbl && t < 0.25 && t + dt >= 0.25) v = add(v, mul(c.u, 292));
+      if (n > 1 && t > (c.onGround ? 0.06 : 0)) {
+        const d = mul(need, 1 / n), ang = Math.acos(clamp(dot(f, d), -1, 1));
+        w = Math.min(P.rehTurn, w + P.rehTurnAcc * dt); // (the turn builds up)
+        const k = ang < 1e-3 ? 1 : Math.min(1, w * dt / ang); f = norm(add(mul(f, 1 - k), mul(d, k)));
+        const al = dot(f, d); if (al > 0.7 && boost > 0 && n > 120) { a = add(a, mul(f, Math.min(n * 1.15, 992 + help))); boost -= 33.3 * dt * Math.min(1, n / 700); }
+      }
+      v = add(v, mul(a, dt)); const sp = len(v); if (sp > 2300) v = mul(v, 2300 / sp);
+      p = add(p, mul(v, dt)); if (p[2] < 17 && t > 0.3) return 1e4;
+    }
+    return len(sub(hp, p));
+  };
   Bot.prototype.planAerial = function (c, pred, S, before, save, popped) { // save: a keeper's - any touch that keeps it out will do
     const RLU = global.RLU; if (!RLU) return null;
+    const choose = P.airSense && !save && !popped, off = c.onGround; let tried = -1, tries = 0;
+    if (choose && off && this.mateUp) return null; // a teammate is already up for it: stay down, be ready for what comes of it
     for (const s of pred) {
       if (s.t < 0.25) continue;
+      if (choose && off && s.t > P.airGoT) return null; // seconds away yet: anything can happen to it - drive on, decide later
+      if (choose && off && this.oppT != null && this.oppT < s.t - P.airContest) return null; // they are there first: don't fly at a ball that will be gone
       if (s.t > P.aerialMaxT || (before && s.t > before)) break;
       if (c.onGround && s.t > P.aerialTBase + s.p[2] * P.aerialTPerZ) continue;
       if (save && c.onGround && s.t > P.kAirMaxT) continue; // a keeper goes up late: in place, then straight up into it // too far off: drive closer first, then go up fast (meet it climbing, not floating down onto it)
@@ -990,6 +1035,10 @@
       // coming in across the aim line, the car's own speed drags the ball off it: only go for ones it meets roughly along the aim
       if (v && P.aerialApproach < 180 && !save) { const t2 = this.airTarget(c, s.p, v.vEst), va = flat(v.vEst), da = flat(sub(t2, s.p)); if (len(va) > 300 && Math.acos(clamp(dot(norm(va), norm(da)), -1, 1)) * 57.3 > (P.wallAerial && c.onGround && c.u[2] < 0.7 ? P.wallApproach : P.aerialApproach)) continue; }
       if (v && !save && c.onGround && v.vz < P.aerialMinVz && (c.u[2] > 0.7 || !P.wallAerial)) { if (!this.aerLater) this.aerLater = { p: s.p, tgt, until: (S ? S.tick / 120 : 0) + 0.2 }; continue; } // it would arrive falling onto the ball: a later take-off meets it climbing
+      if (v && choose) { // (a few candidates, a tenth of a second apart)
+        if (s.t < tried + 0.1) continue; tried = s.t; if (++tries > 5) return null;
+        if (this.rehearse(c, hp, s.t, off && s.p[2] > 450) > P.rehMiss) continue;
+      }
       if (v) return save || popped || Math.random() < this.sk.aerial ? { arrive: (S ? S.tick / 120 : 0) + s.t, jumping: c.onGround, timer: 0, doubleJump: s.p[2] > 450, el: 0, ro: {}, save: !!save } : null;
     }
     return null;
@@ -1014,7 +1063,7 @@
     for (const q of pred) {
       if (q.t < P.flyMinT) continue; if (q.t > 3) break;
       if (soft) {
-        const h = norm(flat(sub([0, this.sign * GOAL_Y, 0], q.p))), hs = sub(sub(q.p, mul(h, P.carryBack)), [0, 0, P.carryBelow]), ns = len(needTo(c, hs, q.t));
+        const h = norm(flat(sub([0, this.sign * GOAL_Y, 0], q.p))), hs = sub(sub(q.p, mul(h, P.softBack)), [0, 0, P.softBelow]), ns = len(needTo(c, hs, q.t));
         if (ns < cap) { best = { q, hp: hs, n: ns }; break; }
         if (ns < bestN) { bestN = ns; best = { q, hp: hs, n: ns }; }
         continue;
@@ -1026,6 +1075,7 @@
       if (nq < bestN) { bestN = nq; best = { q, hp: hq, n: nq }; }
     }
     if (!best) return;
+    A.needN = best.n;
     const T = best.q.t, hp = best.hp; A.arrive = now + T; A.hp = hp; A.tRem = T;
     const need = needTo(c, hp, T), nA = len(need), dA = nA > 1 ? mul(need, 1 / nA) : norm(sub(best.q.p, c.p)), dT = norm(sub(best.q.p, c.p));
     const w = clamp((nA - P.flyCalm) / P.flySpan, 0, 1); // 0: on course (look at the ball), 1: needs the full push
@@ -1081,7 +1131,10 @@
     const tgt = this.airTarget(c, s.p, c.v), hp = airHitPoint(s.p, pushTarget(s.p, s.v, tgt), P.aerialAim); A.hp = hp; A.tRem = T;
     const o = global.RLU.aerialStep(c, A, hp, Math.max(T, 0.02), dt, [0, 0, 1]);
     Object.assign(out, o);
-    if (P.newFly && !c.onGround && A.el > P.flyAfter && T > P.strikeT) this.flyTo(S, pred, c, A, out, dt);
+    const softFly = P.airSense && A.dribble && !A.finish && toGoalD > P.carryNotShot;
+    if (P.newFly && !c.onGround && A.el > P.flyAfter && T > (softFly ? 0.02 : P.strikeT)) this.flyTo(S, pred, c, A, out, dt);
+    // lost it (what is still needed is far beyond what the car has): let it go, land and get back into the play
+    if (P.airSense && !c.onGround && !A.save && A.el > 0.4 && len(sub(S.ball.p, c.p)) > 450) { A.lost = (A.needN || 0) > P.flyGiveUp ? (A.lost || 0) + dt : 0; if (A.lost > 0.12) { this.aer = null; return out; } }
     // in flight (after the take-off): the nose looks partway from where it must push toward the ball itself, the way
     // a player keeps the ball in front of them - the air control help makes up the push that costs
     if (P.lookBlend > 0 && !c.onGround && A.el > 0.25 && T > P.strikeT && T < 2.5) {
@@ -1222,7 +1275,7 @@
     // possession: the other team gets there first -> we defend (the last man drops into the goal, the support drops deep)
     const theirs = bots.filter((b) => b.team !== team && !S.cars[b.i].demoed);
     const ourBest = sorted.length ? score(sorted[0]) : 9, theirBest = theirs.length ? Math.min(...theirs.map((b) => { const r = b.reach(S.cars[b.i], pred, 600); return r ? r.t : 9; })) : 9;
-    mine.forEach((b) => { b.defending = theirBest + P.possessionMargin < ourBest; });
+    mine.forEach((b) => { b.defending = theirBest + P.possessionMargin < ourBest; b.oppT = theirBest; b.mateUp = mine.some((m) => m !== b && (m.aer || m.carry)); });
     sorted.forEach((b, k) => roles.set(b, k === 0 ? 'attack' : k === 1 && sorted.length > 2 ? 'support' : 'back'));
     if (sorted.length === 2) roles.set(sorted[1], 'back');
     return roles;
@@ -1236,6 +1289,7 @@
    */
   // saves are exempt from the own-goal guard: mark the time spent in a save (and in attack() when it is saving)
   { const sv0 = Bot.prototype.save; Bot.prototype.save = function () { const was = this.saving; this.saving = true; try { return sv0.apply(this, arguments); } finally { this.saving = was; } };
+    const s2 = Bot.prototype.save2; if (s2) Bot.prototype.save2 = function () { const was = this.saving; this.saving = true; try { return s2.apply(this, arguments); } finally { this.saving = was; } };
     const at0 = Bot.prototype.attack; Bot.prototype.attack = function () { const was = this.saving; this.saving = !!arguments[4]; try { return at0.apply(this, arguments); } finally { this.saving = was; } }; }
   // remember each tick's inputs (the air control help only pushes while the car is boosting)
   { const think0 = Bot.prototype.think; Bot.prototype.think = function () { const o = think0.apply(this, arguments); this.lastOut = o; return o; }; }

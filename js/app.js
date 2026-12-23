@@ -3825,6 +3825,7 @@
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
   const WHATS_NEW = { v: '2026-12-23a', items: [
     ['📺', 'Broadcast scoreboard', 'Live matches have a TV-style board over the pitch: event line, logos, goals, clock, overtime and the series, in the host city\'s colours.'],
+    ['🧠', 'Smarter bots', 'Players only go up, jump or flip when they can really reach the ball, leave it when an opponent is there first, and one goes while the others cover.'],
     ['📱', 'Full screen on phones', 'Full screen now works on every phone. Held upright, the match turns sideways to fill the screen.'],
     ['★', 'Favourites everywhere', 'Your starred teams get a strip in every tournament they play, a Favourites first auto-fill, and Quick jump (Ctrl+K) finds any team in the current tournament.'],
     ['🔎', 'Follow a team', 'Type a team in a tournament\'s filter box: a card shows its run, every result and a button to its next match.'],
