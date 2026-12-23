@@ -39,7 +39,7 @@
   /** Play-style parameters (tuned against replay statistics by physics/validate/tune.js). */
   const P = {
     supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
-    exactBall: 1, saveMove: 2, connectSave: 0.6, exactGap: 0, exactJump: -12, svClose: 1, svCloseD: 1500, svFrom: 1.6, svDeep: 15, airPlan: 1, apWin: 0.6, apLock: 0.2, apNear: 50, apGraze: 0.5, apGoal: 1.5, apAim: 0.6, apTime: 0.5, apKeep: 0.5, closeIn: 1, ciDist: 1100, ciAlign: 1, ciPower: 0.6, ciTime: 1.2, ciDeep: -6, ciMin: 0.6, ciFlip: 1, ciFlipDeep: -8, airSense: 1, airGoT: 3.2, airContest: 0.8, rehMiss: 90, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, popUp: 1, popUpBoost: 20, popUpRoom: 0, ownThird: 4300, airReserve: 40, raceT: 0.35, dryPen: 0.8, airSaver: 0.65, boxGo: 3600, boxNeed: 2600, airCross: 1, carryCross: 1, crossFrom: 3600, crossWide: 1700, crossOut: 1500, crossZ: 450, boxStay: 3000, boxRun: 1, boxFrom: 0, boxOut: 2400, boxBehind: 600, boxSide: 700, boxPad: 15, boxBoost: 15, airRoles: 1, mateFree: 1, shotOn: 0.3, shotOnDist: 5500, shotOnDot: 0.9, planHits: 1, planCost: 1.5, goAirBase: 0.95, carryFinish: 1600, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 15, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
+    exactBall: 1, saveMove: 2, defGo: 3600, defLate: 2, defNoPad: 3600, lastMan: 1, lastManKeep: 500, connectSave: 0.6, exactGap: 0, exactJump: -12, svClose: 1, svCloseD: 1500, svFrom: 1.6, svDeep: 15, airPlan: 1, apWin: 0.6, apLock: 0.2, apNear: 50, apGraze: 0.5, apGoal: 1.5, apAim: 0.6, apTime: 0.5, apKeep: 0.5, closeIn: 1, ciDist: 1100, ciAlign: 1, ciPower: 0.6, ciTime: 1.2, ciDeep: -6, ciMin: 0.6, ciFlip: 1, ciFlipDeep: -8, airSense: 1, airGoT: 3.2, airContest: 0.8, rehMiss: 90, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, popUp: 1, popUpBoost: 20, popUpRoom: 0, ownThird: 4300, airReserve: 40, raceT: 0.35, dryPen: 0.8, airSaver: 0.65, boxGo: 3600, boxNeed: 2600, airCross: 1, carryCross: 1, crossFrom: 3600, crossWide: 1700, crossOut: 1500, crossZ: 450, boxStay: 3000, boxRun: 1, boxFrom: 0, boxOut: 2400, boxBehind: 600, boxSide: 700, boxPad: 15, boxBoost: 15, airRoles: 1, mateFree: 1, shotOn: 0.3, shotOnDist: 5500, shotOnDot: 0.9, planHits: 1, planCost: 1.5, goAirBase: 0.95, carryFinish: 1600, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 15, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
     airPop: 0, popChance: 0.5, popSkill: 0.25, popBoost: 50, popDist: 1500, popMinGoal: 2600, popOpp: 1300, popRelV: 1800, popAt: 200, popClose: 420, popK: 2.6, popJump: 0.2, popPitch: 0.5, popMaxZ: 140,
     aerialMinZ: 170, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 300,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
@@ -864,7 +864,8 @@
     // hit it hard: once lined up behind the ball, arrive at full speed (pros strike at 1500-2300 uu/s)
     const toB = norm(flat(sub(bp, c.p))), lined = dot(toB, shot) > 0.6 && dot(toB, flat(c.f)) > 0.85;
     const speed = bp[2] > 180 && r.t > 0.05 ? clamp((dist - 60) / r.t + 100, 400, MAXV) : lined ? MAXV : clamp(Math.max((dist - 80) / Math.max(0.05, r.t) + 150, dist > 700 ? P.atkSpeedFar : P.atkSpeedNear), 300, MAXV);
-    const pad = r.t > 1.0 && c.boost < P.padNeedAtk ? this.padOnWay(c, S, ap, P.padNeedAtk) : null;
+    const homeBall = P.defNoPad && this.sign * bp[1] + GOAL_Y < P.defNoPad && this.oppT != null && this.oppT < r.t + 0.5; // (no detour for boost with the ball in front of our goal and one of theirs on it)
+    const pad = r.t > 1.0 && c.boost < P.padNeedAtk && !homeBall ? this.padOnWay(c, S, ap, P.padNeedAtk) : null;
     this.dbg = pad ? 'atk-pad' : speed < dot(c.v, c.f) - 150 ? 'atk-brake' : speed > dot(c.v, c.f) + 60 ? 'atk-accel' : 'atk-hold';
     this.driveTo(c, pad ? pad.p : dist < 450 ? sub(bp, mul(shot, P.finalBack)) : ap, pad ? MAXV : speed, out, r.t > 2.5 && c.boost < 40);
     if (dist > 2000) this.speedFlip(c, pad ? pad.p : ap, out);
@@ -1234,7 +1235,7 @@
     for (const s of pred) {
       if (s.t < 0.25) continue;
       if (choose && off && s.t > P.airGoT) { return null; } // seconds away yet: anything can happen to it - drive on, decide later
-      if (choose && off && this.oppT != null && this.oppT < s.t - P.airContest && !(P.boxGo && this.sign * (this.sign * GOAL_Y - s.p[1]) < P.boxGo)) { this.why = 'contested'; return null; } // they are there first: don't fly at a ball that will be gone
+      if (choose && off && this.oppT != null && this.oppT < s.t - P.airContest && !(P.boxGo && this.sign * (this.sign * GOAL_Y - s.p[1]) < P.boxGo) && !(P.defGo && this.sign * s.p[1] + GOAL_Y < P.defGo && this.oppT > s.t - P.defLate)) { this.why = 'contested'; return null; } // they are there first: don't fly at a ball that will be gone
       if (s.t > P.aerialMaxT || (before && s.t > before)) break;
       if (c.onGround && s.t > P.aerialTBase + s.p[2] * P.aerialTPerZ) continue;
       if (save && c.onGround && s.t > P.kAirMaxT) continue; // a keeper goes up late: in place, then straight up into it // too far off: drive closer first, then go up fast (meet it climbing, not floating down onto it)
@@ -1551,7 +1552,13 @@
     const theirs = bots.filter((b) => b.team !== team && !S.cars[b.i].demoed);
     const ourBest = sorted.length ? score(sorted[0]) : 9, theirBest = theirs.length ? Math.min(...theirs.map((b) => { const r = b.reach(S.cars[b.i], pred, 600); return r ? r.t : 9; })) : 9;
     mine.forEach((b) => { b.defending = theirBest + P.possessionMargin < ourBest; b.oppT = theirBest; b.mateUp = mine.some((m) => m !== b && (P.mateFree ? m.stillOn(S) : m.aer || m.carry)); });
-    sorted.forEach((b, k) => roles.set(b, k === 0 ? 'attack' : k === 1 && sorted.length > 2 ? 'support' : 'back'));
+    // the last man is the one nearest our goal of those not going for the ball, not the slowest to it (a player keeps the job
+    // until the other is clearly deeper, so they don't swap back and forth)
+    if (P.lastMan && sorted.length > 2) {
+      const depth = (b) => b.sign * S.cars[b.i].p[1] - (b.wasBack ? P.lastManKeep : 0);
+      if (depth(sorted[1]) < depth(sorted[2])) sorted.push(sorted.splice(1, 1)[0]);
+    }
+    sorted.forEach((b, k) => { b.wasBack = k === 2; roles.set(b, k === 0 ? 'attack' : k === 1 && sorted.length > 2 ? 'support' : 'back'); });
     if (sorted.length === 2) roles.set(sorted[1], 'back');
     return roles;
   }
