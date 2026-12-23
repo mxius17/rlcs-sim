@@ -226,6 +226,7 @@
   };
   PhysPitch.prototype.playSome = function (maxTicks) {
     const game = this.game;
+    if (game.ot && game.otTime < 1e5) { this.sync(); return true; } // overtime already won (skipped during the celebration): it is over
     for (let n = 0; n < maxTicks; n++) {
       if (this.simT >= 300 && !game.ot && game.ga === game.gb) { game.ot = true; game.otTime = 1e6; }
       if (this.simT >= 300 && !game.ot) { this.sync(); return true; }

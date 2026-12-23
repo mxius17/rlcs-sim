@@ -1098,7 +1098,7 @@
         <div class="feed" id="feed"></div>`
       : res ? `
         <div class="result-line">${esc(getTeam(res.winner).name)} win ${Math.max(res.sa, res.sb)}-${Math.min(res.sa, res.sb)}${res.upset ? ' · <b style="color:var(--orange)">UPSET</b>' : ''}</div>
-        ${gameSummary(res, A, B)}
+        ${gameSummary(res, A, B, m.bo)}
         <div class="live-bar">${nextMatchButton(T)}</div>`
       : `
         <div class="result-line">${mine ? 'Your team is up next. Pick a playstyle, then play the series.' : 'Watch it live with commentary and a top-down pitch, or simulate instantly.'}</div>
@@ -1186,10 +1186,10 @@
     if (!r.length) return T.champion ? `<button class="btn primary" data-action="show-champion"><svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg> View champion</button>` : '';
     return `<button class="btn primary" data-action="feature-next">Next series <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>`;
   }
-  function gameSummary(res, A, B) {
+  function gameSummary(res, A, B, bo) {
     return `<div class="feed" style="max-height:260px">${res.games.map((g, i) => {
       const goals = g.events.filter((e) => e.type === 'goal');
-      return `<div class="ev"><span class="t">G${i + 1}</span><span><b>${g.ga}-${g.gb}${g.ot ? ' (OT ' + fmtClock(g.otTime, true) + ')' : ''}</b> — ${goals.map((e) => `<span style="color:${e.side === 'A' ? 'var(--team-a)' : 'var(--team-b)'}">${esc(e.scorer)}</span>`).join(', ') || 'no goals'}</span></div>`;
+      return `<div class="ev"><span class="t">G${i + 1}</span><span><b>${g.ga}-${g.gb}${g.ot ? ' (OT ' + fmtClock(g.otTime, true) + ')' : ''}</b>${bo && stadiumOf(i, bo) ? ` <small class="g-place">${esc(stadiumOf(i, bo).name)}</small>` : ''} — ${goals.map((e) => `<span style="color:${e.side === 'A' ? 'var(--team-a)' : 'var(--team-b)'}">${esc(e.scorer)}</span>`).join(', ') || 'no goals'}</span></div>`;
     }).join('')}</div>`;
   }
   const fmtClock = (sec, ot) => { const s = Math.max(0, Math.round(sec)); return (ot ? '+' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -1204,7 +1204,7 @@
     // match editor or the format is overtime-only; the engine's series is then only a fallback
     const phys = state.settings.physics !== false && window.RLPhysPitch && window.RLPhysPitch.available() && !(T.overrides[mid] && T.overrides[mid].winner) && T.settings.matchType !== 'ot';
     if (phys) res.games = [window.RLPhysPitch.newGameRecord(getTeam(m.a), getTeam(m.b))];
-    live = { phys, mid, res, gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: performance.now() + 2000, cdStart: performance.now() + 300, cdEnd: performance.now() + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: 'Game 1 — kickoff!' }] };
+    live = { phys, mid, res, gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: performance.now() + 2000, cdStart: performance.now() + 300, cdEnd: performance.now() + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: `Game 1 — kickoff${stadiumOf(0, m.bo) ? ' at ' + stadiumOf(0, m.bo).name : ''}!` }] };
     T.featured = mid;
     render();
   }
@@ -1218,12 +1218,21 @@
   }
   function stopLive() { if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
 
+  /** The arena a game of the series is played in (js/stadiums.js). */
+  const stadiumOf = (gi, bo) => (window.RLStadiums ? window.RLStadiums.forGame(gi, bo) : null);
+  /** The arena's name over the pitch as a game begins. */
+  function stadiumCard(gi, bo) {
+    const s = stadiumOf(gi, bo), ov = $('#pitchOverlay'); if (!s || !ov) return;
+    ov.innerHTML = `<div class="stadium-card"><small>Game ${gi + 1}${gi === bo - 1 && bo > 1 ? ' · Decider' : ''}</small><b>${esc(s.name)}</b><span>${esc(s.mood)}</span></div>`;
+  }
   function mountLive() {
     if (!live) return;
     const cv = $('#pitch');
     const mm = state.T.matches[live.mid];
     if (!live.pitch) { live.pitch = live.phys ? new window.RLPhysPitch(cv, getTeam(mm.a), getTeam(mm.b)) : new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); if (live.pitch.theme && state.T.title) live.pitch.theme = Object.assign({}, live.pitch.theme, { short: (state.T.title.match(/RLCS|EWC|Worlds|Major|Open|Cup|Coupe|Copa|Pokal|Feer|Kick-Off/i) || [''])[0].toUpperCase() || undefined }); }
     else live.pitch.attach(cv);
+    live.pitch.stadium = (stadiumOf(live.gi, mm.bo) || {}).id;
+    if (live.cardGi !== live.gi && live.t === 0) { live.cardGi = live.gi; stadiumCard(live.gi, mm.bo); }
     // the 3D broadcast view draws the same simulation (one WebGL view per series, moved into the new page on re-render)
     const wrap = $('#pitchWrap');
     if (use3d() && wrap && state.settings.mode !== 'commentary') {
@@ -1378,7 +1387,7 @@
       ck.textContent = ot ? fmtClock(live.t - 300, true) : fmtClock(300 - live.t);
       ck.classList.toggle('ot', ot);
       const p = partialGame(g, live.t);
-      const gs = $('#gameScore'); if (gs) gs.textContent = `Game ${live.gi + 1}: ${p.ga}-${p.gb}`;
+      const gs = $('#gameScore'); if (gs) { const st = stadiumOf(live.gi, m.bo); gs.textContent = `Game ${live.gi + 1}: ${p.ga}-${p.gb}${st ? ' · ' + st.name : ''}`; }
     }
   }
 
@@ -1392,7 +1401,7 @@
     if (live.gi >= live.res.games.length) { finishLive(); return; }
     live.pauseUntil = performance.now() + 2600 / Math.sqrt(live.speed);
     live.cdStart = performance.now() + 500 / Math.sqrt(live.speed); live.cdEnd = live.pauseUntil;
-    live.feed.unshift({ t: 0, txt: `Game ${live.gi + 1} — kickoff! Series ${live.sa}-${live.sb}` });
+    live.feed.unshift({ t: 0, txt: `Game ${live.gi + 1} — kickoff${stadiumOf(live.gi, state.T.matches[live.mid].bo) ? ' at ' + stadiumOf(live.gi, state.T.matches[live.mid].bo).name : ''}! Series ${live.sa}-${live.sb}` });
     render();
   }
   /** Physics series: true when it is decided (and the result is filled in), else the next game's record is ready. */
@@ -1677,7 +1686,7 @@
     });
     if (best) {
       const A = getTeam(best.m.a), B = getTeam(best.m.b), e = best.e;
-      out.goal = { event: e, A, B, theme: th, reel: e.reelId && T.reels && T.reels[e.reelId] ? T.reels[e.reelId].reel : null, label: (best.m.label || best.m.roundName || 'Match') + ' · Game ' + (best.gi + 1), clock: e.ot ? fmtClock(e.t - 300, true) + ' OT' : fmtClock(300 - e.t) + ' left' };
+      out.goal = { event: e, A, B, theme: th, reel: e.reelId && T.reels && T.reels[e.reelId] ? T.reels[e.reelId].reel : null, label: (best.m.label || best.m.roundName || 'Match') + ' · Game ' + (best.gi + 1), clock: e.ot ? fmtClock(e.t - 300, true) + ' OT' : fmtClock(300 - e.t) + ' left', stadium: (stadiumOf(best.gi, best.m.bo) || {}).id };
     }
     if (sd) {
       const M = sd.mode + 'v' + sd.mode, pl = sd.mode === 2 ? 's' : '';
@@ -3584,7 +3593,7 @@
       case 'live-replays': state.settings.replays = state.settings.replays === false; save(); if (live && live.view) live.view.setReplays(state.settings.replays); el.classList.toggle('on', state.settings.replays); el.setAttribute('aria-pressed', String(state.settings.replays)); el.textContent = 'Goal replays: ' + (state.settings.replays ? 'on' : 'off'); break;
       case 'live-fullscreen': pitchFullscreen(); break;
       case 'fs-tap': { const b = document.querySelector(`#matchCentre .live-bar [data-action="${v}"]${el.dataset.to ? `[data-v="${el.dataset.to}"]` : ''}`); if (b) b.click(); wakeCtl(); break; }
-      case 'live-skip-game': if (live) { const g = live.res.games[live.gi]; if (live.phys && g.phys) { if (!live.playingOut) physPlayOut(false); break; } live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
+      case 'live-skip-game': if (live) { const g = live.res.games[live.gi]; if (!live.playingOut && live.ei >= g.events.length && live.t >= (g.ot ? 300 + g.otTime : 300) - 0.02 && (g.ot || g.ga !== g.gb)) { live.pauseUntil = 0; live.needKick = false; live.playing = true; break; } /* already decided: only its celebration is left */ if (live.phys && g.phys) { if (!live.playingOut) physPlayOut(false); break; } live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
       case 'live-reveal': if (live) finishLive(); break;
       case 'view-mode': state.settings.mode = v; save(); render(); break;
       case 'playstyle': state.T.playstyle = v; save(); render(); break;
@@ -3844,7 +3853,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-23b', items: [
+  const WHATS_NEW = { v: '2026-12-23c', items: [
+    ['🏟️', 'A stadium for every game', 'Each game of a live series is played somewhere else: Mannfield, Forbidden Temple, Futura Garden, Utopia Coliseum, Sovereign Heights, Neo Tokyo, and the deciding game at Champions Field.'],
     ['📺', 'Full match overlay', 'Live matches look like the broadcast: scoreboard, every player\'s boost, a card with photo and live stats for the player on the ball, and a boost dial, in the host city\'s colours.'],
     ['🧠', 'Smarter bots', 'Players only go up, jump or flip when they can really reach the ball, leave it when an opponent is there first, and one goes while the others cover.'],
     ['📱', 'Full screen on phones', 'Full screen now works on every phone. Held upright, the match turns sideways to fill the screen.'],

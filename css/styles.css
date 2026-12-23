@@ -7708,3 +7708,14 @@ html.fs-on .to-top, html.fs-on #toastRoot, html.fs-on nav, html.fs-on header { v
 .pitch-wrap.fs-fill .fs-ctl.on, .pitch-wrap.fs-fill .fs-ctl:focus-within { opacity: 1; pointer-events: auto; }
 .fs-ctl button { min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: rgba(10,12,18,.72); color: #fff; font: 800 15px/1 var(--font); cursor: pointer; }
 .fs-ctl button:active { background: rgba(10,12,18,.95); }
+
+/* the arena's name as a game of the series begins (js/stadiums.js) */
+.stadium-card { position: absolute; left: 50%; top: 25%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; padding: 10px 26px 12px; text-align: center; color: #fff; white-space: nowrap; background: linear-gradient(90deg, transparent, rgba(6, 9, 18, 0.72) 18%, rgba(6, 9, 18, 0.72) 82%, transparent); animation: stadium-in 4.2s ease both; }
+.stadium-card small { font: 700 clamp(10px, 1.3vw, 14px)/1.2 var(--display); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.8; }
+.stadium-card b { font: italic 900 clamp(21px, 4vw, 44px)/1.05 "Saira", "Inter Tight", "Inter", system-ui, sans-serif; letter-spacing: 0.02em; text-transform: uppercase; }
+.stadium-card span { font-size: clamp(10px, 1.2vw, 13px); opacity: 0.75; }
+@keyframes stadium-in { 0% { opacity: 0; transform: translate(-50%, 10px); } 9%, 78% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+@media (prefers-reduced-motion: reduce) { .stadium-card { animation: stadium-fade 4.2s linear both; } @keyframes stadium-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
+@media (max-width: 700px) { .stadium-card { top: 70px; padding: 6px 22px 8px; } .stadium-card span { display: none; } }
+.fs-fill .stadium-card { top: 22%; }
+.g-place { opacity: 0.65; font-size: 0.86em; }

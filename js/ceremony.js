@@ -222,7 +222,7 @@
     let pitch;
     // a goal from a physics game is replayed as it really happened (its recording); otherwise the highlight is staged
     const real = !!(g.reel && global.RLReelPitch);
-    try { pitch = real ? new global.RLReelPitch(cv, g.A, g.B, g.reel) : new global.RLPitch(cv, g.A, g.B); pitch.theme = g.theme || null; if (!real) pitch.newGame(); } catch (err) { return; }
+    try { pitch = real ? new global.RLReelPitch(cv, g.A, g.B, g.reel) : new global.RLPitch(cv, g.A, g.B); pitch.theme = g.theme || null; pitch.stadium = g.stadium || null; if (!real) pitch.newGame(); } catch (err) { return; }
     // the replay in the 3D broadcast view (the 2D top-down pitch is the fallback without WebGL)
     let view = null;
     if (global.RLPitch3D) { try { view = new global.RLPitch3D(pitch, { cam: 'auto', replays: false }); view.mount(wrap); view.info = { A: g.A.tag || g.A.name, B: g.B.tag || g.B.name, sa: before[0], sb: before[1], clock: g.clock }; } catch (err) { view = null; } }

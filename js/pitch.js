@@ -1936,8 +1936,8 @@
     ctx.save();
     ctx.clearRect(0, 0, VW, VH);
     if (this.shake > 0) { this.shake -= dtReal; const m = this.shake * 10; ctx.translate(rnd(-m, m), rnd(-m, m)); }
-    ctx.fillStyle = '#121A2E'; ctx.fillRect(-20, -20, VW + 40, VH + 40); // Midnight Ink
-    const th = this.theme;
+    const th = this.theme, place = this.stadium && global.RLStadiums ? global.RLStadiums.get(this.stadium).flat : null; // the game's arena (js/stadiums.js)
+    ctx.fillStyle = place ? place.bg : '#121A2E'; ctx.fillRect(-20, -20, VW + 40, VH + 40); // Midnight Ink
     if (th) { // event branding: the arena glows in the event's colours
       const gl = ctx.createRadialGradient(VW / 2, CY, 120, VW / 2, CY, VW * 0.62);
       gl.addColorStop(0, 'rgba(0,0,0,0)'); gl.addColorStop(1, rgba(th.a, 0.22)); ctx.fillStyle = gl; ctx.fillRect(0, 0, VW, VH);
@@ -1945,6 +1945,7 @@
     // turf with mowing stripes and team-tinted halves
     ctx.save(); fieldPath(ctx); ctx.clip();
     // pitch: Midnight Ink, lifted slightly, with Azure (blue half) and Vermilion (orange half) tints
+    if (place) { ctx.globalAlpha = 0.62; ctx.fillStyle = place.turf; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
     ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fillRect(0, 0, VW, VH);
     const g = ctx.createLinearGradient(X(-L), 0, X(L), 0);
     g.addColorStop(0, 'rgba(31,139,255,0.20)'); g.addColorStop(0.45, 'rgba(31,139,255,0.03)'); g.addColorStop(0.55, 'rgba(242,84,45,0.03)'); g.addColorStop(1, 'rgba(242,84,45,0.20)');

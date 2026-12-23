@@ -97,12 +97,13 @@
   }
   /** The turf: mowing stripes, team-tinted halves, white lines, goal boxes, centre circle (in the event's colours). */
   const rgbaOf = (hex, a) => { const n = parseInt(String(hex).replace('#', ''), 16) || 0; return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
-  function turfTexture(T, theme) {
+  function turfTexture(T, theme, turf) {
     const FL = L + GD;
     return canvasTex(T, 2048, Math.round((2048 * W) / FL), (g, w, h) => {
       const X = (x) => ((x + FL) / (2 * FL)) * w, Y = (y) => ((y + W) / (2 * W)) * h, S = w / (2 * FL);
-      g.fillStyle = '#2b6a34'; g.fillRect(0, 0, w, h);
-      for (let k = -6; k < 6; k++) { g.fillStyle = k % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)'; g.fillRect(X(k * 853), 0, 853 * S, h); }
+      g.fillStyle = (turf && turf.base) || '#2b6a34'; g.fillRect(0, 0, w, h);
+      if (turf && global.RLStadiums) global.RLStadiums.mow(g, turf.cut, w, h, X, Y, S); // each arena has its own cut
+      else for (let k = -6; k < 6; k++) { g.fillStyle = k % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)'; g.fillRect(X(k * 853), 0, 853 * S, h); }
       // team ends: each half glows in its team's colour (blue and orange, or the host city's two colours)
       const tint = g.createLinearGradient(X(-L), 0, X(L), 0);
       tint.addColorStop(0, rgbaOf(BLUE, 0.42)); tint.addColorStop(0.3, rgbaOf(BLUE, 0)); tint.addColorStop(0.7, rgbaOf(ORANGE, 0)); tint.addColorStop(1, rgbaOf(ORANGE, 0.42));
@@ -155,26 +156,6 @@
       g.strokeStyle = col; g.lineWidth = 3;
       for (let i = 0; i <= w; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
     }, { repeat: [6, 3] });
-  }
-  /** Crowd in the stands: dark rows speckled with shirts and phone lights. */
-  function crowdTexture(T, theme) {
-    const cols = ['#1f8bff', '#f2542d', '#e2e8f0', '#facc15', '#22c55e', '#a855f7'].concat(theme ? [theme.a, theme.c || theme.a] : []);
-    return canvasTex(T, 1024, 256, (g, w, h) => {
-      g.fillStyle = '#080b14'; g.fillRect(0, 0, w, h);
-      // rows of seats, then people: a head and shoulders each, mostly dark clothes with team colours here and there
-      for (let r = 0; r < 16; r++) {
-        g.fillStyle = r % 2 ? '#0c111d' : '#090d17'; g.fillRect(0, r * 16, w, 16);
-        for (let x = rnd(0, 6); x < w; x += rnd(7, 11)) {
-          if (Math.random() < 0.12) continue; // empty seat
-          const c = Math.random() < 0.45 ? cols[Math.floor(Math.random() * cols.length)] : ['#2a3142', '#3a4152', '#1c2232', '#4a4a55'][Math.floor(Math.random() * 4)];
-          g.globalAlpha = rnd(0.18, 0.38); g.fillStyle = c; g.fillRect(x, r * 16 + 8, 7, 7);
-          g.fillStyle = '#c8a98c'; g.globalAlpha = rnd(0.25, 0.5); g.fillRect(x + 1.5, r * 16 + 4, 3, 3);
-        }
-      }
-      g.globalAlpha = 1;
-      for (let i = 0; i < 70; i++) { g.fillStyle = '#ffffff'; g.globalAlpha = rnd(0.5, 1); g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } // phone lights
-      g.globalAlpha = 1;
-    }, { repeat: [5, 1] });
   }
   /** LED boards around the field: the event or league name on its colours. */
   function boardTexture(T, theme, label) {
@@ -515,7 +496,7 @@
     try {
       const c = new T.EffectComposer(this.renderer);
       c.addPass(new T.RenderPass(this.scene, this.camera));
-      this.bloom = new T.UnrealBloomPass(new T.Vector2(VW, 600), 0.55, 0.45, 0.82);
+      this.bloom = new T.UnrealBloomPass(new T.Vector2(VW, 600), this.env ? this.env.look.bloom : 0.55, 0.45, 0.82);
       c.addPass(this.bloom);
       const out = new T.ShaderPass({
         uniforms: { tDiffuse: { value: null }, exposure: { value: 1.05 } },
@@ -533,8 +514,8 @@
     sc.background = new T.Color(0x04060c);
     sc.fog = new T.Fog(0x04060c, 150, 420);
     // light: a high key light (shadows fall right under the cars and ball), sky fill, team glow at each end
-    sc.add(new T.HemisphereLight(0xcfe0ff, 0x1a2230, 0.75));
-    const key = new T.DirectionalLight(0xffffff, 1.15);
+    this.hemi = new T.HemisphereLight(0xcfe0ff, 0x1a2230, 0.75); sc.add(this.hemi);
+    const key = this.key = new T.DirectionalLight(0xffffff, 1.15);
     key.position.set(8, 90, 18); key.target.position.set(0, 0, 0);
     key.castShadow = true; key.shadow.mapSize.set(this.qual.small ? 1024 : 2048, this.qual.small ? 1024 : 2048);
     Object.assign(key.shadow.camera, { left: -62, right: 62, top: 46, bottom: -46, near: 10, far: 160 });
@@ -544,6 +525,7 @@
     if (th) { const tl = new T.PointLight(hexNum(th.a), 0.6, 120, 2); tl.position.set(0, 18, 0); sc.add(tl); }
     this.flash = new T.PointLight(0xffffff, 0, 60, 2); sc.add(this.flash); this.flashT = 0; // goal explosions
     this.buildArena(th);
+    this.setStadium(this.pitch.stadium);
     this.buildPads();
     this.buildBall();
     this.loadBallModel();
@@ -568,13 +550,8 @@
     const pa = fg.attributes.position, uv = fg.attributes.uv, FL = (L + GD) * SC;
     for (let i = 0; i < pa.count; i++) uv.setXY(i, (pa.getX(i) + FL) / (2 * FL), 1 - (pa.getZ(i) + W * SC) / (2 * W * SC));
     uv.needsUpdate = true;
-    const floor = new T.Mesh(fg, new T.MeshStandardMaterial({ map: turfTexture(T, th), roughness: 0.92, metalness: 0 }));
+    const floor = this.floor = new T.Mesh(fg, new T.MeshStandardMaterial({ map: global.RLStadiums ? null : turfTexture(T, th), roughness: 0.92, metalness: 0 }));
     floor.receiveShadow = true; sc.add(floor);
-    // the ground outside the arena
-    // (well below the pitch and pushed back in depth: at a grazing angle a plane just under the long floor triangles
-    // shows through them as a dark band)
-    const out = new T.Mesh(new T.PlaneGeometry(420, 340), new T.MeshStandardMaterial({ color: 0x070a12, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }));
-    out.rotation.x = -Math.PI / 2; out.position.y = -1; sc.add(out);
     // glass walls, with an opening for each goal mouth
     const wallMat = new T.MeshStandardMaterial({ color: 0xa9c2ec, transparent: true, opacity: 0.07, roughness: 0.1, metalness: 0.2, side: T.FrontSide, depthWrite: false });
     // a hexagon panel pattern glowing faintly on the walls, blue on the blue half and orange on the orange half
@@ -619,9 +596,9 @@
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals();
         if (shade) {
           // the floor ramps shaded so the curve reads: grass at the foot, rising to the team colour of that half at the top
-          const g0 = new T.Color(0x24502c), cB = new T.Color(hexNum(BLUE)), cO = new T.Color(hexNum(ORANGE)), col = [], cc = new T.Color();
-          for (let i = 0; i < arr.length; i += 3) { const t = Math.min(1, arr[i + 1] / (R * SC)); cc.copy(g0).lerp(arr[i] < 0 ? cB : cO, 0.1 + 0.5 * Math.pow(t, 0.9)).multiplyScalar(0.62); col.push(cc.r, cc.g, cc.b); }
-          geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+          const cB = new T.Color(hexNum(BLUE)), cO = new T.Color(hexNum(ORANGE)), cc = new T.Color(), ca = new T.Float32BufferAttribute(new Float32Array(arr.length), 3); geo.setAttribute('color', ca);
+          this.rampTint = (grass) => { const g0 = new T.Color(grass); for (let i = 0; i < arr.length; i += 3) { const t = Math.min(1, arr[i + 1] / (R * SC)); cc.copy(g0).lerp(arr[i] < 0 ? cB : cO, 0.1 + 0.5 * Math.pow(t, 0.9)).multiplyScalar(0.62); ca.setXYZ(i / 3, cc.r, cc.g, cc.b); } ca.needsUpdate = true; };
+          this.rampTint(0x24502c);
           mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: T.FrontSide });
           // height lines across the ramp (every 64 uu): where each triangle crosses that height
           const seg = [];
@@ -680,21 +657,22 @@
       this['goalGlow' + (s < 0 ? 'A' : 'B')] = glow;
       strip(s * L, -GW, s * L, GW, GH + 30, 20, col, 1);
     });
-    // stands: tiers of crowd behind the walls on all four sides, and the LED boards in front of them
-    const crowdTx = crowdTexture(T, th); crowdTx.anisotropy = 1;
-    const crowd = new T.MeshStandardMaterial({ map: crowdTx, color: 0x6c7486, roughness: 1, side: T.DoubleSide });
-    const boards = new T.MeshBasicMaterial({ map: boardTexture(T, th, th && th.name ? th.name : 'Rocket League Championship Series') });
-    const stand = (cx, cz, len, rotY, dist) => {
-      const g = new T.Group(); g.position.set(cx, 0, cz); g.rotation.y = rotY;
-      const tiers = new T.Mesh(new T.PlaneGeometry(len, 60), crowd); tiers.position.set(0, 26, dist + 22); tiers.rotation.x = 0.72; g.add(tiers);
-      const board = new T.Mesh(new T.PlaneGeometry(len, 2.4), boards); board.position.set(0, 1.4, dist); board.rotation.y = Math.PI; g.add(board);
-      sc.add(g);
-    };
-    stand(0, 0, 130, Math.PI, W * SC + 6); // far side only: the broadcast cameras sit on the near side
-    stand(0, 0, 100, -Math.PI / 2, (L + GD) * SC + 8); stand(0, 0, 100, Math.PI / 2, (L + GD) * SC + 8);
-    // roof rig: light bars over the field
-    const rig = new T.MeshBasicMaterial({ color: 0xdbe6ff });
-    for (let i = -2; i <= 2; i++) { const bar = new T.Mesh(new T.BoxGeometry(70, 0.3, 0.8), rig); bar.position.set(0, 46, i * 14); sc.add(bar); }
+  };
+
+  /** What stands round the pitch: the arena of this game (js/stadiums.js) - sky, light, turf and buildings. Called again when
+   *  the series moves on to the next one. */
+  View3D.prototype.setStadium = function (id) {
+    const T = this.T, sc = this.scene, th = this.pitch.theme || null, RS = global.RLStadiums; this.stadiumId = id || null;
+    if (!RS) return;
+    if (this.env) { sc.remove(this.env.group); this.env.dispose(); this.env = null; }
+    const env = this.env = RS.build(id, { T, canvasTex, theme: th, BLUE, ORANGE,
+      boards: () => boardTexture(T, th, th && th.name ? th.name : 'Rocket League Championship Series') });
+    sc.add(env.group);
+    const K = env.look; sc.background.setHex(K.fog[0]).convertSRGBToLinear(); sc.fog.color.copy(sc.background); sc.fog.near = K.fog[1]; sc.fog.far = K.fog[2];
+    this.hemi.color.setHex(K.hemi[0]); this.hemi.groundColor.setHex(K.hemi[1]); this.hemi.intensity = K.hemi[2]; this.key.color.setHex(K.key[0]); this.key.intensity = K.key[1];
+    if (this.bloom) this.bloom.strength = K.bloom;
+    const old = this.floor.material.map; this.floor.material.map = turfTexture(T, th, env.turf); this.floor.material.needsUpdate = true; if (old) old.dispose();
+    if (this.rampTint) this.rampTint(env.turf.ramp);
   };
 
   View3D.prototype.buildPads = function () {
@@ -910,6 +888,7 @@
     this.real = performance.now() / 1000; // goal and replay timing follow the wall clock (frames can be slow)
     this.resize();
     const P = this.pitch;
+    if ((P.stadium || null) !== this.stadiumId) this.setStadium(P.stadium); // the next game of the series: the next arena
     // record the replay buffer (game time) while play is live
     const sd = Math.max(0, simDt || 0);
     if (!this.replay) {
@@ -947,6 +926,7 @@
     this.flashT = Math.max(0, this.flashT - dt * 0.9); this.flash.intensity = this.flashT * this.flashT * 6;
     this.countdown = countdown;
     this.direct(state, dt);
+    if (this.env) { this.env.see(this.camera.position); if (!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches)) this.env.tick(this.real); }
     if (!this.visible || this.lost) return; // scrolled away (or the GPU dropped us): keep the logic, skip the drawing
     this.adapt();
     if (this.composer && this.qual.bloom) this.composer.render(); else this.renderer.render(this.scene, this.camera);
@@ -1245,7 +1225,7 @@
       const slide = gap < want ? Math.sqrt(want * want - gap * gap) * -(Math.sign(bx) || 1) : 0;
       const hgt = lerp(17, 14, close) * (0.9 + 0.1 * nar);
       pos.set(clamp(bx * 0.9 + slide, -(L - C - 400) * SC, (L - C - 400) * SC), hgt + bz * 0.3, zc); // (clear of the corner glass)
-      look.set(bx * 0.97, Math.max(1, bz * 0.55 + 1), by * 0.85);
+      look.set(bx * 0.97, Math.max(1, bz * 0.55 + 1) + 3 * (1 - close * 0.5) * clamp(1 - bz / 9, 0, 1), by * 0.85); // (a little above the play, so the arena is in the picture)
       fov = lerp(42, 37, close);
       }
       if (this.cam.mode === 'auto' && G && G.boom && !G.done && !this.replay) { // celebration: push in on the goal that was scored
