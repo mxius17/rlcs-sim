@@ -81,7 +81,7 @@
       state.setup = Object.assign(defaultSetup(), s.setup || {});
       state.customTeams = s.customTeams || [];
       state.teamEdits = s.teamEdits || {};
-      state.T = s.T || null;
+      state.T = s.T || null; if (state.T && !state.T.uid) state.T.uid = Date.now().toString(36) + 'r'; // (its recordings go by this)
       state.settings = Object.assign(state.settings, s.settings || {});
       if (!state.settings.speedV2) { state.settings.speedV2 = true; if (state.settings.speed === 2) state.settings.speed = 1; } // live matches now play at real speed by default, like a broadcast
       if (s.view === 'tournament' && state.T) state.view = 'tournament';
@@ -1100,7 +1100,7 @@
       : res ? `
         <div class="result-line">${esc(getTeam(res.winner).name)} win ${Math.max(res.sa, res.sb)}-${Math.min(res.sa, res.sb)}${res.upset ? ' · <b style="color:var(--orange)">UPSET</b>' : ''}</div>
         ${gameSummary(res, A, B, m.bo)}
-        <div class="live-bar">${canRewatch(m) ? `<button class="btn${E.readyMatches(T).length ? '' : ' primary'}" data-action="rewatch" data-id="${esc(m.id)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Rewatch series</button>` : ''}${nextMatchButton(T)}</div>`
+        <div class="live-bar">${canRewatch(m) ? `<button class="btn${E.readyMatches(T).length ? '' : ' primary'}" data-action="rewatch" data-id="${esc(m.id)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Rewatch series</button>` : ''}${nextMatchButton(T)}</div>${canRewatch(m) ? `<p class="muted rw-note" id="rwNote">${esc(rwNote(m.result))}</p>` : ''}`
       : `
         <div class="result-line">${mine ? 'Your team is up next. Pick a playstyle, then play the series.' : 'Watch it live with commentary and a top-down pitch, or simulate instantly.'}</div>
         <div class="live-bar"><button class="btn primary" data-action="play-live" data-id="${esc(m.id)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Play this series</button><button class="btn" data-action="sim-one" data-id="${esc(m.id)}">Quick sim</button></div>`}
@@ -1228,15 +1228,19 @@
     if (live) { toast('Finish or leave the series that is on first.'); return; }
     if (state.view !== 'tournament') go('tournament');
     const res = m.result, phys = state.settings.physics !== false && window.RLPhysPitch && window.RLPhysPitch.available();
-    const rec = phys ? await window.RLRewatch.find(recKey(T, mid), res) : null; if (live || state.T !== T) return;
+    const rec = window.RLRewatch && window.RLPhysPitch ? await window.RLRewatch.find(recKey(T, mid), res) : null, exact = !!(rec && !rec.made); if (live || state.T !== T) return; // (a recording needs no physics to be shown)
     // the line-ups that played (a career club may have other players by now)
     const team = (id, side) => { const t = getTeam(id), ps = res.games[0].pstats.filter((p) => p.side === side); return Object.assign({}, t, { players: ps.map((p) => t.players.find((q) => q.name === p.name) || { name: p.name, rating: t.ovr || 80, flag: '' }) }); };
-    const copy = (g) => Object.assign({}, g, { phys: false, events: g.events.filter((e) => rec || !phys || e.type === 'goal').map((e) => Object.assign({}, e)) });
+    const copy = (g) => Object.assign({}, g, { phys: false, events: g.events.filter((e) => exact || !phys || e.type === 'goal').map((e) => Object.assign({}, e)) });
     const at = performance.now(), place = stadiumOf(0, m.bo);
-    live = { rewatch: true, exact: !!rec, made: phys && !rec, teams: { a: team(m.a, 'A'), b: team(m.b, 'B') }, rec, phys: false, mid, res: Object.assign({}, res, { games: res.games.map(copy) }), gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: at + 2000, cdStart: at + 300, cdEnd: at + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: `Rewatch · Game 1${place ? ' at ' + place.name : ''}` }] };
+    live = { rewatch: true, exact, made: !exact && phys, script: rec && rec.script ? { say: Object.assign({}, rec.script.say), color: rec.script.color.slice() } : null, replaysScript: !!(rec && rec.script), teams: { a: team(m.a, 'A'), b: team(m.b, 'B') }, rec, phys: false, mid, res: Object.assign({}, res, { games: res.games.map(copy) }), gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: at + 2000, cdStart: at + 300, cdEnd: at + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: `Rewatch · Game 1${place ? ' at ' + place.name : ''}` }] };
     T.featured = mid; render();
     const c = document.getElementById('matchCentre'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  /** Where the pictures of a rewatch come from, in a line. */
+  const rwNote = (res) => { const k = window.RLRewatch.kind(res); return k === 'live' ? 'Recorded: the rewatch is the match exactly as you saw it.' : k === 'made' ? 'Simulated, and played out on the pitch before: the rewatch shows that same match.' : res.games.some((g) => g.phys) ? 'Watched live, but there is no recording of it here: the bots play it out to the same result.' : 'Simulated, so there are no pictures yet: the bots play it out to this exact result, and from then on it stays that way.'; };
+  /** Scenes made for a simulated series are kept, so that the match is the same from now on. */
+  function keepMade() { const P = live && live.rewatch && live.pitch; if (!P || !P.made || !P.fresh) return; const T = state.T, key = recKey(T, live.mid), res = T.matches[live.mid].result, script = live.script; P.made(res, script).then((r) => { if (r) window.RLRewatch.store(key, r); }).catch(() => {}); }
   /** On to game i of the series being rewatched. */
   function rewatchGame(i) {
     if (!live || !live.rewatch || !live.res.games[i]) return; const at = performance.now(), before = live.res.games.slice(0, i);
@@ -1251,7 +1255,7 @@
     try {
       const ids = new Set(T.teams || []); Object.values(T.matches).forEach((m) => [m.a, m.b].forEach((x) => x && x !== 'BYE' && ids.add(x)));
       const snap = {}; ids.forEach((id) => { const t = getTeam(id); if (t) snap[id] = Object.assign({}, t, { players: (t.players || []).slice(0, 4).map((p) => ({ name: p.name, rating: p.rating, flag: p.flag, country: p.country })) }); });
-      const slim = (m) => (!m.result || !m.result.games ? m : Object.assign({}, m, { result: Object.assign({}, m.result, { games: m.result.games.map((g) => ({ ga: g.ga, gb: g.gb, ot: g.ot, otTime: g.otTime, pstats: g.pstats, events: g.events.filter((e) => e.type === 'goal').map((e) => Object.assign({}, e, { facts: undefined, reelId: undefined })) })) }) }));
+      const slim = (m) => (!m.result || !m.result.games ? m : Object.assign({}, m, { result: Object.assign({}, m.result, { games: m.result.games.map((g) => ({ phys: g.phys, ga: g.ga, gb: g.gb, ot: g.ot, otTime: g.otTime, pstats: g.pstats, events: g.events.filter((e) => e.type === 'goal').map((e) => Object.assign({}, e, { facts: undefined, reelId: undefined })) })) }) }));
       const th = themeOf(meta.theme || T.theme); // (a host city's look belongs to its season: kept as it is now)
       const O = Object.assign({}, T, { title: meta.title, theme: th ? 'archived' : undefined, themeSnap: th || undefined, matches: Object.fromEntries(Object.entries(T.matches).map(([k, m]) => [k, slim(m)])), stories: [], reels: undefined, career: undefined, calDate: undefined, cfg: undefined, uid: T.uid || newUid(), snap, archived: { season: meta.season, title: meta.title }, mapSeason: meta.season, championShown: true });
       const json = JSON.stringify(O), champ = snap[T.champion], key = [meta.arch, meta.season, String(meta.step).padStart(2, '0'), meta.region || '', newUid()].join('|'), idx = 'idx|' + meta.arch, D = window.RLRewatch.db;
@@ -1272,7 +1276,7 @@
     if (live) { toast('Finish or leave the series that is on first.'); return; }
     const T = JSON.parse(r.json); closeModal(); if (!state.arch) state.arch = { T: state.T }; state.T = T; state.ui.stageTab = null; state.ui.filter = ''; go('tournament');
   }
-  function stopLive() { if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
+  function stopLive() { keepMade(); if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
 
   /** The season a tournament belongs to, for its map rotation: the career's, the event's, else the one most of its teams are from. */
   function mapSeason(T) {
@@ -1374,11 +1378,13 @@
   /** The commentary context for the game being shown (js/commentary.js), made fresh for each game. */
   function liveComm(A, B) {
     if (!window.RLComm) return null;
-    if (!live.comm || live.comm.gi !== live.gi) { live.comm = window.RLComm.start(A, B); live.comm.gi = live.gi; }
+    if (!live.comm || live.comm.gi !== live.gi) { live.comm = window.RLComm.start(A, B); live.comm.gi = live.gi; live.comm.seed = recKey(state.T, live.mid) + live.gi; }
     return live.comm;
   }
   /** The call for a game event: the commentary's (varied, aware of the score and the game so far), else the plain line. */
-  function liveLine(e, A, B) { const c = liveComm(A, B); return c ? window.RLComm.event(c, e) : eventText(e, A, B); }
+  /** What the commentary says at a moment of the series: written down the first time, and the same words in a rewatch. */
+  function scripted(kind, t, make) { const S = live.script || (live.script = { say: {}, color: [] }), k = live.gi + '|' + kind + '|' + t.toFixed(2), x = make(); return S.say[k] != null ? S.say[k] : (S.say[k] = x); }
+  function liveLine(e, A, B) { return scripted(e.type + e.side, e.t, () => { const c = liveComm(A, B); return c ? window.RLComm.event(c, e) : eventText(e, A, B); }); }
   function showGoalFlash() {
     if (!live || !live.flashSide) return;
     goalBuzz(); const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = `<div class="goal-flash ${live.flashSide === 'A' ? 'blue' : 'orange'}" style="--gfc:${(window.RLTeamColors && window.RLTeamColors[live.flashSide === 'A' ? 'A' : 'B']) || ''}">GOAL!</div>`;
@@ -1405,7 +1411,7 @@
     if (live.flashSide && !(live.pitch && live.pitch.pendingGoal)) showGoalFlash(); // the shot that was still being played out is in
     // a goal still being played out (the shot is on its way in): the kickoff waits for the ball to go in
     if (live.needKick && live.pitch && live.pitch.pendingGoal && now + 60 >= live.kickAt) { const cd = Math.max(900, live.pauseUntil - live.kickAt); live.kickAt = now + 60; live.pauseUntil = live.kickAt + cd; }
-    if (live.needKick && now >= live.kickAt) { live.needKick = false; if (live.pitch) live.pitch.kickoff(); live.cdStart = now; live.cdEnd = live.pauseUntil; const cm = liveComm(A, B), c = $('#commentary'); if (cm && c) c.textContent = window.RLComm.kickoff(cm, live.t); }
+    if (live.needKick && now >= live.kickAt) { live.needKick = false; if (live.pitch) live.pitch.kickoff(); live.cdStart = now; live.cdEnd = live.pauseUntil; const cm = liveComm(A, B), c = $('#commentary'); if (cm && c) c.textContent = scripted('kick', live.sa + live.sb + g.events.filter((e) => e.type === 'goal' && e.t <= live.t).length + (live.otAnnounced ? 0.5 : 0), () => window.RLComm.kickoff(cm, live.t)); }
     if (live.playing && now > live.pauseUntil) {
       let rate = live.speed; // 1x = real time (a game lasts 5:00)
       if (state.settings.mode === 'highlights') {
@@ -1436,7 +1442,8 @@
       }
       // colour in the quiet spells: the clock, the score, who is pinned back (not at high speed: lines would flash by)
       { const cm = liveComm(A, B);
-        if (cm && live.speed <= 2 && window.RLComm.quiet(cm, live.t) > 7) { const line = window.RLComm.color(cm, live.t, live.pitch); const c = $('#commentary'); if (line && c) c.textContent = line; } }
+        if (live.replaysScript) { if (live.speed <= 2) { const l = live.script.color.find((x) => x[0] === live.gi && x[1] > t0 && x[1] <= live.t), c = $('#commentary'); if (l && c) c.textContent = l[2]; } }
+        else if (cm && live.speed <= 2 && window.RLComm.quiet(cm, live.t) > 7) { const line = window.RLComm.color(cm, live.t, live.pitch); const c = $('#commentary'); if (line) { if (!live.script) live.script = { say: {}, color: [] }; live.script.color.push([live.gi, live.t, line]); } if (line && c) c.textContent = line; } }
       if (live.t >= 300 && g.ot && !live.otAnnounced) {
         // tied at 0:00: play stops, then overtime starts with a fresh kickoff (as in Rocket League)
         live.otAnnounced = true;
@@ -1481,6 +1488,7 @@
   }
 
   function endLiveGame() {
+    keepMade();
     const g = live.res.games[live.gi];
     if (g.ga > g.gb) live.sa++; else live.sb++;
     live.gi++; live.t = 0; live.ei = 0; live.otAnnounced = false; live.needKick = false;
@@ -1561,10 +1569,10 @@
     if (live && live.phys && !live.done && live.res.games[live.gi] && live.res.games[live.gi].phys) { if (live.playingOut) return; live.done = true; if (physPlayOut(true, finishLive)) return; live.phys = false; }
     const T = state.T; const mid = live.mid; const res = live.res;
     achUnlock('live'); if (live.phys) achUnlock('live3d');
-    const segs = live.phys && live.pitch && live.pitch.recording;
+    const segs = live.phys && live.pitch && live.pitch.recording, key = recKey(T, mid), script = live.script;
     stopLive();
     applyResult(T.matches[mid], res);
-    if (segs) window.RLRewatch.keep(recKey(T, mid), segs, res).catch(() => {});
+    if (segs) window.RLRewatch.keep(key, segs, res, script).then((ok) => { if (!ok) toast('This match could not be recorded (the browser gave no storage).'); else if (!live && state.T === T && state.view === 'tournament') { const n = document.getElementById('rwNote'); if (n) n.textContent = rwNote(res); } }).catch(() => {});
     render();
     afterResults();
   }
@@ -3952,8 +3960,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-23e', items: [
-    ['⏪', 'Rewatch any series', 'Every finished series has a Rewatch button, whether you watched it, simulated it or played the whole round at once. In career, Replays opens every event of the last three seasons.'],
+  const WHATS_NEW = { v: '2026-12-23f', items: [
+    ['⏪', 'Rewatch any series', 'Every finished series has a Rewatch button. A match you watched live comes back exactly as it was, down to the last touch; a simulated one is played out to its result. In career, Replays opens every event of the last three seasons.'],
     ['🗺️', 'Map rotations', 'Every season has its own rotation out of 16 stadiums, with new and returning maps each year. Neo Tokyo is always game 6 and Champions Field always decides. Open it with the Maps button of a series.'],
     ['🏟️', 'A stadium for every game', 'Each game of a live series is played in the next stadium of the season\'s rotation.'],
     ['📺', 'Full match overlay', 'Live matches look like the broadcast: scoreboard, every player\'s boost, a card with photo and live stats for the player on the ball, and a boost dial, in the host city\'s colours.'],

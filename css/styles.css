@@ -7750,3 +7750,4 @@ html.fs-on .to-top, html.fs-on #toastRoot, html.fs-on nav, html.fs-on header { v
 .rw-cta { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; margin-bottom: 14px; border: 0; border-radius: 12px; background: var(--azure, #1f8bff); color: #fff; text-align: left; cursor: pointer; font: inherit; }
 .rw-cta .ic { width: 20px; height: 20px; flex: none; } .rw-cta b { display: block; font-size: 16px; } .rw-cta small { opacity: 0.9; }
 .rw-seasons { margin-bottom: 12px; }
+.rw-note { text-align: center; font-size: 13px; margin: 8px auto 0; max-width: 52ch; }

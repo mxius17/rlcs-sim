@@ -13,9 +13,10 @@
 (function (global) {
   'use strict';
   const L = 5120;
+  const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
   const pick = (ctx, list) => {
     // a different phrasing from the last time this kind of line was used
-    const key = list[0]; let i = Math.floor(Math.random() * list.length);
+    const key = list[0]; let i = Math.floor((ctx.seed ? hash(ctx.seed + key + (ctx.lastT || 0).toFixed(1)) : Math.random()) * list.length); // (seeded: a match has the same voice every time)
     if (list.length > 1 && ctx.lastPick[key] === i) i = (i + 1) % list.length;
     ctx.lastPick[key] = i; return list[i];
   };
