@@ -5507,10 +5507,6 @@ select.ct-in { cursor: pointer; max-width: 100%; }
 .view-bar { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .view-bar .btn.on { border-color: color-mix(in srgb, var(--azure, #1f8bff) 60%, transparent); }
 /* the live pitch in full screen (F or the Full screen button) */
-.pitch-wrap:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; display: flex; align-items: center; justify-content: center; background: #000; }
-.pitch-wrap:fullscreen canvas.pitch3d { width: 100% !important; height: 100% !important; aspect-ratio: auto; }
-.pitch-wrap:fullscreen #pitch { width: auto; height: 100%; max-width: 100%; }
-.pitch-wrap:-webkit-full-screen { width: 100vw; height: 100vh; background: #000; }
 .pitch-wrap.is-3d canvas.pitch3d { aspect-ratio: auto; }
 @media (max-width: 560px) { .view-bar .seg button { padding-left: 9px; padding-right: 9px; } .view-bar .btn.sm { padding-left: 10px; padding-right: 10px; } }
 /* a live series on a wide screen: the pitch gets three quarters of the width, standings move underneath */
@@ -7628,7 +7624,25 @@ html.cer-open .scroll-line { display: none; }
 .mc .pitch-wrap:has(.bug)::before { display: none; }
 .mc .live-bar:has(#clock):has(~ .pitch-wrap:not(.hidden) .bug) { display: none; }
 /* 2D: the pitch is seen from above, so the board stands over it instead of covering the far wall */
-.pitch-wrap:not(.is-3d):not(:fullscreen) { display: flex; flex-direction: column; } .pitch-wrap.hidden:not(.is-3d) { display: none; }
-.pitch-wrap:not(.is-3d):not(:fullscreen) .bug { position: static; order: -1; padding: .6em 0; }
-.pitch-wrap:not(.is-3d):not(:fullscreen) .bug-box { box-shadow: none; }
+.pitch-wrap:not(.is-3d) { display: flex; flex-direction: column; } .pitch-wrap.hidden:not(.is-3d) { display: none; }
+.pitch-wrap:not(.is-3d) .bug { position: static; order: -1; padding: .6em 0; }
+.pitch-wrap:not(.is-3d) .bug-box { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .bug, .bug-goals.pop { transition: none; animation: none; } }
+
+/* ---------- the live pitch in full screen (F, or the Full screen button): it fills the page, with or without the
+   browser's own full screen; on a phone held upright it is turned on its side ---------- */
+html.fs-on, html.fs-on body { overflow: hidden; overscroll-behavior: none; }
+html.fs-on :has(.pitch-wrap.fs-fill) { transform: none !important; filter: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; perspective: none !important; contain: none !important; container-type: normal !important; clip-path: none !important; will-change: auto !important; animation: none !important; isolation: auto !important; z-index: auto !important; opacity: 1 !important; overflow: visible !important; }
+.mc .pitch-wrap.fs-fill { position: fixed; z-index: 9000; left: 0; top: 0; margin: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; border: 0; border-radius: 0; box-shadow: none; background: #000; overflow: hidden; touch-action: manipulation; }
+.pitch-wrap.fs-fill::after { display: none; }
+html.fs-on .to-top, html.fs-on #toastRoot, html.fs-on nav, html.fs-on header { visibility: hidden; }
+.pitch-wrap.fs-fill canvas.pitch3d { width: 100% !important; height: 100% !important; aspect-ratio: auto; }
+.pitch-wrap.fs-fill:not(.is-3d) #pitch { flex: 1; min-height: 0; width: 100%; height: auto; max-width: none; aspect-ratio: auto; object-fit: contain; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .mc .pitch-wrap.fs-fill { width: 100vh; width: 100dvh; height: 100vw; left: 100vw; transform: rotate(90deg); transform-origin: 0 0; }
+}
+.fs-ctl { display: none; }
+.pitch-wrap.fs-fill .fs-ctl { position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.pitch-wrap.fs-fill .fs-ctl.on, .pitch-wrap.fs-fill .fs-ctl:focus-within { opacity: 1; pointer-events: auto; }
+.fs-ctl button { min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: rgba(10,12,18,.72); color: #fff; font: 800 15px/1 var(--font); cursor: pointer; }
+.fs-ctl button:active { background: rgba(10,12,18,.95); }

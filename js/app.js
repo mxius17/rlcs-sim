@@ -1086,7 +1086,7 @@
       ${isLive ? `
         <div class="live-bar"><span class="clock" id="clock">5:00</span><span class="mono muted" id="gameScore" style="font-size:13px"></span></div>
         <div class="commentary" id="commentary">Kick-off!</div>
-        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: { tag: bugTag(A), badge: badge(A) }, B: { tag: bugTag(B), badge: badge(B) } }) : ''}</div>
+        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''} ${live.full ? 'fs-fill' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: { tag: bugTag(A), badge: badge(A) }, B: { tag: bugTag(B), badge: badge(B) } }) : ''}${fsControls()}</div>
         ${mode === 'commentary' ? '' : viewBar()}
         <div class="live-bar">
           <button class="btn sm" data-action="live-pause">${live.playing ? 'Pause' : 'Resume'}</button>
@@ -1108,6 +1108,7 @@
   const bugTag = (t) => String(t.tag && t.tag.length > 1 && t.tag.length <= 5 && !t.nation ? t.tag : String(t.name || '').replace(/^Team /, '').split(' ')[0]).slice(0, 9);
   /** The scoreboard over the pitch (js/scorebug.js): a goal counts once the ball is in, and replays have the picture to themselves. */
   function tickBug(g) {
+    { const c = live.full && document.getElementById('fsCtl'); if (c && c.dataset.sig !== ctlSig()) { const on = c.classList.contains('on'); c.outerHTML = fsControls(); document.getElementById('fsCtl').classList.toggle('on', on); } }
     const el = document.getElementById('scoreBug'); if (!el || !g || !window.RLScorebug) return;
     const p = partialGame(g, live.t), late = live.flashSide && live.pitch && live.pitch.pendingGoal, ot = live.t > 300 || !!live.otAnnounced;
     window.RLScorebug.update(el, { ga: p.ga - (late && live.flashSide === 'A' ? 1 : 0), gb: p.gb - (late && live.flashSide === 'B' ? 1 : 0), sa: live.sa, sb: live.sb, ot,
@@ -1127,15 +1128,39 @@
   }
   const use3d = () => state.settings.view !== '2d' && !!(window.RLPitch3D && window.RLPitch3D.supported()) && !(live && live.no3d);
   /** The live pitch on its own in full screen (the 3D view then fills the screen and draws the score itself). */
-  function pitchFullscreen() {
-    const w = document.getElementById('pitchWrap');
-    try {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else if (w && w.requestFullscreen) w.requestFullscreen();
-      else if (w && w.webkitRequestFullscreen) w.webkitRequestFullscreen();
-      else document.documentElement.requestFullscreen();
-    } catch (e) { toast('Full screen is not available here.'); }
+  function pitchFullscreen() { if (live) setFull(!live.full); }
+  /* Full screen is the pitch filling the page (.fs-fill), so it works where the browser has no real full screen for page
+     elements (every iPhone, embedded pages); real full screen is asked for on top, on the whole document, so it
+     survives the page being redrawn. A phone held upright gets the match turned on its side (css). */
+  const fsNow = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function setFull(on) {
+    if (!live) return;
+    live.full = !!on; syncFull();
+    const d = document.documentElement, ask = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (on && !fsNow() && ask) {
+      const turn = () => { try { const o = screen.orientation; if (o && o.lock && matchMedia('(pointer: coarse)').matches) o.lock('landscape').catch(() => {}); } catch (e) { /* not on this device */ } };
+      try { const r = ask.call(d, { navigationUI: 'hide' }); live.fsReal = true; if (r && r.then) r.then(turn, () => { if (live) live.fsReal = false; }); else turn(); } catch (e) { live.fsReal = false; }
+    }
+    if (on) wakeCtl();
   }
+  /** The page follows live.full: after a redraw, and when the match is over or the pitch is gone. */
+  function syncFull() {
+    const w = document.getElementById('pitchWrap'), on = !!(live && live.full && w && !w.classList.contains('hidden')), h = document.documentElement;
+    if (w) w.classList.toggle('fs-fill', on);
+    if (h.classList.contains('fs-on') && !on && fsNow()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* already out */ } }
+    h.classList.toggle('fs-on', on);
+    if (live && live.view && live.view.wrap === w && w) live.view.resize();
+  }
+  /** The buttons over a full-screen match: shown on a tap or a mouse move, gone again after a moment. */
+  let ctlT = 0;
+  function wakeCtl() { const c = document.getElementById('fsCtl'); if (!c) return; c.classList.add('on'); clearTimeout(ctlT); ctlT = setTimeout(() => { const x = document.getElementById('fsCtl'); if (x) x.classList.remove('on'); }, 3200); }
+  const ctlSig = () => [live.playing, live.speed, state.settings.cam, use3d()].join();
+  function fsControls() {
+    const next = SPEEDS[(SPEEDS.indexOf(live.speed) + 1) % SPEEDS.length], cams = window.RLPitch3D ? window.RLPitch3D.CAMS.map((x) => x[0]) : [], cam = cams[(cams.indexOf(state.settings.cam || 'auto') + 1) % (cams.length || 1)];
+    return `<div class="fs-ctl${live.full ? ' on' : ''}" id="fsCtl" data-sig="${ctlSig()}"><button data-action="fs-tap" data-v="live-pause" aria-label="${live.playing ? 'Pause' : 'Resume'}">${live.playing ? '❚❚' : '▶'}</button><button data-action="fs-tap" data-v="live-speed" data-to="${next}" aria-label="Speed: ${live.speed} times. Change">${live.speed}×</button>${use3d() && cam ? `<button data-action="fs-tap" data-v="live-cam" data-to="${cam}" aria-label="Next camera">Cam</button>` : ''}<button data-action="live-fullscreen" aria-label="Leave full screen">✕</button></div>`;
+  }
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => { if (!fsNow() && live && live.full && live.fsReal) { live.fsReal = false; live.full = false; syncFull(); } }));
+  ['pointerdown', 'pointermove'].forEach((ev) => document.addEventListener(ev, (e) => { if (live && live.full && (ev === 'pointerdown' || e.pointerType === 'mouse')) wakeCtl(); }, { passive: true }));
   function nextMatchButton(T) {
     const r = E.readyMatches(T);
     if (!r.length) return T.champion ? `<button class="btn primary" data-action="show-champion"><svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg> View champion</button>` : '';
@@ -1186,6 +1211,7 @@
       if (live.view) live.view.mount(wrap);
     } else if (live.view) live.view.unmount();
     if (wrap && !wrap.dataset.skip) { wrap.dataset.skip = '1'; wrap.addEventListener('click', () => { if (live && live.view && live.view.replaying()) { live.view.skipReplay(); const now = performance.now(); live.kickAt = Math.min(live.kickAt, now + 150); live.pauseUntil = Math.min(live.pauseUntil, live.kickAt + 2200 / Math.sqrt(live.speed)); } }); }
+    syncFull(); if (live.full) wakeCtl();
     if (live.view) live.view.noScore = true; // the page's scoreboard sits over the pitch, in full screen too
     if (window.RLScorebug) { window.RLScorebug.paint(document.getElementById('scoreBug'), window.RLTeamColors, live.pitch.theme); tickBug(live.res.games[live.gi]); }
     live.last = performance.now();
@@ -3341,6 +3367,7 @@
   /* ---------------- Render root ---------------- */
   let lastPageKey = null;
   function render() {
+    queueMicrotask(syncFull); // (leaves full screen when the match is over or the page has moved on)
     if (state.view === 'tournament' && !state.T) state.view = 'home';
     const th = state.view === 'tournament' && state.T ? themeOf(state.T.theme) : null;
     // whole-screen event palette: tournament theme, or the career hub's upcoming event
@@ -3535,6 +3562,7 @@
       case 'live-physics': state.settings.physics = state.settings.physics === false; save(); render(); break;
       case 'live-replays': state.settings.replays = state.settings.replays === false; save(); if (live && live.view) live.view.setReplays(state.settings.replays); el.classList.toggle('on', state.settings.replays); el.setAttribute('aria-pressed', String(state.settings.replays)); el.textContent = 'Goal replays: ' + (state.settings.replays ? 'on' : 'off'); break;
       case 'live-fullscreen': pitchFullscreen(); break;
+      case 'fs-tap': { const b = document.querySelector(`#matchCentre .live-bar [data-action="${v}"]${el.dataset.to ? `[data-v="${el.dataset.to}"]` : ''}`); if (b) b.click(); wakeCtl(); break; }
       case 'live-skip-game': if (live) { const g = live.res.games[live.gi]; if (live.phys && g.phys) { if (!live.playingOut) physPlayOut(false); break; } live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
       case 'live-reveal': if (live) finishLive(); break;
       case 'view-mode': state.settings.mode = v; save(); render(); break;
@@ -3705,6 +3733,7 @@
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && modalRoot.innerHTML) { closeModal(); return; }
+    if (ev.key === 'Escape' && live && live.full) { setFull(false); return; }
     const tg = ev.target, typing = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName));
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'k' || ev.key === 'K')) { ev.preventDefault(); if (!document.querySelector('.cut, .side-cer, .hero:not(.gone)')) openJump(); return; }
     // F: fullscreen for the live viewer and the ceremonies / intros
@@ -3794,7 +3823,9 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-22d', items: [
+  const WHATS_NEW = { v: '2026-12-23a', items: [
+    ['📺', 'Broadcast scoreboard', 'Live matches have a TV-style board over the pitch: event line, logos, goals, clock, overtime and the series, in the host city\'s colours.'],
+    ['📱', 'Full screen on phones', 'Full screen now works on every phone. Held upright, the match turns sideways to fill the screen.'],
     ['★', 'Favourites everywhere', 'Your starred teams get a strip in every tournament they play, a Favourites first auto-fill, and Quick jump (Ctrl+K) finds any team in the current tournament.'],
     ['🔎', 'Follow a team', 'Type a team in a tournament\'s filter box: a card shows its run, every result and a button to its next match.'],
     ['⌨️', 'Tournament keys', 'S simulates the round, Shift+S everything, U undoes the last simulation. Press ? for all keys.'],
