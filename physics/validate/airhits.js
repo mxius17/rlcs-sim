@@ -1,0 +1,8 @@
+// how the ball answers an air touch: change of ball velocity against closing speed and contact direction (full games)
+global.window = globalThis; globalThis.RocketSimWasm = require('../../js/phys/rsweb.js'); ['arena', 'rlphys', 'rlu', 'bots'].forEach((f) => require('../../js/phys/' + f + '.js'));
+const { Bot, teamRoles } = RLBots; RLPhys.load().then((phys) => { phys.newMatch(3, 3, 40 + (+process.env.SEED || 0)); const bots = phys.cars.map((c, k) => new Bot(k, c.team, 90)); let ko = true, pred, last = phys.read().cars.map((c) => c.hitTick); const pend = [];
+  const sub = (a, b) => a.map((v, i) => v - b[i]);
+  for (let t = 0; t < 120 * 600; t++) { const S = phys.read(); if (t % 12 === 0) pred = phys.predict(160, 3); S.kickoffPhase = ko; const roles = new Map([...teamRoles(S, pred, bots, 0, ko), ...teamRoles(S, pred, bots, 1, ko)]);
+    bots.forEach((b) => phys.control(b.i, b.think(S, pred, roles.get(b), 1 / 120))); RLBots.airAssist(phys, bots, S, 1 / 120); phys.step(1); if (phys.goal() >= 0) { phys.kickoff(t); ko = true; pend.length = 0; continue; }
+    const A = phys.read(); A.cars.forEach((c, k) => { if (c.hitTick >= 0 && c.hitTick - last[k] > 12) { ko = false; if (!c.onGround && c.p[2] > 150) pend.push({ t, k, bv: S.ball.v, bp: S.ball.p, c: S.cars[k] }); } last[k] = c.hitTick; });
+    for (let i = pend.length - 1; i >= 0; i--) if (t - pend[i].t === 4) { const q = pend.splice(i, 1)[0], dv = sub(A.ball.v, q.bv); dv[2] += 650 * 5 / 120; if (A.cars.some((c, k) => k !== q.k && c.hitTick >= 0 && A.tick - c.hitTick < 8)) continue; const h = q.c.p.map((v, j) => v + 13.9 * q.c.f[j] + 20.8 * q.c.u[j]); console.log(JSON.stringify({ dv, rel: sub(q.c.v, q.bv), n: sub(q.bp, h), n0: sub(q.bp, q.c.p) })); } } });
