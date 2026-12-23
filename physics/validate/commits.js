@@ -4,7 +4,7 @@
 global.window = globalThis;
 globalThis.RocketSimWasm = require('../../js/phys/rsweb.js');
 require('../../js/phys/arena.js'); require('../../js/phys/rlphys.js'); require('../../js/phys/rlu.js'); require('../../js/phys/bots.js');
-const { Bot, teamRoles } = RLBots; if (process.env.P_JSON) Object.assign(RLBots.P, JSON.parse(process.env.P_JSON));
+const { Bot, teamRoles } = RLBots; let PM = {}; if (process.env.P_JSON) Object.assign(RLBots.P, JSON.parse(process.env.P_JSON));
 let rs = 1234567 + (+process.env.SEED || 0) * 7919; Math.random = () => { rs = (rs + 0x6D2B79F5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const G = +(process.argv[2] || 2), TICKS = 120 * (+process.env.SECS || 300), GOAL_Y = 5120, len = (a) => Math.hypot(a[0], a[1], a[2]), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const into = (P, V, sg) => { if (sg * V[1] < 200) return false; const t = (sg * GOAL_Y - P[1]) / V[1]; if (t < 0 || t > 2.5) return false; const x = P[0] + V[0] * t, z = P[2] + V[2] * t - 325 * t * t; return Math.abs(x) < 893 && z < 642 && z > -400; };
@@ -12,11 +12,11 @@ RLPhys.load().then((phys) => {
   const Q = { games: 0, secs: 0, goals: 0, own: 0, ownMade: 0, ownBy: {}, touches: 0, shots: 0, back: 0, backBy: {}, airTouch: 0, drib2: 0, drib3: 0, drib5: 0, airSecs: 0, dr: 0, drShot: 0, drGoal: 0, drKept: 0, drLost: 0, drGain: 0, aerHit: 0, aerShot: 0, aerGoal: 0, airGoals: 0, noBoostHigh: 0, high1: 0, carryEnd: {}, zone: {}, highSecs: 0, C: {} };
   const rec = (k, how) => { const o = Q.C[k] || (Q.C[k] = { n: 0, hit: 0, beaten: 0, miss: 0 }); o.n++; o[how]++; };
   for (let g = 0; g < G; g++) {
-    phys.newMatch(3, 3, 900 + g + (+process.env.SEED || 0) * 50); const bots = phys.cars.map((c, k) => new Bot(k, c.team, 90)); Q.games++;
+    PM = {}; phys.newMatch(3, 3, 900 + g + (+process.env.SEED || 0) * 50); const bots = phys.cars.map((c, k) => new Bot(k, c.team, 90)); Q.games++;
     let kickoff = true, pred = phys.predict(160, 3), last = phys.read().cars.map((c) => c.hitTick), lastT = null;
     const com = bots.map(() => null), run = bots.map(() => 0); let D = null; const late = []; let wasCarry = bots.map(() => null);
     for (let tick = 0; tick < TICKS; tick++) {
-      const S = phys.read(); S.kickoffPhase = kickoff; if (tick % 12 === 0) pred = phys.predict(160, 3);
+      const S = phys.read(); S.kickoffPhase = kickoff; pred = RLBots.readPath(phys, S, PM);
       const roles = new Map([...teamRoles(S, pred, bots, 0, kickoff), ...teamRoles(S, pred, bots, 1, kickoff)]);
       bots.forEach((b) => phys.control(b.i, b.think(S, pred, roles.get(b), 1 / 120))); RLBots.airAssist(phys, bots, S, 1 / 120);
       bots.forEach((b, k) => {

@@ -70,8 +70,7 @@
     const phys = this.phys, S = this.nextS || phys.read();
     this.tickN = (this.tickN || 0) + 1;
     // the ball's path: simulated 10 times a second, re-timed in between (it is the costly part)
-    if (!this.predRaw || this.tickN - this.predTick >= 12) { this.predRaw = phys.predict(160, 3); this.predTick = this.tickN; this.pred = this.predRaw; }
-    else { const age = (this.tickN - this.predTick) * TICK; this.pred = this.predRaw.filter((q) => q.t > age + 1e-4).map((q) => ({ p: q.p, v: q.v, t: q.t - age })); }
+    this.pred = global.RLBots.readPath(phys, S, this.path || (this.path = {}));
     // the team plan is redone 20 times a second (players don't change their minds faster than that)
     if (!this.roles || this.tickN % 6 === 0 || this.kickoffPhase) this.roles = new Map([...global.RLBots.teamRoles(S, this.pred, this.bots, 0, this.kickoffPhase), ...global.RLBots.teamRoles(S, this.pred, this.bots, 1, this.kickoffPhase)]);
     const roles = this.roles;
@@ -207,7 +206,7 @@
     if (!this.ready) return;
     this.phys.kickoff((Math.random() * 1e9) | 0);
     this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; });
-    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; this.pred = null; this.predRaw = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
+    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; this.pred = null; this.path = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
     this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
     this.sync();
   };
