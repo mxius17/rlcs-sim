@@ -35,12 +35,12 @@
   /** Play-style parameters (tuned against replay statistics by physics/validate/tune.js). */
   const P = {
     supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
-    airSense: 1, airGoT: 2.3, airContest: 0.25, rehMiss: 140, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, goAirBase: 0.95, carryFinish: 2400, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 30, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
+    airSense: 1, airGoT: 3.2, airContest: 0.8, rehMiss: 90, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, popUp: 1, popUpBoost: 20, popUpRoom: 0, ownThird: 4300, airReserve: 40, raceT: 0.35, dryPen: 0.8, goAirBase: 0.95, carryFinish: 1600, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 15, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
     airPop: 0, popChance: 0.5, popSkill: 0.25, popBoost: 50, popDist: 1500, popMinGoal: 2600, popOpp: 1300, popRelV: 1800, popAt: 200, popClose: 420, popK: 2.6, popJump: 0.2, popPitch: 0.5, popMaxZ: 140,
-    aerialMinZ: 170, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 420,
+    aerialMinZ: 170, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 300,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
     rotNoBoostDist: 1300, rotNoBoostLevel: 35, padNeedPos: 100, padNeedAtk: 70,
-    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, wrongInt: 1, wrongIntD: 200, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, airCarry: 1, carryShare: 0.9, carryNotShot: 2800, carryBoost: 15, carryStart: 900, carrySkill: 0, carryBack: 110, carrySoft: 300, carryBackK: 0, carryBelow: 120, carryLose: 1500, carryMaxT: 7, carryKp: 6, carryKd: 3, carryBoostMin: 500, carryRLU: 1, carryDot: 0.4, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallAll: 1, wallPreferT: 0.2, wallPreferAll: 0, wallBallD: 496, wallCarD: 2296, wallEntryD: 446, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 420, setupRatio: 0.8, setupNear: 500, airShootDist: 3800, airLift: 0.8, aerialMaxT: 4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -700, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, demoHunt: 1, demoRange: 3000, demoAng: 1.0, demoChance: 0.35, demoMaxT: 2, demoCooldown: 2, kickSpeedflip: 1, kickFlipSide: 2.5, kickReact: 0.12, kickJitter: 0.05, kickAimJit: 20, kickCheat: 1, kickCheatDist: 1300, sfSpeed: 900, sfSkill: 0.5, sfJump: 0.05, sfYaw: 1, sfCancel: 0.4, sfRoll: 1, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 1000, directMinY: -0.45, directSafeY: 1000, shootRange: 5000, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, kReach: 120, kJumpAny: 1, kBlockDz: 110, kBlockMaxV: 500, kBlockLong: 110, kBlockWide: 100, kAirBoost: 15, kHigh: 1, kHighZ: 180, kHighDepth: 170, kHighSpare: 0.25, kHighStop: 90, kAirMaxT: 1.2, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
+    atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, wrongInt: 1, wrongIntD: 200, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, airCarry: 1, carryShare: 0.9, carryNotShot: 3300, carryBoost: 15, carryStart: 900, carrySkill: 0, carryBack: 70, carrySoft: 300, carryBackK: 0, carryBelow: 95, carryLose: 1500, carryMaxT: 7, carryKp: 6, carryKd: 3, carryBoostMin: 500, carryRLU: 1, carryDot: 0.4, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallAll: 1, wallPreferT: 0.2, wallPreferAll: 0, wallBallD: 496, wallCarD: 2296, wallEntryD: 446, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 420, setupRatio: 0.8, setupNear: 500, airShootDist: 3800, airLift: 1.1, aerialMaxT: 4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -700, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 450, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 1800, padTurnSmall: 0.8, slideAng: 2.0, demoHunt: 1, demoRange: 3000, demoAng: 1.0, demoChance: 0.35, demoMaxT: 2, demoCooldown: 2, kickSpeedflip: 1, kickFlipSide: 2.5, kickReact: 0.12, kickJitter: 0.05, kickAimJit: 20, kickCheat: 1, kickCheatDist: 1300, sfSpeed: 900, sfSkill: 0.5, sfJump: 0.05, sfYaw: 1, sfCancel: 0.4, sfRoll: 1, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 1000, directMinY: -0.45, directSafeY: 1000, shootRange: 5000, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, kReach: 120, kJumpAny: 1, kBlockDz: 110, kBlockMaxV: 500, kBlockLong: 110, kBlockWide: 100, kAirBoost: 15, kHigh: 1, kHighZ: 180, kHighDepth: 170, kHighSpare: 0.25, kHighStop: 90, kAirMaxT: 1.2, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 1500, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
   function skillOf(rating) {
@@ -296,6 +296,7 @@
       if (q.dbl && q.t > 0.22 && q.t < 0.3) { out.yaw = 0; out.pitch = 0; out.roll = 0; } // stick centred: the second press is a jump, not a dodge
       if (q.t > 0.2 && !q.flipped && q.dodgeAt && q.t >= q.dodgeAt && P.ogGuard && this.S && this.ownGoalRisk(this.S) && !this.ballGoingIn()) q.flipped = true; // no flip that would put it in our net
       if (q.t > 0.2 && !q.flipped && q.dodgeAt && q.t >= q.dodgeAt) { out.jump = true; out.pitch = -1; out.yaw = clamp(yawErr * 2.5, -1, 1); q.flipped = true; }
+      if (q.up && q.t > (q.dbl ? 0.32 : 0.22) && !c.onGround && this.ballP && this.ballP[2] > c.p[2] + 30 && len(sub(this.ballP, c.p)) < P.carryCatch) { this.seq = null; this.carry = { t: 0 }; return false; }
       if (q.t > 1.3 || (c.onGround && q.t > 0.3)) this.seq = null;
       return true;
     }
@@ -335,6 +336,9 @@
     this.stuckT = c.onGround && spd < 220 && (this.lastThr || 0) > 0.5 && role !== 'kickoff' ? (this.stuckT || 0) + dt : 0;
     if (this.stuckT > 0.6) { this.stuckT = 0; this.startSeq('reverse', { steer: Math.random() < 0.5 ? 1 : -1 }); this.runSeq(c, dt, out); return out; }
     const res = this.decide(S, pred, c, role, out);
+    // keep a reserve for the air: on the ground, the last of the boost is not spent on just getting around - only on a save,
+    // a race for the ball that is actually close, or a kickoff
+    if (res.boost && c.onGround && c.boost < P.airReserve && role !== 'kickoff' && role !== 'save' && !this.seq && !(role === 'attack' && this.oppT != null && Math.abs(this.oppT - (this.myT || 9)) < P.raceT)) res.boost = false;
     this.lastThr = res.throttle;
     return res;
   };
@@ -839,7 +843,10 @@
       // a bouncing ball: leave the ground so the car is at its height when it gets there (a double jump for the higher ones),
       // and flip into it at the last moment when one jump does it
       const j = this.jumpMeet(c, pred);
-      if (j) this.startSeq('jumpshot', { dodgeAt: j.dbl ? 0 : Math.max(0.22, j.t - 0.04), dbl: j.dbl });
+      // with boost and room (nobody there for a while), and not in front of their goal: take it up instead of hitting it
+      // away - jump under it, no flip, and carry on into an air dribble
+      const room = P.popUp && c.boost > P.popUpBoost && this.sign * bp[1] > -P.ownThird && (this.oppT == null || this.oppT > j?.t + P.popUpRoom) && len(flat(sub([0, this.sign * GOAL_Y, 0], bp))) > P.carryNotShot && dot(toB, [0, this.sign, 0]) > 0.3 && Math.random() < P.popUp;
+      if (j) this.startSeq('jumpshot', { dodgeAt: j.dbl || room ? 0 : Math.max(0.22, j.t - 0.04), dbl: j.dbl, up: room });
     }
     return out;
   };
@@ -1110,7 +1117,7 @@
     let s = pred[0]; for (const q of pred) { if (q.t <= T + 1e-3) s = q; else break; }
     // just touched it, still up with boost and the ball close: carry it (an air dribble) instead of a new aerial
     const toGoalD = len(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p)));
-    if (A.dribble == null) A.dribble = !A.save && Math.random() < P.carryShare && this.sk.s > P.carrySkill; // (never mid-save)
+    if (A.dribble == null) A.dribble = !A.save && this.sign * S.ball.p[1] > -P.ownThird && Math.random() < P.carryShare && this.sk.s > P.carrySkill; // (never mid-save)
     if (A.st == null) A.st = S.tick;
     const touched = c.hitTick >= 0 && c.hitTick >= A.st; // the first touch of this aerial made: an air dribble starts from it
     const caught = len(sub(S.ball.p, c.p)) < P.carryCatch; // or right under it already: catch it on the roof
@@ -1250,7 +1257,9 @@
       // ... or it would meet the ball driving back toward its own half (a ball coming out off their back wall): it could
       // only knock it back - the teammate coming in behind it gets the shot
       if (!wrongSide && P.wrongInt && r && b.sign * (c.p[1] - r.s.p[1]) > P.wrongIntD) wrongSide = P.wrongSide * P.wrongInt;
-      return t + wrongSide;
+      b.myT = t;
+      const dry = r && r.s.p[2] > 300 && c.boost < 25 ? P.dryPen * (1 - c.boost / 25) : 0; // a high ball is for the player who has the boost to go up for it
+      return t + wrongSide + dry;
     };
     // a shot on our goal: the defender who can get onto its path first goes for the save (before anything else)
     const s0 = mine[0] && mine[0].sign, inIdx = pred.findIndex((q) => -s0 * q.p[1] > 5050 && Math.abs(q.p[0]) < 950 && q.p[2] < 700);

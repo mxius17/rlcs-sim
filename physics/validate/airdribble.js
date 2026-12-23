@@ -8,15 +8,16 @@ let seed = +(process.env.SEED || 5); const rnd = () => ((seed = (seed * 16807) %
 const N = +(process.argv[2] || 30), TRACE = +(process.env.TRACE ?? -1);
 RLPhys.load().then((phys) => {
   const chains = [], carry = []; let goals = 0;
+  phys.newMatch(1, 0, 1);
   for (let i = 0; i < N; i++) {
-    phys.newMatch(1, 0, 1);
+    let raw = null, at = 0;
     const bx = (rnd() * 2 - 1) * 2000, by = -1500 + rnd() * 3000;
     phys.setBall([bx, by, 250], [(rnd() * 2 - 1) * 200, 300 + rnd() * 500, 700 + rnd() * 500]);
     const cs = 900 + rnd() * 600;
     phys.setCar(0, { p: [bx + (rnd() * 2 - 1) * 200, by - 700 - rnd() * 500, 17], f: [0, 1, 0], r: [-1, 0, 0], u: [0, 0, 1], v: [0, cs, 0], boost: 100 });
     const b = new Bot(0, 0, 95); let last = phys.read().cars[0].hitTick, n = 0, airborneSinceTouch = false, y0 = by, scored = false, done = false;
     for (let t = 0; t < 120 * 5 && !done; t++) {
-      const S = phys.read(), pred = phys.predict(140, 3); b.dbg = null; const o = b.think(S, pred, 'attack', 1 / 120);
+      const S = phys.read(); if (t % 12 === 0) { raw = phys.predict(160, 3); at = t; } const age = (t - at) / 120, pred = age ? raw.filter((q) => q.t > age + 1e-4).map((q) => ({ p: q.p, v: q.v, t: q.t - age })) : raw; b.dbg = null; const o = b.think(S, pred, 'attack', 1 / 120);
       if (i === TRACE && t % 10 === 0) { const c = S.cars[0]; console.log((t / 120).toFixed(2), b.aer ? 'aer' : b.seq ? b.seq.kind : b.dbg, 'car', c.p.map(Math.round).join(','), 'gnd', c.onGround, 'boost', Math.round(c.boost), 'ball', S.ball.p.map(Math.round).join(','), 'bv', S.ball.v.map(Math.round).join(','), 'touches', n, 'carry', b.carry ? 'Y' : '-'); }
       phys.control(0, o); RLBots.airAssist(phys, [b], S, 1 / 120); phys.step(1);
       const A = phys.read(), c = A.cars[0];

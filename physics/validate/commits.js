@@ -8,12 +8,12 @@ const { Bot, teamRoles } = RLBots; if (process.env.P_JSON) Object.assign(RLBots.
 let rs = 1234567 + (+process.env.SEED || 0) * 7919; Math.random = () => { rs = (rs + 0x6D2B79F5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const G = +(process.argv[2] || 2), TICKS = 120 * (+process.env.SECS || 300), GOAL_Y = 5120, len = (a) => Math.hypot(a[0], a[1], a[2]), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 RLPhys.load().then((phys) => {
-  const Q = { games: 0, secs: 0, goals: 0, own: 0, ownMade: 0, ownBy: {}, touches: 0, shots: 0, back: 0, backBy: {}, C: {} };
+  const Q = { games: 0, secs: 0, goals: 0, own: 0, ownMade: 0, ownBy: {}, touches: 0, shots: 0, back: 0, backBy: {}, airTouch: 0, drib2: 0, drib3: 0, drib5: 0, airSecs: 0, highSecs: 0, C: {} };
   const rec = (k, how) => { const o = Q.C[k] || (Q.C[k] = { n: 0, hit: 0, beaten: 0, miss: 0 }); o.n++; o[how]++; };
   for (let g = 0; g < G; g++) {
     phys.newMatch(3, 3, 900 + g + (+process.env.SEED || 0) * 50); const bots = phys.cars.map((c, k) => new Bot(k, c.team, 90)); Q.games++;
     let kickoff = true, pred = phys.predict(160, 3), last = phys.read().cars.map((c) => c.hitTick), lastT = null;
-    const com = bots.map(() => null);
+    const com = bots.map(() => null), run = bots.map(() => 0);
     for (let tick = 0; tick < TICKS; tick++) {
       const S = phys.read(); S.kickoffPhase = kickoff; if (tick % 12 === 0) pred = phys.predict(160, 3);
       const roles = new Map([...teamRoles(S, pred, bots, 0, kickoff), ...teamRoles(S, pred, bots, 1, kickoff)]);
@@ -28,10 +28,11 @@ RLPhys.load().then((phys) => {
       phys.step(1);
       const gl = phys.goal();
       if (gl >= 0) { Q.goals++; if (lastT && lastT.team !== gl) { Q.own++; if (!lastT.anyway) { Q.ownMade++; const k = lastT.role + ':' + lastT.mode; Q.ownBy[k] = (Q.ownBy[k] || 0) + 1; } } phys.kickoff(tick); kickoff = true; lastT = null; com.fill(null); bots.forEach((b) => { b.seq = null; b.aer = null; b.carry = null; }); continue; }
-      const A = phys.read(); Q.secs += 1 / 120;
+      const A = phys.read(); Q.secs += 1 / 120; if (A.ball.p[2] > 300) Q.highSecs += 1 / 120;
+      A.cars.forEach((c, k) => { if (bots[k].aer || bots[k].carry) Q.airSecs += 1 / 120; if (c.onGround || c.p[2] < 60) run[k] = 0; });
       A.cars.forEach((c, k) => {
         if (!(c.hitTick >= 0 && c.hitTick - last[k] > 6)) return;
-        last[k] = c.hitTick; kickoff = false; Q.touches++;
+        last[k] = c.hitTick; kickoff = false; Q.touches++; if (!A.cars[k].onGround && A.cars[k].p[2] > 150) { Q.airTouch++; run[k]++; if (run[k] === 2) Q.drib2++; if (run[k] === 3) Q.drib3++; if (run[k] === 5) Q.drib5++; }
         com.forEach((o, j) => { if (o) { if (j === k) o.hit = true; else if (!o.hit) o.beaten = true; } });
         const s = c.team ? -1 : 1, pb = S.ball, v = A.ball.v, p = A.ball.p, into = (P, V, sg) => { if (sg * V[1] < 200) return false; const t = (sg * GOAL_Y - P[1]) / V[1]; if (t < 0 || t > 2.5) return false; const x = P[0] + V[0] * t, z = P[2] + V[2] * t - 325 * t * t; return Math.abs(x) < 893 && z < 642 && z > -400; };
         lastT = { team: c.team, mode: mode[k], role: roles.get(bots[k]), anyway: into(pb.p, pb.v, -s) || pred.some((q) => q.t < 3 && -s * q.p[1] > GOAL_Y - 30 && Math.abs(q.p[0]) < 893 && q.p[2] < 642) };

@@ -17,6 +17,7 @@ for f in sorted(glob.glob(D+'/*.json')):
 g=T['secs']/300; r=lambda x: round(x/g,2)
 n=sum(c['n'] for c in C.values()); 
 print(f"{lab}: {T['games']} games | goals {r(T['goals'])} own {r(T['own'])} (made {r(T['ownMade'])}) | shots {r(T['shots'])} | turned at own goal {r(T['back'])} | touches {round(T['touches']/g)} | commits {round(n/g)} hit {round(100*sum(c['hit'] for c in C.values())/n)}% clean miss {round(100*sum(c['miss'] for c in C.values())/n)}%")
+print(f"    AIR: aerials {round(C.get('aerial',dict(n=0))['n']/g,1)} connecting {round(C.get('aerial',dict(hit=0))['hit']/g,1)} | air touches {round(T['airTouch']/g)} | air dribbles 2+ {r(T['drib2'])}  3+ {r(T['drib3'])}  5+ {r(T['drib5'])} | cars flying {round(T['airSecs']/g)}s | ball high {round(T['highSecs']/g)}s")
 for k,c in sorted(C.items(),key=lambda x:-x[1]['n']): print(f"    {k:18s} {round(c['n']/g,1):6} per game  hit {round(100*c['hit']/c['n']):3}%  beaten {round(100*c['beaten']/c['n']):3}%  miss {round(100*c['miss']/c['n']):3}%")
 print('    turned at own goal by:',dict(sorted(W.items(),key=lambda x:-x[1])))
 print('    own goals made by:',dict(sorted(O.items(),key=lambda x:-x[1])))
