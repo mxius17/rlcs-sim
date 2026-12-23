@@ -1231,14 +1231,14 @@
     const rec = window.RLRewatch && window.RLPhysPitch ? await window.RLRewatch.find(recKey(T, mid), res) : null, exact = !!(rec && !rec.made); if (live || state.T !== T) return; // (a recording needs no physics to be shown)
     // the line-ups that played (a career club may have other players by now)
     const team = (id, side) => { const t = getTeam(id), ps = res.games[0].pstats.filter((p) => p.side === side); return Object.assign({}, t, { players: ps.map((p) => t.players.find((q) => q.name === p.name) || { name: p.name, rating: t.ovr || 80, flag: '' }) }); };
-    const copy = (g) => Object.assign({}, g, { phys: false, events: g.events.filter((e) => exact || !phys || e.type === 'goal').map((e) => Object.assign({}, e)) });
+    const copy = (g) => Object.assign({}, g, { phys: false, want: g.events, events: g.events.filter((e) => exact || !phys || e.type === 'goal').map((e) => Object.assign({}, e)) });
     const at = performance.now(), place = stadiumOf(0, m.bo);
     live = { rewatch: true, exact, made: !exact && phys, script: rec && rec.script ? { say: Object.assign({}, rec.script.say), color: rec.script.color.slice() } : null, replaysScript: !!(rec && rec.script), teams: { a: team(m.a, 'A'), b: team(m.b, 'B') }, rec, phys: false, mid, res: Object.assign({}, res, { games: res.games.map(copy) }), gi: 0, t: 0, sa: 0, sb: 0, playing: true, speed: state.settings.speed, ei: 0, last: 0, pauseUntil: at + 2000, cdStart: at + 300, cdEnd: at + 2000, kickAt: 0, pitch: null, needKick: false, goalFlash: 0, done: false, feed: [{ t: 0, txt: `Rewatch · Game 1${place ? ' at ' + place.name : ''}` }] };
     T.featured = mid; render();
     const c = document.getElementById('matchCentre'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   /** Where the pictures of a rewatch come from, in a line. */
-  const rwNote = (res) => { const k = window.RLRewatch.kind(res); return k === 'live' ? 'Recorded: the rewatch is the match exactly as you saw it.' : k === 'made' ? 'Simulated, and played out on the pitch before: the rewatch shows that same match.' : res.games.some((g) => g.phys) ? 'Watched live, but there is no recording of it here: the bots play it out to the same result.' : 'Simulated, so there are no pictures yet: the bots play it out to this exact result, and from then on it stays that way.'; };
+  const rwNote = (res) => { const k = window.RLRewatch.kind(res); return k === 'live' ? 'Recorded: the rewatch is the match exactly as you saw it.' : k === 'made' ? 'Simulated, and played out on the pitch before: the rewatch shows that same match.' : res.games.some((g) => g.phys) ? 'Watched live, but there is no recording of it here: the bots play it out to the same result.' : 'Simulated, so there are no pictures yet: the bots play out this exact match (score, scorers, assists, saves and demos), and from then on it stays that way.'; };
   /** Scenes made for a simulated series are kept, so that the match is the same from now on. */
   function keepMade() { const P = live && live.rewatch && live.pitch; if (!P || !P.made || !P.fresh) return; const T = state.T, key = recKey(T, live.mid), res = T.matches[live.mid].result, script = live.script; P.made(res, script).then((r) => { if (r) window.RLRewatch.store(key, r); }).catch(() => {}); }
   /** On to game i of the series being rewatched. */
@@ -1255,7 +1255,7 @@
     try {
       const ids = new Set(T.teams || []); Object.values(T.matches).forEach((m) => [m.a, m.b].forEach((x) => x && x !== 'BYE' && ids.add(x)));
       const snap = {}; ids.forEach((id) => { const t = getTeam(id); if (t) snap[id] = Object.assign({}, t, { players: (t.players || []).slice(0, 4).map((p) => ({ name: p.name, rating: p.rating, flag: p.flag, country: p.country })) }); });
-      const slim = (m) => (!m.result || !m.result.games ? m : Object.assign({}, m, { result: Object.assign({}, m.result, { games: m.result.games.map((g) => ({ phys: g.phys, ga: g.ga, gb: g.gb, ot: g.ot, otTime: g.otTime, pstats: g.pstats, events: g.events.filter((e) => e.type === 'goal').map((e) => Object.assign({}, e, { facts: undefined, reelId: undefined })) })) }) }));
+      const slim = (m) => (!m.result || !m.result.games ? m : Object.assign({}, m, { result: Object.assign({}, m.result, { games: m.result.games.map((g) => ({ phys: g.phys, ga: g.ga, gb: g.gb, ot: g.ot, otTime: g.otTime, pstats: g.pstats, events: g.events.filter((e) => e.type !== 'miss').map((e) => Object.assign({}, e, { facts: undefined, reelId: undefined })) })) }) }));
       const th = themeOf(meta.theme || T.theme); // (a host city's look belongs to its season: kept as it is now)
       const O = Object.assign({}, T, { title: meta.title, theme: th ? 'archived' : undefined, themeSnap: th || undefined, matches: Object.fromEntries(Object.entries(T.matches).map(([k, m]) => [k, slim(m)])), stories: [], reels: undefined, career: undefined, calDate: undefined, cfg: undefined, uid: T.uid || newUid(), snap, archived: { season: meta.season, title: meta.title }, mapSeason: meta.season, championShown: true });
       const json = JSON.stringify(O), champ = snap[T.champion], key = [meta.arch, meta.season, String(meta.step).padStart(2, '0'), meta.region || '', newUid()].join('|'), idx = 'idx|' + meta.arch, D = window.RLRewatch.db;
@@ -1276,7 +1276,7 @@
     if (live) { toast('Finish or leave the series that is on first.'); return; }
     const T = JSON.parse(r.json); closeModal(); if (!state.arch) state.arch = { T: state.T }; state.T = T; state.ui.stageTab = null; state.ui.filter = ''; go('tournament');
   }
-  function stopLive() { keepMade(); if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
+  function stopLive() { keepMade(); if (live && live.pitch && live.pitch.close) live.pitch.close(); if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
 
   /** The season a tournament belongs to, for its map rotation: the career's, the event's, else the one most of its teams are from. */
   function mapSeason(T) {
@@ -1404,7 +1404,8 @@
       if (!document.hidden) live.pitch.work(live.t, live.speed);
       const wait = !live.needKick && live.pitch.waiting(live.t), ov = $('#pitchOverlay'), w = ov && ov.querySelector('.rw-wait');
       if (wait) { live.cdStart = now + 250; live.cdEnd = live.pauseUntil = now + 1900; }
-      if (ov && wait && !w && now - (live.waitAt || (live.waitAt = now)) > 900) ov.insertAdjacentHTML('beforeend', '<div class="rw-wait"><i></i>Setting up the scene</div>'); else if (!wait) { live.waitAt = 0; if (w) w.remove(); }
+      if (ov && wait && !w && now - (live.waitAt || (live.waitAt = now)) > 900) ov.insertAdjacentHTML('beforeend', '<div class="rw-wait"><i></i><span></span></div>'); else if (!wait) { live.waitAt = 0; if (w) w.remove(); }
+      if (wait && w) w.lastChild.textContent = live.pitch.progress && live.made ? `Preparing the scene · ${Math.round(live.pitch.progress() * 100)}%` : 'Loading the recording';
     }
     // 3D goal replays: the kickoff waits until the replay has played (the countdown keeps its length)
     if (live.needKick && live.view && use3d() && state.settings.mode !== 'commentary' && live.view.holdPlay() && now + 60 >= live.kickAt) { const cd = Math.max(900, live.pauseUntil - live.kickAt); live.kickAt = now + 60; live.pauseUntil = live.kickAt + cd; }

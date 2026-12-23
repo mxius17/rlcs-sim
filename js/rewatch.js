@@ -11,7 +11,7 @@
 (function (global) {
   'use strict';
   const TICK = 1 / 120, HEAD = 7, CAR = 15;
-  const Base = global.RLPitch, Phys = () => global.RLPhysPitch;
+  let Base = global.RLPitch; const Phys = () => global.RLPhysPitch;
 
   /* ================= storage (IndexedDB; this visit only where the browser has none) ================= */
   const mem = {}; let dbp = null;
@@ -74,7 +74,7 @@
   const sign = (res) => res.sa + '-' + res.sb + '|' + res.games.map((g) => g.events.filter((e) => e.type === 'goal').map((e) => e.side + Math.round(e.t * 10)).join('')).join('/');
   let queue = Promise.resolve();
   const kinds = {}; // what is kept, by result: 'live' (recorded) or 'made'
-  queue = get('rec', 'idx').then(async (idx) => { idx = idx || {}; for (const k of await keys('rec')) { if (k === 'idx' || idx[k]) continue; const x = await get('rec', k); if (x && x.sig) idx[k] = { at: x.at || 0, sig: x.sig, made: !!x.made, bytes: x.v === 2 ? size(x) : 4e6 }; } Object.values(idx).forEach((x) => { if (kinds[x.sig] !== 'live') kinds[x.sig] = x.made ? 'made' : 'live'; }); if (Object.keys(idx).length) await put('rec', 'idx', idx); }).catch(() => {});
+  if (global.document) queue = get('rec', 'idx').then(async (idx) => { idx = idx || {}; for (const k of await keys('rec')) { if (k === 'idx' || idx[k]) continue; const x = await get('rec', k); if (x && x.sig) idx[k] = { at: x.at || 0, sig: x.sig, made: !!x.made, bytes: x.v === 2 ? size(x) : 4e6 }; } Object.values(idx).forEach((x) => { if (kinds[x.sig] !== 'live') kinds[x.sig] = x.made ? 'made' : 'live'; }); if (Object.keys(idx).length) await put('rec', 'idx', idx); }).catch(() => {});
   /** How much recordings may take: a third of what the browser offers, 1.5 GB at most (hundreds of series). */
   const room = async () => { try { const e = await global.navigator.storage.estimate(); return Math.min(1.5e9, Math.max(60e6, e.quota / 3)); } catch (e) { return 200e6; } };
   function store(key, rec) {
@@ -123,54 +123,191 @@
   }
 
   /* ================= making a scene ================= */
-  /** One hidden physics match that plays scenes to order. */
-  function Maker(A, B) { const P = (this.P = new (Phys())(null, A, B)); watch(P, (p) => { const J = this.job; if (J && !J.done && !J.d.n) J.d.push(p.nextS || p.phys.read(), touchOf(p)); }, (p, S) => this.step(p, S)); this.na = Math.min(3, A.players.length); this.job = null; }
-  /** need: { d: seconds, goal: { side, scorer, assist } or null } */
-  Maker.prototype.start = function (need) {
-    const P = this.P; this.job = { need, d: new Tape(P.cars.length), pads: [], snaps: [], t: 0, tries: 0, back: 0, done: false };
-    P.game = { ga: 0, gb: 0, ot: false, otTime: 0, events: [], pstats: [], phys: true }; P.simT = 0; P.kickoff(); P.lastTouch = null;
+  /**
+   * One hidden physics match that plays scenes to order. An order: { d: seconds, goal: { side, scorer, assist } or null,
+   * list: [{ type: 'save'|'demo', t, a: shooter | who, b: saver | victim }] } - players as numbers in the match's line-up.
+   * The scene has to contain those saves and demos, by those players, close to those times, no others, and that goal.
+   * Which bot is which player is decided by what happens: `maps` holds the line-ups that still fit (bot of each player,
+   * the field turned round or not). Whatever does not fit is taken back a few seconds and played differently.
+   */
+  function Maker(A, B) {
+    const P = (this.P = new (Phys())(null, A, B)), self = this; watch(P, (p) => { const J = this.job; if (J && !J.done && !J.d.n) J.d.push(p.nextS || p.phys.read(), touchOf(p)); }, (p, S) => this.step(p, S));
+    this.job = null; const na = P.cars.filter((k) => k.side === 'A').length, nb = P.cars.length - na, perms = (l) => (l.length < 2 ? [l] : l.flatMap((x, i) => perms(l.filter((_, k) => k !== i)).map((r) => [x, ...r])));
+    const a = perms([...Array(na).keys()]), b = perms([...Array(nb).keys()].map((x) => x + na)); this.all = [];
+    a.forEach((x) => b.forEach((y) => { this.all.push({ m: 1, map: [...x, ...y] }); if (na === nb) this.all.push({ m: -1, map: [...y, ...x] }); }));
+    this.na = na; this.bots = () => { // the bots take orders: demos only when asked, and no keeper when the ball has to go in
+      if (this.told || !P.bots) return; this.told = true; const proto = global.RLBots.Bot.prototype;
+      P.bots.forEach((q) => { q.demoHunt = function (S, c, role, out) { return this.hunt ? proto.demoHunt.call(this, S, c, role, out) : false; };
+        q.think = function (S, pred, role, dt) { const J = self.job; if (this.hunt && !this.seq && !this.aer && !this.carry) { const o = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false }; if (proto.demoHunt.call(this, S, S.cars[this.i], role, o)) return o; } if (J && J.open === (this.i < na ? 'A' : 'B') && role === 'save') role = 'support'; else if (J && J.jobs) role = self.cast(this, role); return proto.think.call(this, S, pred, role, dt); }; });
+    };
+  }
+  /** The player a save, shot or goal is meant for gets that job from the teammate who has it (when near enough to do it). */
+  Maker.prototype.cast = function (b, role) {
+    const P = this.P, J = this.job, S = P.nextS, team = b.i < this.na ? 0 : 1, w = J.jobs[team]; if (!w || !S || P.kickoffPhase) return role;
+    const B = S.ball.p, dist = (i) => Math.hypot(S.cars[i].p[0] - B[0], S.cars[i].p[1] - B[1]), swap = (i, kind) => {
+      if (i == null || S.cars[i].demoed) return null; const has = P.bots.find((q) => (q.i < this.na ? 0 : 1) === team && P.roles.get(q) === kind); if (!has || has.i === i || has.aer || has.seq || dist(i) > dist(has.i) + (kind === 'save' ? 1500 : 1500)) return null;
+      if (b.i === i) { if (kind === 'save') b.savePath = has.savePath; return kind; } return b === has ? P.roles.get(P.bots[i]) || 'support' : null; };
+    return swap(w.save, 'save') || swap(w.attack, 'attack') || role;
   };
-  Maker.prototype.step = function (P, S) { const J = this.job; if (!J || J.done) return; J.d.push(S, touchOf(P)); padEdges(P, S, J, P.simT); if (J.d.n % 60 === 0 && P.simT > 3 && !S.cars.some((c) => c.demoed)) J.snaps.push({ t: P.simT, n: J.d.n, S, touch: P.lastTouch, g: [P.game.ga, P.game.gb] }); };
-  /** Takes the play back at least `sec` seconds and lets it go on differently. False when it can't (then: from the kickoff). */
+  /** Whose turn it is: the next save on the list (its keeper and shooter), or else the scorer. */
+  Maker.prototype.plan = function () {
+    const J = this.job, T = this.P.simT, G = J.need.goal, M = J.maps[Math.floor(T / 4) % J.maps.length], w = [{}, {}], x = J.items.find((q) => q.type === 'save' && q.got == null && !q.dead && T > q.t - 22), side = (i) => (i < this.na ? 0 : 1);
+    if (x) { const a = M.map[x.a], b = M.map[x.b]; w[side(a)].attack = a; w[side(b)].save = b; } else if (G && T > J.need.d * 0.86 - 9) { const a = M.map[G.a], b = G.b < 0 ? -1 : M.map[G.b], l = this.P.touches[this.P.touches.length - 1]; w[side(a)].attack = b >= 0 && !(l && l.i === b && T - l.t < 4) ? b : a; } // (a passer first, then the scorer)
+    J.jobs = w;
+  };
+  Maker.prototype.start = function (need, was) {
+    const P = this.P; this.bots(); this.job = { need, d: new Tape(P.cars.length), pads: [], snaps: [], tries: was ? was.tries : 0, goals: was ? was.goals : 0, deep: 0, far: 0, seen: 0, maps: this.all, extra: 0, open: null, done: false,
+      items: (need.list || []).map((x, k) => Object.assign({ got: null, n: was ? was.items[k].n : 0, dead: was ? was.items[k].dead : false }, x)), of: was && was.of, spent: was ? was.spent : 0 };
+    P.game = { ga: 0, gb: 0, ot: false, otTime: 0, events: [], pstats: [], phys: true }; P.simT = 0; P.kickoff(); P.lastTouch = null; if (P.bots) P.bots.forEach((b) => { b.hunt = null; b.carry = null; });
+  };
+  Maker.prototype.step = function (P, S) { const J = this.job; if (!J || J.done) return; J.d.push(S, touchOf(P)); padEdges(P, S, J, P.simT); if (J.d.n % 60 === 0 && P.simT > 3 && !S.cars.some((c) => c.demoed)) J.snaps.push({ t: P.simT, n: J.d.n, S, touch: P.lastTouch, g: [P.game.ga, P.game.gb], maps: J.maps, got: J.items.map((x) => x.got) }); };
+  /** Takes the play back to `to` seconds (or a little earlier) and lets it go on differently; from the kickoff if need be. */
   Maker.prototype.rewind = function (to) {
-    const P = this.P, J = this.job; let s = null; while (J.snaps.length && (s = J.snaps.pop()).t > to) s = null;
-    J.tries++;
-    if (!s) { const n = J.need, k = J.tries; this.start(n); this.job.tries = k; return; }
-    J.d.n = s.n; P.lastTouch = s.touch; J.pads = J.pads.filter((x) => x[1] <= s.t); J.up = null;
+    const P = this.P, J = this.job; let s = null;
+    // what is already in place stays (now and then it goes further back all the same)
+    if (J.tries % 12) { const t = Math.max(0, ...J.items.map((x) => (x.got == null ? 0 : x.got + (x.type === 'demo' ? 3.6 : 0.6)))); if (t > to && J.snaps.some((q) => q.t >= t - 0.1 && q.t <= Math.max(t + 0.6, P.simT - 1.2))) to = t + 0.55; }
+    while (J.snaps.length && (s = J.snaps.pop()).t > to) s = null;
+    J.tries++; J.open = null;
+    if (!s) { this.start(J.need, J); return; }
+    J.d.n = s.n; P.lastTouch = s.touch; J.pads = J.pads.filter((x) => x[1] <= s.t); J.up = null; J.maps = s.maps; J.wait = J.until = 0; J.items.forEach((x, i) => { x.got = s.got[i]; });
     const q = (x) => x + (Math.random() - 0.5) * 24; // (a hair's breadth on the ball is enough for another course of events)
     s.S.cars.forEach((c, i) => P.phys.setCar(i, { p: c.p, f: c.f, r: c.r, u: c.u, v: c.v, w: c.w, boost: c.boost })); P.phys.setBall(s.S.ball.p, [q(s.S.ball.v[0]), q(s.S.ball.v[1]), s.S.ball.v[2]]); P.phys.goal();
-    P.simT = s.t; P.game.events = P.game.events.filter((e) => e.t <= s.t && e.type !== 'goal'); [P.game.ga, P.game.gb] = s.g; P.touches = P.touches.filter((x) => x.t <= s.t); P.pendingShot = null; P.hidden = false; P.inGoal = 0; P.nextS = null; P.path = null; P.roles = null; P.kickoffPhase = false;
-    P.bots.forEach((b) => { b.seq = null; b.aer = null; b.carry = null; b.posT = null; }); P.lastHit = P.phys.read().cars.map((c) => c.hitTick);
+    P.simT = s.t; P.game.events = P.game.events.filter((e) => e.t <= s.t && e.type !== 'goal'); J.seen = P.game.events.length; [P.game.ga, P.game.gb] = s.g; P.touches = P.touches.filter((x) => x.t <= s.t); P.pendingShot = null; P.hidden = false; P.inGoal = 0; P.nextS = null; P.path = null; P.roles = null; P.kickoffPhase = false;
+    P.bots.forEach((b) => { b.seq = null; b.aer = null; b.carry = null; b.posT = null; b.hunt = null; }); P.lastHit = P.phys.read().cars.map((c) => c.hitTick); P.cars.forEach((k) => { k._wasDemoed = false; });
     const up = P.phys.read().pads; if (P.padMap && up) J.up = P.padMap.map((j) => (!up[j] || up[j].active ? 0 : up[j].cooldown));
+  };
+  const span = (x) => 8 + Math.min(8, x.n * 0.3); // how long after its time a save or demo is waited for (before it, any moment will do)
+  Maker.prototype.bot = function (name, side) { return this.P.cars.findIndex((k) => k.name === name && k.side === side); };
+  /** A save or demo has happened: is it one of the list? Then the line-ups that fit it stay. */
+  Maker.prototype.fits = function (e) {
+    const J = this.job, o = e.side === 'A' ? 'B' : 'A', a = this.bot(e.type === 'save' ? e.shooter : e.who, e.side), b = this.bot(e.type === 'save' ? e.saver : e.victim, o); let best = null;
+    J.items.forEach((x) => { if (x.got != null || x.dead || x.type !== e.type || (best && Math.abs(best.x.t - e.t) <= Math.abs(x.t - e.t))) return; const l = J.maps.filter((M) => M.map[x.a] === a && (x.type === 'demo' || M.map[x.b] === b)); if (l.length) best = { x, l }; });
+    // the right keeper, but the shot is somebody else's: taken only after many tries (then it is told as it was)
+    if (!best && e.type === 'save') J.items.forEach((x) => { if (best || x.got != null || x.dead || x.type !== 'save' || x.n < 30) return; const l = J.maps.filter((M) => M.map[x.b] === b && (M.map[x.a] < this.na) === (a < this.na)); if (l.length) best = { x, l, by: a }; });
+    if (!best) return false; best.x.got = e.t; best.x.hit = best.by != null ? best.by : e.type === 'demo' ? b : null; J.maps = best.l; return true;
+  };
+  /** How well car i is lined up for a demo on car j (smaller is better; 0: not at all). */
+  Maker.prototype.line = function (S, i, j) {
+    const c = S.cars[i], q = S.cars[j]; if (c.team === q.team || c.demoed || q.demoed || !c.onGround || c.u[2] < 0.9 || q.p[2] > 60) return 0; const v = [q.p[0] - c.p[0], q.p[1] - c.p[1]], d = Math.hypot(v[0], v[1]), sp = Math.hypot(c.v[0], c.v[1]);
+    const ang = Math.abs(Math.atan2(v[0] * c.r[0] + v[1] * c.r[1], v[0] * c.f[0] + v[1] * c.f[1])); return d < 300 || d > 3500 || ang > 0.9 || (c.boost < 20 && sp < 1900) ? 0 : d * (1 + ang) + (2300 - sp) * 0.6;
+  };
+  /** A demo is due: a bot that may be the player goes for an opponent within reach. */
+  Maker.prototype.order = function () {
+    const P = this.P, J = this.job, S = P.nextS; if (!S || P.bots.some((b) => b.hunt)) return; const can = [];
+    J.items.forEach((x) => { if (x.type !== 'demo' || x.got != null || x.dead || P.simT < x.t - 6) return; const tried = new Set();
+      J.maps.forEach((M) => { const i = M.map[x.a]; if (tried.has(i)) return; tried.add(i); S.cars.forEach((q, j) => { const w = this.line(S, i, j); if (w) can.push({ i, j, w }); }); }); });
+    if (!can.length) return; can.sort((x, y) => x.w - y.w); const p = can[Math.floor(Math.random() * Math.min(2, can.length))]; P.bots[p.i].hunt = { j: p.j, at: S.tick / 120 };
+  };
+  /** Does the ball as it is now end up in a goal? (1: the one at +y, -1: the other, 0: no) */
+  const bound = (phys, n) => { for (const q of phys.predict(n || 53, 8)) if (Math.abs(q.p[1]) > 5200 && Math.abs(q.p[0]) < 893 && q.p[2] < 643) return Math.sign(q.p[1]); return 0; };
+  /**
+   * A player has just hit the ball: the hit may be turned a few degrees. A shot that the record has (the goal that is due,
+   * a shot for a save) goes on target; one that it does not have goes just wide.
+   */
+  Maker.prototype.nudge = function () {
+    const P = this.P, J = this.job, ts = P.touches, h = ts[ts.length - 1]; if (!h || h.t !== P.simT || J.hitT === h.t) return; J.hitT = h.t;
+    const phys = P.phys, S = P.nextS || phys.read(), b = S.ball, v = b.v, sp = Math.hypot(v[0], v[1], v[2]), i = h.i, dir = i < this.na ? 1 : -1, G = J.need.goal, T = P.simT, W = b.w || [0, 0, 0];
+    const set = (u) => phys.setBall(b.p, u, W), keep = () => { P.nextS = null; P.path = null; P.pred = null; }; let wish = false;
+    const x = J.items.find((q) => q.type === 'save' && q.got == null && !q.dead && T > q.t - 25 && J.maps.some((M) => M.map[q.a] === i));
+    if (x) wish = true;
+    else if (G && T > J.need.d * 0.86 - 1 && !J.items.some((q) => q.got == null && !q.dead)) {
+      let mate = -1; for (let j = ts.length - 2; j >= 0; j--) { if (ts[j].side !== h.side) break; if (ts[j].i !== i && T - ts[j].t < 4.5) { mate = ts[j].i; break; } } // who would get the assist
+      wish = J.maps.some((M) => M.map[G.a] === i && (G.b < 0 ? mate < 0 : M.map[G.b] === mate));
+    }
+    const at = bound(phys);
+    // the pass before the goal: the touch goes a little more to where the scorer will be
+    if (!wish && G && G.b >= 0 && T > J.need.d * 0.86 - 6 && !J.items.some((q) => q.got == null && !q.dead)) {
+      const M = J.maps.find((m) => m.map[G.b] === i); if (M && sp > 500) {
+        const c = S.cars[M.map[G.a]], hs = Math.hypot(v[0], v[1]) || 1, t = Math.min(2, Math.hypot(c.p[0] - b.p[0], c.p[1] - b.p[1]) / Math.max(900, hs)), dx = c.p[0] + c.v[0] * t * 0.8 - b.p[0], dy = c.p[1] + c.v[1] * t * 0.8 + dir * 350 - b.p[1], L = Math.hypot(dx, dy) || 1, dot = (dx * v[0] + dy * v[1]) / (L * hs);
+        if (dot > 0.8) { set([dx / L * hs, dy / L * hs, v[2]]); if (!bound(phys)) { keep(); P.pendingShot = null; return; } set(v); }
+      }
+    }
+    if (wish && at !== dir && b.p[1] * dir > -1500 && sp > 700) {
+      for (let k = 0; k < 14; k++) {
+        const kp = x && S.cars[(J.maps.find((M) => M.map[x.a] === i) || J.maps[0]).map[x.b]], tx = kp && Math.random() < 0.7 ? Math.max(-750, Math.min(750, kp.p[0] + (Math.random() - 0.5) * 500)) : (Math.random() * 2 - 1) * 700, tz = 110 + Math.random() * 420, q = Math.min(4200, Math.max(1500, sp) * (1 + Math.random() * 0.15)), dx = tx - b.p[0], dy = dir * 5200 - b.p[1], L = Math.hypot(dx, dy), t = L / q; if (dy * dir < 300) break;
+        const low = b.p[2] < 130 && Math.abs(v[2]) < 250, u = [dx / t, dy / t, low ? v[2] : (tz - b.p[2] + 325 * t * t) / t], ul = Math.hypot(u[0], u[1], u[2]); if ((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (ul * sp) < 0.88) continue;
+        set(u); if (bound(phys) === dir) { keep(); P.pendingShot = { i, side: h.side, t: T }; return; }
+      }
+      set(v); return;
+    }
+    if (at && !(wish && at === dir)) { // not in the record: wide, or over
+      for (let k = 1; k <= 9; k++) for (const g of [1, -1]) { const a = g * k * 0.035, c = Math.cos(a), z = Math.sin(a); set([v[0] * c - v[1] * z, v[0] * z + v[1] * c, v[2]]); if (!bound(phys)) { keep(); P.pendingShot = null; return; } }
+      set(v);
+    }
+  };
+  /** A promising moment between two times to go on from: the player (in one of the line-ups left) at the ball, his team attacking. */
+  Maker.prototype.spot = function (from, to, player) {
+    const J = this.job, l = [], bots = [...new Set(J.maps.map((M) => M.map[player]))];
+    for (const s of J.snaps) { if (s.t < from || s.t > to) continue; const b = s.S.ball; let v = -9; for (const i of bots) { const dir = i < this.na ? 1 : -1, c = s.S.cars[i]; v = Math.max(v, b.p[1] * dir / 4000 + Math.max(-1, Math.min(1, b.v[1] * dir / 2000)) * 0.7 - Math.hypot(c.p[0] - b.p[0], c.p[1] - b.p[1]) / 2000 + c.boost / 300); } l.push({ t: s.t, v }); }
+    if (!l.length) return null; l.sort((a, b) => b.v - a.v); return l[Math.floor(Math.random() * Math.min(5, l.length))].t + 0.01;
+  };
+  /** The same for a demo: he has an opponent lined up. */
+  Maker.prototype.chance = function (from, to, player) {
+    const l = [], bots = [...new Set(this.job.maps.map((M) => M.map[player]))]; for (const s of this.job.snaps) { if (s.t < from || s.t > to) continue; let v = 0; for (const i of bots) s.S.cars.forEach((q, j) => { const w = this.line(s.S, i, j); if (w && (!v || w < v)) v = w; }); if (v) l.push({ t: s.t, v }); }
+    if (!l.length) return null; l.sort((a, b) => a.v - b.v); return l[Math.floor(Math.random() * Math.min(5, l.length))].t + 0.01;
   };
   /** Works on the scene for up to ms milliseconds; true when it is finished (this.job.scene). */
   Maker.prototype.work = function (ms) {
-    const P = this.P, J = this.job; if (!J || J.done) return true; if (!P.ready) return false;
-    const end = performance.now() + ms, N = J.need, lo = N.d * (N.rush ? 0.8 : 0.88), hi = N.d * (N.rush ? 1.24 : 1.16) + 1; // (rush: it is being waited for)
+    const P = this.P; if (!this.job || this.job.done) return true; if (!P.ready) return false; this.bots();
+    const from = performance.now(), N = this.job.need, G = N.goal, short = N.d < 12, lo = N.d * 0.86, hi = N.d * 1.18 + 1;
+    const out = (r) => { this.job.spent += performance.now() - from; return r; };
     do {
-      const j = this.job; let goal = false;
-      for (let i = 0; i < 24 && !goal; i++) { P.simT += TICK; goal = P.tick(); if (!N.goal && P.simT >= N.d) break; if (N.goal && P.simT > hi && j.tries < 14) break; }
-      if (!N.goal) { if (goal) { this.rewind(P.simT - 2.5 - Math.min(5, this.job.tries * 0.5)); continue; } if (P.simT >= N.d) return this.finish(null); continue; }
+      const J = this.job, hard = J.goals; let goal = false;
+      if (J.spent + performance.now() - from > 60000) J.items.forEach((x) => { if (x.got == null) x.dead = true; }); // (a minute of trying: without it, then)
+      if (P.simT > J.far + 0.5) { J.far = P.simT; J.deep = 0; }
+      if (G && hard > 1 && P.simT > lo - 4) J.open = J.maps.length && J.maps.every((M) => M.m === J.maps[0].m) ? ((G.side === 'A') === (J.maps[0].m === 1) ? 'B' : 'A') : hard % 2 ? 'A' : 'B'; // the other side's keeper is caught out
+      for (let i = 0; i < 24 && !goal; i++) { P.simT += TICK; goal = P.tick(); if (!goal) this.nudge(); if (!G && P.simT >= N.d) break; if (P.game.events.length > J.seen + (goal ? 1 : 0)) break; }
+      // what has just happened
+      this.plan(); let bad = null; while (!bad && J.seen < P.game.events.length) { const e = P.game.events[J.seen++]; if (e.type !== 'goal' && !this.fits(e)) bad = e; }
+      if (bad) { if (J.deep < 40) { J.deep++; this.rewind(P.simT - 1.2 - Math.min(6, J.deep * 0.4)); this.job.deep = J.deep; this.job.far = J.far; continue; } J.extra++; bad.extra = true; J.deep = 0; }
+      const late = J.items.find((x) => x.got == null && !x.dead && (P.simT > x.t + span(x) && !(J.wait > P.simT) || (J.wait && P.simT > J.wait && x === J.on) || goal || (!G && P.simT >= N.d)));
+      if (late && !(goal && !G)) { if (++late.n > 140) { late.dead = true; } else { const lo2 = Math.max(3, Math.min(late.t - 7, P.simT - 5)), h = !(late.n % 6) ? null : late.type === 'save' ? this.spot(lo2, P.simT - 1, late.a) : this.chance(lo2, P.simT - 1, late.a); if (h != null) { this.rewind(h); this.job.wait = h + (late.type === 'save' ? 6 : 3); this.job.on = this.job.items[J.items.indexOf(late)]; continue; } this.rewind(Math.min(P.simT - 3, Math.max(late.t - 4, P.simT - span(late) - 2) - Math.random() * 3)); continue; } }
+      if (!G) { if (goal) { J.deep++; this.rewind(P.simT - 2.5 - Math.min(6, J.deep * 0.5)); this.job.deep = J.deep; this.job.far = J.far; continue; } if (P.simT >= N.d) return out(this.finish(null)); if (J.d.n % 12 < 24) this.order(); continue; }
       if (goal) {
-        const e = P.game.events.filter((x) => x.type === 'goal').pop(), T = P.simT, a = e && P.cars.findIndex((k) => k.name === e.scorer && k.side === e.side);
-        const fits = T >= lo && T <= hi, own = a < 0 || !e, pass = !!(e && e.assist) === !!N.goal.assist;
-        const L = j.d.a, at = (j.d.n - 1) * j.d.w; if ((j.d.n < 2 || Math.abs(L[at]) < 4850 * 4 || Math.abs(L[at + 1]) > 4000) && j.tries < 60) { this.rewind(Math.max(0, T - 1)); continue; } // the last picture has to show the ball at the goal
-        if (own && j.tries < 30) { this.rewind(T - 3); continue; }
-        if (fits && (pass || j.tries >= (N.rush ? 4 : 12))) return this.finish(e);
-        if (j.tries >= (N.d < 14 ? 16 : 26) && T >= lo * 0.75) return this.finish(e); // near enough (a short scene may start a little into the play)
-        if (T < lo) { this.rewind(Math.max(0, T - 2.5 - Math.min(6, j.tries * 0.4))); continue; }
-        this.rewind(lo - 1 - (j.tries % 4)); continue;
+        const T = P.simT, e = P.game.events[P.game.events.length - 1], a = this.bot(e.scorer, e.side), b = e.assist ? this.bot(e.assist, e.side) : -1, L = J.d.a, at = (J.d.n - 1) * J.d.w; J.goals++;
+        const inNet = Math.abs(L[at]) > 4850 * 4 && Math.abs(L[at + 1]) < 4000; // the last picture has to show the ball at the goal
+        const tired = J.goals > 60 || J.spent > 30000, who = a < 0 ? [] : J.maps.filter((M) => M.map[G.a] === a && (G.b < 0 ? b < 0 : M.map[G.b] === b)), lax = who.length || !tired || a < 0 ? who : J.maps.filter((M) => M.map[G.a] === a);
+        const time = T >= lo && (T <= hi || (short && J.goals > 14));
+        if (inNet && lax.length && time) { J.maps = lax; J.pass = who.length > 0; return out(this.finish(e)); }
+        if (inNet && (J.goals > 130 || J.spent > 75000) && a >= 0 && T >= lo * 0.8) { const l = this.all.filter((M) => M.map[G.a] === a); J.maps = l.length ? l : J.maps; J.wrong = true; return out(this.finish(e)); } // (never seen to be needed)
+        this.rewind(T < lo ? T - 2 - Math.min(8, J.goals * 0.3) * Math.random() : Math.max(lo - 3 - Math.random() * 4, T - 2.5 - Math.random() * 5)); continue;
       }
-      if (P.simT > hi && j.tries < 14) this.rewind(Math.max(3, lo - 2 - (j.tries % 5) * 1.5)); // nobody scored in time: again from shortly before
-      else if (P.simT > N.d * 1.16 + 90) { this.start(N); this.job.tries = 6; }
-    } while (performance.now() < end);
-    return false;
+      if (P.simT > hi + (short && J.goals > 14 ? 60 : 0) || (J.until && P.simT > J.until && P.simT > lo)) {
+        J.goals += 0.5; const h = J.goals % 4 ? this.spot(lo - 6, Math.min(hi, P.simT) - 1, G.b >= 0 && J.goals % 3 < 2 ? G.b : G.a) : null, until = h == null ? 0 : h + 6.5;
+        this.rewind(h == null ? lo - 2 - Math.random() * 6 : h); this.job.until = until; continue;
+      } // nobody scored in time: again from shortly before
+      this.order();
+    } while (performance.now() - from < ms);
+    return out(false);
   };
   Maker.prototype.finish = function (e) {
-    const P = this.P, J = this.job; J.done = true;
-    J.scene = { w: J.d.w, n: J.d.n, d: J.d.done(), pads: J.pads, len: (J.d.n - 1) * TICK, events: P.game.events.filter((x) => x.type !== 'goal'), goal: e, tries: J.tries, simmed: P.simT };
+    const P = this.P, J = this.job; J.done = true; J.open = null; const M = J.maps[0];
+    J.scene = { w: J.d.w, n: J.d.n, d: J.d.done(), pads: J.pads, len: (J.d.n - 1) * TICK, m: M.m, map: M.map.slice(), goal: e, tries: J.tries, spent: J.spent, got: J.items.map((x) => (x.dead ? null : x.got)), hit: J.items.map((x) => x.hit) };
     return true;
   };
+
+  /* Scenes are made in background threads (this file again, as a worker); in the page itself where that is not possible. */
+  const HERE = global.document && global.document.currentScript && global.document.currentScript.src;
+  if (typeof WorkerGlobalScope !== 'undefined' && global instanceof WorkerGlobalScope) {
+    let K = null, on = 0; global.onmessage = ({ data: q }) => {
+      if (q.hello) { try { global.window = global; global.importScripts('phys/rsweb.js', 'phys/arena.js', 'phys/rlphys.js', 'phys/rlu.js', 'phys/bots.js', 'pitch.js', 'phys/physpitch.js'); boot(q); } catch (e) { global.postMessage({ failed: String(e) }); } return; }
+      on = q.id; if (!q.need) return; const id = q.id, go = () => {
+        if (on !== id) return; if (K.P.failed) { global.postMessage({ failed: 'physics' }); return; }
+        if (!K.P.ready) { setTimeout(go, 20); return; } if (!K.job || K.job.id !== id) { K.start(q.need); K.job.id = id; }
+        const done = K.work(80); K.job.id = id; if (!done) { global.postMessage({ id, far: K.job.far / q.need.d }); setTimeout(go, 0); return; }
+        const c = K.job.scene; global.postMessage({ id, scene: c }, [c.d.buffer]);
+      }; go();
+    };
+    function boot(q) { Base = global.RLPitch; K = new Maker(q.A, q.B); global.postMessage({ ready: true }); }
+  }
+  /** A few threads that make scenes: ask(slot, need), each answers with onscene(slot, scene) or, when none can run, onfail(). */
+  function Crew(A, B, onscene, onfail) {
+    const cores = (global.navigator && global.navigator.hardwareConcurrency) || 4, n = Math.max(1, Math.min(4, cores - 1)), slim = (t) => ({ name: t.name, id: t.id, color: t.color, players: t.players.slice(0, 3).map((p) => ({ name: p.name, rating: p.rating })) }); let ids = 0;
+    this.slots = [...Array(n)].map(() => { const s = { ok: false, scene: null, id: 0, far: 0 }; s.w = new Worker(HERE); s.w.onerror = () => onfail(); s.w.onmessage = ({ data: q }) => { if (q.failed) onfail(q.failed); else if (q.ready) s.ok = true; else if (q.id === s.id && s.scene) { if (q.scene) { const x = s.scene; s.scene = null; onscene(x, q.scene); } else s.far = q.far; } }; s.w.postMessage({ hello: true, A: slim(A), B: slim(B) }); return s; });
+    this.ask = (s, scene, need) => { s.scene = scene; s.far = 0; s.id = ++ids; s.w.postMessage({ id: s.id, need }); };
+    this.drop = (s) => { if (s.scene) { s.scene = null; s.id = ++ids; s.w.postMessage({ id: s.id }); } };
+    this.close = () => this.slots.forEach((s) => s.w.terminate());
+  }
 
   /* ================= the player ================= */
   /**
@@ -182,65 +319,79 @@
     Base.call(this, canvas, A, B); this.physics = true; this.ready = true; this.simT = 0; this.games = games; this.gi = 0; this.si = 0;
     const n = this.cars.length; this.na = this.cars.filter((k) => k.side === 'A').length; this.straight = this.cars.map((_, i) => i);
     this.far = this.pads ? this.pads.map((p) => this.pads.findIndex((q) => Math.abs(q.x + p.x) < 5 && Math.abs(q.y + p.y) < 5)) : [];
+    const no = (name, side) => this.cars.findIndex((k) => k.name === name && k.side === side), other = (x) => (x === 'A' ? 'B' : 'A');
+    /** The saves and demos of a game for the scenes: as recorded, or (only the box score is left) spread over the game. */
+    const wants = (g) => {
+      let l = (g.want || []).filter((e) => e.type === 'save' || e.type === 'demo').map((e) => Object.assign({}, e));
+      if (!l.length) { const end = g.ot ? 300 + g.otTime : 300, sh = {}; let k = 0; const at = () => ((k++ * 0.618034 + 0.23 + (g.ga * 0.17 + g.gb * 0.31)) % 1) * (end - 16) + 8; g.pstats.forEach((p) => { sh[p.side + p.name] = p.sh - p.g; });
+        g.pstats.forEach((p) => { const o = g.pstats.filter((q) => q.side !== p.side); for (let i = 0; i < p.sv; i++) { const f = o.slice().sort((x, y) => sh[y.side + y.name] - sh[x.side + x.name])[0]; sh[f.side + f.name]--; l.push({ t: at(), type: 'save', side: f.side, shooter: f.name, saver: p.name }); } for (let i = 0; i < p.dm; i++) l.push({ t: at(), type: 'demo', side: p.side, who: p.name, victim: o[(i + k) % o.length].name }); }); }
+      l.forEach((e) => { e.a = no(e.type === 'save' ? e.shooter : e.who, e.side); e.b = no(e.type === 'save' ? e.saver : e.victim, other(e.side)); }); return l.filter((e) => e.a >= 0 && e.b >= 0).sort((x, y) => x.t - y.t);
+    };
     this.plan = games.map((g, i) => {
       if (rec && !rec.made) return rec.games[i].map((s, j, l) => ({ t0: Math.max(0, s.t0), from: s.t0, t1: s.goal ? s.t1 : j < l.length - 1 ? Math.max(s.t1, l[j + 1].t0) : 1e9, cut: !!s.goal, box: s, map: this.straight, m: 1, rate: 1, off: 0, hold: 0 }));
       const out = [], goals = g.events.filter((e) => e.type === 'goal'); let t = 0;
       goals.forEach((e) => { if (e.t > 300 && t < 300) { out.push({ t0: t, t1: 300, goal: null }); t = 300; } out.push({ t0: t, t1: e.t, goal: e }); t = e.t; });
       if (t < 300) out.push({ t0: t, t1: 300, goal: null });
+      // each save and demo to its scene (not into one of a few seconds: then to the nearest longer one)
+      const roomy = out.filter((x) => x.t1 - x.t0 >= 14); out.forEach((x) => { x.list = []; });
+wants(g).forEach((e) => { // (a scene takes one for every 14 seconds it lasts, then the next nearest has room)
+        const l = roomy.length ? roomy : out, far = (p) => Math.max(p.t0 - e.t, e.t - p.t1, 0) + Math.max(0, (p.list.length + 1) * 14 - (p.t1 - p.t0)) * 12, x = l.slice().sort((p, q) => far(p) - far(q))[0]; x.list.push({ type: e.type, t: e.t, a: e.a, b: e.b, e }); });
+      out.forEach((x) => { const d = x.t1 - x.t0, from = Math.min(12, d / 3), step = Math.max(0, d - from - 6) / x.list.length; x.list.sort((p, q) => p.t - q.t).forEach((q, k) => { q.t = Math.max(from + k * step, Math.min(from + (k + 1) * step, q.t - x.t0)); }); }); // well apart
       if (rec) rec.games[i].forEach((s, j) => { if (!s || !out[j]) return; const { fix, evs } = s; Object.assign(out[j], fix, { box: s, evs }); if (out[j].goal) Object.assign(out[j].goal, s.look); g.events.push(...evs); }), g.events.sort((a, b) => a.t - b.t); // as it was made the first time
       return out;
     });
-    this.maker = (rec && !rec.made) || !n ? null : new Maker(A, B); this.load(); this.show(0);
+    this.maker = this.crew = null; this.makes = !(rec && !rec.made) && n > 0;
+    if (this.makes) { const alone = () => { if (this.crew) { this.crew.close(); this.crew = null; } if (!this.maker && !this.shut) this.maker = new Maker(A, B); }; try { if (!HERE || typeof Worker !== 'function') throw 0; this.crew = new Crew(A, B, (s, c) => { this.crew.slots.forEach((x) => { if (x.scene === s) this.crew.drop(x); }); this.take(s, c); }, alone); } catch (e) { alone(); } }
+    this.load(); this.show(0);
   }
-  RewatchPitch.prototype = Object.create(Base.prototype); RewatchPitch.prototype.constructor = RewatchPitch;
+  if (Base) RewatchPitch.prototype = Object.create(Base.prototype); RewatchPitch.prototype.constructor = RewatchPitch;
   const RP = RewatchPitch.prototype;
   RP.scene = function () { const p = this.plan[this.gi]; return p && p[Math.min(this.si, p.length - 1)]; };
   /** Unpacks the recorded scenes of the game on now and the next (and lets go of the others). */
   RP.load = function () { if (!Array.isArray(this.plan)) return; this.plan.forEach((p, i) => p.forEach((s) => { const b = s.box; if (!b) return; if (i !== this.gi && i !== this.gi + 1) { s.seg = null; return; } if (s.seg || s.opening) return; s.opening = true; unsqueeze(b.data, b.w).then((d) => { s.opening = false; s.seg = { w: b.w, n: b.n, d, pads: b.pads }; if (s === this.scene() && this.simT <= s.t0) this.show(s.t0); }); })); };
+  RP.close = function () { this.shut = true; if (this.crew) this.crew.close(); this.crew = this.maker = null; };
   /** The scenes made so far, to be kept: the same ones are shown the next time. */
   RP.made = async function (res, script) {
-    if (!this.maker || !this.fresh) return null; const games = [];
-    for (const p of this.plan) { const l = []; for (const s of p) { if (s.box) { l.push(s.box); continue; } if (!s.seg) { l.push(null); continue; } l.push({ w: s.seg.w, n: s.seg.n, data: await squeeze(s.seg.d, s.seg.w), pads: s.seg.pads, fix: { m: s.m, map: s.map, rate: s.rate, off: s.off, hold: s.hold }, evs: s.evs || [], look: s.goal && { speed: s.goal.speed, style: s.goal.style, facts: s.goal.facts } }); } games.push(l); }
+    if (!this.fresh) return null; await Promise.all([].concat(...this.plan).map((s) => s.packing)); const games = this.plan.map((p) => p.map((s) => s.box || null));
     return { v: 2, made: true, at: Date.now(), sig: sign(res), script: script || null, games };
   };
   /** How far the clock may run: up to the scene that is still being made (or, in one without a goal, as far as it has got). */
-  RP.limit = function (t) { const s = this.scene(); if (s && s.seg && (s.cut || s.goal)) return s.t1; if (s && s.box && !s.seg) return s.t0; if (!s || s.seg) { const p = this.plan[this.gi], q = p && p[this.si + 1]; return q && !q.seg && s && !s.goal && s.t1 <= 300 ? s.t1 : 1e9; } return s.live ? Math.max(s.t0, Math.min(s.t1, s.t0 + this.maker.P.simT - 11)) : s.t0; };
+  RP.limit = function (t) { const s = this.scene(); if (s && s.seg && (s.cut || s.goal)) return s.t1; if (s && s.box && !s.seg) return s.t0; if (!s || s.seg) { const p = this.plan[this.gi], q = p && p[this.si + 1]; return q && !q.seg && s && !s.goal && s.t1 <= 300 ? s.t1 : 1e9; } return s.t0; };
   RP.waiting = function (t) { const s = this.scene(); return !!s && t >= this.limit(t) - 0.001 && !(this.scene() || {}).seg; };
-  /** Makes the coming scenes, a few milliseconds a frame: more while one is waited for. soon: seconds until the next is due. */
+  const orderOf = (R, s) => { const g = s.goal, no = (name) => R.cars.findIndex((k) => k.name === name && k.side === g.side); return { d: s.t1 - s.t0, goal: g && { side: g.side, a: no(g.scorer), b: g.assist ? no(g.assist) : -1 }, list: s.list.map((x) => ({ type: x.type, t: x.t, a: x.a, b: x.b })) }; };
+  /** Has the coming scenes made. A scene that is waited for is tried by every thread at once: the first one ready is it. */
   RP.work = function (t, speed) {
-    const K = this.maker; if (!K || K.P.failed) return;
-    let gi = this.gi, si = this.si, need = null, due = 0;
-    for (; gi < this.plan.length && !need; gi++, si = 0) for (; si < this.plan[gi].length; si++) if (!this.plan[gi][si].seg && !this.plan[gi][si].box) { need = this.plan[gi][si]; due = gi === this.gi ? need.t0 - t : 60; break; }
-    if (!need) return; const now = need === this.scene(), J = K.job;
-    if (!J || J.of !== need) {
-      const g = need.goal; K.start({ d: need.t1 - need.t0, rush: now, goal: g && { side: g.side, scorer: g.scorer, assist: g.assist } }); K.job.of = need; need.game = this.games[this.plan.findIndex((p) => p.includes(need))]; need.live = !g; need.told = 0;
-    } else J.need.rush = J.need.rush || now;
-    const of = need, done = K.work(now && !need.goal && K.P.simT > 14 ? 20 : now ? 55 : due / Math.max(1, speed || 1) < 25 ? 9 : 5);
-    if (K.job && K.job.of !== of) K.job.of = of; // (it began again from the kickoff)
-    if (of.live) this.tell(of, K.P.game.events, K.P.simT - 11, t); // a scene without a goal is shown while it is made: its events as they are settled
-    if (done && K.job.scene) this.take(of, K.job.scene, t);
+    if (!this.makes) return; const want = [], cur = this.scene();
+    for (let gi = this.gi; gi < this.plan.length; gi++) for (let si = gi === this.gi ? this.si : 0; si < this.plan[gi].length; si++) { const s = this.plan[gi][si]; if (!s.seg && !s.box) { s.game = this.games[gi]; want.push(s); } }
+    if (!want.length) return; const now = want[0] === cur;
+    if (this.crew) {
+      const S = this.crew.slots, on = (s) => S.filter((x) => x.scene === s).length; if (now) S.forEach((x) => { if (x.scene && x.scene !== cur) this.crew.drop(x); });
+      S.forEach((x) => { if (!x.ok || x.scene) return; const s = now ? cur : want.find((q) => !on(q)) || (want[0].t0 - t < 40 * Math.max(1, speed || 1) || want.length < 3 ? want.slice().sort((a, b) => on(a) - on(b))[0] : null); if (s) this.crew.ask(x, s, orderOf(this, s)); }); return;
+    }
+    const K = this.maker, s = want[0]; if (!K || K.P.failed) return; if (!K.job || K.mine !== s) { if (!K.P.ready) return; K.start(orderOf(this, s)); K.mine = s; }
+    if (K.work(now ? 55 : 12)) this.take(s, K.job.scene);
   };
-  /** A scene's own saves and demos go into the game's record, by the names of the players shown. */
-  RP.tell = function (s, evs, upTo, t) {
-    const g = s.game, map = s.map || this.straight, inv = map.map((_, i) => map.indexOf(i)), who = (name) => { const i = this.maker.P.cars.findIndex((k) => k.name === name); return i < 0 ? name : this.cars[inv[i]].name; }, flip = (x) => (s.m === -1 ? (x === 'A' ? 'B' : 'A') : x);
-    evs.forEach((e) => { if (e.type === 'goal' || e.t <= s.told || e.t > upTo) return; const at = s.t0 + (s.hold || 0) + (e.t - (s.off || 0)) / (s.rate || 1); if (at <= t + 0.05 || at >= s.t1 - 0.05 || e.t < (s.off || 0)) return; const x = Object.assign({}, e, { t: at, side: flip(e.side) }); if (at > 300) x.ot = true; ['shooter', 'saver', 'who', 'victim'].forEach((k) => { if (x[k]) x[k] = who(x[k]); }); g.events.push(x); (s.evs = s.evs || []).push(x); });
-    s.told = Math.max(s.told || 0, upTo); g.events.sort((a, b) => a.t - b.t);
+  /** How far the scene that is waited for has got, 0 to 1. */
+  RP.progress = function () { const s = this.scene(); if (!s) return 0; const f = this.crew ? Math.max(0, ...this.crew.slots.filter((x) => x.scene === s).map((x) => x.far)) : this.maker && this.maker.mine === s && this.maker.job ? this.maker.job.far / this.maker.job.need.d : 0; return (s.best = Math.max(s.best || 0, Math.min(0.99, f))); };
+  /** The saves and demos of a scene go into the game's events, at the moment they happen on the pitch. */
+  RP.tell = function (s, got, hit) {
+    s.evs = []; s.list.forEach((x, i) => { if (got[i] == null) return; const at = Math.min(s.t1 - 0.05, s.t0 + s.hold + (got[i] - s.off) / s.rate); if (at < s.t0) return; const e = Object.assign({}, x.e, { t: at }); delete e.a; delete e.b; if (hit[i] != null) e[e.type === 'demo' ? 'victim' : 'shooter'] = this.cars[s.map.indexOf(hit[i])].name; if (at > 300) e.ot = true; s.game.events.push(e); s.evs.push(e); });
+    s.game.events.sort((a, b) => a.t - b.t);
   };
-  RP.take = function (s, c, t) {
-    const d = s.t1 - s.t0, na = this.na, n = this.cars.length; s.m = 1; s.map = this.straight.slice(); s.off = 0; s.hold = 0; s.rate = 1;
+  RP.take = function (s, c) {
+    if (s.seg || s.box) return;
+    const d = s.t1 - s.t0; s.m = c.m; s.map = c.map; s.off = 0; s.hold = 0; s.rate = 1;
     if (s.goal && c.goal) {
-      s.m = c.goal.side === s.goal.side ? 1 : -1; if (s.m === -1) s.map = s.map.map((i) => (i < na ? i + na : i - na)); // the field turned round: the other team scores
-      const at = (name, side) => this.cars.findIndex((k) => k.name === name && k.side === side), src = (name) => this.maker.P.cars.findIndex((k) => k.name === name && k.side === c.goal.side), swap = (to, from) => { const i = s.map.indexOf(from); if (to < 0 || from < 0 || i < 0) return; const x = s.map[to]; s.map[to] = from; s.map[i] = x; };
-      swap(at(s.goal.scorer, s.goal.side), src(c.goal.scorer)); if (s.goal.assist && c.goal.assist) swap(at(s.goal.assist, s.goal.side), src(c.goal.assist));
       if (c.len > d * 1.3) s.off = c.len - d * 1.15; // much too long: it starts in the middle of play
       s.rate = (c.len - s.off) / d; if (s.rate < 0.82) { s.hold = d - (c.len - s.off) / 0.82; s.rate = 0.82; }
       ['speed', 'style', 'facts'].forEach((k) => { if (c.goal[k] != null) s.goal[k] = c.goal[k]; });
     }
-    s.live = false; this.tell(s, c.events, 1e9, t); s.seg = { w: c.w, n: c.n, d: c.d, pads: c.pads }; this.fresh = true;
+    this.tell(s, c.got, c.hit); s.seg = { w: c.w, n: c.n, d: c.d, pads: c.pads }; this.fresh = true;
+    s.packing = squeeze(c.d, c.w).then((data) => { s.box = { w: c.w, n: c.n, data, pads: c.pads, fix: { m: s.m, map: s.map, rate: s.rate, off: s.off, hold: s.hold }, evs: s.evs, look: s.goal && { speed: s.goal.speed, style: s.goal.style, facts: s.goal.facts } }; this.load(); });
   };
   /** The picture at clock time t of the scene on now: of a recording, the very step that was on then. */
   RP.show = function (t) {
-    const s = this.scene(); if (!s) return; let seg = s.seg; if (!seg) { const J = this.maker && this.maker.job; if (!s.live || !J || J.of !== s || J.d.n < 2) return; seg = { w: J.d.w, n: J.d.n, d: J.d.a, pads: J.pads }; }
+    const s = this.scene(); if (!s) return; const seg = s.seg; if (!seg) return;
     const exact = s.from != null, local = Math.max(0, exact ? t - s.from : (t - s.t0 - (s.hold || 0)) * (s.rate || 1) + (s.off || 0)), x = Math.min(seg.n - 1, exact ? Math.round(local / TICK) : local / TICK), i = Math.floor(x), w = x - i, D = seg.d, a = i * seg.w, b = Math.min(seg.n - 1, i + 1) * seg.w, m = s.m || 1, map = s.map || this.straight, L = w ? (k) => D[a + k] + (D[b + k] - D[a + k]) * w : (k) => D[a + k];
     const B = this.ball; this.step = i; B.x = L(0) * m / 4; B.y = L(1) * m / 4; B.z = L(2) / 4; B.vx = L(3) * m / 4; B.vy = L(4) * m / 4; B.vz = L(5) / 4;
     const lt = D[a + 6] - 1; this.lastTouch = lt < 0 ? null : this.cars[map.indexOf(lt)];
