@@ -7591,3 +7591,44 @@ html.cer-open .scroll-line { display: none; }
 .fav-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 10px 5px 6px; border-radius: 11px; border: 1px solid rgba(251,191,36,.3); background: rgba(251,191,36,.06); color: inherit; font: 600 13px/1.2 var(--font); cursor: pointer; }
 .fav-chip:hover { background: rgba(251,191,36,.12); }
 .fav-chip .badge, .fav-chip [class*="badge"] { width: 26px; height: 26px; }
+
+/* ---------- live match: broadcast scoreboard over the pitch (js/scorebug.js); everything is in em, sized by the frame ---------- */
+.pitch-wrap { container-type: inline-size; }
+.bug { position: absolute; z-index: 3; left: 0; right: 0; top: 0; display: flex; justify-content: center; pointer-events: none; font-size: clamp(9px, 1.25cqw, 17px); transition: opacity .25s, transform .25s; }
+.bug.off { opacity: 0; transform: translateY(-1.5em); }
+.bug-box { width: 27.5em; max-width: 100%; background: var(--bp, #101116); box-shadow: 0 .8em 2em -.6em rgba(0,0,0,.7); font-family: "Saira", "Inter Tight", "Inter", system-ui, sans-serif; font-stretch: 125%; font-style: italic; color: #fff; }
+.bug-box::before { content: ""; display: block; height: .28em; background: var(--bline); }
+.bug-line { display: flex; justify-content: center; align-items: center; height: 2.1em; padding: 0 .8em; overflow: hidden; white-space: nowrap; text-transform: uppercase; }
+.bug-line span { font-size: calc(.88em * var(--fit, 1)); font-weight: 800; letter-spacing: .09em; color: rgba(255,255,255,.86); flex: none; }
+.bug-line span + span::before { content: ""; display: inline-block; width: .13em; height: .95em; margin: 0 .65em 0 .55em; vertical-align: -.12em; background: currentColor; opacity: .7; }
+.bug-main { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 4.6em; height: 6em; }
+.bug-team { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: .45em .2em .3em; background: var(--bpa); min-width: 0; }
+.bug-team.b { background: var(--bpb); }
+.bug-logo { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.bug-logo .badge { flex: none; width: 3.5em; height: 3.5em; min-width: 0; margin: 0; padding: 0 !important; display: grid; place-items: center; font-size: 1em; font-style: normal; border-radius: .4em; }
+.bug-logo .badge.logo { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; }
+.bug-logo .badge:not(.logo) { font-size: 1.15em; width: 3em; height: 3em; }
+.bug-logo .badge.logo { position: relative; } .bug-logo .badge.logo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; object-fit: contain; }
+.bug-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92em; line-height: 1.15; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.bug-mid { display: flex; flex-direction: column; min-width: 0; }
+.bug-row { flex: 1; display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 4.6em; }
+.bug-goals, .bug-clock { display: grid; place-items: center; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.bug-goals { background: var(--ba); color: var(--ba-on); } .bug-goals.b { background: var(--bb); color: var(--bb-on); }
+.bug-goals { font-size: 1em; } .bug-row .bug-goals { font-size: 3.5em; } .bug-row .bug-goals.two { font-size: 2.6em; }
+.bug-row { grid-template-columns: 4.6em minmax(0, 1fr) 4.6em; }
+.bug-clock { font-size: 2.35em; background: color-mix(in srgb, var(--bp) 70%, #000); letter-spacing: -.01em; }
+.bug.ot .bug-clock { background: var(--bot); color: var(--bot-on); font-size: 2.15em; }
+.bug-pips { display: flex; gap: .5em; height: 1.45em; padding: .4em .35em; align-items: stretch; }
+.bug-pips i { flex: 1; background: rgba(255,255,255,.2); }
+.bug-pips i.a { background: var(--ba); } .bug-pips i.b { background: var(--bb); }
+.bug-pips i.key { box-shadow: 0 0 0 .13em rgba(255,255,255,.85); }
+.bug-goals.pop { animation: bugPop .7s cubic-bezier(.2,.8,.2,1); }
+@keyframes bugPop { 0% { filter: brightness(2.2); } 35% { filter: brightness(1.5); } 100% { filter: none; } }
+/* the board says what the LIVE tag and the clock line said */
+.mc .pitch-wrap:has(.bug)::before { display: none; }
+.mc .live-bar:has(#clock):has(~ .pitch-wrap:not(.hidden) .bug) { display: none; }
+/* 2D: the pitch is seen from above, so the board stands over it instead of covering the far wall */
+.pitch-wrap:not(.is-3d):not(:fullscreen) { display: flex; flex-direction: column; } .pitch-wrap.hidden:not(.is-3d) { display: none; }
+.pitch-wrap:not(.is-3d):not(:fullscreen) .bug { position: static; order: -1; padding: .6em 0; }
+.pitch-wrap:not(.is-3d):not(:fullscreen) .bug-box { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .bug, .bug-goals.pop { transition: none; animation: none; } }

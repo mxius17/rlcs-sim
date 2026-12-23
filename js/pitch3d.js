@@ -1314,7 +1314,7 @@
     if (this.pitch.drawHud && K < 1.5) { g.save(); g.translate(0, VH - 820); this.pitch.drawHud(g); g.restore(); } // on phones the names carry the boost bars instead
     // full screen: the score and clock (the page's scoreboard is hidden behind the full-screen pitch)
     const I = this.info;
-    if (I && this.wrap && (document.fullscreenElement === this.wrap || document.webkitFullscreenElement === this.wrap)) {
+    if (I && !this.noScore && this.wrap && (document.fullscreenElement === this.wrap || document.webkitFullscreenElement === this.wrap)) {
       g.save(); g.translate(VW / 2, 0); g.scale(K, K); g.translate(-VW / 2, 0);
       const bw = 300, x0 = VW / 2 - bw / 2;
       g.fillStyle = 'rgba(8,12,24,0.82)'; rr(g, x0, 12, bw, 40, 8); g.fill();

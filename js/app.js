@@ -1086,7 +1086,7 @@
       ${isLive ? `
         <div class="live-bar"><span class="clock" id="clock">5:00</span><span class="mono muted" id="gameScore" style="font-size:13px"></span></div>
         <div class="commentary" id="commentary">Kick-off!</div>
-        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div></div>
+        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: { tag: bugTag(A), badge: badge(A) }, B: { tag: bugTag(B), badge: badge(B) } }) : ''}</div>
         ${mode === 'commentary' ? '' : viewBar()}
         <div class="live-bar">
           <button class="btn sm" data-action="live-pause">${live.playing ? 'Pause' : 'Resume'}</button>
@@ -1104,6 +1104,14 @@
         <div class="result-line">${mine ? 'Your team is up next. Pick a playstyle, then play the series.' : 'Watch it live with commentary and a top-down pitch, or simulate instantly.'}</div>
         <div class="live-bar"><button class="btn primary" data-action="play-live" data-id="${esc(m.id)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Play this series</button><button class="btn" data-action="sim-one" data-id="${esc(m.id)}">Quick sim</button></div>`}
     </section>`;
+  }
+  const bugTag = (t) => String(t.tag && t.tag.length > 1 && t.tag.length <= 5 && !t.nation ? t.tag : String(t.name || '').replace(/^Team /, '').split(' ')[0]).slice(0, 9);
+  /** The scoreboard over the pitch (js/scorebug.js): a goal counts once the ball is in, and replays have the picture to themselves. */
+  function tickBug(g) {
+    const el = document.getElementById('scoreBug'); if (!el || !g || !window.RLScorebug) return;
+    const p = partialGame(g, live.t), late = live.flashSide && live.pitch && live.pitch.pendingGoal, ot = live.t > 300 || !!live.otAnnounced;
+    window.RLScorebug.update(el, { ga: p.ga - (late && live.flashSide === 'A' ? 1 : 0), gb: p.gb - (late && live.flashSide === 'B' ? 1 : 0), sa: live.sa, sb: live.sb, ot,
+      clock: ot ? fmtClock(Math.max(0, live.t - 300), true) : fmtClock(300 - live.t), hide: !!(live.view && use3d() && live.view.replaying()) });
   }
   /** 2D / 3D switch, camera and replays for the live viewer. */
   function viewBar() {
@@ -1178,6 +1186,8 @@
       if (live.view) live.view.mount(wrap);
     } else if (live.view) live.view.unmount();
     if (wrap && !wrap.dataset.skip) { wrap.dataset.skip = '1'; wrap.addEventListener('click', () => { if (live && live.view && live.view.replaying()) { live.view.skipReplay(); const now = performance.now(); live.kickAt = Math.min(live.kickAt, now + 150); live.pauseUntil = Math.min(live.pauseUntil, live.kickAt + 2200 / Math.sqrt(live.speed)); } }); }
+    if (live.view) live.view.noScore = true; // the page's scoreboard sits over the pitch, in full screen too
+    if (window.RLScorebug) { window.RLScorebug.paint(document.getElementById('scoreBug'), window.RLTeamColors, live.pitch.theme); tickBug(live.res.games[live.gi]); }
     live.last = performance.now();
     renderFeed();
     if (live.raf) cancelAnimationFrame(live.raf);
@@ -1313,6 +1323,7 @@
         else live.pitch.render(live.playing ? dt : 0, cd);
       }
     }
+    tickBug(g);
     // clock
     const ck = $('#clock');
     if (ck) {
