@@ -39,7 +39,7 @@
   /** Play-style parameters (tuned against replay statistics by physics/validate/tune.js). */
   const P = {
     supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 3000, lastBack2: 2300, lastBack1: 1600,
-    exactBall: 1, saveMove: 2, ogAng: 8, carryLook: 1, carryMid: 0, carryIn: 2.5, clFrom: 4500, clLast: 900, shotPick: 1, spFrom: 4000, spMin: 0.3, spWait: 0.4, spCap: 1100, defGo: 3600, defLate: 2, defNoPad: 3600, lastMan: 1, lastManKeep: 500, connectSave: 0.6, exactGap: 0, exactJump: -12, svClose: 1, svCloseD: 1500, svFrom: 1.6, svDeep: 15, airPlan: 1, apWin: 0.6, apLock: 0.2, apNear: 50, apGraze: 0.5, apGoal: 1.5, apAim: 0.6, apTime: 0.5, apKeep: 0.5, closeIn: 1, ciDist: 1100, ciAlign: 1, ciPower: 0.6, ciTime: 1.2, ciDeep: -6, ciMin: 0.6, ciFlip: 1, ciFlipDeep: -8, airSense: 1, airGoT: 3.2, airContest: 0.8, rehMiss: 90, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, popUp: 1, popUpBoost: 20, popUpRoom: 0, ownThird: 4300, airReserve: 40, raceT: 0.35, dryPen: 0.8, airSaver: 0.65, boxGo: 3600, boxNeed: 2600, airCross: 1, carryCross: 1, crossFrom: 3600, crossWide: 1700, crossOut: 1500, crossZ: 450, boxStay: 3000, boxRun: 1, boxFrom: 0, boxOut: 2400, boxBehind: 600, boxSide: 700, boxPad: 15, boxBoost: 15, airRoles: 1, mateFree: 1, shotOn: 0.3, shotOnDist: 5500, shotOnDot: 0.9, planHits: 1, planCost: 1.5, goAirBase: 0.95, carryFinish: 1600, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 15, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
+    exactBall: 1, saveMove: 2, drFree: 0.6, drMaxRel: 0, drSetup: 0, drStrike: 0, drBoost: 20, drFollow: 2, drPick: 1, rdv: 1, rdvFrom: -1000, rdvNear: 120, rdvK: 1.1, rdvFast: 900, rdvMax: 1000, rdvGain: 3, drGood: 800, flipReset: 1, fsFrom: 4500, fsMin: 0.35, fsBack: 135, fsBelow: 35, fsLast: 1500, rsTries: 3, rsMinD: 2000, rsMaxD: 5800, rsKeep: 2250, rsPace: 500, rsMinZ: 250, rsOpp: 500, rsGap: 180, rsTurned: 0.75, rsIn: 380, rsRel: 450, rsTime: 1.3, rsHelp: 0.5, ogAng: 8, carryLook: 1, carryMid: 0, carryIn: 2.5, clFrom: 4500, clLast: 900, shotPick: 1, spFrom: 4000, spMin: 0.3, spWait: 0.4, spCap: 1100, defGo: 3600, defLate: 2, defNoPad: 3600, lastMan: 1, lastManKeep: 500, connectSave: 0.6, exactGap: 0, exactJump: -12, svClose: 1, svCloseD: 1500, svFrom: 1.6, svDeep: 15, airPlan: 1, apWin: 0.6, apLock: 0.2, apNear: 50, apGraze: 0.5, apGoal: 1.5, apAim: 0.6, apTime: 0.5, apKeep: 0.5, closeIn: 1, ciDist: 1100, ciAlign: 1, ciPower: 0.6, ciTime: 1.2, ciDeep: -6, ciMin: 0.6, ciFlip: 1, ciFlipDeep: -8, airSense: 1, airGoT: 3.2, airContest: 0.8, rehMiss: 90, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, popUp: 1, popUpBoost: 20, popUpRoom: 0, ownThird: 4300, airReserve: 40, raceT: 0.35, dryPen: 0.8, airSaver: 0.65, boxGo: 3600, boxNeed: 2600, airCross: 1, carryCross: 1, crossFrom: 3600, crossWide: 1700, crossOut: 1500, crossZ: 450, boxStay: 3000, boxRun: 1, boxFrom: 0, boxOut: 2400, boxBehind: 600, boxSide: 700, boxPad: 15, boxBoost: 15, airRoles: 1, mateFree: 1, shotOn: 0.3, shotOnDist: 5500, shotOnDot: 0.9, planHits: 1, planCost: 1.5, goAirBase: 0.95, carryFinish: 1600, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 15, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
     airPop: 0, popChance: 0.5, popSkill: 0.25, popBoost: 50, popDist: 1500, popMinGoal: 2600, popOpp: 1300, popRelV: 1800, popAt: 200, popClose: 420, popK: 2.6, popJump: 0.2, popPitch: 0.5, popMaxZ: 140,
     aerialMinZ: 170, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 300,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
@@ -332,6 +332,12 @@
     const c = S.cars[this.i], out = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false };
     if (c.demoed) { this.seq = null; this.aer = null; return out; }
     const ball = S.ball; this.ballP = ball.p; this.S = S; this.pred = pred;
+    // wheels on the ball, up in the air: not a landing but a flip reset - the flight goes on, with a new flip in hand
+    if (P.flipReset && c.onGround && c.p[2] > 120) {
+      const b = sub(ball.p, c.p), d = len(b);
+      if (d < 150 && -dot(b, c.u) > d * 0.6) { c.onGround = false; c.onBall = true; if (!this.gotReset || S.tick - this.gotReset > 40) this.resets = (this.resets || 0) + 1; this.gotReset = S.tick; }
+    }
+    if (c.onGround || c.hasFlipped || c.hasDoubleJumped) { if (!c.onBall) this.gotReset = 0; }
     if (this.seq && this.runSeq(c, dt, out)) return out;
 
     if (this.carry) { if (c.onGround) this.carry = null; else return this.airCarry(S, c, out, dt, pred); }
@@ -634,14 +640,54 @@
    * the nose keeps nudging it on toward their goal. A PD on position / velocity gives the acceleration wanted; the car
    * points its nose along it and boosts as much as that needs (boost is the only push in the air).
    */
+  /** A flip still to use in the air: a reset off the ball, or within 1.25 s of a single jump. */
+  const hasFlip = (c) => !c.onGround && !c.onBall && !c.hasFlipped && !c.hasDoubleJumped && (!c.hasJumped || c.airTime < 1.2);
+  /** The flips there are, played through against the ball: does one put it in their goal? Then it is done. */
+  Bot.prototype.flipShot = function (S, c, gD, out) {
+    if (!hasFlip(c) || gD > P.fsFrom || (this.fsN = (this.fsN || 0) + 1) % 3) return false;
+    const rel = sub(S.ball.p, c.p), d0 = len(rel); if (d0 > 330) return false;
+    const f = norm(flat(c.f)), rt = [-f[1], f[0], 0], vf = len(flat(c.v)), rev = dot(c.v, c.f) < 0; let best = null; // (rev: flying tail first - then it is the flip ahead that goes against the travel and pushes harder)
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8, fx = Math.cos(a), rx = Math.sin(a), k = flipPush(rev ? -fx : fx, rx, vf); let v = add(c.v, add(mul(f, rev ? -k[0] : k[0]), mul(rt, k[1]))); const sp0 = len(v); if (sp0 > MAXV) v = mul(v, MAXV / sp0);
+      const w = sub(v, S.ball.v), cl = dot(rel, w); if (cl <= 0) continue; // when does the car's body reach the ball?
+      const A = dot(w, w), D = cl * cl - A * (d0 * d0 - 130 * 130); if (D < 0) continue; const t = Math.max(0, (cl - Math.sqrt(D)) / A); if (t > 0.3) continue;
+      const dn = norm(sub(rel, mul(w, t))), sp = Math.sqrt(A), al = dot(w, dn) / sp; if (al < 0.45) continue;
+      const bp = add(S.ball.p, add(mul(S.ball.v, t), [0, 0, -325 * t * t])), on = onGoal(bp, hitOut(add(S.ball.v, [0, 0, -G * t]), dn, sp, al), this.sign) * Math.min(1, 0.4 + al * 0.7) - t * 0.5;
+      if (!best || on > best.on) best = { on, fx, rx };
+    }
+    if (!best || best.on < P.fsMin) return false;
+    this.carry = null; this.aer = null; this.flipped = (this.flipped || 0) + 1; if (this.gotReset) this.resetShots = (this.resetShots || 0) + 1;
+    this.seq = { kind: 'airflip', t: 0, fx: best.fx, rx: best.rx }; this.dbg = 'flip-shot'; this.runSeq(c, 1 / 120, out); return true;
+  };
+  /** Going for a flip reset: under way together with the ball and closing on it gently, the car turns its wheels to it. */
+  Bot.prototype.goReset = function (S, c, K, gD, toGoal, out, dt) {
+    const rel = sub(S.ball.p, c.p), w = sub(S.ball.v, c.v), now = S.tick / 120;
+    if (c.onBall) { K.rs = null; return false; }
+    const d = len(rel);
+    if (!K.rs) {
+      const zEnd = S.ball.p[2] + S.ball.v[2] - 325; // (it takes about a second)
+      if (hasFlip(c) && this.gotReset || (K.rsN || 0) >= P.rsTries || K.t < 0.15 || gD < P.rsMinD || gD > P.rsMaxD || zEnd < P.rsMinZ || d > 360 || len(w) > P.rsRel || rel[2] < 0 || c.boost < 5 || dot(S.ball.v, toGoal) < P.rsPace || Math.hypot(S.ball.v[0], S.ball.v[1], Math.min(0, S.ball.v[2] - 500)) > P.rsKeep) return false; // (too fast: the car could not keep up)
+      if (S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, S.ball.p)) < P.rsOpp)) return false;
+      K.rs = { n: norm(add(mul(norm(rel), 0.6), mul(norm(add(mul(toGoal, 0.8), [0, 0, 0.6])), 0.4))), at: now }; K.rsN = (K.rsN || 0) + 1; this.rsTried = (this.rsTried || 0) + 1;
+    }
+    const Q = K.rs, n = Q.n; if (now - Q.at > P.rsTime || d > 480) { K.rs = null; return false; }
+    // first the turn, out of the nose's reach of the ball; wheels to it, then in
+    const al = -dot(c.u, n), along = dot(rel, n), lat = sub(rel, mul(n, along)), close = al > P.rsTurned ? P.rsIn : clamp((along - P.rsGap) * 4, -400, 300);
+    Q.dv = sub(add(add(S.ball.v, mul(lat, 4)), mul(n, close)), c.v); // (what the air control help evens out)
+    const fw = norm(sub(c.u, mul(n, dot(c.u, n)))), nose = al > 0.9 ? norm(sub(c.f, mul(n, dot(c.f, n)))) : fw; // a quarter turn back, over the tail
+    const o = global.RLU.reorient(c, global.RLU.lookAt(nose, mul(n, -1)), K.rro || (K.rro = {}), dt);
+    out.pitch = o.pitch; out.yaw = o.yaw; out.roll = o.roll; out.throttle = 1; out.boost = false; this.dbg = 'reset'; return true;
+  };
   Bot.prototype.airCarry = function (S, c, out, dt, pred) {
     const K = this.carry, ball = S.ball; K.t += dt;
+    // a reset under way is seen through
+    if (P.flipReset && K.rs) { const tg = norm(flat(sub([0, this.sign * GOAL_Y, 0], ball.p))); if (this.goReset(S, c, K, len(flat(sub([0, this.sign * GOAL_Y, 0], ball.p))), tg, out, dt)) return out; }
     // the finish: carried into range of their goal (or about to run out of carry), strike it - an aerial shot at the
     // goal (airTarget aims at the net inside P.airShootDist), not a soft nudge that lets it drift in or away
     const gD = len(flat(sub([0, this.sign * GOAL_Y, 0], ball.p)));
     // the shot is looked for all the way in: meeting the ball a moment from now, can the goal be hit from there? The nearer,
     // the less it waits for a better one
-    if (P.carryLook && pred && K.t > 0.2 && gD < P.clFrom && c.boost > 4 && (K.lk = (K.lk || 0) + 1) % 4 === 0) {
+    if (P.carryLook && pred && K.t > 0.2 && gD < (P.flipReset && this.gotReset && hasFlip(c) ? P.fsLast : P.clFrom) && c.boost > 4 && (K.lk = (K.lk || 0) + 1) % 4 === 0) {
       let b = null; for (let t = 0.15; t <= 0.9; t += 0.15) { const q = ballAt(S, pred, t); if (q.p[2] < 130) break; const on = this.shotFrom(c, { p: q.p, v: q.v, t }); if (!b || on > b.on + 0.05) b = { on, t }; }
       if (b && b.on > clamp(0.3 + (gD - 1200) / 4000, 0.3, 0.9)) {
         this.carry = null; this.aer = { arrive: S.tick / 120 + b.t, jumping: false, timer: 0, doubleJump: false, el: 0.3, ro: {}, finish: true, dribble: false, shot: b.on }; return this.aerial(S, pred, c, out, dt);
@@ -666,7 +712,9 @@
       const sd = [toGoal[1], -toGoal[0], 0], off = dot(ball.v, sd), an = clamp(off / Math.max(600, len(flat(ball.v))) * P.carryIn, -0.8, 0.8); toGoal = norm(sub(toGoal, mul(sd, an)));
     }
     const ev = sub(ball.v, c.v), back = P.carryBack + clamp((len(ev) - P.carrySoft) * P.carryBackK, 0, 500); // hang back until the speeds match
-    const spot = sub(sub(ball.p, mul(toGoal, back)), [0, 0, P.carryBelow]);
+    // with a flip won back and the goal in range: in behind the ball instead of under it, where the flip drives it forward
+    const wind = P.flipReset && this.gotReset && hasFlip(c) && gD < P.fsFrom;
+    const spot = sub(sub(ball.p, mul(toGoal, wind ? P.fsBack : back)), [0, 0, wind ? P.fsBelow : P.carryBelow]);
     const e = sub(spot, c.p); K.spot = spot; K.bv = ball.v;
     // slipping away (it got ahead or off to the side): hit it on purpose - at goal in range, else forward and up -
     // rather than lose it
@@ -674,6 +722,9 @@
       const a = this.planAerial(c, pred, S, 1.2, false, true) || this.closeStrike(S, c);
       if (a) { a.jumping = false; a.finish = true; this.carry = null; this.aer = a; return this.aerial(S, pred, c, out, dt); }
     }
+    // a flip in hand: into the ball the moment that is a shot
+    if (P.flipReset && this.flipShot(S, c, gD, out)) return out;
+    if (P.flipReset && this.goReset(S, c, K, gD, toGoal, out, dt)) return out;
     // stop when it got away, it's dropping onto the car's roof, boost ran out, or it has gone on long enough
     if (len(e) > P.carryLose || c.boost < 2 || K.t > P.carryMaxT || c.onGround) { this.carry = null; return out; }
     const a = add(add(mul(e, P.carryKp), mul(ev, P.carryKd)), [0, 0, 650]);
@@ -1269,7 +1320,12 @@
       if (v) {
         if (!alt && !save && !popped && Math.random() >= this.sk.aerial) return null;
         const go = { arrive: (S ? S.tick / 120 : 0) + s.t, jumping: c.onGround, timer: 0, doubleJump: s.p[2] > 450, el: 0, ro: {}, save: !!save };
-        if (!P.shotPick || save || !S || this.sign * (this.sign * GOAL_Y - s.p[1]) > P.spFrom || tgt.pass) return alt || go;
+        if (!P.shotPick || save || !S || this.sign * (this.sign * GOAL_Y - s.p[1]) > P.spFrom || tgt.pass) {
+          // a dribble needs a gentle meeting: with nobody near, the one within reach where car and ball travel most alike
+          if (!P.drPick || save || !S || !off || this.sign * s.p[1] < P.rdvFrom || this.sign * (this.sign * GOAL_Y - s.p[1]) < P.spFrom) return alt || go;
+          go.rel = len(sub(arriveV(c, hp, s.t), s.v)); go.t = s.t; if (!alt || go.rel < alt.rel - 150) alt = Object.assign(go, { t: alt ? alt.t : s.t });
+          if (alt.rel < P.drGood || (this.oppT != null && this.oppT < s.t + 0.3)) return alt; continue;
+        }
         go.shot = this.shotFrom(c, s); go.t = s.t; if (go.shot > P.spMin) return go; // there is a shot in it: go
         if (!alt) alt = go;
       }
@@ -1345,7 +1401,11 @@
           on = onGoal(s.p, w, this.sign); r += on * P.apGoal;
         }
         if (!tg) { tg = this.airTarget(c, s.p, c.v); tn = norm(sub(tg, s.p)); }
-        r += dot(norm(w), tn) * P.apAim + Math.min(1, len(w) / 3000) * 0.3 - (t - t0) * P.apTime - Math.min(1, n / P.flyCap) * 0.25 + al * 0.3 - (wy < -300 ? 1 : 0);
+        if (A.setup && on < 0.3) { // the ball where the car can go with it: ahead, a little faster than the car, and up
+          const f = sub(w, add(va, [0, 0, 250])), m = Math.hypot(f[0], f[1], f[2] * 0.7);
+          r += P.drFollow * clamp(1 - m / 1500, 0, 1) + clamp(wy / 1500, -0.5, 1) * 0.5;
+        }
+        r += dot(norm(w), tn) * (A.setup ? 0.2 : P.apAim) + Math.min(1, len(w) / 3000) * 0.3 - (t - t0) * P.apTime - Math.min(1, n / P.flyCap) * 0.25 + al * 0.3 - (wy < -300 ? 1 : 0);
         if (i < 0) r += P.apKeep; else if (W && Math.abs(t - left) < 0.06 && dot(d, W.d) > 0.9) r += P.apKeep * 0.5;
         if (!best || r > best.r) best = { r, d, abs: now / 120 + t, n, at: now, on, w };
       }
@@ -1358,7 +1418,7 @@
     // (boost along the nose, a margin kept back), so it never chases a meeting it has already lost
     let best = null, bestN = Infinity;
     // an aerial meant to start an air dribble: arrive gently at the carry spot just under the ball, not at a strike point
-    const toGoalD = len(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p))), soft = A.dribble && !A.finish && toGoalD > P.carryNotShot;
+    const toGoalD = len(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p))), soft = A.dribble && !A.setup && !A.finish && toGoalD > P.carryNotShot;
     const cap = soft ? P.flySoftCap : P.flyCap;
     if (A.ap && A.hp) best = { q: { t: Math.max(0.02, A.arrive - now), p: ballAt(S, pred, A.arrive - now).p }, hp: A.hp, n: A.ap.n };
     else for (const q of pred) {
@@ -1374,6 +1434,22 @@
       const hq = airHitPoint(q.p, pushTarget(q.p, q.v, this.airTarget(c, q.p, c.v), arriveV(c, q.p, q.t), this.sign, A), P.aerialAim + Math.min(P.flyLeadMax, P.flyLead * Math.max(0, q.t - P.strikeT))), nq = len(needTo(c, hq, q.t));
       if (nq < cap) { best = { q, hp: hq, n: nq }; break; }
       if (nq < bestN) { bestN = nq; best = { q, hp: hq, n: nq }; }
+    }
+    // to catch it: close in briskly from afar and gently near it, never faster than that - a car in the air can only slow
+    // down by turning right round. Car and ball fall alike, so between them only the push counts
+    A.rdv = null;
+    if (soft && P.rdv && S.ball.p[2] > 150 && this.sign * S.ball.p[1] > P.rdvFrom) {
+      const h = norm(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p))), e = sub(sub(sub(S.ball.p, mul(h, P.softBack + 15)), [0, 0, P.softBelow + 10]), c.p), d = len(e), ev = sub(S.ball.v, c.v);
+      let up = 0; for (const q of pred) { if (q.p[2] < 220 || q.t > 2.5 || len(sub(q.v, add(S.ball.v, [0, 0, -G * q.t]))) > 250) break; up = q.t; } // how long it stays up, undisturbed
+      const vd = Math.max(clamp(P.rdvNear + d * P.rdvK, 0, P.rdvFast), up > 0.15 ? d / (up * 0.9) : 9e3);
+      if (vd < P.rdvMax && !(this.oppT != null && this.oppT < d / vd + P.drFree)) { // (only with the time for it: nobody of theirs there first)
+        const a = mul(add(mul(norm(e), vd), ev), P.rdvGain), n = len(a), t = clamp(d / Math.max(150, vd), 0.05, 2.5), bz = ballAt(S, pred, t);
+        A.rdv = a; A.arrive = now + t; A.hp = sub(bz.p, sub(sub(S.ball.p, e), c.p)); A.tRem = t; A.needN = Math.min(n, 1200);
+        const r = global.RLU.reorient(c, global.RLU.lookAt(n > 150 ? mul(a, 1 / n) : norm(sub(S.ball.p, c.p)), [0, 0, 1]), A.fro || (A.fro = {}), dt), al = dot(c.f, mul(a, 1 / Math.max(1, n)));
+        out.pitch = r.pitch; out.yaw = r.yaw; out.roll = r.roll; out.throttle = 1;
+        A.feather = (A.feather || 0) + (n * Math.max(0, al)) / BOOST_A * dt; out.boost = c.boost > 0 && al > P.flyAlign && (n > P.flyHold || A.feather >= dt); if (out.boost && n <= P.flyHold) A.feather -= dt;
+        return { T: t, hp: A.hp, s: { t, p: bz.p } };
+      }
     }
     if (!best) return;
     A.needN = best.n;
@@ -1407,7 +1483,7 @@
   Bot.prototype.aerial = function (S, pred, c, out, dt) {
     const A = this.aer, now = S.tick / 120; A.el += dt;
     let T = A.arrive - now;
-    const strikes = P.airPlan && !A.save && !c.onGround && A.el > P.flyAfter && !(A.dribble && !A.finish && len(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p))) > P.carryNotShot);
+    const strikes = P.airPlan && !A.save && !c.onGround && A.el > P.flyAfter && !(A.dribble && !A.setup && !A.finish && len(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p))) > P.carryNotShot);
     const plan = strikes ? this.airPlan(S, pred, c, A) : (A.ap = null); if (plan) { A.arrive = plan.abs; T = A.arrive - now; }
     // where the ball will be at the planned moment (the prediction is refreshed all the time)
     const s = P.exactBall ? ballAt(S, pred, T) : pred.reduce((b, q) => (q.t <= T + 1e-3 ? q : b), pred[0]);
@@ -1415,11 +1491,17 @@
     const toGoalD = len(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p)));
     if (A.dribble == null) A.dribble = !A.save && this.sign * S.ball.p[1] > -P.ownThird && !(P.carryCross && this.sign * S.ball.p[1] > GOAL_Y - P.crossFrom && Math.abs(S.ball.p[0]) > P.crossWide) && Math.random() < P.carryShare && this.sk.s > P.carrySkill; // (never mid-save)
     if (A.st == null) A.st = S.tick;
+    // meeting it much too fast to catch: the first touch sets the dribble up instead - sends the ball on ahead, at a speed
+    // and height the car can follow (airPlan picks the contact for that)
+    if (P.drMaxRel && A.dribble && !A.rdv && !A.finish && !c.onGround && T > 0.05 && T < 0.7 && !(c.hitTick >= A.st)) {
+      if (len(sub(arriveV(c, s.p, T), s.v)) > P.drMaxRel) { if (P.drSetup && c.boost > P.drBoost) A.setup = true; else if (P.drStrike) A.dribble = false; }
+    }
     const touched = c.hitTick >= 0 && c.hitTick >= A.st; // the first touch of this aerial made: an air dribble starts from it
     const caught = len(sub(S.ball.p, c.p)) < P.carryCatch; // or right under it already: catch it on the roof
     if (P.airCarry && A.dribble && (touched || caught) && !c.onGround && c.boost > P.carryBoost && toGoalD > P.carryNotShot && len(sub(S.ball.p, c.p)) < P.carryStart && S.ball.p[2] > c.p[2] + 40) {
       this.aer = null; this.carry = { t: 0 }; return this.airCarry(S, c, out, dt, pred);
     }
+    if (P.flipReset && this.gotReset && !A.save && this.flipShot(S, c, toGoalD, out)) return out; // a flip won back: use it in the finish
     if (T < -0.15 || (c.onGround && A.el > 0.4)) {
       // a touch made (or missed) and still up with boost: look for the next one (the start of an air dribble)
       const next = !c.onGround && c.boost > 20 && c.v[2] > -150 && A.el < 2.5 ? this.planAerial(c, pred, S) : null;
@@ -1434,7 +1516,7 @@
     const tgt = this.airTarget(c, s.p, c.v), hp = plan ? sub(s.p, mul(plan.d, touchDist(c, plan.d))) : this.hitPoint(c, T, s.p, pushTarget(s.p, s.v, tgt, T > 0.05 ? arriveV(c, s.p, T) : c.v, this.sign, A)); A.hp = hp; A.tRem = T;
     const o = global.RLU.aerialStep(c, A, hp, Math.max(T, 0.02), dt, [0, 0, 1]);
     Object.assign(out, o);
-    const softFly = P.airSense && A.dribble && !A.finish && toGoalD > P.carryNotShot;
+    const softFly = P.airSense && A.dribble && !A.setup && !A.finish && toGoalD > P.carryNotShot;
     if (P.newFly && !c.onGround && A.el > P.flyAfter && T > (softFly ? 0.02 : P.strikeT)) this.flyTo(S, pred, c, A, out, dt);
     // lost it (what is still needed is far beyond what the car has): let it go, land and get back into the play
     if (P.airSense && !c.onGround && !A.save && A.el > 0.4 && len(sub(S.ball.p, c.p)) > 450) { A.lost = (A.needN || 0) > P.flyGiveUp ? (A.lost || 0) + dt : 0; if (A.lost > 0.12) { this.aer = null; return out; } }
@@ -1452,7 +1534,7 @@
     // boosting through it - a clean, nose-first hit instead of whatever part of the car arrives first; with the flip
     // still there and the ball right in front, a flip into it for power
     const toB = sub(s.p, c.p), dB = len(toB);
-    const softTouch = A.dribble && !A.finish && toGoalD > P.carryNotShot; // the first touch of an air dribble: a soft one under it, not a strike
+    const softTouch = A.dribble && !A.setup && !A.finish && toGoalD > P.carryNotShot; // the first touch of an air dribble: a soft one under it, not a strike
     if (P.airStrike && !softTouch && T < P.strikeT && dB < P.strikeDist) {
       const d = plan ? plan.d : norm(sub(pushTarget(S.ball.p, S.ball.v, tgt, c.v, this.sign), S.ball.p)), r = global.RLU.reorient(c, global.RLU.lookAt(d, [0, 0, 1]), A.sro || (A.sro = {}), dt);
       out.pitch = r.pitch; out.yaw = r.yaw; out.roll = r.roll;
@@ -1630,10 +1712,13 @@
       if (back != null) { c.boost = back; phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v: c.v, w: c.w, boost: back }); }
       if (P.assistBoostOnly && c.boost <= 0) return; // no boost left: no push (a coasting car pushed along looks like floating)
       const k = P.assistAcc * (1 - P.assistSkill * (1 - b.sk.s)) * dt; let dv = null;
-      if (b.aer && b.aer.hp && b.aer.tRem > -0.15 && b.aer.tRem < P.assistMaxT) {
+      if (b.aer && b.aer.rdv) dv = mul(b.aer.rdv, 0.12);
+      else if (b.aer && b.aer.hp && b.aer.tRem > -0.15 && b.aer.tRem < P.assistMaxT) {
         // where the car would be at the touch if it coasted, and the miss across its nose (boost handles the rest)
         const T = Math.max(0.06, b.aer.tRem), miss = sub(b.aer.hp, add(add(c.p, mul(c.v, T)), [0, 0, -0.5 * G * T * T]));
         dv = mul(sub(miss, mul(c.f, dot(miss, c.f))), 1 / T);
+      } else if (b.carry && b.carry.rs && b.carry.rs.dv) { // the last touch of course for a flip reset
+        const q = b.carry.rs.dv, n = len(q), v = add(c.v, mul(q, Math.min(1, k * P.rsHelp / Math.max(1, n)))); if (v.every(Number.isFinite) && len(v) < 2300) phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost }); return;
       } else if (b.carry && b.carry.spot && P.assistCarry) {
         dv = add(mul(sub(b.carry.spot, c.p), 3), sub(b.carry.bv || c.v, c.v));
       }
