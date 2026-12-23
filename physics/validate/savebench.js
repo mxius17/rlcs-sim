@@ -1,13 +1,37 @@
-// does a planned save work? shots at goal with one keeper near it; how often a save was seen, and came off.
-// usage: node savebench.js n   (SEED, P_JSON)
-global.window = globalThis; globalThis.RocketSimWasm = require('../../js/phys/rsweb.js'); ['arena', 'rlphys', 'rlu', 'bots'].forEach((f) => require('../../js/phys/' + f + '.js'));
-const { Bot } = RLBots; if (process.env.P_JSON) Object.assign(RLBots.P, JSON.parse(process.env.P_JSON));
-let rs = 5 + (+process.env.SEED || 0) * 7919; const rnd = () => { rs = (rs + 0x6D2B79F5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, U = (a, b) => a + rnd() * (b - a); Math.random = rnd;
-RLPhys.load().then((phys) => { let ms = 0, nl = 0; const sm = Bot.prototype.saveMove; Bot.prototype.saveMove = function () { const t = process.hrtime.bigint(), r = sm.apply(this, arguments); const d = Number(process.hrtime.bigint() - t) / 1e6; if (d > 0.02) { ms += d; nl++; } return r; }; const C = {}, N = +process.argv[2] || 100, add = (k, x) => { const o = C[k] || (C[k] = { n: 0, saved: 0, seen: 0, seenSaved: 0 }); o.n++; if (x.s) o.saved++; if (x.seen) { o.seen++; if (x.s) o.seenSaved++; } };
-  for (let i = 0; i < N; i++) { phys.newMatch(1, 1, 9 + i); const b = new Bot(0, 0, 90), far = U(1200, 4200), T = U(0.45, 1.6), bx = U(-1800, 1800), gx = U(-700, 700), gz = U(100, 540), p = [bx, -5120 + far, U(93, 500)], v = [(gx - bx) / T, -far / T, (gz - p[2]) / T + 325 * T]; if (Math.hypot(...v) > 4200) { i--; continue; }
-    const a = U(-3.14, 3.14), x = U(-600, 600), sp = U(0, 900); phys.setCar(1, { p: [3500, 4500, 17], f: [0, 1, 0], r: [-1, 0, 0], u: [0, 0, 1], v: [0, 0, 0], boost: 0 }); const f = [Math.cos(a), Math.sin(a), 0]; phys.setCar(0, { p: [x, U(-5000, -4300), 17], f, r: [-f[1], f[0], 0], u: [0, 0, 1], v: [f[0] * sp, f[1] * sp, 0], boost: 40 }); phys.setBall(p, v);
-    const M = {}, h0 = phys.read().cars[0].hitTick; let seen = false, s = true, mode = '', going = false;
-    for (let t = 0; t < 300; t++) { const S = phys.read(), pred = RLBots.readPath(phys, S, M), idx = pred.findIndex((q) => q.p[1] < -5130 && Math.abs(q.p[0]) < 893 && q.p[2] < 642); if (t === 0) { if (idx < 0) break; going = true; } b.savePath = idx >= 0 ? pred.slice(0, idx + 1) : pred; if (idx < 0 && S.cars[0].hitTick !== h0) break;
-      phys.control(0, b.think(S, pred, 'save', 1 / 120)); phys.control(1, { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false }); RLBots.airAssist(phys, [b], S, 1 / 120); if (/^save-/.test(b.dbg || '') || b.svm && b.svm.go) seen = true; phys.step(1); if (phys.goal() >= 0) { s = false; break; } }
-    if (going) { add('all', { s, seen }); add(T < 0.7 ? 'T<0.7' : T < 1.1 ? 'T<1.1' : 'T>1.1', { s, seen }); } }
-  console.log(Object.entries(C).map(([k, o]) => `${k}: saved ${Math.round(100 * o.saved / o.n)}% of ${o.n}, plan seen ${o.seen} worked ${Math.round(100 * o.seenSaved / Math.max(1, o.seen))}%`).join(' | '), '| ms a look', (ms / Math.max(1, nl)).toFixed(2)); });
+// save bench: one defender (blue, defends -y) waiting in goal; shots from range at the goal; how many are kept out?
+global.window = globalThis;
+require('../../js/phys/rsweb.js'); require('../../js/phys/arena.js'); require('../../js/phys/rlphys.js'); require('../../js/phys/rlu.js'); require('../../js/phys/bots.js');
+globalThis.RocketSimWasm = require('../../js/phys/rsweb.js');
+if (process.env.P_JSON) Object.assign(RLBots.P, JSON.parse(process.env.P_JSON));
+const { Bot, teamRoles } = RLBots; if (process.env.JTRACE) require(process.env.JTRACE);
+let seed = +(process.env.SEED || 7); const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+RLPhys.load().then((phys) => {
+  phys.newMatch(1, 1, 1);
+  const R = {}; let saved = 0, n = 0;
+  for (let k = 0; k < +(process.argv[2] || 40); k++) {
+    const dist = (process.env.CLOSE ? 2000 : 2000) + rnd() * (process.env.CLOSE ? 1000 : 3000), ang = (rnd() - 0.5) * 1.6, spd = 1700 + rnd() * 1800, hi = rnd() < 0.4;
+    const bp = [Math.sin(ang) * dist, -5120 + Math.cos(ang) * dist, hi ? 300 : 93];
+    const tgt = [(rnd() - 0.5) * 1500, -5300, hi ? 200 + rnd() * 350 : 93];
+    const d = [tgt[0] - bp[0], tgt[1] - bp[1]], dl = Math.hypot(...d), T = dl / spd;
+    const v = [d[0] / T, d[1] / T, hi ? (tgt[2] - bp[2] + 0.5 * 650 * T * T) / T : 0];
+    // keeper: in goal, facing out, still; the shooter car parked far away
+    phys.setCar(0, { p: [(rnd() - 0.5) * 600, -4700, 17], f: [0, 1, 0], r: [-1, 0, 0], u: [0, 0, 1], v: [0, 0, 0], boost: 60 });
+    phys.setCar(1, { p: [3500, 4000, 17], f: [0, 1, 0], r: [-1, 0, 0], u: [0, 0, 1], v: [0, 0, 0], boost: 0 });
+    phys.setBall(bp, v);
+    const bots = [new Bot(0, 0, 92), new Bot(1, 1, 60)]; bots[1].think = () => ({});
+    let goal = false, acts = []; phys.goal(); const kx0 = phys.read().cars[0].p[0];
+    for (let t = 0; t < 120 * 4; t++) {
+      const S = phys.read(), pred = phys.predict(120, 3);
+      const roles = teamRoles(S, pred, bots, 0, false);
+      bots[0].dbg = null; const o = bots[0].think(S, pred, roles.get(bots[0]), 1 / 120); phys.control(0, o); phys.control(1, {});
+      if (k === +(process.env.TRACE ?? -1) && t % 6 === 0) { const b = bots[0], c = S.cars[0]; console.log((t / 120).toFixed(2), roles.get(b), b.seq ? b.seq.kind : b.aer ? 'aer' : b.dbg, 'car', c.p.map(Math.round).join(','), 'f', c.f.map((x) => x.toFixed(2)).join(','), 'v', Math.round(Math.hypot(...c.v)), 'ball', S.ball.p.map(Math.round).join(','), 'plan', b.kplan ? b.kplan.q.p.map(Math.round).join(',') + ' in ' + (b.kplan.tq - S.tick / 120).toFixed(2) : '-', 'ctl', o.throttle.toFixed(1), o.steer.toFixed(1), o.jump ? 'J' : '', o.boost ? 'B' : ''); }
+      if (t % 12 === 0) { const b = bots[0], c = S.cars[0]; acts.push(`${roles.get(b)}:${b.seq ? b.seq.kind : b.aer ? 'aer' : b.dbg || 'drv'}@${c.p.map(Math.round).join(',')}`); }
+      phys.step(1); if (phys.goal() >= 0) { goal = true; break; }
+    }
+    n++; if (!goal) saved++;
+    if (process.env.LIST) { const tIn = (Math.abs(-5120 - bp[1]) / Math.abs(v[1])).toFixed(2), ex = Math.round(bp[0] + v[0] * (-5120 - bp[1]) / v[1]); console.log(k, goal ? 'GOAL ' : 'saved', 'tIn', tIn, 'entry x', ex, 'z', Math.round(tgt[2]), 'keeper x0', Math.round(kx0), 'spd', Math.round(spd), '|', acts.slice(0, 8).join(' ')); }
+    const key = (dist < 3000 ? 'close' : 'far') + ' ' + (spd > 2600 ? 'fast' : 'slow') + ' ' + (hi ? 'high' : 'low');
+    R[key] = R[key] || [0, 0]; R[key][0] += goal ? 0 : 1; R[key][1]++;
+  }
+  console.log('kept out', saved, 'of', n, JSON.stringify(Object.fromEntries(Object.entries(R).map(([k, v]) => [k, v[0] + '/' + v[1]]))));
+});

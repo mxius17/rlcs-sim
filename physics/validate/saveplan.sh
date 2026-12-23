@@ -1,6 +1,6 @@
 #!/bin/bash
-# usage: savebench.sh '<P_JSON>' label [shots per process]
-cd "$(dirname "$0")"; for i in 1 2 3 4; do SEED=$i P_JSON="${1:-{\}}" node savebench.js ${3:-32} & done | python3 -c "
+# usage: saveplan.sh '<P_JSON>' label [shots per process]
+cd "$(dirname "$0")"; for i in 1 2 3 4; do SEED=$i P_JSON="${1:-{\}}" node saveplan.js ${3:-32} & done | python3 -c "
 import sys,re,collections
 T=collections.OrderedDict(); ms=[]
 for l in sys.stdin:
