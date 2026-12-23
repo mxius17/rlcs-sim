@@ -1,5 +1,5 @@
 /*
- * RLScorebug - the broadcast scoreboard over a live match: event line on top, each team's logo and tag beside its
+ * RLScorebug - the broadcast overlay of a live match. The board: event line on top, each team's logo and tag beside its
  * goals, the clock between them (its own tile in overtime), and the series underneath - one mark per game of the
  * series, the home side's wins filling from the left, the away side's from the right, the deciding game outlined.
  * A DOM overlay in the pitch frame, so it is the same in 2D, 3D and full screen. Colours come from the two match
@@ -29,25 +29,36 @@
     return [eventName(T.title || fallback), stage, round].map((x) => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i);
   }
 
-  /** The markup. o: { lines, A, B (tag, badge html), bo, esc } */
+  /** The markup. o: { lines, A, B (tag, badge html, players: names), bo, esc, tile (event tile: { logo, a, b }) }
+   *  The board, and round it the players' boost (top corners), the player on the ball (card with photo, numbers) and
+   *  his boost dial. On a narrow pitch these sit under it instead of on it (css). */
   function html(o) {
-    const e = o.esc, side = (k, t) => `<div class="bug-team ${k}"><div class="bug-logo">${t.badge}</div><b class="bug-tag">${e(t.tag)}</b></div>`;
+    const e = o.esc, side = (k, t) => `<div class="bug-team ${k}" title="${e(t.tag)}"><div class="bug-logo">${t.badge}</div></div>`;
+    const list = (k, t) => `<ol class="ov-side ${k}">${(t.players || []).map((n, i) => `<li data-p="${k}${i}"><b>${e(n)}</b><span>33</span><i><u></u></i></li>`).join('')}</ol>`;
     return `<div class="bug" id="scoreBug" role="group" aria-label="Scoreboard"><div class="bug-box">
       <div class="bug-line">${o.lines.map((x, i) => `<span class="l${i}">${e(x)}</span>`).join('')}</div>
-      <div class="bug-main">${side('a', o.A)}
-        <div class="bug-mid"><div class="bug-row"><b class="bug-goals a" data-g="A">0</b><b class="bug-clock" data-clock>5:00</b><b class="bug-goals b" data-g="B">0</b></div>
-        <div class="bug-pips" data-pips>${Array.from({ length: Math.max(1, o.bo) }, () => '<i></i>').join('')}</div></div>
-      ${side('b', o.B)}</div></div></div>`;
+      <div class="bug-main">${side('a', o.A)}<b class="bug-goals a" data-g="A">0</b><b class="bug-clock" data-clock>5:00</b><b class="bug-goals b" data-g="B">0</b>${side('b', o.B)}</div>
+      <div class="bug-pips" data-pips>${Array.from({ length: Math.max(1, o.bo) }, () => '<i></i>').join('')}</div></div></div>
+    <div class="ov" id="matchOv" aria-hidden="true">${list('a', o.A)}${list('b', o.B)}
+      ${o.tile ? `<div class="ov-tile${!o.tile.logo && (o.tile.a + (o.tile.b || '')).length > 14 ? ' two' : ''}">${o.tile.logo ? `<img src="${e(o.tile.logo)}" alt="">` : `<b>${e(o.tile.a)}</b>${o.tile.b ? `<span>${e(o.tile.b)}</span>` : ''}`}</div>` : ''}
+      <div class="ov-card"><div class="ov-cam" data-cam></div><div class="ov-name"><b data-name></b><i><u data-cbar></u></i></div></div>
+      <div class="ov-stats">${[['score', 'Score'], ['g', 'Goals'], ['sh', 'Shots'], ['a', 'Assists'], ['sv', 'Saves']].map(([k, l]) => `<span><b data-st="${k}">0</b> ${l}</span>`).join('')}</div>
+      <div class="ov-dial"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="49"/><path class="tick" d="M50 3v5M97 50h-5M50 97v-5M3 50h5"/><circle class="tr" cx="50" cy="50" r="40" pathLength="100"/><circle class="vl" cx="50" cy="50" r="40" pathLength="100" data-dial/></svg><b data-boost>33</b></div>
+    </div>`;
   }
 
   /** Colours: cols { A, B } hex, theme { a, b, c } or null. */
   function paint(el, cols, theme) {
     if (!el) return;
-    const A = rgb(cols && cols.A) || [31, 139, 255], B = rgb(cols && cols.B) || [242, 84, 45], set = (k, c) => el.style.setProperty(k, css(c));
+    const ov = el.nextElementSibling;
+    const A = rgb(cols && cols.A) || [31, 139, 255], B = rgb(cols && cols.B) || [242, 84, 45], set = (k, c) => [el, ov].forEach((x) => x && x.style.setProperty(k, css(c)));
     const base = (theme && rgb(theme.a)) || null;
     set('--ba', A); set('--bb', B); set('--ba-on', inkOn(A)); set('--bb-on', inkOn(B));
     const panel = base ? mix(INK, base, 0.12) : [16, 17, 22];
-    set('--bp', panel); set('--bpa', mix([8, 9, 13], A, 0.14)); set('--bpb', mix([8, 9, 13], B, 0.14));
+    set('--bp', panel); // a match colour bright enough to read as text and bars on the dark panels
+    [['--ba-lit', A], ['--bb-lit', B]].forEach(([k, c]) => { let x = c, i = 0; while (contrast(x, panel) < 3 && i++ < 8) x = mix(x, WHITE, 0.18); set(k, x); });
+    set('--bpa', mix([8, 9, 13], A, 0.14)); set('--bpb', mix([8, 9, 13], B, 0.14));
+    el.classList.toggle('lite', contrast(A, WHITE) < 1.4 || contrast(B, WHITE) < 1.4); // a near-white score next to the white clock
     // overtime: the red tile - or a white one where a match colour is itself close to that red
     const ot = dist(A, RED) < 95 || dist(B, RED) < 95 ? [244, 245, 248] : RED;
     set('--bot', ot); set('--bot-on', inkOn(ot));
@@ -84,5 +95,29 @@
     }
     el._s = { gA: s.ga, gB: s.gb, sa: s.sa, sb: s.sb, clock: s.clock, ot: s.ot, hide: s.hide };
   }
-  global.RLScorebug = { html, paint, fit, update, lines, eventName };
+  /** The players round the board. s: { A: [{ boost, dead }], B: [...], on: { side, i, name, photo, badge, stats } or null,
+   *  hide } - again only what changed touches the page. */
+  function players(ov, s) {
+    if (!ov) return;
+    const was = ov._s || (ov._s = {}), put = (key, v, f) => { if (was[key] !== v) { was[key] = v; f(v); } }, q = (x) => ov.querySelector(x);
+    put('hide', !!s.hide, (v) => ov.classList.toggle('off', v));
+    ['A', 'B'].forEach((k) => (s[k] || []).forEach((p, i) => {
+      const id = k.toLowerCase() + i, li = was['li' + id] && was['li' + id].isConnected ? was['li' + id] : (was['li' + id] = q(`[data-p="${id}"]`)); if (!li) return;
+      const b = Math.round(p.boost || 0);
+      put('b' + id, p.dead ? 'x' : b, () => { li.children[1].textContent = p.dead ? 'DEMO' : b; li.children[2].firstChild.style.transform = `scaleX(${p.dead ? 0 : b / 100})`; });
+      put('d' + id, !!p.dead, (v) => li.classList.toggle('dead', v));
+      put('o' + id, !!(s.on && s.on.side === k && s.on.i === i), (v) => li.classList.toggle('on', v));
+    }));
+    const on = s.on; if (!on) return;
+    put('who', on.side + on.i + on.name, () => {
+      ov.classList.toggle('is-b', on.side === 'B'); q('[data-name]').textContent = on.name;
+      const cam = q('[data-cam]'); cam.innerHTML = ''; cam.classList.toggle('no', !on.photo);
+      const club = () => { cam.classList.add('no'); cam.innerHTML = on.badge || ''; };
+      if (on.photo) { const im = new Image(); im.alt = ''; im.onerror = club; im.src = on.photo; cam.appendChild(im); } else club();
+    });
+    const me = (s[on.side] || [])[on.i] || {}, bb = me.dead ? 0 : Math.round(me.boost || 0);
+    put('dial', bb, () => { q('[data-boost]').textContent = bb; q('[data-dial]').style.strokeDasharray = `${bb * 0.75} 100`; q('[data-cbar]').style.transform = `scaleX(${bb / 100})`; });
+    ['score', 'g', 'sh', 'a', 'sv'].forEach((k) => put('s' + k, (on.stats || {})[k] || 0, (v) => { q(`[data-st="${k}"]`).textContent = v; }));
+  }
+  global.RLScorebug = { players, html, paint, fit, update, lines, eventName };
 })(typeof window !== 'undefined' ? window : globalThis);

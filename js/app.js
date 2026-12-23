@@ -1086,7 +1086,7 @@
       ${isLive ? `
         <div class="live-bar"><span class="clock" id="clock">5:00</span><span class="mono muted" id="gameScore" style="font-size:13px"></span></div>
         <div class="commentary" id="commentary">Kick-off!</div>
-        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''} ${live.full ? 'fs-fill' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: { tag: bugTag(A), badge: badge(A) }, B: { tag: bugTag(B), badge: badge(B) } }) : ''}${fsControls()}</div>
+        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''} ${live.full ? 'fs-fill' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: { tag: bugTag(A), badge: badge(A), players: A.players.slice(0, 3).map((p) => p.name) }, B: { tag: bugTag(B), badge: badge(B), players: B.players.slice(0, 3).map((p) => p.name) }, tile: bugTile(T) }) : ''}${fsControls()}</div>
         ${mode === 'commentary' ? '' : viewBar()}
         <div class="live-bar">
           <button class="btn sm" data-action="live-pause">${live.playing ? 'Pause' : 'Resume'}</button>
@@ -1105,6 +1105,25 @@
         <div class="live-bar"><button class="btn primary" data-action="play-live" data-id="${esc(m.id)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Play this series</button><button class="btn" data-action="sim-one" data-id="${esc(m.id)}">Quick sim</button></div>`}
     </section>`;
   }
+  /** The event's own tile (its logo, or its name) where a broadcast puts its partner's. */
+  const bugTile = (T) => { const th = themeOf(T.theme); if (!th) return null; if (th.logo) return { logo: th.logo }; const n = window.RLScorebug.eventName(T.title || th.name || '').split(' · ')[0].trim(), w = n.split(' '); return n ? { a: w.length > 1 ? w.slice(0, -1).join(' ') : n, b: w.length > 1 ? w[w.length - 1] : '' } : null; };
+  /** The player the overlay is about: the ball cam's own, else whoever is on the ball - not swapped back and forth. */
+  function overlayFocus() {
+    const pt = live.pitch, v = live.view && use3d() ? live.view : null, b = pt.ball; if (!b) return null;
+    if (v && v.focus && (state.settings.cam === 'ballcam')) return v.focus;
+    const now = performance.now(), F = live.ovF, d = (k) => Math.hypot(k.x - b.x, k.y - b.y, (k.z || 0) - (b.z || 0)), near = pt.cars.filter((k) => !(k.dead > 0)).sort((x, y) => d(x) - d(y))[0];
+    if (!near) return F ? F.k : null;
+    if (!F || !pt.cars.includes(F.k) || (near !== F.k && ((now - F.at > 1400 && d(near) < d(F.k) * 0.7) || (F.k.dead > 0 && now - F.at > 600)))) live.ovF = { k: near, at: now };
+    return live.ovF.k;
+  }
+  function tickOverlay(p, hide) {
+    const ov = document.getElementById('matchOv'); if (!ov || !live.pitch || !live.pitch.cars) return;
+    const m = state.T.matches[live.mid], of = (s) => live.pitch.cars.filter((k) => k.side === s), k = overlayFocus(); let on = null;
+    if (k) { const tm = getTeam(k.side === 'A' ? m.a : m.b), i = of(k.side).indexOf(k), pl = tm.players.find((x) => x.name === k.name) || tm.players[i] || {}, P = window.RL_PHOTOS || {};
+      on = { side: k.side, i, name: k.name, photo: P[pl.name + '|' + (pl.country || '')] || (state.T.career && window.RLCareer.photoByName ? window.RLCareer.photoByName(pl.name, pl.country) : null), badge: badge(tm), stats: p.pstats.find((x) => x.side === k.side && x.name === k.name) }; }
+    const b = (x) => ({ boost: x.boost, dead: x.dead > 0 });
+    window.RLScorebug.players(ov, { A: of('A').map(b), B: of('B').map(b), on, hide });
+  }
   const bugTag = (t) => String(t.tag && t.tag.length > 1 && t.tag.length <= 5 && !t.nation ? t.tag : String(t.name || '').replace(/^Team /, '').split(' ')[0]).slice(0, 9);
   /** The scoreboard over the pitch (js/scorebug.js): a goal counts once the ball is in, and replays have the picture to themselves. */
   function tickBug(g) {
@@ -1113,6 +1132,7 @@
     const p = partialGame(g, live.t), late = live.flashSide && live.pitch && live.pitch.pendingGoal, ot = live.t > 300 || !!live.otAnnounced;
     window.RLScorebug.update(el, { ga: p.ga - (late && live.flashSide === 'A' ? 1 : 0), gb: p.gb - (late && live.flashSide === 'B' ? 1 : 0), sa: live.sa, sb: live.sb, ot,
       clock: ot ? fmtClock(Math.max(0, live.t - 300), true) : fmtClock(300 - live.t), hide: !!(live.view && use3d() && live.view.replaying()) });
+    tickOverlay(p, !!(live.view && use3d() && live.view.replaying()));
   }
   /** 2D / 3D switch, camera and replays for the live viewer. */
   function viewBar() {
@@ -1212,6 +1232,7 @@
     } else if (live.view) live.view.unmount();
     if (wrap && !wrap.dataset.skip) { wrap.dataset.skip = '1'; wrap.addEventListener('click', () => { if (live && live.view && live.view.replaying()) { live.view.skipReplay(); const now = performance.now(); live.kickAt = Math.min(live.kickAt, now + 150); live.pauseUntil = Math.min(live.pauseUntil, live.kickAt + 2200 / Math.sqrt(live.speed)); } }); }
     syncFull(); if (live.full) wakeCtl();
+    live.pitch.noMeters = true; ensurePhotos();
     if (live.view) live.view.noScore = true; // the page's scoreboard sits over the pitch, in full screen too
     if (window.RLScorebug) { window.RLScorebug.paint(document.getElementById('scoreBug'), window.RLTeamColors, live.pitch.theme); tickBug(live.res.games[live.gi]); }
     live.last = performance.now();
@@ -3823,8 +3844,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-23a', items: [
-    ['📺', 'Broadcast scoreboard', 'Live matches have a TV-style board over the pitch: event line, logos, goals, clock, overtime and the series, in the host city\'s colours.'],
+  const WHATS_NEW = { v: '2026-12-23b', items: [
+    ['📺', 'Full match overlay', 'Live matches look like the broadcast: scoreboard, every player\'s boost, a card with photo and live stats for the player on the ball, and a boost dial, in the host city\'s colours.'],
     ['🧠', 'Smarter bots', 'Players only go up, jump or flip when they can really reach the ball, leave it when an opponent is there first, and one goes while the others cover.'],
     ['📱', 'Full screen on phones', 'Full screen now works on every phone. Held upright, the match turns sideways to fill the screen.'],
     ['★', 'Favourites everywhere', 'Your starred teams get a strip in every tournament they play, a Favourites first auto-fill, and Quick jump (Ctrl+K) finds any team in the current tournament.'],

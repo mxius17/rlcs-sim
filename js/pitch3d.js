@@ -796,7 +796,7 @@
     this.w = w; this.h = h; this.dpr = dpr; this.vh = Math.round(VW / asp); // the 2D layer is drawn 1100 wide and as tall as the shape needs
     this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false);
     if (this.composer) { this.composer.setPixelRatio(dpr); this.composer.setSize(w, h); }
-    this.canvas.style.height = h + 'px';
+    this.canvas.style.height = h + 'px'; this.hud.style.height = h + 'px'; // (the overlay may stand under the picture)
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     const hd = Math.min(2, global.devicePixelRatio || 1);
     this.hud.width = VW * hd; this.hud.height = this.vh * hd; this.hctx.setTransform(hd, 0, 0, hd, 0, 0);
@@ -1294,6 +1294,13 @@
       const name = cv.k.name.length > 14 ? cv.k.name.slice(0, 13) + '…' : cv.k.name;
       g.font = `700 ${Math.round(12 * K)}px Inter, system-ui, sans-serif`;
       const w = g.measureText(name).width + 14 * K, x = clamp(s[0], w / 2 + 4, VW - w / 2 - 4), y = clamp(s[1], 18 * K, VH - 70);
+      if (this.noScore) { // broadcast: a tag in the team's colour with a dot in front (the boost is in the overlay)
+        const col = cv.k.side === 'A' ? BLUE : ORANGE, W = w + 13 * K, x1 = clamp(s[0], W / 2 + 4, VW - W / 2 - 4) - W / 2, n = parseInt(col.slice(1), 16), dark = 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) > 165;
+        g.globalAlpha = 0.92; g.fillStyle = col; rr(g, x1, y - 14 * K, W, 18 * K, 4 * K); g.fill(); g.globalAlpha = 1;
+        g.fillStyle = dark ? '#0c0e14' : '#fff'; g.beginPath(); g.arc(x1 + 9.5 * K, y - 5 * K, 4 * K, 0, 7); g.fill();
+        g.textAlign = 'left'; g.fillText(name, x1 + 17 * K, y - 0.8 * K); g.textAlign = 'center';
+        return;
+      }
       g.fillStyle = 'rgba(8,12,24,0.72)'; rr(g, x - w / 2, y - 15 * K, w, 19 * K, 6 * K); g.fill();
       g.strokeStyle = cv.k.side === 'A' ? BLUE : ORANGE; g.lineWidth = 1.6 * K; rr(g, x - w / 2, y - 15 * K, w, 19 * K, 6 * K); g.stroke(); // the team colour round each name
       g.fillStyle = cv.k.side === 'A' ? BLUE : ORANGE; g.fillRect(x - w / 2 + 3 * K, y + K, (w - 6 * K) * clamp((k.boost == null ? cv.k.boost : k.boost) / 100, 0, 1), 2.5 * K);
@@ -1311,7 +1318,7 @@
       return true;
     });
     // boost meters along the bottom (shared with the 2D view)
-    if (this.pitch.drawHud && K < 1.5) { g.save(); g.translate(0, VH - 820); this.pitch.drawHud(g); g.restore(); } // on phones the names carry the boost bars instead
+    if (this.pitch.drawHud && !this.pitch.noMeters && K < 1.5) { g.save(); g.translate(0, VH - 820); this.pitch.drawHud(g); g.restore(); } // on phones the names carry the boost bars instead
     // full screen: the score and clock (the page's scoreboard is hidden behind the full-screen pitch)
     const I = this.info;
     if (I && !this.noScore && this.wrap && this.wrap.classList.contains('fs-fill')) {
@@ -1330,7 +1337,8 @@
     if (GC && !this.replay && this.real - GC.at < 2.6) {
       const p = this.real - GC.at, e = GC.e, col = GC.side === 'A' ? BLUE : ORANGE, slide = Math.min(1, p / 0.25), fade = p > 2.3 ? (2.6 - p) / 0.3 : 1;
       g.save(); g.globalAlpha = fade; g.scale(K, K);
-      const y0 = (VH / K) - 150, x0 = 24 - (1 - slide) * 420, name = String(e.scorer || '').toUpperCase(), sub = [e.assist ? 'Assist ' + e.assist : 'Solo goal', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join('  ·  ');
+      const y0 = (VH / K) - (this.noScore && (this.w || VW) > 560 ? 330 : 150), // (above the player card)
+         x0 = 24 - (1 - slide) * 420, name = String(e.scorer || '').toUpperCase(), sub = [e.assist ? 'Assist ' + e.assist : 'Solo goal', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join('  ·  ');
       g.font = '900 italic 40px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; const nw = g.measureText(name).width;
       g.font = '700 14px Inter, system-ui, sans-serif'; const sw = g.measureText(sub).width, w = Math.max(nw, sw) + 150;
       g.fillStyle = 'rgba(8,12,24,0.86)'; g.fillRect(x0, y0, w, 76);

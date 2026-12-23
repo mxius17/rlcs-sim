@@ -7592,29 +7592,26 @@ html.cer-open .scroll-line { display: none; }
 .pitch-wrap { container-type: inline-size; }
 .bug { position: absolute; z-index: 3; left: 0; right: 0; top: 0; display: flex; justify-content: center; pointer-events: none; font-size: clamp(9px, 1.25cqw, 17px); transition: opacity .25s, transform .25s; }
 .bug.off { opacity: 0; transform: translateY(-1.5em); }
-.bug-box { width: 27.5em; max-width: 100%; background: var(--bp, #101116); box-shadow: 0 .8em 2em -.6em rgba(0,0,0,.7); font-family: "Saira", "Inter Tight", "Inter", system-ui, sans-serif; font-stretch: 125%; font-style: italic; color: #fff; }
+.bug-box { width: 22em; max-width: 100%; background: var(--bp, #101116); box-shadow: 0 .8em 2em -.6em rgba(0,0,0,.7); font-family: "Saira", "Inter Tight", "Inter", system-ui, sans-serif; font-stretch: 125%; font-style: italic; color: #fff; }
 .bug-box::before { content: ""; display: block; height: .28em; background: var(--bline); }
 .bug-line { display: flex; justify-content: center; align-items: center; height: 2.1em; padding: 0 .8em; overflow: hidden; white-space: nowrap; text-transform: uppercase; }
 .bug-line span { font-size: calc(.88em * var(--fit, 1)); font-weight: 800; letter-spacing: .09em; color: rgba(255,255,255,.86); flex: none; }
 .bug-line span + span::before { content: ""; display: inline-block; width: .13em; height: .95em; margin: 0 .65em 0 .55em; vertical-align: -.12em; background: currentColor; opacity: .7; }
-.bug-main { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 4.6em; height: 6em; }
-.bug-team { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: .45em .2em .3em; background: var(--bpa); min-width: 0; }
+.bug-main { display: grid; grid-template-columns: 3.6em 3.6em minmax(0, 1fr) 3.6em 3.6em; height: 3.6em; }
+.bug-team { display: grid; place-items: center; background: var(--bpa); min-width: 0; }
 .bug-team.b { background: var(--bpb); }
-.bug-logo { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-.bug-logo .badge { flex: none; width: 3.5em; height: 3.5em; min-width: 0; margin: 0; padding: 0 !important; display: grid; place-items: center; font-size: 1em; font-style: normal; border-radius: .4em; }
-.bug-logo .badge.logo { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; }
-.bug-logo .badge:not(.logo) { font-size: 1.15em; width: 3em; height: 3em; }
-.bug-logo .badge.logo { position: relative; } .bug-logo .badge.logo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; object-fit: contain; }
-.bug-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92em; line-height: 1.15; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
-.bug-mid { display: flex; flex-direction: column; min-width: 0; }
-.bug-row { flex: 1; display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 4.6em; }
+.bug-logo { display: grid; place-items: center; }
+.bug-logo .badge { flex: none; width: 2.9em; height: 2.9em; min-width: 0; margin: 0; padding: 0 !important; display: grid; place-items: center; font-size: 1em; font-style: normal; border-radius: .3em; }
+.bug-logo .badge.logo { position: relative; background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; }
+.bug-logo .badge.logo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; object-fit: contain; }
 .bug-goals, .bug-clock { display: grid; place-items: center; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .bug-goals { background: var(--ba); color: var(--ba-on); } .bug-goals.b { background: var(--bb); color: var(--bb-on); }
-.bug-goals { font-size: 1em; } .bug-row .bug-goals { font-size: 3.5em; } .bug-row .bug-goals.two { font-size: 2.6em; }
-.bug-row { grid-template-columns: 4.6em minmax(0, 1fr) 4.6em; }
-.bug-clock { font-size: 2.35em; background: color-mix(in srgb, var(--bp) 70%, #000); letter-spacing: -.01em; }
-.bug.ot .bug-clock { background: var(--bot); color: var(--bot-on); font-size: 2.15em; }
-.bug-pips { display: flex; gap: .5em; height: 1.45em; padding: .4em .35em; align-items: stretch; }
+.bug-goals > *, .bug-clock > * { font-size: 1em; }
+.bug-main > .bug-goals { font-size: 2.5em; } .bug-main > .bug-goals.two { font-size: 1.9em; }
+.bug-main > .bug-clock { font-size: 2.35em; background: #fff; color: #0c0e14; letter-spacing: -.01em; }
+.bug.lite .bug-main { column-gap: .2em; background: var(--bp); }
+.bug.ot .bug-main > .bug-clock { background: var(--bot); color: var(--bot-on); font-size: 2.05em; }
+.bug-pips { display: flex; gap: .4em; height: 1.15em; padding: .3em; align-items: stretch; }
 .bug-pips i { flex: 1; background: rgba(255,255,255,.2); }
 .bug-pips i.a { background: var(--ba); } .bug-pips i.b { background: var(--bb); }
 .bug-pips i.key { box-shadow: 0 0 0 .13em rgba(255,255,255,.85); }
@@ -7627,7 +7624,72 @@ html.cer-open .scroll-line { display: none; }
 .pitch-wrap:not(.is-3d) { display: flex; flex-direction: column; } .pitch-wrap.hidden:not(.is-3d) { display: none; }
 .pitch-wrap:not(.is-3d) .bug { position: static; order: -1; padding: .6em 0; }
 .pitch-wrap:not(.is-3d) .bug-box { box-shadow: none; }
-@media (prefers-reduced-motion: reduce) { .bug, .bug-goals.pop { transition: none; animation: none; } }
+/* the players round the board (js/scorebug.js): a strip under the picture on a narrow pitch ... */
+.ov { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; padding: 4px; font: italic 800 clamp(11px, 1.3cqw, 15px)/1 "Saira", "Inter Tight", "Inter", system-ui, sans-serif; color: #fff; background: color-mix(in srgb, var(--bp, #101116) 60%, #000); pointer-events: none; }
+.ov b { font-weight: 800; } .ov i { font-style: inherit; }
+.ov-side { grid-column: span 5; list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; min-width: 0; --c: var(--ba); --lit: var(--ba-lit); --on: var(--ba-on); }
+.ov-side.b, .ov.is-b { --c: var(--bb); --lit: var(--bb-lit); --on: var(--bb-on); }
+.ov { --c: var(--ba); --lit: var(--ba-lit); --on: var(--ba-on); }
+.ov.is-b { --c: var(--bb); --lit: var(--bb-lit); --on: var(--bb-on); }
+.ov-side li { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .35em .5em; padding: .42em .7em .38em; background: var(--bp, #101116); }
+.ov-side.b li { grid-template-columns: auto minmax(0, 1fr); } .ov-side.b li b { order: 2; text-align: right; }
+.ov-side li b, .ov-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; font-stretch: 112%; letter-spacing: .02em; line-height: 1.15; }
+.ov-side li span { font-variant-numeric: tabular-nums; font-stretch: 112%; }
+.ov-side li i { order: 3; grid-column: 1 / -1; height: .24em; background: rgba(0,0,0,.55); overflow: hidden; }
+.ov-side li u, .ov-name u { display: block; height: 100%; background: var(--lit); transform-origin: 0 50%; }
+.ov-side.b li u { transform-origin: 100% 50%; }
+.ov-side li.on { background: var(--c); color: var(--on); } .ov-side li.on u { background: currentColor; }
+.ov-side li.on i, .ov-name i { background: rgba(0,0,0,.35); }
+.ov-side li.dead b { opacity: .5; } .ov-side li.dead span { opacity: .75; }
+.ov-tile { display: none; }
+.ov-card { grid-column: span 4; display: grid; grid-template-columns: 3.4em minmax(0, 1fr); background: var(--c); color: var(--on); min-width: 0; }
+.ov-cam { position: relative; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 45%, #14161d), #0b0c11); min-height: 3.2em; display: grid; place-items: center; }
+.ov-cam > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 27%; }
+.ov-cam .badge { position: relative; width: 58%; height: auto; aspect-ratio: 1; min-width: 0; margin: 0; padding: 0 !important; display: grid; place-items: center; background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; }
+.ov-cam .badge img { max-width: none; margin: 0; padding: 0; width: 100%; height: 100%; object-fit: contain; }
+.ov-cam .badge:not(.logo) { font-size: 1.5em; font-weight: 800; font-family: inherit; color: #fff; width: auto; }
+.ov-name { display: grid; align-content: center; gap: .4em; padding: .3em .6em; min-width: 0; }
+.ov-name i { display: block; height: .24em; overflow: hidden; } .ov-name u { background: currentColor; }
+.ov-stats { grid-column: span 6; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; background: var(--bp, #101116); box-shadow: inset 0 -.18em var(--c); }
+.ov-stats span { display: grid; justify-items: center; gap: .3em; font-size: .72em; font-weight: 600; text-transform: uppercase; font-stretch: 90%; color: rgba(255,255,255,.8); }
+.ov-stats b { font-size: 1.75em; font-stretch: 112%; color: #fff; font-variant-numeric: tabular-nums; }
+.ov-dial { position: absolute; right: .6em; bottom: calc(100% + .6em); width: 5.2em; height: 5.2em; display: grid; place-items: center; color: var(--lit); }
+.ov-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ov-dial circle { fill: none; } .ov-dial .bg { fill: rgba(8,9,13,.95); }
+.ov-dial .tick { stroke: rgba(255,255,255,.75); stroke-width: 1.4; fill: none; }
+.ov-dial .tr, .ov-dial .vl { stroke-width: 7; transform: rotate(90deg); transform-origin: 50% 50%; stroke: rgba(255,255,255,.09); stroke-dasharray: 75 100; }
+.ov-dial .vl { stroke: currentColor; }
+.ov-dial b { position: relative; font-size: 1.75em; font-stretch: 112%; font-variant-numeric: tabular-nums; }
+/* ... and on the picture where there is room for it: a wide 3D pitch, and full screen */
+@container (min-width: 600px) {
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov { position: absolute; inset: 0; display: block; padding: 0; background: none; font-size: clamp(8.5px, 1.15cqw, 19px); transition: opacity .25s; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov.off { opacity: 0; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov > * { position: absolute; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-side { top: .5em; left: 0; width: 14.5em; gap: .25em; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-side.b { left: auto; right: 0; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-side li { padding: .36em .75em .3em 1.2em; background: color-mix(in srgb, var(--bp, #101116) 90%, transparent); }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-side.b li { padding: .36em 1.2em .3em .75em; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-side li.on { background: var(--c); }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-tile { top: 8.6em; left: 0; min-width: 11.6em; max-width: 14.5em; height: 3.7em; display: flex; align-items: center; justify-content: center; gap: .45em; padding: .4em .8em; background: color-mix(in srgb, var(--bp, #101116) 92%, transparent); border-right: .4em solid var(--ba); text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-tile.two { flex-direction: column; align-items: flex-start; gap: .25em; }
+  .ov-tile img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .ov-tile b { font-size: 1.05em; } .ov-tile span { font-size: 1.05em; opacity: .8; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-card { left: 0; bottom: 0; width: 14.5em; display: block; border-top: .2em solid var(--c); }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-cam { height: 8.8em; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-cam .badge { width: 5em; } .pitch-wrap:is(.is-3d, .fs-fill) .ov-cam .badge:not(.logo) { font-size: 3em; width: auto; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-name { padding: .4em .9em .4em 1.2em; gap: .35em; text-align: right; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-stats { left: 14.5em; bottom: 0; display: flex; gap: 1.7em; height: 2.7em; padding: 0 2.2em 0 2.4em; background: color-mix(in srgb, var(--bp, #101116) 92%, transparent); }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-stats span { display: inline-flex; align-items: baseline; gap: .35em; font-size: .82em; font-stretch: 100%; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-stats b { font-size: 1.4em; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-dial { right: 1.4em; bottom: 1em; width: 9.6em; height: 9.6em; }
+  .pitch-wrap:is(.is-3d, .fs-fill) .ov-dial b { font-size: 2.6em; }
+}
+/* full screen: sized by the height too, so a phone on its side is not covered; clear of notches */
+.pitch-wrap.fs-fill { container-type: size; }
+.pitch-wrap.fs-fill .bug { font-size: clamp(8px, min(1.25cqw, 2.35cqh), 22px); }
+@container (min-width: 600px) { .pitch-wrap.fs-fill .ov { font-size: clamp(7.5px, min(1.15cqw, 2.15cqh), 21px) !important; } }
+.mc .pitch-wrap:has(.ov)::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .ov { transition: none !important; } .bug, .bug-goals.pop { transition: none; animation: none; } }
 
 /* ---------- the live pitch in full screen (F, or the Full screen button): it fills the page, with or without the
    browser's own full screen; on a phone held upright it is turned on its side ---------- */
@@ -7642,7 +7704,7 @@ html.fs-on .to-top, html.fs-on #toastRoot, html.fs-on nav, html.fs-on header { v
   .mc .pitch-wrap.fs-fill { width: 100vh; width: 100dvh; height: 100vw; left: 100vw; transform: rotate(90deg); transform-origin: 0 0; }
 }
 .fs-ctl { display: none; }
-.pitch-wrap.fs-fill .fs-ctl { position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.pitch-wrap.fs-fill .fs-ctl { position: absolute; z-index: 5; top: 28%; /* under the players' boost */ right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .pitch-wrap.fs-fill .fs-ctl.on, .pitch-wrap.fs-fill .fs-ctl:focus-within { opacity: 1; pointer-events: auto; }
 .fs-ctl button { min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: rgba(10,12,18,.72); color: #fff; font: 800 15px/1 var(--font); cursor: pointer; }
 .fs-ctl button:active { background: rgba(10,12,18,.95); }

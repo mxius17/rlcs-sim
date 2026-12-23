@@ -2021,7 +2021,7 @@
       }
       return true;
     });
-    this.drawHud(ctx);
+    if (!this.noMeters) this.drawHud(ctx); // (a live match shows them in its overlay, js/scorebug.js)
     if (countdown) {
       ctx.font = '700 84px "Inter Tight", Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillText(countdown, VW / 2 + 3, CY + 3);
