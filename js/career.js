@@ -3174,6 +3174,10 @@
     if (X()) X().onNewSeason();
     if (P()) P().onNewSeason();
     news('career', `The ${C.season} season begins. The pre-season transfer window is open.`);
+    if (global.RLStadiums) { // the new season's map rotation
+      const ch = global.RLStadiums.changes(C.season), li = (a) => a.map((s) => `<b>${esc(s.name)}</b>`).join(a.length > 2 ? ', ' : ' and ');
+      if (ch.fresh.length) news('career', `Map rotation for ${C.season}: ${li(ch.fresh)} in, ${li(ch.gone)} out. Neo Tokyo stays game 6 and Champions Field the decider. <button class="link-btn" data-action="maps" data-v="${C.season}">See the maps</button>`);
+    }
     save();
   }
 

@@ -1,5 +1,6 @@
 /*
- * RLStadiums - the arenas a series is played in, one per game, and what stands around the pitch in each: sky, light,
+ * RLStadiums - the arenas a series is played in, one per game (each season has its own rotation, more arenas in
+ * js/stadiums2.js), and what stands around the pitch in each: sky, light,
  * turf, stands and buildings. All of it is drawn from simple shapes when a game starts (own designs after the places'
  * names, no game files). The pitch, walls, ramps and goals are the same everywhere - the physics plays on them - and
  * team colours, boards and the centre circle still follow the event (js/pitch3d.js).
@@ -18,9 +19,40 @@
     { id: 'neotokyo', name: 'Neo Tokyo', mood: 'Night', flat: { bg: '#1c0f3a', turf: '#1c4a4a' } },
     { id: 'champions', name: 'Champions Field', mood: 'Night', flat: { bg: '#0d1430', turf: '#256a34' } },
   ];
-  const byId = (id) => LIST.find((s) => s.id === id) || LIST[LIST.length - 1];
-  /** The arena of game gi (from 0) in a best-of-bo: the first six in order, the deciding game always at Champions Field. */
-  function forGame(gi, bo) { return gi >= (bo || 1) - 1 ? LIST[6] : LIST[gi % 6]; }
+  const byId = (id) => LIST.find((s) => s.id === id) || LIST.find((s) => s.id === 'champions');
+
+  /* ================= the map rotation =================
+   * One rotation per season: five arenas for games 1 to 5 that change from season to season, then always Neo Tokyo as
+   * game 6 and Champions Field as the deciding game. The rotation of 2027 is given; from there every season on (and back)
+   * swaps two or three arenas - those that have been in longest go first, those away longest come in first - and nothing
+   * that has just left comes straight back. Worked out from the season alone, so it is the same wherever it is asked for. */
+  const BASE = { year: 2027, maps: ['mannfield', 'temple', 'futura', 'utopia', 'sovereign'] }, SIXTH = 'neotokyo', DECIDER = 'champions';
+  const OLD = { '2022-23': -4, '2021-22': -5, SX: -6, S9: -7, S8: -8, S7: -9, S6: -10, S5: -11, S4: -12, S3: -13, S2: -14, S1: -15 };
+  /** A season key ('2027', 2031, '2022-23', 'S7') as seasons away from 2027. */
+  const seasonNo = (key) => { const k = String(key == null ? BASE.year : key); if (OLD[k] != null) return OLD[k]; const y = parseInt(k, 10); return Number.isFinite(y) ? Math.max(-400, Math.min(400, y - BASE.year)) : 0; };
+  const roll = (n, k) => { let x = Math.imul((n + 1009) * 7919 + k * 104729, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; return (x >>> 0) / 4294967296; };
+  const chain = {};
+  function stateAt(n) {
+    if (chain[n]) return chain[n];
+    if (n === 0) return (chain[0] = { maps: BASE.maps.slice(), since: Object.fromEntries(BASE.maps.map((id) => [id, 0])), left: {} });
+    const dir = Math.sign(n); let k = n; while (!chain[k] && k !== 0) k -= dir; stateAt(k);
+    for (k += dir; ; k += dir) {
+      const was = chain[k - dir], a = Math.abs(k), maps = was.maps.slice(), since = Object.assign({}, was.since), left = Object.assign({}, was.left);
+      const swaps = roll(k, 0) < 0.55 ? 2 : 3, rest = LIST.map((s) => s.id).filter((id) => id !== SIXTH && id !== DECIDER && !maps.includes(id));
+      const out = was.maps.slice().sort((x, y) => (a - since[y]) + roll(k, was.maps.indexOf(y) + 20) * 1.5 - (a - since[x]) - roll(k, was.maps.indexOf(x) + 20) * 1.5).slice(0, swaps);
+      const away = (id) => (left[id] == null ? 40 : a - left[id]), fresh = rest.filter((id) => away(id) > 1);
+      const come = fresh.sort((x, y) => away(y) + roll(k, y.length * 31 + y.charCodeAt(1)) * 4 - away(x) - roll(k, x.length * 31 + x.charCodeAt(1)) * 4).slice(0, swaps);
+      out.slice(0, come.length).forEach((id, i) => { maps[maps.indexOf(id)] = come[i]; left[id] = a; delete since[id]; since[come[i]] = a; });
+      if (roll(k, 9) < 0.5) { const i = Math.floor(roll(k, 10) * 5), j = Math.floor(roll(k, 11) * 5); [maps[i], maps[j]] = [maps[j], maps[i]]; } // two of them change places now and then
+      chain[k] = { maps, since, left }; if (k === n) return chain[n];
+    }
+  }
+  /** A season's rotation: the seven arenas, in game order. */
+  function rotation(season) { return stateAt(seasonNo(season)).maps.concat(SIXTH, DECIDER).map(byId); }
+  /** What a season changed against the one before: { fresh: [arenas in], gone: [arenas out] }. */
+  function changes(season, before) { const a = rotation(season), b = before != null ? rotation(before) : stateAt(seasonNo(season) - 1).maps.map(byId); return { fresh: a.filter((x) => !b.includes(x) && x.id !== SIXTH && x.id !== DECIDER), gone: b.filter((x) => !a.includes(x)) }; }
+  /** The arena of game gi (from 0) in a best-of-bo of that season: the rotation in order, the deciding game always at Champions Field. */
+  function forGame(gi, bo, season) { const R = rotation(season); return gi >= (bo || 1) - 1 ? R[6] : R[gi % 6]; }
 
   /* ================= the builder ================= */
   const HX = 60, HZ = 41; // the pitch with its goals, half length and half width (1 = 100 uu)
@@ -321,5 +353,7 @@
       tick(t) { b.anim.forEach((f) => f(t)); },
       dispose() { b.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } };
   }
-  global.RLStadiums = { list: LIST, get: byId, forGame, build, mow };
+  /** Another arena: its card (as in LIST) and the function that builds it. */
+  const add = (card, fn) => { LIST.push(card); BUILD[card.id] = fn; };
+  global.RLStadiums = { list: LIST, get: byId, forGame, rotation, changes, add, build, mow };
 })(typeof window !== 'undefined' ? window : globalThis);

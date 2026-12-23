@@ -1075,6 +1075,7 @@
     return `<section class="tile mc" id="matchCentre">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="mc-label">${esc(m.label)} · Bo${m.bo}</span>
+        ${window.RLStadiums ? `<button class="btn sm mc-maps" data-action="maps" data-v="${esc(mapSeason(T))}" title="This season's map rotation">Maps ${esc(String(mapSeason(T)))}</button>` : ''}
         <div class="seg" aria-label="Viewer mode">${[['commentary', 'Commentary only'], ['highlights', 'Highlights only'], ['extended', 'Extended']].map(([k, v]) => `<button class="${mode === k ? 'active' : ''}" data-action="view-mode" data-v="${k}">${v}</button>`).join('')}</div>
       </div>
       <div class="scoreboard">
@@ -1218,8 +1219,33 @@
   }
   function stopLive() { if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
 
-  /** The arena a game of the series is played in (js/stadiums.js). */
-  const stadiumOf = (gi, bo) => (window.RLStadiums ? window.RLStadiums.forGame(gi, bo) : null);
+  /** The season a tournament belongs to, for its map rotation: the career's, the event's, else the one most of its teams are from. */
+  function mapSeason(T) {
+    if (!T) return curSeason();
+    if (T.career && T.career.season) return T.career.season;
+    if (T.side && T.side.season) return T.side.season;
+    if (!T.mapSeason) {
+      const n = {}; ((T.cfg && T.cfg.teams) || Object.values(T.matches || {}).flatMap((m) => [m.a, m.b])).forEach((id) => { const t = id && getTeam(id); if (t && SEASON_KEYS.includes(t.season)) n[t.season] = (n[t.season] || 0) + 1; });
+      T.mapSeason = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || curSeason();
+    }
+    return T.mapSeason;
+  }
+  /** The arena a game of the series is played in (js/stadiums.js): its season's rotation. */
+  const stadiumOf = (gi, bo, T) => (window.RLStadiums ? window.RLStadiums.forGame(gi, bo, mapSeason(T || state.T)) : null);
+  const mapNames = (se) => window.RLStadiums.rotation(se).map((s) => esc(s.name)).join(', ');
+  /** The map rotation of a season, with a look at every other season's. */
+  function openMaps(season) {
+    const RS = window.RLStadiums; if (!RS) return;
+    const cs = window.RLCareer && window.RLCareer.summary ? window.RLCareer.summary() : null, top = Math.max(2027, +(cs && cs.season) || 0, +(state.T && state.T.career && state.T.career.season) || 0, +season || 0);
+    const all = SEASON_KEYS.slice().reverse(); for (let y = 2028; y <= top; y++) all.push(String(y));
+    const se = all.includes(String(season)) ? String(season) : String(all[all.length - 1]), i = all.indexOf(se), before = all[i - 1], ch = before ? RS.changes(se, before) : { fresh: [], gone: [] }, seen = new Set(all.slice(0, i).flatMap((k) => RS.rotation(k).map((s) => s.id)));
+    openModal(`${modalHead('Map rotation', `${esc(seasonLabel(se))} · the same for every event of the season`)}
+      <div class="modal-body maps">
+        <div class="maps-nav"><button class="btn sm" data-action="maps" data-v="${esc(before || '')}" ${before ? '' : 'disabled'} aria-label="Season before">‹ ${before ? esc(seasonLabel(before)) : ''}</button><b>${esc(seasonLabel(se))}</b><button class="btn sm" data-action="maps" data-v="${esc(all[i + 1] || '')}" ${all[i + 1] ? '' : 'disabled'} aria-label="Next season">${all[i + 1] ? esc(seasonLabel(all[i + 1])) : ''} ›</button></div>
+        <div class="maps-grid">${RS.rotation(se).map((s, k) => { const fresh = ch.fresh.includes(s), tag = k === 6 ? 'Always' : k === 5 ? 'Always' : fresh ? (seen.has(s.id) ? 'Back' : 'New') : ''; return `<figure class="map-card${k === 6 ? ' final' : ''}"><img src="img/maps/${s.id}.webp" alt="" loading="lazy" width="520" height="293"><figcaption><small>${k === 6 ? 'Deciding game' : `Game ${k + 1}`}</small><b>${esc(s.name)}</b><span>${esc(s.mood)}</span></figcaption>${tag ? `<em class="${tag.toLowerCase()}">${tag}</em>` : ''}</figure>`; }).join('')}</div>
+        <p class="muted maps-note">${ch.gone.length ? `Out of rotation since ${esc(seasonLabel(before))}: ${ch.gone.map((s) => esc(s.name)).join(', ')}. ` : ''}The last game of a series that goes the distance is always at Champions Field, so a best of five plays games 1 to 4 and then the decider.</p>
+      </div>`, { size: 'lg' });
+  }
   /** The arena's name over the pitch as a game begins. */
   function stadiumCard(gi, bo) {
     const s = stadiumOf(gi, bo), ov = $('#pitchOverlay'); if (!s || !ov) return;
@@ -1686,7 +1712,7 @@
     });
     if (best) {
       const A = getTeam(best.m.a), B = getTeam(best.m.b), e = best.e;
-      out.goal = { event: e, A, B, theme: th, reel: e.reelId && T.reels && T.reels[e.reelId] ? T.reels[e.reelId].reel : null, label: (best.m.label || best.m.roundName || 'Match') + ' · Game ' + (best.gi + 1), clock: e.ot ? fmtClock(e.t - 300, true) + ' OT' : fmtClock(300 - e.t) + ' left', stadium: (stadiumOf(best.gi, best.m.bo) || {}).id };
+      out.goal = { event: e, A, B, theme: th, reel: e.reelId && T.reels && T.reels[e.reelId] ? T.reels[e.reelId].reel : null, label: (best.m.label || best.m.roundName || 'Match') + ' · Game ' + (best.gi + 1), clock: e.ot ? fmtClock(e.t - 300, true) + ' OT' : fmtClock(300 - e.t) + ' left', stadium: (stadiumOf(best.gi, best.m.bo, T) || {}).id };
     }
     if (sd) {
       const M = sd.mode + 'v' + sd.mode, pl = sd.mode === 2 ? 's' : '';
@@ -3034,6 +3060,7 @@
         ${i27 ? `<div class="kv"><span>Status</span><b>${esc(i27.status)}</b></div>${i27.prize ? `<div class="kv"><span>Prize pool</span><span>${esc(i27.prize)}</span></div>` : ''}` : ''}
         ${c.projected && c.projected.length ? `<div class="kv"><span>Projected</span><span class="muted">${esc(c.projected.join('; '))}</span></div>` : ''}
         <div class="kv"><span>Format</span><span>${esc(c.fmtText)}</span></div>
+        ${window.RLStadiums ? `<div class="kv"><span>Maps</span><span>${mapNames(se)} <button class="link-btn" data-action="maps" data-v="${esc(se)}">View</button></span></div>` : ''}
         <div class="field-label" style="margin:14px 0 8px">Field · ${teams.length} ${c.nations ? 'nations' : 'teams'} (${se === '2027' ? 'RLCS 2027 rosters as of ' + esc(window.RL_DATA27.asOf) : seasonLabel(se) + ' rosters'})</div>
         <div class="team-grid">${teams.map((t) => `<div class="team-chip">${badge(t)}<div class="meta"><div class="name">${esc(t.name)}</div><div class="sub">OVR ${t.ovr} ${flagsOf(t)}</div></div></div>`).join('')}</div>
       </div>
@@ -3554,6 +3581,7 @@
       case 'clear-teams': { const prev = { teams: s.teams.slice(), managed: s.managed, overrides: s.overrides }; s.teams = []; s.managed = ''; s.overrides = {}; persistRender(); toast('Teams cleared.', { label: 'Undo', fn: () => { Object.assign(s, prev); persistRender(); } }); break; }
       case 'create-team': openTeamEditor(null); break;
       case 'edit-team': openTeamEditor(id); break;
+      case 'maps': openMaps(v); break;
       case 'team-page': state.ui.teamId = id; go('team'); break;
       case 'save-team': saveTeamForm(id || null); break;
       case 'delete-custom': state.customTeams = state.customTeams.filter((t) => t.id !== id); s.teams = s.teams.filter((x) => x !== id); invalidateTeams(); closeModal(); persistRender(); break;
@@ -3853,8 +3881,9 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-23c', items: [
-    ['🏟️', 'A stadium for every game', 'Each game of a live series is played somewhere else: Mannfield, Forbidden Temple, Futura Garden, Utopia Coliseum, Sovereign Heights, Neo Tokyo, and the deciding game at Champions Field.'],
+  const WHATS_NEW = { v: '2026-12-23d', items: [
+    ['🗺️', 'Map rotations', 'Every season has its own rotation out of 16 stadiums, with new and returning maps each year. Neo Tokyo is always game 6 and Champions Field always decides. Open it with the Maps button of a series.'],
+    ['🏟️', 'A stadium for every game', 'Each game of a live series is played in the next stadium of the season\'s rotation.'],
     ['📺', 'Full match overlay', 'Live matches look like the broadcast: scoreboard, every player\'s boost, a card with photo and live stats for the player on the ball, and a boost dial, in the host city\'s colours.'],
     ['🧠', 'Smarter bots', 'Players only go up, jump or flip when they can really reach the ball, leave it when an opponent is there first, and one goes while the others cover.'],
     ['📱', 'Full screen on phones', 'Full screen now works on every phone. Held upright, the match turns sideways to fill the screen.'],
@@ -3952,7 +3981,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: favourite teams, intro length and smoother intros on phones.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 16 stadiums and a map rotation for every season.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

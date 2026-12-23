@@ -7719,3 +7719,22 @@ html.fs-on .to-top, html.fs-on #toastRoot, html.fs-on nav, html.fs-on header { v
 @media (max-width: 700px) { .stadium-card { top: 70px; padding: 6px 22px 8px; } .stadium-card span { display: none; } }
 .fs-fill .stadium-card { top: 22%; }
 .g-place { opacity: 0.65; font-size: 0.86em; }
+
+/* the season's map rotation (openMaps) */
+.maps-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+.maps-nav .btn { min-width: 44px; min-height: 40px; }
+.maps-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; }
+.map-card { position: relative; grid-column: span 4; margin: 0; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; background: #0b1020; }
+.map-card:nth-child(n + 4) { grid-column: span 3; }
+.map-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.map-card figcaption { position: absolute; inset: auto 0 0 0; padding: 26px 12px 9px; display: grid; gap: 1px; color: #fff; background: linear-gradient(transparent, rgba(5, 8, 18, 0.88)); }
+.map-card small { font-size: 11px; font-weight: 600; opacity: 0.85; }
+.map-card b { font-size: 15px; line-height: 1.15; }
+.map-card span { font-size: 11.5px; opacity: 0.75; }
+.map-card em { position: absolute; top: 8px; right: 8px; font: 700 11px/1 var(--font); padding: 5px 8px; border-radius: 99px; color: #fff; background: rgba(5, 8, 18, 0.72); }
+.map-card em.new { background: #12804a; } .map-card em.back { background: #2458c8; }
+.map-card.final { box-shadow: inset 0 0 0 2px #e0b13c; } .map-card.final::after { content: ''; position: absolute; inset: 0; border: 2px solid #e0b13c; border-radius: 12px; pointer-events: none; }
+.maps-note { margin: 14px 0 0; font-size: 13px; }
+@media (max-width: 700px) { .maps-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; } .map-card, .map-card:nth-child(n + 4) { grid-column: span 1; } .map-card.final { grid-column: 1 / -1; } .map-card b { font-size: 13px; } .map-card span { display: none; } .map-card figcaption { padding: 22px 9px 7px; } }
+.maps-nav .btn:disabled { visibility: hidden; }
+.link-btn { appearance: none; background: none; border: 0; padding: 4px 2px; margin: -4px 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
