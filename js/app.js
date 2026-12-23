@@ -1164,12 +1164,21 @@
     }
     if (on) wakeCtl();
   }
+  /** Full screen is as large as what can really be seen: less than the page where browser bars or a frame take some of it. */
+  function sizeFull() {
+    const h = document.documentElement; if (!h.classList.contains('fs-on')) { h.classList.remove('fs-turn'); return; }
+    const V = window.visualViewport, far = Math.max(screen.width || 1e4, screen.height || 1e4), z = V && V.scale > 0 ? V.scale : 1;
+    const W = Math.floor(Math.min(window.innerWidth, h.clientWidth || 1e4, V ? V.width * z + 1 : 1e4, far)), H = Math.floor(Math.min(window.innerHeight, V ? V.height * z + 1 : 1e4, far));
+    h.style.setProperty('--fsw', W + 'px'); h.style.setProperty('--fsh', H + 'px'); h.classList.toggle('fs-turn', H > W && matchMedia('(pointer: coarse)').matches);
+    if (live && live.view && live.view.wrap) live.view.resize();
+  }
+  { let t = 0; const again = () => { sizeFull(); clearTimeout(t); t = setTimeout(sizeFull, 350); }; ['resize', 'orientationchange'].forEach((ev) => window.addEventListener(ev, again)); if (window.visualViewport) window.visualViewport.addEventListener('resize', again); }
   /** The page follows live.full: after a redraw, and when the match is over or the pitch is gone. */
   function syncFull() {
     const w = document.getElementById('pitchWrap'), on = !!(live && live.full && w && !w.classList.contains('hidden')), h = document.documentElement;
     if (w) w.classList.toggle('fs-fill', on);
     if (h.classList.contains('fs-on') && !on && fsNow()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* already out */ } }
-    h.classList.toggle('fs-on', on);
+    h.classList.toggle('fs-on', on); sizeFull();
     if (live && live.view && live.view.wrap === w && w) live.view.resize();
   }
   /** The buttons over a full-screen match: shown on a tap or a mouse move, gone again after a moment. */

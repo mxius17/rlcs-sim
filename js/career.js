@@ -4141,9 +4141,11 @@
 
   /** Intros, host draws, the season overview and the awards that are due, once each: on every career page, and on the
       event's own page (js/app.js calls this when it shows a career event). Nothing starts over another show or a dialog. */
+  let showDue = 0;
   function autoShows() {
     if (!C || !global.document) return;
     if (document.querySelector('.cut, .hdraw, .scov, .side-cer, .ni, #modalRoot .modal')) return; // something is already showing: try again on the next render
+    if (Date.now() < showDue) return; // one is about to open (another render came in between)
     const st = step(); if (!st) return;
     const week = st.type === 'worlds' || st.type === 'sidew';
     const cutKey = C.season + '|' + (week ? 'week' : st.key);
@@ -4152,14 +4154,14 @@
     const mark = (k) => { C.cutSeen = (C.cutSeen || []).concat(k).slice(-40); save(); };
     const replay = () => api.render();
     // the season's scene overview, at the very start of a season
-    if (C.step === 0 && !seen('scene|' + C.season) && sceneEntries(C.season).length) { mark('scene|' + C.season); setTimeout(() => playSceneOverview(C.season, replay), 350); return; }
+    if (C.step === 0 && !seen('scene|' + C.season) && sceneEntries(C.season).length) { mark('scene|' + C.season); showDue = Date.now() + 900; setTimeout(() => playSceneOverview(C.season, replay), 350); return; }
     // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
     const dn = Object.keys(drawsFor()).find((d) => C.step >= sIdx(drawsFor()[d].at) && C.step <= sIdx(drawsFor()[d].ev));
-    if (dn && autoI && !seen('draw|' + C.season + '|' + dn)) { mark('draw|' + C.season + '|' + dn); setTimeout(() => playHostDraw(dn, replay), 350); return; }
-    if ((st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && global.RLCutscene && autoI && !seen(cutKey)) { mark(cutKey); setTimeout(() => playMajorIntro(st), 350); return; }
-    if (st.type === 'nation' && global.RLNationsIntro && autoI && !seen(cutKey) && eventCfg(st).cfg.size) { mark(cutKey); setTimeout(() => playNationIntro(st), 350); return; }
+    if (dn && autoI && !seen('draw|' + C.season + '|' + dn)) { mark('draw|' + C.season + '|' + dn); showDue = Date.now() + 900; setTimeout(() => playHostDraw(dn, replay), 350); return; }
+    if ((st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && global.RLCutscene && autoI && !seen(cutKey)) { mark(cutKey); showDue = Date.now() + 900; setTimeout(() => playMajorIntro(st), 350); return; }
+    if (st.type === 'nation' && global.RLNationsIntro && autoI && !seen(cutKey) && eventCfg(st).cfg.size) { mark(cutKey); showDue = Date.now() + 900; setTimeout(() => playNationIntro(st), 350); return; }
     // the season's awards ceremony plays once when the review is reached
-    if (st.type === 'review' && X() && X().hasAwards() && !X().awardsSeen() && autoI) { X().markAwards(); setTimeout(() => X().openAwards(C.season), 450); }
+    if (st.type === 'review' && X() && X().hasAwards() && !X().awardsSeen() && autoI) { X().markAwards(); showDue = Date.now() + 900; setTimeout(() => X().openAwards(C.season), 450); }
     else if (st.type === 'review' && X() && X().hasAwards() && !autoI) X().markAwards();
   }
   /** This season's shows to watch again: the season overview, the host draws so far, the intros of every event whose
@@ -4207,8 +4209,8 @@
     el.className = 'hdraw one' + (reduce ? ' still' : '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'RLCS ' + C.season + ' ' + D.name + ' host draw');
     el.innerHTML = `<div class="hd-in"><header class="hd-head"><small>RLCS ${C.season} · Host draw</small><h2>${esc(D.name.replace('Club Championship ', ''))} <em>host</em></h2><p>${esc(intro)}</p></header>
-      <div class="hd-card big" style="--a:${th.a};--b:${th.b};--c:${th.c};--on:${th.on || '#fff'};--n:${names.length - 1};--dur:3600ms">
-        <div class="hd-top"><b>${esc(D.name)}</b><small>${esc(when)}</small></div>
+      <div class="hd-card big" style="--a:${th.a};--b:${th.b};--c:${th.c};--on:${th.on || '#fff'};--stops:${names.length - 1};--dur:3600ms">
+        <div class="hd-top"><b>${esc(D.name)}</b><small>${slot === 'ko' ? 'Season opener<span class="hd-venue"> · ' + esc(KO_VENUES[city] || city) + '</span>' : esc(when)}</small></div>
         <div class="hd-reel"><div class="hd-strip">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</div></div>
         <div class="hd-res"><span class="hd-flag">${flagOf(country)}</span><span>${esc(country)}</span><i>Drawn</i></div>
       </div>
