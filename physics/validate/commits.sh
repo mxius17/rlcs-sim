@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: commits.sh '<P_JSON>' [games per process] [label] -> commitments and own goals over 4 parallel runs, per 5-minute game
 cd "$(dirname "$0")"; J="${1:-{\}}"; D=$(mktemp -d)
-for sd in 1 2 3 4; do SEED=$sd P_JSON="$J" node commits.js ${2:-2} > $D/$sd.json 2> $D/$sd.err & done; wait
+for sd in 1 2 3 4; do SEED=$((sd + ${SEEDS:-0})) P_JSON="$J" node commits.js ${2:-2} > $D/$sd.json 2> $D/$sd.err & done; wait
 python3 - "$D" "${3:-$J}" <<'PY'
 import json,sys,glob,os
 D,lab=sys.argv[1:]; T={}; C={}; O={}; W={}; E={}; Z={}
