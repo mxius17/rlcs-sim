@@ -1708,7 +1708,7 @@
     1: { solo: [['flick', 18], ['power', 15], ['halfvolley', 13], ['aerial', 12], ['airdribble', 12], ['musty', 8], ['flipreset', 5], ['doubletap', 3], ['longrange', 3]] },
     2: { solo: [['halfvolley', 11], ['flick', 9], ['aerial', 8], ['airdribble', 8], ['flipreset', 6], ['musty', 4], ['power', 2], ['longrange', 1]],
       assist: [['backboard', 4], ['flipreset', 2], ['aerialredirect', 2], ['onetimer', 1], ['halfvolley', 2]] },
-    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['doubletap', 4], ['power', 4], ['musty', 2], ['breezi', 1], ['airroll', 2], ['longrange', 1], ['ceiling', 1]],
+    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['doubletap', 4], ['power', 4], ['musty', 2], ['breezi', 1], ['airroll', 2], ['longrange', 1], ['ceiling', 2], ['kuxir', 4]],
       assist: [['aerialredirect', 9], ['backboard', 9], ['halfvolley', 8], ['aerial', 4], ['redirect', 3], ['airdribble', 2], ['flipreset', 2], ['onetimer', 1], ['flick', 1], ['musty', 1]] },
   };
   /** A style for a goal that was simulated without being watched: drawn from what physics games really produce in
@@ -3985,7 +3985,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-24g', items: [
+  const WHATS_NEW = { v: '2026-12-24h', items: [
+    ['💥', 'Kuxir pinches and better ceiling shots', 'The bots squeeze the ball against the side wall and fire it at goal at up to 200 km/h. Ceiling shots now end with a well-timed flip and go in more often.'],
     ['🎮', 'More mechanics', 'Air rolls on the way to the ball, Breezi flicks and double flip resets, and ceiling shots now come up in most matches. The goal banner names each one.'],
     ['🌀', 'Ceiling shots and planned passes', 'The bots can take the ball up the wall, drive onto the ceiling, drop and flip into the shot (rare, so keep your eyes open). Near the goal they now look for a pass first, and a teammate starts the run before the ball is played.'],
     ['🤯', 'Goals that drop jaws', 'The bots now dribble on the roof and flick (even musty flicks), finish flip resets, score double taps, play passes off the backboard and give and go. The goal banner says what kind of goal it was.'],
@@ -4092,7 +4093,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: more ceiling shots, air rolls and Breezi flicks.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: Kuxir pinches and better ceiling shots.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

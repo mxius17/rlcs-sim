@@ -1318,7 +1318,7 @@
       const p = this.real - GC.at, e = GC.e, col = GC.side === 'A' ? BLUE : ORANGE, slide = Math.min(1, p / 0.25), fade = p > 2.3 ? (2.6 - p) / 0.3 : 1;
       g.save(); g.globalAlpha = fade; g.scale(K, K);
       const y0 = (VH / K) - (this.noScore && (this.w || VW) > 560 ? 330 : 150), // (above the player card)
-         x0 = 24 - (1 - slide) * 420, name = String(e.scorer || '').toUpperCase(), kind = global.RLPitch && global.RLPitch.STYLES && ({ flipreset: 1, doublereset: 1, breezi: 1, airroll: 1, flick: 1, musty: 1, doubletap: 1, backboard: 1, airdribble: 1, aerialredirect: 1, ceiling: 1, wallshot: 1 })[e.style] ? global.RLPitch.STYLES[e.style].label : '', sub = [kind, e.assist ? 'Assist ' + e.assist : kind ? '' : 'Solo goal', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join('  ·  ');
+         x0 = 24 - (1 - slide) * 420, name = String(e.scorer || '').toUpperCase(), kind = global.RLPitch && global.RLPitch.STYLES && ({ flipreset: 1, doublereset: 1, breezi: 1, airroll: 1, kuxir: 1, flick: 1, musty: 1, doubletap: 1, backboard: 1, airdribble: 1, aerialredirect: 1, ceiling: 1, wallshot: 1 })[e.style] ? global.RLPitch.STYLES[e.style].label : '', sub = [kind, e.assist ? 'Assist ' + e.assist : kind ? '' : 'Solo goal', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join('  ·  ');
       g.font = '900 italic 40px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; const nw = g.measureText(name).width;
       g.font = '700 14px Inter, system-ui, sans-serif'; const sw = g.measureText(sub).width, w = Math.max(nw, sw) + 150;
       g.fillStyle = 'rgba(8,12,24,0.86)'; g.fillRect(x0, y0, w, 76);
