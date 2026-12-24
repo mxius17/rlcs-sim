@@ -215,7 +215,7 @@
   PhysPitch.prototype.kickoff = function () {
     if (!this.ready) return;
     this.phys.kickoff((Math.random() * 1e9) | 0);
-    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.ceil = b.wall = b.pin = b.pinchT = b.tapT = b.hoodT = null; b.rollAt = null; b.rolled = b.airResets = 0; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.resetFlipT = null; b.lastBy = null; }); this.boardT = null;
+    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.ceil = b.wall = b.pin = b.pinchT = b.tapT = b.hoodT = b.savePath = b.kplan = b.gdOn = null; b.rollAt = null; b.rolled = b.airResets = 0; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.resetFlipT = null; b.lastBy = null; }); this.boardT = null;
     this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; this.pred = null; this.path = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
     this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
     this.sync();

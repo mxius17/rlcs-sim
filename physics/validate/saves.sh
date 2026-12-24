@@ -2,7 +2,8 @@
 # saves.sh collect dir games | saves.sh run dir label json [label json ...]: every setting on the same shots (four files)
 cd "$(dirname "$0")"; m=$1; d=$2; shift 2
 if [ $m = collect ]; then for i in 1 2 3 4; do SEED=$i node saves.js collect $d/shots$i.json $1 & done; wait; exit; fi
-while [ $# -gt 0 ]; do for i in 1 2 3 4; do P_JSON="$2" node saves.js run $d/shots$i.json > $d/out$i & done; wait
+while [ $# -gt 0 ]; do for i in 1 2 3 4; do P_JSON="$2" node saves.js run $d/shots$i.json > $d/out$i 2> $d/err$i & done; wait
+[ $(cat $d/out? | grep -c '^{') = 4 ] || { echo "$1: CRASHED, not counted"; grep -h Error $d/err? | sort -u | head -3; shift 2; continue; }
 cat $d/out? | grep '^{' | python3 -c "
 import sys,json,collections; C=collections.defaultdict(lambda:[0,0])
 for l in sys.stdin:

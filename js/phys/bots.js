@@ -40,7 +40,7 @@
   const P = {
     wallUp: 0.8, wuBoost: 18, wuX: 1900, wuOpp: 1000, wuTurn: 25, wuNear: 450, ceilNear: 300, wallTake: 1, wtOpp: 700, wuPush: 2000, wuFwd: 0.75, wuLead: 40, ceil: 1, ceilChance: 0.8, ceilBoost: 14, ceilHelp: 2, ceilOff: 200, ceilNeed: 900, ceilEarly: 1.5, ceilCone: 0.8, ceilMin: 0.3, ceilFlipT: 0.1, fallFlipT: 0.3, thCeil: 30, ceilVk: 0.85, ceilKeep: 22, wuSave: 100, ceilOpp: 1200, ceilFall: 1.1, ceilV: 1500, ceilZ: 1300, ceilX: 2000, ceilVy: 700, ceilBack: 1100, ceilHold: 0.75,
     passLook: 0.85, passGain: 0.1, passFree: 600, thDeep: 0, passDirect: 0, passFrom: 2200, passHome: 1, passRun: 1, passSlow: 1100, passZ: 260, passWait: 0.6,
-    svAcc: 0, svReach: 0,
+    homeBrake: 2600, svAcc: 1400, svReach: 160, svWide: 3, svBlock: 0.9, svFront: -10, guard: 3, gdDepth: 90, gdBackD: 700, gdSlack: 0.1, gdBrake: 2600, gdJumpZ: 125, gdFirst: 250, gdHold: 1,
     wave: 1, waveNose: 0.3, waveH: 24, waveBall: 1100, waveWay: 0.5, waveMax: 1950, dbPop: 0.9, popOpp: 650, popBoost: 26, hpPitch: 1, hpNose: 0.75, hpT: 0.3, hpFwd: 30, dtap: 0.8, dtCover: 330, dtD: 2800, dtZ: 750, dtV: 2600, dtTurn: 30,
     pinch: 0.9, pnMaxD: 8500, pnBehind: 40, pnJump: 0.24, pnFlip: 0.13, pnWall: 260, pnX: 3780, pnSq: 900, pnMax: 5600, pnTurn: 38,
     airRoll: 0.6, rollRate: 4.6, rollOff: 0.4, breezi: 0.35,
@@ -508,7 +508,7 @@
   Bot.prototype.think = function (S, pred, role, dt) {
     const c = S.cars[this.i], out = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false };
     if (c.demoed) { this.seq = null; this.aer = null; return out; }
-    const ball = S.ball; this.ballP = ball.p; this.S = S; this.pred = pred; this.svRole = role === 'save';
+    const ball = S.ball; this.ballP = ball.p; this.S = S; this.pred = pred; this.svRole = role === 'save' || role === 'guard';
     (this.past = this.past || []).push({ k: S.tick, cp: c.p, cv: c.v, bp: ball.p, bv: ball.v }); if (this.past.length > 14) this.past.shift();
     // wheels on the ball, up in the air: not a landing but a flip reset - the flight goes on, with a new flip in hand
     if (P.flipReset && c.onGround && c.p[2] > 120) {
@@ -546,6 +546,10 @@
     this.stuckT = c.onGround && spd < 220 && (this.lastThr || 0) > 0.5 && role !== 'kickoff' ? (this.stuckT || 0) + dt : 0;
     if (this.stuckT > 0.6) { this.stuckT = 0; this.startSeq('reverse', { steer: Math.random() < 0.5 ? 1 : -1 }); this.runSeq(c, dt, out); return out; }
     const res = this.decide(S, pred, c, role, out);
+    // nobody drives into his own net: brake in time (unless the ball is in there too)
+    if (P.homeBrake > 0 && c.onGround && !this.seq && role !== 'kickoff') {
+      const dep = GOAL_Y + this.sign * c.p[1], vh = -this.sign * c.v[1]; if (vh > 300 && Math.abs(c.p[0] + c.v[0] * 0.3) < 850 && dep < 1500 && dep - vh * vh / (2 * 3300) < -40 && !(GOAL_Y + this.sign * ball.p[1] < 60)) { res.throttle = -this.sign * dot(c.f, [0, 1, 0]) > 0 ? -1 : 1; res.boost = false; }
+    }
     // keep a reserve for the air: on the ground, the last of the boost is not spent on just getting around - only on a save,
     // a race for the ball that is actually close, or a kickoff
     if (res.boost && c.onGround && c.boost < P.airReserve && role !== 'kickoff' && role !== 'save' && !this.seq && !(role === 'attack' && this.oppT != null && Math.abs(this.oppT - (this.myT || 9)) < P.raceT)) res.boost = false;
@@ -584,14 +588,17 @@
     if (P.demoHunt && (role === 'support' || role === 'back') && this.demoHunt(S, c, role, out)) return out;
     if (role === 'attack') return this.attack(S, pred, c, out);
     // a shot coming in: the keeper - and anyone else who can get a body on it
-    if (P.saveMove && !this.seq && (role === 'save' || P.saveMove > 1) && c.onGround) {
+    // already on (or right by) the spot where it crosses the line: he stays on it, whatever else might be possible
+    if (P.guard && P.gdFirst > 0 && !this.seq && c.onGround && this.savePath && (role === 'guard' || role === 'save')) { const L = this.lineSpot(c, this.savePath); if (L && L.left > -0.1 && (L.d < P.gdFirst || (role === 'guard' && P.gdHold)) && this.guard(S, this.savePath, c, out)) return out; }
+    if (P.saveMove && !this.seq && (role === 'save' || role === 'guard' || P.saveMove > 1) && c.onGround) {
       const inn = pred.find((q) => -this.sign * q.p[1] > 5130 && Math.abs(q.p[0]) < 890 && q.p[2] < 640);
       // time enough: drive onto the ball itself, and send it out and to the side
       if (P.svClose && role === 'save' && inn && inn.t > 0.35 && c.u[2] > 0.95 && len(sub(S.ball.p, c.p)) < P.svCloseD) {
         const o = norm([Math.sign(S.ball.p[0] || 1) * 0.6, this.sign, 0]); if (this.closeIn(S, pred, c, o, out, true)) { if (this.seq) this.runSeq(c, 1 / 120, out); return out; }
       }
-      if (inn && inn.t < P.svFrom && (role === 'save' || len(sub(S.ball.p, c.p)) < 2000) && this.saveMove(S, pred, c, out)) { if (this.seq) this.runSeq(c, 1 / 120, out); return out; }
+      if (inn && inn.t < P.svFrom && (role === 'save' || role === 'guard' || len(sub(S.ball.p, c.p)) < 2000) && this.saveMove(S, pred, c, out)) { if (this.seq) this.runSeq(c, 1 / 120, out); return out; }
     }
+    if (role === 'guard' && this.savePath && this.guard(S, this.savePath, c, out)) return out;
     if (role === 'save') return P.keeperV2 ? this.save2(S, pred, c, out) : this.save(S, this.savePath || pred, c, out);
     this.kplan = null;
     return this.position(S, pred, c, role, out);
@@ -689,12 +696,36 @@
    * the ball's line facing it, then take it: a block / flip into it, a jump, or a dive (the reactions below). A ball
    * nobody can meet from the ground is flown to.
    */
+  /** Where a ball on its way in crosses just in front of the goal line, and whether this car can be there before it. */
+  Bot.prototype.lineSpot = function (c, path) {
+    const g = this.sign, q = path.find((x) => GOAL_Y + g * x.p[1] < P.gdDepth + 60); if (!q || Math.abs(q.p[0]) > 1000) return null;
+    const spot = [clamp(q.p[0], -790, 790), -g * (GOAL_Y - P.gdDepth), 17], d = len(flat(sub(spot, c.p))), a = Math.abs(Math.atan2(dot(flat(sub(spot, c.p)), c.r), dot(flat(sub(spot, c.p)), c.f)));
+    // near it, backing up is as good as turning round
+    const need = d < 60 ? 0 : a > 2 && d < P.gdBackD ? 0.25 + d / 900 + Math.max(0, dot(c.v, c.f)) / 3000 : this.timeTo(c, spot) + P.gdSlack; return { q, spot, d, need, left: q.t - need - (q.p[2] > 300 ? 0.15 : 0) };
+  };
+  /** On the line: get to where it crosses, stop there facing the ball, and jump in time for a high one. */
+  Bot.prototype.guard = function (S, path, c, out) {
+    const L = c.onGround && c.u[2] > 0.9 ? this.lineSpot(c, path) : null; if (!L) return false; if (L.left < (this.gdOn && S.tick - this.gdOn < 10 ? -0.15 : 0)) return false; this.gdOn = S.tick;
+    const t = L.q.t, z = L.q.p[2], e = flat(sub(L.spot, c.p)), fe = dot(e, c.f), re = dot(e, c.r), fs = dot(c.v, c.f), toB = flat(sub(S.ball.p, c.p)), ab = Math.atan2(dot(toB, c.r), dot(toB, c.f)); this.dbg = 'guard'; out.jump = false; out.boost = false; out.handbrake = false;
+    const slip = len(sub(flat(L.spot), add(flat(c.p), mul(flat(c.v), t)))); // (where he would end up jumping now)
+    if (z > P.gdJumpZ && Math.min(L.d + Math.abs(fs) * 0.3, slip) < 190) { // up to it: single or double jump, started so the car is at its height as it comes
+      const want = z - 45, dbl = want > 215; let tr = null; for (let k = 0.05; k < 1.1; k += 0.02) if (jumpZ(k, dbl) >= want) { tr = k; break; } if (tr == null) tr = dbl ? 0.95 : 0.7;
+      if (t <= tr + 0.03) { this.seq = { kind: 'jumpshot', t: 0, dodgeAt: 0, dbl, coast: true }; return this.runSeq(c, 1 / 120, out); }
+    }
+    if (L.d < 70 && Math.abs(fs) < 350) { // there: hold it, nose to the ball
+      const k = clamp(fe * 6, -300, 300); out.throttle = clamp((k - fs) / 250, -1, 1); out.steer = Math.abs(ab) < 2 ? clamp(ab * 2, -1, 1) * (fs >= 0 ? 1 : -1) : 0; return true;
+    }
+    const ang = Math.atan2(re, fe), brake = Math.sqrt(2 * P.gdBrake * Math.max(0, L.d - 25)), back = Math.abs(ang) > 1.9 && L.d < P.gdBackD;
+    if (back) { const v = Math.min(brake, 1300), a2 = Math.atan2(re, -fe); out.throttle = -fs < v - 40 ? -1 : -fs > v + 120 ? 1 : 0; out.steer = clamp(-a2 * 2.5, -1, 1); return true; }
+    this.driveTo(c, L.spot, Math.min(MAXV, brake, L.d / Math.max(0.12, t - 0.25) * 1.5 + 500), out, false); if (fs > brake + 80) { out.throttle = -1; out.boost = false; } this.dbg = 'guard-go'; return true;
+  };
   Bot.prototype.save2 = function (S, pred, c, out) {
     const ownY = -this.sign * GOAL_Y, ballNow = S.ball.p, now = S.tick / 120;
     // the path up to the goal line, with times as of now
     const path = [];
     for (const q of pred) { path.push(q); if (this.sign * (q.p[1] - ownY) < BR * 0.5) break; }
     if (!path.length) return this.position(S, pred, c, 'back', out);
+    if (P.guard & 1 && this.guard(S, path, c, out)) return out;
     // reactions first: a jump that meets it now, or a dive at the last moment
     if (c.onGround) {
       const j = this.jumpMeet(c, path, P.saveJumpMinZ, P.kJumpFwd) || (P.kJumpAny ? this.jumpBlock(c, path) : null);
@@ -1338,7 +1369,7 @@
       const n = X.length; if (n < 6) return false;
       const f0 = norm(flat(c.f)), hr = f0[1] * c.r[0] - f0[0] * c.r[1] < 0 ? -1 : 1, v0 = dot(c.v, c.f); let best = null;
       // one way of moving from (x, y), heading (fx, fy), from step i0: the deepest the ball's path cuts into the car
-      const reach = P.svReach * this.sk.s;
+      const reach = P.svReach * (0.5 + 0.5 * this.sk.s);
       const judge = (kind, mx, my, i0, x, y, fx, fy, v, st, th) => {
         const H = kind ? SV_Z[kind] : null, pu = kind === 'dive' ? flipPush(mx, my, Math.abs(v)) : [0, 0], dx = fx * pu[0] + fy * hr * pu[1], dy = fy * pu[0] - fx * hr * pu[1], lim = 175 + (H ? reach : 0); let deep = 0, at = -1, nx = 0, ny = 0;
         for (let i = i0; i < n && i - i0 < 78; i++) {
@@ -1858,8 +1889,9 @@
     // rotating at pace: players hold 1800-2300 by feathering boost (replays: 36% of the time above 1800 uu/s), keeping a
     // reserve for the play; a flip for speed when not boosting
     this.dbg = d > P.rotFullSpeedDist ? 'rot-far' : 'rot-near';
-    this.driveTo(c, tgt, d > P.rotFullSpeedDist ? MAXV : Math.max(speed, P.parkSpeed), out, c.boost < P.rotNoBoostLevel || (d < P.rotNoBoostDist && c.boost < 60));
-    this.speedFlip(c, tgt, out);
+    const home = P.homeBrake > 0 && Math.abs(tgt[1] - own[1]) < 700 ? Math.sqrt(2 * P.homeBrake * Math.max(0, d - 60)) + 250 : MAXV; // (home into the goal, not through it into the net)
+    this.driveTo(c, tgt, Math.min(home, d > P.rotFullSpeedDist ? MAXV : Math.max(speed, P.parkSpeed)), out, c.boost < P.rotNoBoostLevel || (d < P.rotNoBoostDist && c.boost < 60));
+    if (home > 2200 || d > 2500) this.speedFlip(c, tgt, out);
     return out;
   };
 
@@ -1910,6 +1942,11 @@
       if (keeper) {
         roles.set(keeper, 'save'); keeper.savePath = path;
         const rest = mine.filter((b) => b !== keeper).sort((a, b) => score(a) - score(b));
+        // whoever goes out to it, somebody covers the line behind him: the teammate who can be there in time with the most to spare
+        if (P.guard & 2 && rest.length) {
+          let gd = null; for (const b of rest) { const c = S.cars[b.i]; if (!c.onGround || b.aer || b.carry || b.ceil) continue; const L = b.lineSpot(c, path); if (L && L.left > 0 && (!gd || L.left > gd.left)) gd = { b, left: L.left }; }
+          if (gd) { gd.b.savePath = path; rest.splice(rest.indexOf(gd.b), 1); roles.set(gd.b, 'guard'); }
+        }
         rest.forEach((b, k) => roles.set(b, k === 0 ? 'attack' : 'support'));
         return roles;
       }
@@ -1969,6 +2006,14 @@
       const c = A.cars[b.i]; if (!c || c.demoed || c.hitTick < 0 || b.helped === c.hitTick || A.tick - c.hitTick < 2 || A.tick - c.hitTick > 8) continue; b.helped = c.hitTick;
       const p = A.ball.p, v = A.ball.v, sp = len(v), g = b.sign, gd = GOAL_Y - g * p[1], air = !c.onGround && c.p[2] > P.thAirZ, before = b.lastBy, mate = before && before.i !== b.i && before.team === b.team && A.tick - before.at < 420 ? before : null;
       bots.forEach((q) => { q.lastBy = { i: b.i, team: b.team, at: A.tick }; });
+      // a block: the ball still going at his own goal after a keeper got his car behind it - a good one gets the full side of the car
+      // onto it and it comes off him, out and to the side, instead of trickling on over him
+      if (!kickoff && P.svBlock > 0 && b.svRole && g * v[1] < -60 && g * p[1] < -3000 && Math.abs(p[0]) < 1500) {
+        const w = (b.past || []).reduce((m, q) => (q.k < c.hitTick && (!m || q.k > m.k) ? q : m), null), fr = w ? g * (w.bp[1] - w.cp[1]) : -999, n = w ? norm(sub(w.bp, w.cp)) : null;
+        if (w && fr > P.svFront && g * n[1] > 0.1 && Math.random() < P.svBlock * (0.55 + 0.45 * b.sk.s)) {
+          const sx = Math.sign(v[0] * 0.4 + p[0] || 1), out = clamp(-g * w.bv[1] * 0.35, 350, 1100), q = [sx * Math.max(500, Math.abs(v[0]) * 0.7), g * out, clamp(v[2], 60, 550)]; phys.setBall(p, q, A.ball.w); b.blocks = (b.blocks || 0) + 1; did = { i: b.i, kind: 'save' }; bots.forEach((o) => { o.pred = null; }); continue;
+        }
+      }
       // a save goes out to the side, not back in front of the goal
       if (!kickoff && P.thSave > 0 && (b.saving || (b.aer && b.aer.save) || (b.seq && g * p[1] < -3800)) && g * p[1] < -2600 && sp > 300) {
         const sx = Math.sign(p[0] + v[0] * 0.25 || 1), n = norm([sx * 1, g * 0.55, 0]), h = norm(flat(v)), an = Math.acos(clamp(dot(n, h), -1, 1)) * 57.3, k = Math.min(1, P.thSave * b.sk.s / Math.max(1, an)), d = norm(add(mul(h, 1 - k), mul(n, k))), fl = len(flat(v)) * (1 + 0.15 * k), q = [d[0] * fl, d[1] * fl, v[2]];
@@ -2042,7 +2087,7 @@
       // the keeper off the ground: he steers his jump or dive onto the ball's path, as far as a good player could
       if (P.svAcc > 0 && b.svRole && !b.aer && !b.carry && !b.ceil) {
         let best = null; for (let t = 0.03; t <= 0.7; t += 0.03) { const e = sub(add(S.ball.p, add(mul(S.ball.v, t), [0, 0, -0.5 * G * t * t])), add(c.p, add(mul(c.v, t), [0, 0, -0.5 * G * t * t]))), d = len(e); if (!best || d < best.d - 1) best = { d, e, t }; }
-        const reach = P.svReach * b.sk.s; if (best && best.d > 95 && best.d < 140 + reach * 1.6) { const n = mul(best.e, 1 / best.d), a = Math.min((best.d - 80) / Math.max(0.05, best.t), P.svAcc * dt), v = add(c.v, mul(n, a)); if (v.every(Number.isFinite) && len(v) < 2300) phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost }); return; }
+        const reach = P.svReach * (0.5 + 0.5 * b.sk.s); if (best && best.d > 95 && best.d < 140 + reach * P.svWide) { const n = mul(best.e, 1 / best.d), a = Math.min((best.d - 80) / Math.max(0.05, best.t), P.svAcc * dt), v = add(c.v, mul(n, a)); if (v.every(Number.isFinite) && len(v) < 2300) phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost }); return; }
       }
       const k = P.assistAcc * (1 - P.assistSkill * (1 - b.sk.s)) * dt * (b.ceil ? P.ceilHelp : 1); let dv = null;
       if (b.aer && b.aer.rdv) dv = mul(b.aer.rdv, 0.12);

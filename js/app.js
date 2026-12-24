@@ -3985,7 +3985,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-24i', items: [
+  const WHATS_NEW = { v: '2026-12-24j', items: [
+    ['🧤', 'Better goalkeeping', 'Keepers wait where the ball will cross the line, steer their jumps and dives, and block firmly. When one player goes out, another covers the goal, and nobody races into their own net any more.'],
     ['🌊', 'Wave dashes, dribble pops and planned double taps', 'The bots land with a wave dash to keep their speed, pop the ball off the roof into an air dribble, and play it off the backboard to finish it themselves when the direct shot is closed.'],
     ['💥', 'Kuxir pinches and better ceiling shots', 'The bots squeeze the ball against the side wall and fire it at goal at up to 200 km/h. Ceiling shots now end with a well-timed flip and go in more often.'],
     ['🎮', 'More mechanics', 'Air rolls on the way to the ball, Breezi flicks and double flip resets, and ceiling shots now come up in most matches. The goal banner names each one.'],
@@ -4094,7 +4095,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: wave dashes, dribble pops and planned double taps.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: better goalkeeping.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
