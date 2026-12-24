@@ -214,7 +214,7 @@
     kuxir: { kind: 'pinch', kuxir: true, label: 'Kuxir pinch' }, doubletap: { kind: 'doubletap', label: 'Double tap' }, backboard: { kind: 'redirect', pass: true, label: 'Backboard pass' },
     redirect: { kind: 'redirect', pass: true, label: 'Redirect' }, aerialredirect: { kind: 'redirect', pass: true, label: 'Aerial redirect' },
     onetimer: { kind: 'pass', pass: true, label: 'One-timer' }, teampinch: { kind: 'teampinch', pass: true, label: 'Team pinch' },
-    airdribble: { kind: 'airdribble', label: 'Air dribble' }, flipreset: { kind: 'airdribble', reset: true, label: 'Flip reset' },
+    airdribble: { kind: 'airdribble', label: 'Air dribble' }, flipreset: { kind: 'airdribble', reset: true, label: 'Flip reset' }, doublereset: { kind: 'airdribble', reset: true, label: 'Double flip reset' },
     ceiling: { kind: 'airdribble', ceiling: true, label: 'Ceiling shot' }, kickoff: { kind: 'power', label: 'Kickoff goal' },
   };
   function styleOf(c, b, P) {

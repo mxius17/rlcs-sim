@@ -1700,7 +1700,7 @@
   }
 
   /** How rare / spectacular each goal style is (a bonus when picking the goal of the tournament). */
-  const STYLE_RARITY = { ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 26, backboard: 24, airroll: 20,
+  const STYLE_RARITY = { doublereset: 46, ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 26, backboard: 24, airroll: 20,
     wallshot: 18, longrange: 18, cornerpinch: 16, aerialredirect: 14, aerial: 12, flick: 20, pinch: 10, doublejump: 8, onetimer: 8, chip: 8, bounce: 8, speedflip: 8, redirect: 6, kickoff: 6, halfvolley: 2, power: 0 };
   /** How often physics games produce each goal style (physics/validate/goalstyles.js: 42 games per mode, the styles
       js/phys/physpitch.js reads off what happened), solo goals and assisted goals apart. Kickoff goals are left out: a simulated goal's clock time is not a kickoff's. */
@@ -1708,7 +1708,7 @@
     1: { solo: [['flick', 18], ['power', 15], ['halfvolley', 13], ['aerial', 12], ['airdribble', 12], ['musty', 8], ['flipreset', 5], ['doubletap', 3], ['longrange', 3]] },
     2: { solo: [['halfvolley', 11], ['flick', 9], ['aerial', 8], ['airdribble', 8], ['flipreset', 6], ['musty', 4], ['power', 2], ['longrange', 1]],
       assist: [['backboard', 4], ['flipreset', 2], ['aerialredirect', 2], ['onetimer', 1], ['halfvolley', 2]] },
-    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['doubletap', 4], ['power', 4], ['musty', 3], ['longrange', 1], ['ceiling', 1]],
+    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['doubletap', 4], ['power', 4], ['musty', 2], ['breezi', 1], ['airroll', 2], ['longrange', 1], ['ceiling', 1]],
       assist: [['aerialredirect', 9], ['backboard', 9], ['halfvolley', 8], ['aerial', 4], ['redirect', 3], ['airdribble', 2], ['flipreset', 2], ['onetimer', 1], ['flick', 1], ['musty', 1]] },
   };
   /** A style for a goal that was simulated without being watched: drawn from what physics games really produce in
@@ -3985,7 +3985,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-24f', items: [
+  const WHATS_NEW = { v: '2026-12-24g', items: [
+    ['🎮', 'More mechanics', 'Air rolls on the way to the ball, Breezi flicks and double flip resets, and ceiling shots now come up in most matches. The goal banner names each one.'],
     ['🌀', 'Ceiling shots and planned passes', 'The bots can take the ball up the wall, drive onto the ceiling, drop and flip into the shot (rare, so keep your eyes open). Near the goal they now look for a pass first, and a teammate starts the run before the ball is played.'],
     ['🤯', 'Goals that drop jaws', 'The bots now dribble on the roof and flick (even musty flicks), finish flip resets, score double taps, play passes off the backboard and give and go. The goal banner says what kind of goal it was.'],
     ['🏟️', 'The season opens with its maps', 'Every career season now starts with a short film of its map rotation: what is new, what is back, and who takes a season off. Watch it again under Replays.'],
@@ -4091,7 +4092,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: ceiling shots and planned passes from the bots.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: more ceiling shots, air rolls and Breezi flicks.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

@@ -192,10 +192,11 @@
     if (bot && ago(bot.flickT) && T.t < this.simT - (this.phys.read().tick / 120 - bot.flickT) + 0.35) style = bot.flickKind || 'flick';
     else if (bot && bot.ceilT != null && this.phys.read().tick / 120 - bot.ceilT < 4 && !T.ground && T.bz > 280) style = 'ceiling';
     else if (board) style = own.i === T.i ? 'doubletap' : 'backboard';
-    else if (bot && ago(bot.resetFlipT) && T.bz > 280) style = 'flipreset';
+    else if (bot && ago(bot.resetFlipT) && T.bz > 280) style = bot.resetN > 1 ? 'doublereset' : 'flipreset';
     else if (chain >= 2 && Math.max(...ts.slice(si - chain + 1, si + 1).map((x) => x.bz)) > 330) style = 'airdribble';
     else if (this.kickT < 6) style = 'kickoff';
     else if (T.wall && T.z > 200) style = 'wallshot';
+    else if (T.z > 300 && !(pass && !pass.ground) && bot && ago(bot.rollAt) && T.t < this.simT - (this.phys.read().tick / 120 - bot.rollAt) + 1.2 && bot.rolled > 5.5) style = 'airroll'; // (most of a full turn on the way to it)
     else if (T.z > 300) style = pass && !pass.ground ? 'aerialredirect' : 'aerial';
     else if (dist > 5500) style = 'longrange';
     else if (pass && pass.ground !== false && T.ground) style = 'onetimer';
@@ -213,7 +214,7 @@
   PhysPitch.prototype.kickoff = function () {
     if (!this.ready) return;
     this.phys.kickoff((Math.random() * 1e9) | 0);
-    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.ceil = b.wall = null; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.resetFlipT = null; b.lastBy = null; }); this.boardT = null;
+    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.ceil = b.wall = null; b.rollAt = null; b.rolled = b.airResets = 0; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.resetFlipT = null; b.lastBy = null; }); this.boardT = null;
     this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; this.pred = null; this.path = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
     this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
     this.sync();
