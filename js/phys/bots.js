@@ -40,6 +40,7 @@
   const P = {
     wallUp: 0.8, wuBoost: 18, wuX: 1900, wuOpp: 1000, wuTurn: 25, wuNear: 450, ceilNear: 300, wallTake: 1, wtOpp: 700, wuPush: 2000, wuFwd: 0.75, wuLead: 40, ceil: 1, ceilChance: 0.8, ceilBoost: 14, ceilHelp: 2, ceilOff: 200, ceilNeed: 900, ceilEarly: 1.5, ceilCone: 0.8, ceilMin: 0.3, ceilFlipT: 0.1, fallFlipT: 0.3, thCeil: 30, ceilVk: 0.85, ceilKeep: 22, wuSave: 100, ceilOpp: 1200, ceilFall: 1.1, ceilV: 1500, ceilZ: 1300, ceilX: 2000, ceilVy: 700, ceilBack: 1100, ceilHold: 0.75,
     passLook: 0.85, passGain: 0.1, passFree: 600, thDeep: 0, passDirect: 0, passFrom: 2200, passHome: 1, passRun: 1, passSlow: 1100, passZ: 260, passWait: 0.6,
+    svAcc: 0, svReach: 0,
     wave: 1, waveNose: 0.3, waveH: 24, waveBall: 1100, waveWay: 0.5, waveMax: 1950, dbPop: 0.9, popOpp: 650, popBoost: 26, hpPitch: 1, hpNose: 0.75, hpT: 0.3, hpFwd: 30, dtap: 0.8, dtCover: 330, dtD: 2800, dtZ: 750, dtV: 2600, dtTurn: 30,
     pinch: 0.9, pnMaxD: 8500, pnBehind: 40, pnJump: 0.24, pnFlip: 0.13, pnWall: 260, pnX: 3780, pnSq: 900, pnMax: 5600, pnTurn: 38,
     airRoll: 0.6, rollRate: 4.6, rollOff: 0.4, breezi: 0.35,
@@ -507,7 +508,7 @@
   Bot.prototype.think = function (S, pred, role, dt) {
     const c = S.cars[this.i], out = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false };
     if (c.demoed) { this.seq = null; this.aer = null; return out; }
-    const ball = S.ball; this.ballP = ball.p; this.S = S; this.pred = pred;
+    const ball = S.ball; this.ballP = ball.p; this.S = S; this.pred = pred; this.svRole = role === 'save';
     (this.past = this.past || []).push({ k: S.tick, cp: c.p, cv: c.v, bp: ball.p, bv: ball.v }); if (this.past.length > 14) this.past.shift();
     // wheels on the ball, up in the air: not a landing but a flip reset - the flight goes on, with a new flip in hand
     if (P.flipReset && c.onGround && c.p[2] > 120) {
@@ -1337,12 +1338,13 @@
       const n = X.length; if (n < 6) return false;
       const f0 = norm(flat(c.f)), hr = f0[1] * c.r[0] - f0[0] * c.r[1] < 0 ? -1 : 1, v0 = dot(c.v, c.f); let best = null;
       // one way of moving from (x, y), heading (fx, fy), from step i0: the deepest the ball's path cuts into the car
+      const reach = P.svReach * this.sk.s;
       const judge = (kind, mx, my, i0, x, y, fx, fy, v, st, th) => {
-        const H = kind ? SV_Z[kind] : null, pu = kind === 'dive' ? flipPush(mx, my, Math.abs(v)) : [0, 0], dx = fx * pu[0] + fy * hr * pu[1], dy = fy * pu[0] - fx * hr * pu[1]; let deep = 0, at = -1, nx = 0, ny = 0;
+        const H = kind ? SV_Z[kind] : null, pu = kind === 'dive' ? flipPush(mx, my, Math.abs(v)) : [0, 0], dx = fx * pu[0] + fy * hr * pu[1], dy = fy * pu[0] - fx * hr * pu[1], lim = 175 + (H ? reach : 0); let deep = 0, at = -1, nx = 0, ny = 0;
         for (let i = i0; i < n && i - i0 < 78; i++) {
           const t = (i - i0) * SV_DT, u = t > 0.1 ? t - 0.1 : 0, rx = X[i] - x - fx * v * t - dx * u, ry = Y[i] - y - fy * v * t - dy * u;
-          if (rx > 175 || rx < -175 || ry > 175 || ry < -175) { if (at >= 0) break; const far = Math.max(Math.abs(rx), Math.abs(ry)) - 175; if (far > 200) i += Math.min(6, Math.floor(far / 110)); continue; } // (nothing closes faster than ~6500 a second)
-          const l = Math.max(0, Math.abs(rx * fx + ry * fy - 13.9) - 59), w = Math.max(0, Math.abs(rx * fy - ry * fx) - 42.1), h = Math.max(0, Math.abs(Z[i] - (H ? H[i - i0] : 17) - 20.8) - 18.1), g = Math.sqrt(l * l + w * w + h * h) - 91.5;
+          if (rx > lim || rx < -lim || ry > lim || ry < -lim) { if (at >= 0) break; const far = Math.max(Math.abs(rx), Math.abs(ry)) - lim; if (far > 200) i += Math.min(6, Math.floor(far / 110)); continue; } // (nothing closes faster than ~6500 a second)
+          const l = Math.max(0, Math.abs(rx * fx + ry * fy - 13.9) - 59), w = Math.max(0, Math.abs(rx * fy - ry * fx) - 42.1), h = Math.max(0, Math.abs(Z[i] - (H ? H[i - i0] : 17) - 20.8) - 18.1), g = Math.sqrt(l * l + w * w + h * h) - 91.5 - (H ? Math.min(reach, 0.5 * P.svAcc * u * u) : 0); // (what he can still steer up there)
           if (g < deep) { deep = g; if (at < 0) at = i; nx = rx; ny = ry; } else if (at >= 0) break;
         }
         if (at < 0 || deep > -P.svDeep) return;
@@ -2037,6 +2039,11 @@
       const back = P.airSaver > 0 && (b.aer || b.carry || b.ceil) && b.lastOut && b.lastOut.boost && c.boost > 0 ? Math.min(100, c.boost + P.airSaver * 33.3 * dt) : null;
       if (back != null) { c.boost = back; phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v: c.v, w: c.w, boost: back }); }
       if (P.assistBoostOnly && c.boost <= 0) return; // no boost left: no push (a coasting car pushed along looks like floating)
+      // the keeper off the ground: he steers his jump or dive onto the ball's path, as far as a good player could
+      if (P.svAcc > 0 && b.svRole && !b.aer && !b.carry && !b.ceil) {
+        let best = null; for (let t = 0.03; t <= 0.7; t += 0.03) { const e = sub(add(S.ball.p, add(mul(S.ball.v, t), [0, 0, -0.5 * G * t * t])), add(c.p, add(mul(c.v, t), [0, 0, -0.5 * G * t * t]))), d = len(e); if (!best || d < best.d - 1) best = { d, e, t }; }
+        const reach = P.svReach * b.sk.s; if (best && best.d > 95 && best.d < 140 + reach * 1.6) { const n = mul(best.e, 1 / best.d), a = Math.min((best.d - 80) / Math.max(0.05, best.t), P.svAcc * dt), v = add(c.v, mul(n, a)); if (v.every(Number.isFinite) && len(v) < 2300) phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost }); return; }
+      }
       const k = P.assistAcc * (1 - P.assistSkill * (1 - b.sk.s)) * dt * (b.ceil ? P.ceilHelp : 1); let dv = null;
       if (b.aer && b.aer.rdv) dv = mul(b.aer.rdv, 0.12);
       else if (b.ceil ? b.ceil.fall && b.ceil.hp : b.aer && b.aer.hp && b.aer.tRem > -0.15 && b.aer.tRem < P.assistMaxT) {
