@@ -369,11 +369,19 @@
   global.RLCeremony = { play, stop, hexA, awards };
 
   /* ================= the host draw =================
-   * A short live show that ends with next event's city, hosted by Dribbles, a ball with opinions. Four kinds of show:
-   *   board  the Kick-Off: a departure board, the destination flapping in letter by letter
+   * A short live show that ends with next event's city, hosted by Dribbles, a ball with opinions. Twelve kinds of show (career.js picks one that has not been on for a while):
+   *   board  a departure board, the destination flapping in letter by letter
    *   cards  a shortlist of four postcards, sent home one by one
    *   guess  three clues and four cities: tap the one you think it is
-   *   wall   Worlds: every candidate lit up on a wall, the lights going out until one is left
+   *   wall   every candidate lit up on a wall, the lights going out until one is left
+   *   wheel  a wheel of eight cities that nearly stops one too early
+   *   race   four cities, four cars, one finish line
+   *   shoot  a shootout: miss and you are out
+   *   cup    eight cities in a knockout bracket
+   *   boxes  six boxes to open: the last one left is the host
+   *   scratch  a scratch card (Dribbles does it if nobody else will)
+   *   letter  an envelope. Not that one. Not that one either
+   *   claw   a claw machine with slippery claws
    * o = { kind, city, country, flag, pal:{a,b,c}, title, kicker, venue, when, record, chips, go, regionOf(city), others:[{city,country,flag,pal}], seed,
    *       onGuess(right), tally, after }
    */
@@ -384,10 +392,11 @@
     starry: ['{c} is out. Too romantic for a demo.', 'Not {c}. Everyone was looking at the sky.'], neon: ['{c} is out. The jury is still at the arcade.', 'Not {c}. The electricity bill, mostly.'],
     volcano: ['{c} is out. {l} asked for a wildcard, and nobody wants to say no in person.'], castle: ['{c} is out. We couldn’t get the team buses over the drawbridge.'], bridge: ['{c} is out. We’ll cross that bridge another year.'], windmill: ['{c} is out. Someone kept taking aerials off the windmill.'],
     waterfall: ['{c} is out. Great pitch. Very damp.'], mountain: ['{c} is out. Ceiling shots, yes. Mountain shots, no.'], palms: ['{c} is out. Too many flip-flops, not enough flip resets.'], stadium: ['{c} is out. The football club wanted its grass back.'], lighthouse: ['{c} is out. The last man kept being distracted by {l}.'], opera: ['{c} is out. The audience shushed the casters.'],
-    any: ['{c} is out. Lovely bid, wrong envelope.', 'Not {c}. They hit the post. Twice.', '{c} is out in overtime.', 'Not {c}. So close, and then a demo.', '{c}: “What a save!” … “What a save!” … out.', 'Not {c}. The vote went seven games.', '{c} is out. They’ll be back, and they’ll be louder.', 'Not {c}. The zero-second goal didn’t count.'],
+    any: ['{c} is out. Lovely bid, wrong envelope.', 'Not {c}. They hit the post. Twice.', '{c} is out in overtime.', 'Not {c}. So close, and then a demo.', '{c}: “What a save!” … “What a save!” … out.', 'Not {c}. The vote went seven games.', '{c} is out. They’ll be back, and they’ll be louder.', 'Not {c}. The zero-second goal didn’t count.',
+      '{c} is out. Their mascot demoed the jury.', 'Not {c}. They forgot to press “ready up”.', '{c} is out. The bid was 40 pages of “Nice shot!”.', 'Not {c}. The arena Wi-Fi password was “password”.', '{c} is out. Whiffed the kickoff.', 'Not {c}. Double commit on the paperwork.', '{c} is out. Somebody scored on their own net.', 'Not {c}. They asked for best of 21.', '{c} is out. The presentation went to 0:00 and kept bouncing.', 'Not {c}. They were ahead, and then they weren’t.'],
   };
   const fallen = (x, r) => { const l = (r() < 0.5 && QUIP[x.kind]) || (r() < 0.65 && QUIP[x.mood]) || QUIP.any, q = l.filter((t) => x.lm || !t.includes('{l}')); return (q.length ? q : QUIP.any)[Math.floor(r() * (q.length || QUIP.any.length))].replace(/\{c\}/g, x.city).replace(/\{l\}/g, x.lm.replace(/^The /, 'the ')); };
-  const rndOf = (seed) => { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; };
+  const rndOf = (seed) => { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const BALL = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="dbG" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#f4f7fb"/><stop offset=".55" stop-color="#b9c3d2"/><stop offset="1" stop-color="#5d6980"/></radialGradient><clipPath id="dbC"><circle cx="50" cy="50" r="46"/></clipPath></defs><circle cx="50" cy="50" r="46" fill="url(#dbG)"/><g clip-path="url(#dbC)" fill="none" stroke="#2b3447" stroke-width="2.6" opacity=".5"><path d="M50 -4 L66 6 V26 L50 36 L34 26 V6Z M18 14 L34 26 V6 M82 14 L66 26 M2 34 L18 26 L34 26 M98 34 L82 26 L66 26 M50 104 V84 M22 96 L34 80 L50 84 L66 80 L78 96 M2 66 L14 74 L34 80 M98 66 L86 74 L66 80"/></g><g class="db-face"><g class="db-brow" stroke="#141a28" stroke-width="4" stroke-linecap="round"><path d="M27 36 L41 34"/><path d="M59 34 L73 36"/></g><g class="db-eyes"><ellipse cx="35" cy="50" rx="9.5" ry="11" fill="#fff"/><ellipse cx="65" cy="50" rx="9.5" ry="11" fill="#fff"/><g class="db-pup" fill="#141a28"><circle cx="36" cy="51" r="5"/><circle cx="66" cy="51" r="5"/></g></g><path class="db-mouth" d="M40 69 Q50 76 60 69" fill="none" stroke="#141a28" stroke-width="4.5" stroke-linecap="round"/><ellipse class="db-open" cx="50" cy="71" rx="8" ry="7" fill="#141a28"/></g></svg>';
   let show = null;
   function hostDraw(o) {
@@ -396,7 +405,7 @@
     const me = Object.assign({ city: o.city, country: o.country, flag: o.flag, pal: o.pal }, A(o.city, o.country)), them = o.others.map((x) => Object.assign({}, x, A(x.city, x.country)));
     const mix = (l) => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const col = (p) => `--a:${p.a};--b:${p.b};--c:${p.c}`, land = (x) => `<svg class="hs-lm" viewBox="230 0 1140 575" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="${x.path}"/></svg>`;
-    const el = document.createElement('div'); el.className = `hdraw hs hs-${o.kind}${still ? ' still' : ''}`; el.style.cssText = col(o.pal);
+    const el = document.createElement('div'); el.className = `hdraw hs hk-${o.kind}${still ? ' still' : ''}`; el.style.cssText = col(o.pal);
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', o.kicker + ': ' + o.title);
     el.innerHTML = `<div class="hs-sky" aria-hidden="true"><i class="hs-sun"></i>${land(me)}</div><canvas class="sc-confetti hs-conf" aria-hidden="true"></canvas>
       <header class="hs-head"><small>${esc(o.kicker)}</small><h2>${esc(o.title)}</h2></header>
@@ -415,12 +424,12 @@
       const hello = `${me.hello} ${me.city}!`, len = Math.max(...me.city.split(/[ -]/).map((w) => w.length));
       stage.innerHTML = `<div class="hs-win"><span class="hs-hello">${esc(hello)}</span><b class="hs-city" style="--len:${len}">${esc(me.city)}</b>${me.nick ? `<em>${esc(me.nick)}</em>` : ''}<span class="hs-facts"><span>${me.flag || ''} ${esc(me.country)}</span>${o.venue ? `<span>${esc(o.venue)}</span>` : me.lm ? `<span>${esc(me.lm)}</span>` : ''}<span>${esc(o.record)}</span></span></div>`;
       const right = guess === me.city, line = guess ? (right ? pick(['You called it! Are you on the jury?', 'Correct! I’m not even surprised. (I’m very surprised.)', 'Got it! Remind me to ask you about the lottery.']) : pick([`${guess}? Good guess, wrong city.`, `Not ${guess} this time. ${me.city} it is!`]))
-        : o.again ? pick([`${me.city}, again! They kept the banners.`, `Back to ${me.city}. They know the way to the arena.`, `${me.city} gets another go!`]) : pick([`${me.city}! Pack your boost.`, `${me.city}, you’re hosting. No pressure.`, `It’s ${me.city}! I need a haircut. Do I have hair?`, `${me.city}! Somebody tell the neighbours.`, `See you in ${me.city}. I’ll roll there.`]);
+        : o.again ? pick([`${me.city}, again! They kept the banners.`, `Back to ${me.city}. They know the way to the arena.`, `${me.city} gets another go!`]) : pick([`${me.city}! Pack your boost.`, `${me.city}, you’re hosting. No pressure.`, `It’s ${me.city}! I need a haircut. Do I have hair?`, `${me.city}! Somebody tell the neighbours.`, `See you in ${me.city}. I’ll roll there.`, `${me.city}! I knew it. I didn’t, but I will say I did.`, `${me.city}. Say it with me. ${me.city}!`, `Book your seats: ${me.city}!`]);
       say(line, 'wow'); if (guess && o.onGuess) { const t = o.onGuess(right); if (t) { const x = document.createElement('small'); x.className = 'hs-tally'; x.textContent = t; $('.hs-say').appendChild(x); } }
       sfx('impact'); if (!still) { S.timers.push(setTimeout(() => sfx('fanfare'), 260)); confetti(S, [o.pal.a, o.pal.c, '#ffffff']); }
       $('.hd-go').focus({ preventScroll: true });
     }
-    const onKey = (ev) => { if (ev.key === 'Escape' || (ev.key === 'Enter' && !(ev.target.closest && ev.target.closest('.hs-opt')))) { ev.preventDefault(); ev.stopPropagation(); if (done) end(); else reveal(); } };
+    const onKey = (ev) => { if (ev.key === 'Escape' || (ev.key === 'Enter' && !(ev.target.closest && ev.target.closest('.hs-opt, .hs-box')))) { ev.preventDefault(); ev.stopPropagation(); if (done) end(); else reveal(); } };
     document.addEventListener('keydown', onKey, true); $('.hd-skip').addEventListener('click', reveal); $('.hd-go').addEventListener('click', () => end());
 
     const post = (x, i) => `<div class="hs-card" data-c="${esc(x.city)}" style="${col(x.pal)};--i:${i}">${land(x)}<b>${esc(x.city)}</b><small>${esc(x.nick || x.country)}</small><i class="hs-x">Out</i></div>`;
@@ -428,10 +437,10 @@
       async board() {
         const W = 14, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', flat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), cells = (t, big) => { const u = flat(t).slice(0, W), pad = big ? Math.floor((W - u.length) / 2) : 0; return Array.from({ length: W }, (_, i) => u[i - pad] || ' '); };
         const gone = them.slice(0, 3), STAT = mix(['Diverted', 'No boost', 'Rotating', 'Own goal', 'Delayed', 'Overtime']);
-        stage.innerHTML = `<div class="hs-board"><div class="hs-bh"><span>Departures</span><span>${esc(o.when)}</span></div>${gone.map((x, i) => `<div class="hs-row"><span>${esc(x.city)}</span><i>${STAT[i]}</i></div>`).join('')}<div class="hs-main"><small>Kick-Off flight, destination</small><div class="hs-flaps" role="img" aria-label="Destination still turning">${cells('', 1).map(() => '<span> </span>').join('')}</div></div></div>`;
-        say('Good evening, passengers. Your season is about to depart.', 'talk'); const f = [...stage.querySelectorAll('.hs-flaps span')], goal = cells(me.city, 1), lock = goal.map(() => false), set = (i, ch) => { if (f[i].textContent === ch) return; f[i].textContent = ch; f[i].classList.remove('fl'); void f[i].offsetWidth; f[i].classList.add('fl'); };
+        stage.innerHTML = `<div class="hs-board"><div class="hs-bh"><span>Departures</span><span>${esc(o.when)}</span></div>${gone.map((x, i) => `<div class="hs-row"><span>${esc(x.city)}</span><i>${STAT[i]}</i></div>`).join('')}<div class="hs-main"><small>${esc(o.event)} flight, destination</small><div class="hs-flaps" role="img" aria-label="Destination still turning">${cells('', 1).map(() => '<span> </span>').join('')}</div></div></div>`;
+        say(o.first ? 'Good evening, passengers. Your season is about to depart.' : `Good evening, passengers. This is the final call for ${o.event}.`, 'talk'); const f = [...stage.querySelectorAll('.hs-flaps span')], goal = cells(me.city, 1), lock = goal.map(() => false), set = (i, ch) => { if (f[i].textContent === ch) return; f[i].textContent = ch; f[i].classList.remove('fl'); void f[i].offsetWidth; f[i].classList.add('fl'); };
         await wait(1500); if (!alive()) return; let on = true; const spin = async () => { let n = 0; while (on && alive()) { f.forEach((_, i) => { if (!lock[i] && (i + n) % 2 === 0) set(i, ABC[Math.floor(Math.random() * 26)]); }); if (n++ % 2 === 0) sfx('hover'); await wait(75); } }; spin();
-        await wait(1500); if (!alive()) return; say('Twenty-four clubs, one carry-on each. And the destination is…', 'think'); await wait(700);
+        await wait(1500); if (!alive()) return; say(o.first ? 'Twenty-four clubs, one carry-on each. And the destination is…' : 'Boost is not allowed in hand luggage. And the destination is…', 'think'); await wait(700);
         const order = mix(goal.map((_, i) => i)), blanks = order.filter((i) => goal[i] === ' '), letters = order.filter((i) => goal[i] !== ' ');
         for (const i of blanks) { if (!alive()) return; lock[i] = true; set(i, ' '); await wait(60); }
         for (const [k, i] of letters.entries()) { if (!alive()) return; lock[i] = true; set(i, goal[i]); f[i].classList.add('ok'); sfx('count'); if (k === Math.floor(letters.length / 2)) say(pick(['Ooh, I think I know this one.', 'Don’t say it. Don’t say it.', 'Is it…? No. Is it?']), 'wow'); await wait(k > letters.length - 4 ? 620 : 330); }
@@ -455,7 +464,7 @@
       },
       async wall() {
         const all = mix([me, ...them.slice(0, 19)]); stage.innerHTML = `<div class="hs-wall">${all.map((x, i) => `<div class="hs-win1" data-c="${esc(x.city)}" style="${col(x.pal)};--i:${i}">${land(x)}<b>${esc(x.city)}</b></div>`).join('')}</div>`;
-        const tile = (x) => [...stage.querySelectorAll('.hs-win1')].find((c) => c.dataset.c === x.city); say(`${all.length} cities. One World Championship. And I’ve got the light switch.`, 'talk'); await wait(3000); let left = mix(all.filter((x) => x !== me));
+        const tile = (x) => [...stage.querySelectorAll('.hs-win1')].find((c) => c.dataset.c === x.city); say(`${all.length} cities. One ${o.event}. And I’ve got the light switch.`, 'talk'); await wait(3000); let left = mix(all.filter((x) => x !== me));
         const LINE = ['Good night, good night…', 'Sorry. Not sorry. A bit sorry.', 'This is the best job in the world.', 'It’s getting dark in here.']; let n = 0;
         while (left.length > 1) { if (!alive()) return; const cut = left.length > 9 ? 5 : left.length > 5 ? 3 : 1, bye = left.splice(0, Math.min(cut, left.length - 1)); for (const x of bye) { tile(x).classList.add('off'); sfx('click'); await wait(110); if (!alive()) return; } say(bye.length === 1 ? fallen(bye[0], R) : LINE[n++ % LINE.length], bye.length === 1 ? 'sad' : 'talk'); await wait(bye.length === 1 ? 1900 : 1250); }
         if (!alive()) return; const a = tile(me), b = tile(left[0]); say(`${mix([me.city, left[0].city]).join(' or ')}?`, 'think'); el.classList.add('hush');
@@ -463,7 +472,73 @@
         a.classList.remove('dim'); b.classList.add('off'); sfx('click'); await wait(900); reveal();
       },
     };
-    if (still) reveal(); else { sfx('whoosh'); SHOW[o.kind](); }
+    /* eight more shows */
+    const code = (x) => x.city.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(), CAR = '<svg viewBox="0 0 120 54" aria-hidden="true"><path class="fl" d="M22 30 L0 24 L10 33 L-4 38 L24 40Z"/><path d="M20 38 Q18 24 34 22 L48 9 Q52 6 60 6 L78 7 Q84 8 90 20 L108 25 Q116 28 115 38 L112 42 L22 42Z"/><path class="gl" d="M52 12 L64 11 L64 21 L42 21Z M68 11 L77 12 L83 21 L68 21Z"/><circle cx="38" cy="42" r="10.500"/><circle cx="94" cy="42" r="10.500"/><circle class="gl" cx="38" cy="42" r="4.500"/><circle class="gl" cx="94" cy="42" r="4.500"/></svg>';
+    Object.assign(SHOW, {
+      async wheel() {
+        const l = mix([me, ...them.slice(0, 7)]), n = l.length, st = 360 / n, i = l.indexOf(me), pt = (a, r) => `${(100 + r * Math.sin(a * Math.PI / 180)).toFixed(2)} ${(100 - r * Math.cos(a * Math.PI / 180)).toFixed(2)}`;
+        stage.innerHTML = `<div class="hs-wheel"><i class="hs-pin"></i><svg viewBox="0 0 200 200" role="img" aria-label="A wheel of ${n} cities">${l.map((x, k) => { const a = k * st; return `<g style="${col(x.pal)}"><path d="M100 100 L${pt(a - st / 2, 97)} A97 97 0 0 1 ${pt(a + st / 2, 97)}Z"/><text transform="rotate(${a - 90} 100 100)" x="190" y="104" text-anchor="end" style="font-size:${Math.min(13, 118 / Math.max(6, x.city.length))}px">${esc(x.city)}</text></g>`; }).join('')}<circle cx="100" cy="100" r="13"/></svg></div>`;
+        const w = $('.hs-wheel svg'), turn = (deg, s, ease) => { w.style.transition = `transform ${s}s ${ease}`; w.style.transform = `rotate(${deg}deg)`; };
+        say(pick(['Eight cities, one wheel, zero skill. Perfect.', 'I oiled this wheel myself. With what? Don’t ask.']), 'talk'); await wait(2300); if (!alive()) return;
+        const edge = i * st + st / 2, a = 360 * 7 - edge - 3; turn(a, 6.4, 'cubic-bezier(.1,.62,.12,1)'); say('Round and round it goes…', 'wow'); for (let k = 0; k < 26; k++) { S.timers.push(setTimeout(() => sfx('hover'), 6200 * Math.pow(k / 26, 2.2))); }
+        await wait(3600); if (!alive()) return; say('Slowing down… come on, wheel…', 'think'); await wait(3100); if (!alive()) return; const nb = l[(i + 1) % n]; say(`${nb.city}! It’s… hang on.`, 'wow'); await wait(1300); if (!alive()) return; turn(a + 9, 0.5, 'cubic-bezier(.5,0,.3,1.5)'); sfx('count'); say(`One more tick! Sorry, ${nb.city}.`, 'sad'); await wait(1700); reveal();
+      },
+      async race() {
+        const l = mix([me, ...them.slice(0, 3)]), N = 10; stage.innerHTML = `<div class="hs-race">${l.map((x) => `<div class="hs-lane" style="${col(x.pal)}"><b>${esc(x.city)}</b><span class="hs-car">${CAR}</span></div>`).join('')}</div>`;
+        const cars = [...stage.querySelectorAll('.hs-car')], pos = l.map(() => 0), goal = l.map((x) => (x === me ? 100 : 80 + R() * 14)), put = (k, v) => { pos[k] = v; cars[k].style.setProperty('--p', v / 100); };
+        say(pick(['Four cities, four cars. First over the line hosts. No demos, please.', 'Gentlecars, start your boost!']), 'talk'); await wait(2500); for (const t of ['Three…', 'Two…', 'One…']) { if (!alive()) return; say(t, 'think'); sfx('count'); await wait(620); } if (!alive()) return; say('GO!', 'wow'); sfx('whoosh'); stage.firstChild.classList.add('go'); let lead = null;
+        for (let s = 1; s <= N; s++) { l.forEach((x, k) => { const even = goal[k] * s / N, j = s === N ? 0 : (R() - 0.5) * 24 * (1 - Math.abs(s / N - 0.5)); put(k, Math.max(pos[k] + 2, Math.min(s === N ? 100 : 91, even + j))); }); sfx('hover'); await wait(780); if (!alive()) return; const f = l[pos.indexOf(Math.max(...pos))]; if (f !== lead && (s === 2 || s === 5 || s === 7)) say(pick([`${f.city} in front!`, `Here comes ${f.city}!`, `${f.city} found a boost pad!`]), 'wow'); else if (s === 8) say('Neck and neck! Do cars have necks?', 'wow'); lead = f; }
+        say(`${me.city} by a bumper!`, 'wow'); sfx('goal'); await wait(1500); reveal();
+      },
+      async shoot() {
+        let l = mix([me, ...them.slice(0, 3)]); stage.innerHTML = `<div class="hs-shoot"><div class="hs-goal"><i class="hs-net"></i><span class="hs-keep">${CAR}</span><span class="hs-shot"></span><b class="hs-call"></b></div><ul>${l.map((x) => `<li data-c="${esc(x.city)}" style="${col(x.pal)}"><b>${esc(x.city)}</b><span></span></li>`).join('')}</ul></div>`;
+        const row = (x) => [...stage.querySelectorAll('li')].find((q) => q.dataset.c === x.city), ball = $('.hs-shot'), keep = $('.hs-keep'), call = $('.hs-call'); say(pick(['Shootout! Miss and you’re out. The keeper hasn’t slept.', 'Four cities, one goal. Sudden death. Nobody actually dies.']), 'talk'); await wait(2600);
+        const kick = async (x, ok) => { if (!alive()) return; stage.querySelectorAll('li').forEach((q) => q.classList.toggle('on', q === row(x))); ball.style.cssText = `${col(x.pal)};--x:0;--y:0`; ball.className = 'hs-shot'; call.textContent = ''; keep.style.setProperty('--k', 0); await wait(520); if (!alive()) return;
+          const side = R() < 0.5 ? -1 : 1, how = ok ? 'GOAL!' : pick(['SAVED!', 'POST!', 'OVER!']), at = { 'GOAL!': [side * 0.72, 0.55], 'SAVED!': [side * 0.45, 0.3], 'POST!': [side, 0.5], 'OVER!': [side * 0.4, 1.35] }[how]; ball.style.setProperty('--x', at[0]); ball.style.setProperty('--y', at[1]); ball.classList.add('go'); keep.style.setProperty('--k', how === 'SAVED!' ? at[0] : how === 'GOAL!' ? -side * 0.5 : side * 0.3); sfx('whoosh'); await wait(430); if (!alive()) return;
+          call.textContent = how; call.className = 'hs-call ' + (ok ? 'ok' : 'no'); sfx(ok ? 'goal' : 'deny'); row(x).lastChild.insertAdjacentHTML('beforeend', `<i class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '✕'}</i>`); if (!ok) { row(x).classList.add('out'); say(fallen(x, R), 'sad'); } else say(pick([`${x.city} scores! Top corner. Well, a corner.`, `Goal! ${x.city} stays in.`, `Cool as you like, ${x.city}.`]), 'wow'); await wait(ok ? 1050 : 1900); };
+        const rest = mix(l.filter((x) => x !== me)), fall = [rest.slice(0, 2), rest.slice(2)]; for (const [k, bad] of fall.entries()) { if (!alive()) return; if (k) { say('Two cities left. This is the big one.', 'think'); await wait(1500); } for (const x of k ? mix(l) : l) { await kick(x, !bad.includes(x)); if (!alive()) return; } l = l.filter((x) => !bad.includes(x)); } reveal();
+      },
+      async cup() {
+        const l = mix([me, ...them.slice(0, 7)]), box = (x) => `<li${x ? ` style="${col(x.pal)}" data-c="${esc(x.city)}"` : ''}><b>${x ? esc(x.city) : ''}</b><span></span></li>`; stage.innerHTML = `<div class="hs-cup"><ol>${l.map(box).join('')}</ol><ol>${box().repeat(4)}</ol><ol>${box().repeat(2)}</ol></div>`; const cols = [...stage.querySelectorAll('ol')];
+        say(pick(['Eight cities, one bracket. Single elimination, like my last relationship.', 'We asked the cities to settle it like adults. So: a bracket.']), 'talk'); await wait(2800); let now = l;
+        for (let r = 0; r < 3; r++) { const next = []; if (r) { if (!alive()) return; say(r === 1 ? 'Semi-finals! Chairs are being stood on.' : 'The final. I’m not crying, it’s condensation.', 'wow'); await wait(1300); }
+          for (let k = 0; k < now.length; k += 2) { if (!alive()) return; const a = now[k], b = now[k + 1], win = a === me || b === me ? me : R() < 0.5 ? a : b, li = [...cols[r].children].slice(k, k + 2), lose = win === a ? b : a, w = 4, z = Math.floor(R() * 4); li.forEach((q) => q.classList.add('play')); if (r === 2) { for (let g = 0; g <= z; g++) { li[win === a ? 0 : 1].lastChild.textContent = g; li[win === a ? 1 : 0].lastChild.textContent = g; sfx('count'); await wait(520); if (!alive()) return; } } await wait([420, 900, 900][r]); if (!alive()) return;
+            li.forEach((q) => q.classList.remove('play')); const [W, L] = win === a ? li : li.slice().reverse(); W.lastChild.textContent = w; L.lastChild.textContent = z; W.classList.add('won'); L.classList.add('lost'); sfx('click'); next.push(win); if (r < 2) { const t = cols[r + 1].children[k / 2]; t.outerHTML = box(win); } if (r) say(fallen(lose, R), 'sad'); await wait([420, 2000, 1300][r]); } now = next; }
+        reveal();
+      },
+      async boxes() {
+        const bag = them.slice(0, 5); stage.innerHTML = `<div class="hs-boxes">${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="hs-box" aria-label="Open box ${n}"><i class="lid"></i><i class="bx">${n}</i><span></span></button>`).join('')}</div>`; const all = [...stage.querySelectorAll('.hs-box')]; let tap = null;
+        all.forEach((b) => b.addEventListener('click', () => { if (tap && !b.disabled) tap(b); })); say('Six boxes. Five hold a city that is not hosting. You open them: the last one left is the host!', 'talk'); await wait(1500);
+        for (const [k, x] of bag.entries()) { if (!alive()) return; const shut = all.filter((b) => !b.disabled); let b = await Promise.race([new Promise((r) => { tap = r; }), wait(k ? 3400 : 5500).then(() => null)]); tap = null; if (!alive()) return; if (!b) b = shut[Math.floor(R() * shut.length)];
+          b.disabled = true; b.classList.add('open'); b.style.cssText = col(x.pal); b.lastChild.innerHTML = `${land(x)}<b>${esc(x.city)}</b>`; b.setAttribute('aria-label', `${x.city}, not hosting`); sfx('open'); say(k === 4 ? 'And that leaves one box. Don’t shake it!' : fallen(x, R), k === 4 ? 'wow' : 'sad'); await wait(k === 4 ? 900 : 700); }
+        if (!alive()) return; all.find((b) => !b.disabled).classList.add('last'); await wait(1900); reveal();
+      },
+      async scratch() {
+        stage.innerHTML = `<div class="hs-scratch" style="${col(me.pal)}">${land(me)}<b>${esc(me.city)}</b><canvas width="600" height="360" aria-label="Scratch card"></canvas></div>`; const cv = $('.hs-scratch canvas'), g = cv.getContext('2d'), G = new Set(), need = 0.5 * 15 * 9;
+        const sh = g.createLinearGradient(0, 0, 600, 360); ['#8d97a8', '#d9dfe8', '#98a2b3', '#e4e9f0', '#8d97a8'].forEach((c, k) => sh.addColorStop(k / 4, c)); g.fillStyle = sh; g.fillRect(0, 0, 600, 360); g.fillStyle = 'rgba(30,38,56,.72)'; g.font = '800 52px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('SCRATCH HERE', 300, 180); g.font = '600 25px sans-serif'; g.fillText('One host city guaranteed', 300, 222); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 62; g.lineCap = 'round';
+        let last = null, own = false, over = null; const rub = (x, y) => { if (!alive()) return; g.beginPath(); g.moveTo(...(last || [x, y])); g.lineTo(x + 0.1, y); g.stroke(); const [a, b] = last || [x, y], n = Math.ceil(Math.hypot(x - a, y - b) / 18) + 1; for (let k = 0; k <= n; k++) { const cx = Math.floor((a + (x - a) * k / n) / 40), cy = Math.floor((b + (y - b) * k / n) / 40); if (cx >= 0 && cy >= 0 && cx < 15 && cy < 9) G.add(cx * 9 + cy); } last = [x, y]; if (G.size >= need * 0.62 && over) over(); };
+        const at = (ev) => { const q = cv.getBoundingClientRect(); return [(ev.clientX - q.left) / q.width * 600, (ev.clientY - q.top) / q.height * 360]; }; cv.addEventListener('pointerdown', (ev) => { own = true; last = null; try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* fine without */ } rub(...at(ev)); }); cv.addEventListener('pointermove', (ev) => { if (ev.buttons || ev.pointerType === 'touch') rub(...at(ev)); });
+        const full = new Promise((r) => { over = r; }); say('I bought a scratch card. Go on, you do it: I haven’t got hands.', 'talk'); await Promise.race([full, wait(5500)]); if (!alive()) return;
+        if (!own) { say('Nobody? Fine. I’ll use my face.', 'think'); await wait(900); for (let k = 0; k < 46 && G.size < need * 0.62; k++) { if (!alive()) return; if (own) break; if (k % 9 === 0) last = null; rub(k % 18 < 9 ? 40 + (k % 9) * 65 : 560 - (k % 9) * 65, 60 + Math.floor(k / 9) * 62 + (k % 2) * 46); if (k % 3 === 0) sfx('hover'); await wait(85); } }
+        if (own) await Promise.race([full, wait(12000)]); if (!alive()) return; stage.firstChild.classList.add('clear'); say('Wait. I can read that!', 'wow'); sfx('confirm'); await wait(1200); reveal();
+      },
+      async letter() {
+        const GAG = mix([['Shopping list', 'Ball wax. Boost, large. Milk.', 'That’s… my shopping list. Moving on.'], ['Parking ticket', 'One octane-shaped car, on the centre circle.', 'A parking ticket. That’s not even my car. I’m a ball.'], ['Dear Dribbles', 'You are not a real ball. Regards, a football.', 'Rude. And jealous.'], ['And the winner is', 'Best Picture.', 'Wrong show! Who packed these?'], ['Invoice', 'Confetti: 4 tonnes. Due: yesterday.', 'We’ll deal with that later. Much later.'], ['Recipe', 'Grandma’s pancakes. Flip twice, no reset.', 'Good recipe. Bad host city.'], ['Coupon', 'Two demos for the price of one.', 'Ooh, I’m keeping that one.']]);
+        stage.innerHTML = '<div class="hs-letter"></div>'; const L = stage.firstChild, env = async (html, ms) => { L.innerHTML = `<div class="hs-env"><i class="bk"></i><div class="hs-note">${html}</div><i class="fr"></i><i class="fp"></i></div>`; sfx('whoosh'); await wait(1000); if (!alive()) return; L.firstChild.classList.add('open'); sfx('open'); await wait(ms); };
+        say(pick(['The host is written in this envelope. Sealed. Official. Very serious.', 'Envelope, please! Thank you. It’s heavier than I expected.']), 'talk'); await wait(1900);
+        for (const [k, t] of GAG.slice(0, 2).entries()) { if (!alive()) return; await env(`<small>${esc(t[0])}</small><b>${esc(t[1])}</b>`, 1300); if (!alive()) return; say(t[2], k ? 'sad' : 'wow'); await wait(2500); if (!alive()) return; L.firstChild.classList.add('toss'); await wait(420); }
+        if (!alive()) return; say('Third time lucky. This one smells like a host city.', 'think'); await env(`<small>${esc(o.event)} goes to</small><b>…</b>`, 2300); reveal();
+      },
+      async claw() {
+        const l = mix([me, ...them.slice(0, 8)]), X = (i) => (i < 5 ? 14 + i * 18 : 23 + (i - 5) * 18), Y = (i) => (i < 5 ? 3 : 24); stage.innerHTML = `<div class="hs-claw"><span class="hs-arm"><i class="rope"></i><i class="grab"></i></span>${l.map((x, i) => `<span class="hs-cap" style="${col(x.pal)};left:${X(i)}%;bottom:${Y(i)}%;z-index:${i < 5 ? 1 : 2}"><b>${code(x)}</b></span>`).join('')}</div>`;
+        const arm = $('.hs-arm'), caps = [...stage.querySelectorAll('.hs-cap')], move = async (x) => { arm.style.left = x + '%'; sfx('hover'); await wait(850); }, drop = (y) => { arm.style.setProperty('--d', y); };
+        say(pick(['Nine cities, one claw. I have spent my whole salary on this machine.', 'The claw decides. The claw has never been wrong. Well, slippery, yes.']), 'talk'); await wait(2500); const order = [...mix(them.slice(0, 8)).slice(0, 2), me];
+        for (const [k, x] of order.entries()) { if (!alive()) return; const i = l.indexOf(x), c = caps[i]; await move(20 + R() * 60); if (!alive()) return; await move(X(i)); if (!alive()) return; if (k === 2) say('Easy… easy… nobody sneeze.', 'think'); c.style.zIndex = 5; drop(1 - (Y(i) + 14) / 100); await wait(950); if (!alive()) return; arm.classList.add('shut'); sfx('click'); await wait(300); if (!alive()) return;
+          drop(0.24); c.style.transition = 'bottom .9s cubic-bezier(.4,0,.6,1)'; c.style.bottom = '62%'; await wait(950); if (!alive()) return; if (x !== me) { say(`${x.city}! We’ve got ${x.city}! We’ve…`, 'wow'); await wait(1000); if (!alive()) return; arm.classList.remove('shut'); c.style.transition = 'bottom .45s cubic-bezier(.5,0,.9,.6)'; c.style.bottom = Y(i) + '%'; sfx('deny'); await wait(450); if (!alive()) return; c.style.zIndex = i < 5 ? 1 : 2; say(pick([`…dropped ${x.city}. Butter claws.`, `And ${x.city} is back in the pile. The machine is fair. Allegedly.`, `Nope! ${x.city} slipped. I want my coin back.`]), 'sad'); await wait(1700); } else { say('Got one! It’s holding! IT’S HOLDING!', 'wow'); sfx('confirm'); await wait(1500); } }
+        reveal();
+      },
+    });
+    if (still) reveal(); else { sfx('whoosh'); (SHOW[o.kind] || SHOW.cards)(); }
   }
-  global.RLHostDraw = { play: hostDraw };
+  global.RLHostDraw = { play: hostDraw, kinds: ['board', 'cards', 'guess', 'wall', 'wheel', 'race', 'shoot', 'cup', 'boxes', 'scratch', 'letter', 'claw'] };
 })(window);

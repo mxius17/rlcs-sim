@@ -4208,9 +4208,11 @@
     // has the city hosted before in this career?
     const past = []; Object.keys(C.hosts || {}).map(Number).sort((a, b) => a - b).forEach((y) => Object.entries(C.hosts[y]).forEach(([k, c]) => { if (c === city && y < C.season) past.push([y, { ko: 'Kick-Off', w: 'Worlds' }[k] || 'Major ' + k.slice(1)]); }));
     const lastT = past[past.length - 1], record = lastT ? `Hosted ${lastT[1]} in ${lastT[0]}${past.length > 1 ? ` · ${E.ordinal(past.length + 1)} time` : ''}` : 'First time hosting';
-    const majors = Object.keys(drawsFor()).filter((d) => d !== 'ko' && d !== 'w');
+    // which show: any that was not among the last eight, and the same one when the draw is watched again
+    const KIND = global.RLHostDraw.kinds, K = C.drawKinds || (C.drawKinds = {}), slotId = C.season + '|' + slot;
+    if (!KIND.includes(K[slotId])) { const on = Object.values(K).slice(-8), free = KIND.filter((k) => !on.includes(k)); K[slotId] = pick(free.length ? free : KIND); Object.keys(K).slice(0, -KIND.length * 2).forEach((k) => delete K[k]); save(); }
     global.RLHostDraw.play({
-      kind: slot === 'ko' ? 'board' : slot === 'w' ? 'wall' : majors.indexOf(slot) % 2 ? 'guess' : 'cards', seed: C.season + '|' + slot + '|' + city, city, country, flag: flagOf(country), pal: { a: th.a, b: th.b, c: th.c },
+      kind: K[slotId], first: slot === 'ko', event: slot === 'ko' ? 'Kick-Off' : D.name, seed: C.season + '|' + slot + '|' + city, city, country, flag: flagOf(country), pal: { a: th.a, b: th.b, c: th.c },
       kicker: `RLCS ${C.season} · Host draw`, title: slot === 'ko' ? 'Where does it all kick off?' : slot === 'w' ? 'Who gets the World Championship?' : `Who hosts ${D.name}?`,
       venue: slot === 'ko' ? KO_VENUES[city] || '' : '', when: slot === 'ko' ? 'RLCS ' + C.season : when, record, again: !!lastT, regionOf: (c) => api.regions[CITY_REGION[c]] || CITY_REGION[c] || (HOST_PAL[c] || [''])[0], others: cand.map(info),
       chips: order.map(chip).join('') + `<span class="hd-chip known fixed"><small>Esports World Cup</small><b>${esc(EWC_CITY)}</b></span>`, go: `Continue ${global.RLIcon ? global.RLIcon('right') : ''}`,
