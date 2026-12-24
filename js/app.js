@@ -1268,16 +1268,24 @@
       const th = themeOf(meta.theme || T.theme); // (a host city's look belongs to its season: kept as it is now)
       const O = Object.assign({}, T, { title: meta.title, theme: th ? 'archived' : undefined, themeSnap: th || undefined, matches: Object.fromEntries(Object.entries(T.matches).map(([k, m]) => [k, slim(m)])), stories: [], reels: undefined, career: undefined, calDate: undefined, cfg: undefined, uid: T.uid || newUid(), snap, archived: { season: meta.season, title: meta.title }, mapSeason: meta.season, championShown: true });
       const json = JSON.stringify(O), champ = snap[T.champion], key = [meta.arch, meta.season, String(meta.step).padStart(2, '0'), meta.region || '', newUid()].join('|'), idx = 'idx|' + meta.arch, D = window.RLRewatch.db;
-      const row = { key, season: meta.season, step: meta.step, region: meta.region || '', title: meta.title, champion: champ ? champ.name : '', n: Object.values(T.matches).filter(canRewatch).length };
+      const row = { key, pal: !meta.region && th ? [th.a, th.b, th.c] : undefined, season: meta.season, step: meta.step, region: meta.region || '', title: meta.title, champion: champ ? champ.name : '', n: Object.values(T.matches).filter(canRewatch).length };
       archQ = archQ.then(async () => { await D.put('events', key, { json }); const l = ((await D.get('events', idx)) || []).concat(row), old = l.filter((x) => x.season < meta.season - 2); for (const x of old) await D.del('events', x.key); await D.put('events', idx, l.filter((x) => !old.includes(x))); }).catch(() => {});
     } catch (e) { /* the career goes on without it */ }
+  }
+  /** The big RLCS events of the list (Majors, Kick-Off, Worlds, Esports World Cup) in their own colours: kept with the event, or by the host city in its title. */
+  function archLook(x) {
+    if (x.region || !/ Major$| Kick-Off$|World Championship|Esports World Cup/.test(x.title)) return null; const TH = window.RL_EVENT_THEMES || {}, t = ' ' + x.title.replace(/[·,]/g, ' ').replace(/\s+/g, ' ') + ' ', host = Object.values(TH).filter((h) => h && h.kind === 'host' && h.city && t.includes(' ' + h.city + ' ')).sort((p, q) => q.city.length - p.city.length)[0];
+    const ewc = /Esports World Cup/.test(x.title) && TH.ewc, k = ewc || host, pal = k ? [k.a, k.b, k.c] : x.pal; if (!pal || pal.some((c) => !/^#[0-9a-f]{6}$/i.test(c || ''))) return null;
+    // the darkest of the three goes behind the text, the city's main colour fills the rest, the third is the edge
+    const lum = (h) => [1, 3, 5].reduce((n, q, z) => n + parseInt(h.substr(q, 2), 16) * [0.3, 0.59, 0.11][z], 0), dark = pal.slice().sort((p, q) => lum(p) - lum(q))[0], rest = pal.filter((c) => c !== dark); while (rest.length < 2) rest.push(rest[0] || dark); pal.splice(0, 3, rest[0], dark, rest[1]);
+    return { style: `--a:${pal[0]};--b:${pal[1]};--c:${pal[2]}`, art: host && window.RLCutscene && window.RLCutscene.about ? `<svg class="rp-art" viewBox="230 0 1140 575" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><path d="${window.RLCutscene.about(host.city, host.country).path}"/></svg>` : '' };
   }
   async function openArchiveList(arch, season) {
     await archQ; const l = (await window.RLRewatch.db.get('events', 'idx|' + arch)) || [], seasons = [...new Set(l.map((x) => x.season))].sort((a, b) => b - a), se = seasons.includes(+season) ? +season : seasons[0];
     const rows = l.filter((x) => x.season === se).reverse();
     openModal(`${modalHead('Rewatch a series', 'Pick an event, then any of its series. The last three seasons are kept.')}
       <div class="modal-body">${seasons.length > 1 ? `<div class="seg rw-seasons" aria-label="Season">${seasons.map((s) => `<button class="${s === se ? 'active' : ''}" data-action="arch-list" data-id="${esc(arch)}" data-v="${s}">RLCS ${s}</button>`).join('')}</div>` : ''}
-        <div class="rp-list">${rows.length ? rows.map((x) => `<div class="rp-row"><span class="rp-ic" aria-hidden="true">🏆</span><div class="rp-t"><b>${esc(x.title)}</b><small>${x.champion ? 'Won by ' + esc(x.champion) + ' · ' : ''}${x.n} series</small></div><button class="btn sm" data-action="arch-open" data-v="${esc(x.key)}">Open</button></div>`).join('') : '<p class="muted">No finished events yet. Every event appears here once it is over, whether you watched it or not.</p>'}</div></div>
+        <div class="rp-list">${rows.length ? rows.map((x) => { const k = archLook(x); return `<div class="rp-row${k ? ' rp-big' : ''}"${k ? ` style="${esc(k.style)}"` : ''}>${k ? k.art : ''}<span class="rp-ic" aria-hidden="true">🏆</span><div class="rp-t"><b>${esc(k ? x.title.replace('Kick-Off', 'Kick\u2011Off') : x.title)}</b><small>${x.champion ? 'Won by ' + esc(x.champion) + ' · ' : ''}${x.n} series</small></div><button class="btn sm" data-action="arch-open" data-v="${esc(x.key)}">Open</button></div>`; }).join('') : '<p class="muted">No finished events yet. Every event appears here once it is over, whether you watched it or not.</p>'}</div></div>
       <div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'sm' });
   }
   async function openArchived(key) {
