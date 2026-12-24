@@ -1700,16 +1700,16 @@
   }
 
   /** How rare / spectacular each goal style is (a bonus when picking the goal of the tournament). */
-  const STYLE_RARITY = { ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 22, airroll: 20,
-    wallshot: 18, longrange: 18, cornerpinch: 16, aerialredirect: 14, aerial: 12, flick: 12, pinch: 10, doublejump: 8, onetimer: 8, chip: 8, bounce: 8, speedflip: 8, redirect: 6, kickoff: 6, halfvolley: 2, power: 0 };
+  const STYLE_RARITY = { ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 26, backboard: 24, airroll: 20,
+    wallshot: 18, longrange: 18, cornerpinch: 16, aerialredirect: 14, aerial: 12, flick: 20, pinch: 10, doublejump: 8, onetimer: 8, chip: 8, bounce: 8, speedflip: 8, redirect: 6, kickoff: 6, halfvolley: 2, power: 0 };
   /** How often physics games produce each goal style (physics/validate/goalstyles.js: 42 games per mode, the styles
       js/phys/physpitch.js reads off what happened), solo goals and assisted goals apart. Kickoff goals are left out: a simulated goal's clock time is not a kickoff's. */
   const PHYS_STYLES = {
-    1: { solo: [['power', 69], ['halfvolley', 30], ['longrange', 17], ['aerial', 10], ['airdribble', 7], ['wallshot', 3]] },
-    2: { solo: [['power', 39], ['halfvolley', 26], ['longrange', 20], ['aerial', 13], ['airdribble', 6], ['wallshot', 3]],
-      assist: [['aerial', 7], ['aerialredirect', 4], ['onetimer', 3], ['longrange', 3], ['halfvolley', 3], ['redirect', 2], ['wallshot', 1]] },
-    3: { solo: [['power', 37], ['halfvolley', 26], ['aerial', 20], ['longrange', 13], ['airdribble', 6], ['wallshot', 1]],
-      assist: [['aerialredirect', 12], ['halfvolley', 10], ['redirect', 4], ['onetimer', 3], ['aerial', 3], ['longrange', 1], ['wallshot', 1]] },
+    1: { solo: [['flick', 18], ['power', 15], ['halfvolley', 13], ['aerial', 12], ['airdribble', 12], ['musty', 8], ['flipreset', 5], ['doubletap', 3], ['longrange', 3]] },
+    2: { solo: [['halfvolley', 11], ['flick', 9], ['aerial', 8], ['airdribble', 8], ['flipreset', 6], ['musty', 4], ['power', 2], ['longrange', 1]],
+      assist: [['backboard', 4], ['flipreset', 2], ['aerialredirect', 2], ['onetimer', 1], ['halfvolley', 2]] },
+    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['doubletap', 4], ['power', 4], ['musty', 3], ['longrange', 1]],
+      assist: [['aerialredirect', 9], ['backboard', 9], ['halfvolley', 8], ['aerial', 4], ['redirect', 3], ['airdribble', 2], ['flipreset', 2], ['onetimer', 1], ['flick', 1], ['musty', 1]] },
   };
   /** A style for a goal that was simulated without being watched: drawn from what physics games really produce in
       that mode (assisted goals from the assisted mix), so the made-up styles are as common as the real ones. */
@@ -3985,7 +3985,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-24d', items: [
+  const WHATS_NEW = { v: '2026-12-24e', items: [
+    ['🤯', 'Goals that drop jaws', 'The bots now dribble on the roof and flick (even musty flicks), finish flip resets, score double taps, play passes off the backboard and give and go. The goal banner says what kind of goal it was.'],
     ['🏟️', 'The season opens with its maps', 'Every career season now starts with a short film of its map rotation: what is new, what is back, and who takes a season off. Watch it again under Replays.'],
     ['🏷️', 'Player names that belong in the RLCS', 'New players now get tags built like the real ones: short, a bit bent, regional, with few numbers.'],
     ['🌍', 'Host draws with a show', 'Dribbles, a ball with opinions, now hosts every host draw. Twelve different shows take turns: a race, a shootout, a claw machine, a scratch card, a bracket and more.'],

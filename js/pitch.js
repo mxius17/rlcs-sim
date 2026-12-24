@@ -204,14 +204,14 @@
   /** Goal styles: how the shot is staged (kind / variant / flags) and its on-screen name. */
   const STYLES = {
     power: { kind: 'power', label: 'Power shot' }, halfvolley: { kind: 'power', label: 'Half-volley' },
-    bounce: { kind: 'power', hood: true, flick: null, label: 'Bounce dribble' }, flick: { kind: 'power', hood: true, flick: null, label: '45° flick' },
+    bounce: { kind: 'power', hood: true, flick: null, label: 'Bounce dribble' }, flick: { kind: 'power', hood: true, flick: null, label: 'Flick' },
     musty: { kind: 'power', hood: true, flick: 'musty', label: 'Musty flick' }, r180: { kind: 'power', hood: true, flick: 'r180', label: '180 flick' },
     breezi: { kind: 'power', hood: true, flick: 'breezi', label: 'Breezi flick' },
     wallshot: { kind: 'power', variant: 'wallshot', label: 'Wall shot' }, longrange: { kind: 'power', variant: 'longrange', label: 'Long-range rocket' },
     aerial: { kind: 'power', variant: 'aerial', label: 'Aerial shot' }, airroll: { kind: 'power', variant: 'airroll', label: 'Air roll shot' },
     doublejump: { kind: 'power', variant: 'doublejump', label: 'Double-jump touch' }, speedflip: { kind: 'power', variant: 'speedflip', label: 'Speed-flip shot' },
     chip: { kind: 'chip', label: 'Chip' }, pinch: { kind: 'pinch', label: 'Pinch' }, cornerpinch: { kind: 'pinch', variant: 'cornerpinch', label: 'Corner pinch' },
-    kuxir: { kind: 'pinch', kuxir: true, label: 'Kuxir pinch' }, doubletap: { kind: 'doubletap', label: 'Double tap' },
+    kuxir: { kind: 'pinch', kuxir: true, label: 'Kuxir pinch' }, doubletap: { kind: 'doubletap', label: 'Double tap' }, backboard: { kind: 'redirect', pass: true, label: 'Backboard pass' },
     redirect: { kind: 'redirect', pass: true, label: 'Redirect' }, aerialredirect: { kind: 'redirect', pass: true, label: 'Aerial redirect' },
     onetimer: { kind: 'pass', pass: true, label: 'One-timer' }, teampinch: { kind: 'teampinch', pass: true, label: 'Team pinch' },
     airdribble: { kind: 'airdribble', label: 'Air dribble' }, flipreset: { kind: 'airdribble', reset: true, label: 'Flip reset' },

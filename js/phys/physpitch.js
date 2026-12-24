@@ -79,7 +79,8 @@
     this.bots.forEach((b) => { let o; try { o = b.think(S, this.pred, roles.get(b), TICK); } catch (e) { b.seq = null; b.aer = null; b.carry = null; o = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false }; if (!this.botErr) { this.botErr = 1; console.warn('bot error', e); } } phys.control(b.i, o); });
     try { global.RLBots.airAssist(phys, this.bots, S, TICK); } catch (e) { /* the air control help is optional */ } // (js/phys/bots.js)
     phys.step(1);
-    const A = this.nextS = phys.read();
+    let A = this.nextS = phys.read();
+    const help = global.RLBots.touchHelp && global.RLBots.touchHelp(phys, this.bots, A, this.kickoffPhase); if (help) { A = this.nextS = phys.read(); this.path = null; this.lastHelp = Object.assign(help, { t: this.simT }); } // (js/phys/bots.js: the finer touch)
     this.kickT += TICK;
     // touches (and the shot / save they make)
     A.cars.forEach((c, i) => {
@@ -134,6 +135,7 @@
         if (this.padEv.length > 80) this.padEv = this.padEv.filter((x) => x[0] + x[2] * 30 > this.reelN - 210);
       }
     }
+    if (Math.abs(A.ball.p[1]) > GOAL_Y - BR - 25 && A.ball.p[2] > 680) this.boardT = this.simT; // on the backboard
     // goals
     const scored = phys.goal();
     if (scored >= 0) { this.scoreGoal(scored === 0 ? 'A' : 'B', A); return true; }
@@ -184,8 +186,13 @@
     let chain = 0; for (let j = si; j >= 0 && ts[j].i === T.i && !ts[j].ground && (j === si || ts[j + 1].t - ts[j].t < 2.5); j--) chain++;
     const pass = assistIdx >= 0 ? ts.slice(0, si).reverse().find((x) => x.i === assistIdx) : null;
     const facts = { dist, carZ: Math.round(T.z), ballZ: Math.round(T.bz), chain, wall: !!T.wall, kickoff: this.kickT < 6 };
-    let style = 'power';
-    if (chain >= 2) style = 'airdribble';
+    let style = 'power'; const bot = this.bots[T.i], ago = (t) => t != null && this.phys.read().tick / 120 - t < 3.2, own = ts.slice(0, si).reverse().find((x) => x.i === T.i || (pass && x === pass));
+    // off the backboard and in: his own (a double tap), or a teammate's
+    const board = this.boardT != null && this.boardT < T.t && T.t - this.boardT < 2.2 && own && own.t < this.boardT && !T.ground;
+    if (bot && ago(bot.flickT) && T.t < this.simT - (this.phys.read().tick / 120 - bot.flickT) + 0.35) style = bot.flickKind || 'flick';
+    else if (board) style = own.i === T.i ? 'doubletap' : 'backboard';
+    else if (bot && ago(bot.resetFlipT) && T.bz > 280) style = 'flipreset';
+    else if (chain >= 2 && Math.max(...ts.slice(si - chain + 1, si + 1).map((x) => x.bz)) > 330) style = 'airdribble';
     else if (this.kickT < 6) style = 'kickoff';
     else if (T.wall && T.z > 200) style = 'wallshot';
     else if (T.z > 300) style = pass && !pass.ground ? 'aerialredirect' : 'aerial';
@@ -205,7 +212,7 @@
   PhysPitch.prototype.kickoff = function () {
     if (!this.ready) return;
     this.phys.kickoff((Math.random() * 1e9) | 0);
-    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; });
+    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.gaveT = b.passT = b.flickT = b.resetFlipT = null; b.lastBy = null; }); this.boardT = null;
     this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; this.pred = null; this.path = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
     this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
     this.sync();
