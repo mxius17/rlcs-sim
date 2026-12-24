@@ -489,5 +489,10 @@
     } else startMain();
   }
 
-  global.RLCutscene = { compose, play, stop, momentOf, actOf, fieldRevealOf: (c) => REVEAL_OF(c), has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
+  /** What there is to say and draw about a city (for the host draw): landmark, nickname, mood, greeting, silhouette. */
+  function about(city, country) {
+    const st = global.RLStudio && global.RLStudio.scene(city), b = sceneOf(city) || ['skyline', '', '', 'golden'], kind = (st && LM[st.lm] && st.lm) || (LM[b[0]] ? b[0] : 'skyline'), m = b[3] || (hashStyle(city) || {}).mood || 'golden';
+    return { kind, lm: b[1] === city ? '' : b[1] || '', nick: (st && st.nick) || b[2] || '', mood: m, hello: (st && st.hello) || helloOf(city, country), path: LM[kind](800, seeded(city + '|lm')) };
+  }
+  global.RLCutscene = { about, compose, play, stop, momentOf, actOf, fieldRevealOf: (c) => REVEAL_OF(c), has: (city) => !!sceneOf(city) || !!(global.RLStudio && global.RLStudio.scene(city)), styleFor, cities: () => Object.keys(SCENE).concat(global.RLStudio ? global.RLStudio.hosts().map((h) => h.city) : []), LANDMARKS: Object.keys(LM) };
 })(window);

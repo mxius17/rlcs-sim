@@ -3970,7 +3970,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-23f', items: [
+  const WHATS_NEW = { v: '2026-12-24a', items: [
+    ['🌍', 'Host draws with a show', 'Dribbles, a ball with opinions, now hosts every host draw: a departure board for the Kick-Off, a shortlist for Major 1, a guessing game for Major 2 and a wall of lights for Worlds.'],
     ['⏪', 'Rewatch any series', 'Every finished series has a Rewatch button. A match you watched live comes back exactly as it was, down to the last touch; a simulated one is played out to its result. In career, Replays opens every event of the last three seasons.'],
     ['🗺️', 'Map rotations', 'Every season has its own rotation out of 16 stadiums, with new and returning maps each year. Neo Tokyo is always game 6 and Champions Field always decides. Open it with the Maps button of a series.'],
     ['🏟️', 'A stadium for every game', 'Each game of a live series is played in the next stadium of the season\'s rotation.'],
@@ -4071,7 +4072,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: rewatch any series, 16 stadiums and map rotations.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: host draws are now a show, with a host.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

@@ -367,4 +367,103 @@
   }
 
   global.RLCeremony = { play, stop, hexA, awards };
+
+  /* ================= the host draw =================
+   * A short live show that ends with next event's city, hosted by Dribbles, a ball with opinions. Four kinds of show:
+   *   board  the Kick-Off: a departure board, the destination flapping in letter by letter
+   *   cards  a shortlist of four postcards, sent home one by one
+   *   guess  three clues and four cities: tap the one you think it is
+   *   wall   Worlds: every candidate lit up on a wall, the lights going out until one is left
+   * o = { kind, city, country, flag, pal:{a,b,c}, title, kicker, venue, when, record, chips, go, regionOf(city), others:[{city,country,flag,pal}], seed,
+   *       onGuess(right), tally, after }
+   */
+  const QUIP = {
+    snow: ['{c} is out. The boost pads froze over.', 'Not {c}. The keeper slid all the way home.'], desert: ['{c} is out. The tyres melted in rehearsal.', 'Not {c}. Sand in the boost, sand everywhere.'],
+    storm: ['{c} is out: rained off, indoors, somehow.', 'Not {c}. Lightning took the scoreboard.'], fog: ['{c} is out. We drove there and couldn’t find it.', 'Not {c}. It’s in there somewhere, behind the fog.'],
+    tropic: ['{c} is out. The jury went to the beach and never came back.', 'Not {c}. Nobody would have left again.'], golden: ['{c} is out. Beautiful light, wrong year.', 'Not {c}. The sunset kept winning MVP.'],
+    starry: ['{c} is out. Too romantic for a demo.', 'Not {c}. Everyone was looking at the sky.'], neon: ['{c} is out. The jury is still at the arcade.', 'Not {c}. The electricity bill, mostly.'],
+    volcano: ['{c} is out. {l} asked for a wildcard, and nobody wants to say no in person.'], castle: ['{c} is out. We couldn’t get the team buses over the drawbridge.'], bridge: ['{c} is out. We’ll cross that bridge another year.'], windmill: ['{c} is out. Someone kept taking aerials off the windmill.'],
+    waterfall: ['{c} is out. Great pitch. Very damp.'], mountain: ['{c} is out. Ceiling shots, yes. Mountain shots, no.'], palms: ['{c} is out. Too many flip-flops, not enough flip resets.'], stadium: ['{c} is out. The football club wanted its grass back.'], lighthouse: ['{c} is out. The last man kept being distracted by {l}.'], opera: ['{c} is out. The audience shushed the casters.'],
+    any: ['{c} is out. Lovely bid, wrong envelope.', 'Not {c}. They hit the post. Twice.', '{c} is out in overtime.', 'Not {c}. So close, and then a demo.', '{c}: “What a save!” … “What a save!” … out.', 'Not {c}. The vote went seven games.', '{c} is out. They’ll be back, and they’ll be louder.', 'Not {c}. The zero-second goal didn’t count.'],
+  };
+  const fallen = (x, r) => { const l = (r() < 0.5 && QUIP[x.kind]) || (r() < 0.65 && QUIP[x.mood]) || QUIP.any, q = l.filter((t) => x.lm || !t.includes('{l}')); return (q.length ? q : QUIP.any)[Math.floor(r() * (q.length || QUIP.any.length))].replace(/\{c\}/g, x.city).replace(/\{l\}/g, x.lm.replace(/^The /, 'the ')); };
+  const rndOf = (seed) => { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; };
+  const BALL = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="dbG" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#f4f7fb"/><stop offset=".55" stop-color="#b9c3d2"/><stop offset="1" stop-color="#5d6980"/></radialGradient><clipPath id="dbC"><circle cx="50" cy="50" r="46"/></clipPath></defs><circle cx="50" cy="50" r="46" fill="url(#dbG)"/><g clip-path="url(#dbC)" fill="none" stroke="#2b3447" stroke-width="2.6" opacity=".5"><path d="M50 -4 L66 6 V26 L50 36 L34 26 V6Z M18 14 L34 26 V6 M82 14 L66 26 M2 34 L18 26 L34 26 M98 34 L82 26 L66 26 M50 104 V84 M22 96 L34 80 L50 84 L66 80 L78 96 M2 66 L14 74 L34 80 M98 66 L86 74 L66 80"/></g><g class="db-face"><g class="db-brow" stroke="#141a28" stroke-width="4" stroke-linecap="round"><path d="M27 36 L41 34"/><path d="M59 34 L73 36"/></g><g class="db-eyes"><ellipse cx="35" cy="50" rx="9.5" ry="11" fill="#fff"/><ellipse cx="65" cy="50" rx="9.5" ry="11" fill="#fff"/><g class="db-pup" fill="#141a28"><circle cx="36" cy="51" r="5"/><circle cx="66" cy="51" r="5"/></g></g><path class="db-mouth" d="M40 69 Q50 76 60 69" fill="none" stroke="#141a28" stroke-width="4.5" stroke-linecap="round"/><ellipse class="db-open" cx="50" cy="71" rx="8" ry="7" fill="#141a28"/></g></svg>';
+  let show = null;
+  function hostDraw(o) {
+    if (show) show.end(true);
+    const R = rndOf(o.seed), pick = (l) => l[Math.floor(R() * l.length)], still = reduce(), A = global.RLCutscene.about, sfx = (n) => global.RLSfx && global.RLSfx.play(n);
+    const me = Object.assign({ city: o.city, country: o.country, flag: o.flag, pal: o.pal }, A(o.city, o.country)), them = o.others.map((x) => Object.assign({}, x, A(x.city, x.country)));
+    const mix = (l) => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const col = (p) => `--a:${p.a};--b:${p.b};--c:${p.c}`, land = (x) => `<svg class="hs-lm" viewBox="230 0 1140 575" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="${x.path}"/></svg>`;
+    const el = document.createElement('div'); el.className = `hdraw hs hs-${o.kind}${still ? ' still' : ''}`; el.style.cssText = col(o.pal);
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', o.kicker + ': ' + o.title);
+    el.innerHTML = `<div class="hs-sky" aria-hidden="true"><i class="hs-sun"></i>${land(me)}</div><canvas class="sc-confetti hs-conf" aria-hidden="true"></canvas>
+      <header class="hs-head"><small>${esc(o.kicker)}</small><h2>${esc(o.title)}</h2></header>
+      <div class="hs-stage"></div>
+      <div class="hs-talk"><span class="hs-ball">${BALL}</span><p class="hs-say" aria-live="polite"></p></div>
+      <div class="hs-foot"><div class="hd-season">${o.chips}</div><div class="hd-ui"><button class="btn hd-skip" type="button">Skip to the host</button><button class="btn primary hd-go" type="button">${o.go}</button></div></div>`;
+    document.body.appendChild(el); document.documentElement.classList.add('cer-open');
+    const S = { el, dead: false, timers: [], raf: 0 }, $ = (q) => el.querySelector(q), stage = $('.hs-stage'); let done = false, guess = null;
+    const wait = (ms) => new Promise((r) => S.timers.push(setTimeout(r, ms)));
+    const say = (t, mood) => { const p = $('.hs-say'), b = $('.hs-ball'); p.textContent = t; p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); b.className = 'hs-ball m-' + (mood || 'talk'); void b.offsetWidth; b.classList.add('hop'); };
+    const alive = () => !S.dead && !done;
+    const end = (now) => { S.dead = true; S.timers.forEach(clearTimeout); if (S.raf) cancelAnimationFrame(S.raf); document.removeEventListener('keydown', onKey, true); document.documentElement.classList.remove('cer-open'); if (show === S) show = null; if (now) { el.remove(); return; } el.classList.add('out'); setTimeout(() => { el.remove(); if (o.after) o.after(); }, still ? 0 : 260); };
+    S.end = end; show = S;
+    function reveal() {
+      if (done || S.dead) return; done = true; S.timers.forEach(clearTimeout); el.classList.add('done');
+      const hello = `${me.hello} ${me.city}!`, len = Math.max(...me.city.split(/[ -]/).map((w) => w.length));
+      stage.innerHTML = `<div class="hs-win"><span class="hs-hello">${esc(hello)}</span><b class="hs-city" style="--len:${len}">${esc(me.city)}</b>${me.nick ? `<em>${esc(me.nick)}</em>` : ''}<span class="hs-facts"><span>${me.flag || ''} ${esc(me.country)}</span>${o.venue ? `<span>${esc(o.venue)}</span>` : me.lm ? `<span>${esc(me.lm)}</span>` : ''}<span>${esc(o.record)}</span></span></div>`;
+      const right = guess === me.city, line = guess ? (right ? pick(['You called it! Are you on the jury?', 'Correct! I’m not even surprised. (I’m very surprised.)', 'Got it! Remind me to ask you about the lottery.']) : pick([`${guess}? Good guess, wrong city.`, `Not ${guess} this time. ${me.city} it is!`]))
+        : o.again ? pick([`${me.city}, again! They kept the banners.`, `Back to ${me.city}. They know the way to the arena.`, `${me.city} gets another go!`]) : pick([`${me.city}! Pack your boost.`, `${me.city}, you’re hosting. No pressure.`, `It’s ${me.city}! I need a haircut. Do I have hair?`, `${me.city}! Somebody tell the neighbours.`, `See you in ${me.city}. I’ll roll there.`]);
+      say(line, 'wow'); if (guess && o.onGuess) { const t = o.onGuess(right); if (t) { const x = document.createElement('small'); x.className = 'hs-tally'; x.textContent = t; $('.hs-say').appendChild(x); } }
+      sfx('impact'); if (!still) { S.timers.push(setTimeout(() => sfx('fanfare'), 260)); confetti(S, [o.pal.a, o.pal.c, '#ffffff']); }
+      $('.hd-go').focus({ preventScroll: true });
+    }
+    const onKey = (ev) => { if (ev.key === 'Escape' || (ev.key === 'Enter' && !(ev.target.closest && ev.target.closest('.hs-opt')))) { ev.preventDefault(); ev.stopPropagation(); if (done) end(); else reveal(); } };
+    document.addEventListener('keydown', onKey, true); $('.hd-skip').addEventListener('click', reveal); $('.hd-go').addEventListener('click', () => end());
+
+    const post = (x, i) => `<div class="hs-card" data-c="${esc(x.city)}" style="${col(x.pal)};--i:${i}">${land(x)}<b>${esc(x.city)}</b><small>${esc(x.nick || x.country)}</small><i class="hs-x">Out</i></div>`;
+    const SHOW = {
+      async board() {
+        const W = 14, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', flat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), cells = (t, big) => { const u = flat(t).slice(0, W), pad = big ? Math.floor((W - u.length) / 2) : 0; return Array.from({ length: W }, (_, i) => u[i - pad] || ' '); };
+        const gone = them.slice(0, 3), STAT = mix(['Diverted', 'No boost', 'Rotating', 'Own goal', 'Delayed', 'Overtime']);
+        stage.innerHTML = `<div class="hs-board"><div class="hs-bh"><span>Departures</span><span>${esc(o.when)}</span></div>${gone.map((x, i) => `<div class="hs-row"><span>${esc(x.city)}</span><i>${STAT[i]}</i></div>`).join('')}<div class="hs-main"><small>Kick-Off flight, destination</small><div class="hs-flaps" role="img" aria-label="Destination still turning">${cells('', 1).map(() => '<span> </span>').join('')}</div></div></div>`;
+        say('Good evening, passengers. Your season is about to depart.', 'talk'); const f = [...stage.querySelectorAll('.hs-flaps span')], goal = cells(me.city, 1), lock = goal.map(() => false), set = (i, ch) => { if (f[i].textContent === ch) return; f[i].textContent = ch; f[i].classList.remove('fl'); void f[i].offsetWidth; f[i].classList.add('fl'); };
+        await wait(1500); if (!alive()) return; let on = true; const spin = async () => { let n = 0; while (on && alive()) { f.forEach((_, i) => { if (!lock[i] && (i + n) % 2 === 0) set(i, ABC[Math.floor(Math.random() * 26)]); }); if (n++ % 2 === 0) sfx('hover'); await wait(75); } }; spin();
+        await wait(1500); if (!alive()) return; say('Twenty-four clubs, one carry-on each. And the destination is…', 'think'); await wait(700);
+        const order = mix(goal.map((_, i) => i)), blanks = order.filter((i) => goal[i] === ' '), letters = order.filter((i) => goal[i] !== ' ');
+        for (const i of blanks) { if (!alive()) return; lock[i] = true; set(i, ' '); await wait(60); }
+        for (const [k, i] of letters.entries()) { if (!alive()) return; lock[i] = true; set(i, goal[i]); f[i].classList.add('ok'); sfx('count'); if (k === Math.floor(letters.length / 2)) say(pick(['Ooh, I think I know this one.', 'Don’t say it. Don’t say it.', 'Is it…? No. Is it?']), 'wow'); await wait(k > letters.length - 4 ? 620 : 330); }
+        on = false; await wait(700); reveal();
+      },
+      async cards() {
+        const four = mix([me, ...them.slice(0, 3)]), out = mix(four.filter((x) => x !== me)); stage.innerHTML = `<div class="hs-cards">${four.map(post).join('')}</div>`;
+        say('Four cities made the shortlist. Three of them are about to be very polite about it.', 'talk'); sfx('whoosh'); await wait(3000);
+        for (const [k, x] of out.entries()) { if (!alive()) return; if (k === 2) { say('Two left. Nobody blink.', 'think'); stage.querySelectorAll('.hs-card:not(.gone)').forEach((c) => c.classList.add('duel')); await wait(2000); if (!alive()) return; } [...stage.querySelectorAll('.hs-card')].find((c) => c.dataset.c === x.city).classList.add('gone'); sfx('deny'); say(fallen(x, R), 'sad'); await wait(k === 2 ? 1500 : 2700); }
+        reveal();
+      },
+      async guess() {
+        const near = them.filter((x) => o.regionOf(x.city) === o.regionOf(me.city)).slice(0, 2), four = mix([me, ...near, ...them.filter((x) => !near.includes(x))].slice(0, 4)), hide = (t) => t.split(me.city).join('…');
+        const clues = [['Region', o.regionOf(me.city)], ['Locals say', me.hello + ' …'], ['Known as', hide(me.nick || me.lm || me.country)]];
+        stage.innerHTML = `<div class="hs-quiz"><div class="hs-shadow">${land(me)}</div><ul class="hs-clues">${clues.map(([k, v]) => `<li><small>${k}</small><b>${esc(v)}</b></li>`).join('')}</ul><div class="hs-opts" role="group" aria-label="Which city is it?">${four.map((x) => `<button type="button" class="hs-opt" data-c="${esc(x.city)}">${esc(x.city)}</button>`).join('')}</div><div class="hs-time"><i></i></div></div>`;
+        const opts = [...stage.querySelectorAll('.hs-opt')]; opts.forEach((b) => b.addEventListener('click', () => { if (done) return; guess = b.dataset.c; opts.forEach((q) => { q.classList.toggle('on', q === b); q.setAttribute('aria-pressed', q === b); }); say(pick([`${guess}? Bold. I like bold.`, `Locking in ${guess}. No take-backs. Fine, one take-back.`, `${guess}. Interesting. Very interesting.`]), 'think'); }));
+        say('I know who it is. You get three clues. Tap your guess!', 'talk'); await wait(1600); const li = [...stage.querySelectorAll('.hs-clues li')];
+        for (const [k, x] of li.entries()) { if (!alive()) return; x.classList.add('on'); sfx('count'); if (k === 2) stage.querySelector('.hs-shadow').classList.add('on'); if (!guess && k) say(k === 1 ? 'Another one. I’m basically giving it away.' : 'Last clue. That shadow on the wall? Also a clue.', 'talk'); await wait(2300); }
+        if (!alive()) return; $('.hs-time').classList.add('on'); await wait(4200); if (!alive()) return; say(guess ? 'Pens down…' : 'No guess? Playing it safe. Here it comes…', 'think'); opts.forEach((b) => { b.disabled = true; });
+        for (const x of mix(four.filter((q) => q !== me))) { await wait(520); if (!alive()) return; opts.find((b) => b.dataset.c === x.city).classList.add('no'); sfx('deny'); } await wait(900); reveal();
+      },
+      async wall() {
+        const all = mix([me, ...them.slice(0, 19)]); stage.innerHTML = `<div class="hs-wall">${all.map((x, i) => `<div class="hs-win1" data-c="${esc(x.city)}" style="${col(x.pal)};--i:${i}">${land(x)}<b>${esc(x.city)}</b></div>`).join('')}</div>`;
+        const tile = (x) => [...stage.querySelectorAll('.hs-win1')].find((c) => c.dataset.c === x.city); say(`${all.length} cities. One World Championship. And I’ve got the light switch.`, 'talk'); await wait(3000); let left = mix(all.filter((x) => x !== me));
+        const LINE = ['Good night, good night…', 'Sorry. Not sorry. A bit sorry.', 'This is the best job in the world.', 'It’s getting dark in here.']; let n = 0;
+        while (left.length > 1) { if (!alive()) return; const cut = left.length > 9 ? 5 : left.length > 5 ? 3 : 1, bye = left.splice(0, Math.min(cut, left.length - 1)); for (const x of bye) { tile(x).classList.add('off'); sfx('click'); await wait(110); if (!alive()) return; } say(bye.length === 1 ? fallen(bye[0], R) : LINE[n++ % LINE.length], bye.length === 1 ? 'sad' : 'talk'); await wait(bye.length === 1 ? 1900 : 1250); }
+        if (!alive()) return; const a = tile(me), b = tile(left[0]); say(`${mix([me.city, left[0].city]).join(' or ')}?`, 'think'); el.classList.add('hush');
+        for (let k = 0; k < 9; k++) { a.classList.toggle('dim', k % 2 === 0); b.classList.toggle('dim', k % 2 === 1); sfx('hover'); await wait(170 + k * 45); if (!alive()) return; }
+        a.classList.remove('dim'); b.classList.add('off'); sfx('click'); await wait(900); reveal();
+      },
+    };
+    if (still) reveal(); else { sfx('whoosh'); SHOW[o.kind](); }
+  }
+  global.RLHostDraw = { play: hostDraw };
 })(window);

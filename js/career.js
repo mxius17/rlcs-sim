@@ -4154,14 +4154,14 @@
     const mark = (k) => { C.cutSeen = (C.cutSeen || []).concat(k).slice(-40); save(); };
     const replay = () => api.render();
     // the season's scene overview, at the very start of a season
-    if (C.step === 0 && !seen('scene|' + C.season) && sceneEntries(C.season).length) { mark('scene|' + C.season); showDue = Date.now() + 900; setTimeout(() => playSceneOverview(C.season, replay), 350); return; }
+    if (C.step === 0 && !seen('scene|' + C.season) && sceneEntries(C.season).length) { mark('scene|' + C.season); showDue = Date.now() + 460; setTimeout(() => playSceneOverview(C.season, replay), 350); return; }
     // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
     const dn = Object.keys(drawsFor()).find((d) => C.step >= sIdx(drawsFor()[d].at) && C.step <= sIdx(drawsFor()[d].ev));
-    if (dn && autoI && !seen('draw|' + C.season + '|' + dn)) { mark('draw|' + C.season + '|' + dn); showDue = Date.now() + 900; setTimeout(() => playHostDraw(dn, replay), 350); return; }
-    if ((st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && global.RLCutscene && autoI && !seen(cutKey)) { mark(cutKey); showDue = Date.now() + 900; setTimeout(() => playMajorIntro(st), 350); return; }
-    if (st.type === 'nation' && global.RLNationsIntro && autoI && !seen(cutKey) && eventCfg(st).cfg.size) { mark(cutKey); showDue = Date.now() + 900; setTimeout(() => playNationIntro(st), 350); return; }
+    if (dn && autoI && !seen('draw|' + C.season + '|' + dn)) { mark('draw|' + C.season + '|' + dn); showDue = Date.now() + 460; setTimeout(() => playHostDraw(dn, replay), 350); return; }
+    if ((st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || week) && global.RLCutscene && autoI && !seen(cutKey)) { mark(cutKey); showDue = Date.now() + 460; setTimeout(() => playMajorIntro(st), 350); return; }
+    if (st.type === 'nation' && global.RLNationsIntro && autoI && !seen(cutKey) && eventCfg(st).cfg.size) { mark(cutKey); showDue = Date.now() + 460; setTimeout(() => playNationIntro(st), 350); return; }
     // the season's awards ceremony plays once when the review is reached
-    if (st.type === 'review' && X() && X().hasAwards() && !X().awardsSeen() && autoI) { X().markAwards(); showDue = Date.now() + 900; setTimeout(() => X().openAwards(C.season), 450); }
+    if (st.type === 'review' && X() && X().hasAwards() && !X().awardsSeen() && autoI) { X().markAwards(); showDue = Date.now() + 460; setTimeout(() => X().openAwards(C.season), 450); }
     else if (st.type === 'review' && X() && X().hasAwards() && !autoI) X().markAwards();
   }
   /** This season's shows to watch again: the season overview, the host draws so far, the intros of every event whose
@@ -4189,49 +4189,34 @@
   /** One event's host draw: a reel of candidate cities spinning down to the host, then the season's hosts so far. */
   function playHostDraw(slot, after) {
     if (!C || !drawsFor()[slot]) return;
-    const old = document.querySelector('.hdraw'); if (old) old.remove();
     const H = seasonHosts(C.season), TH = window.RL_EVENT_THEMES || {}, D = drawsFor()[slot];
     const city = slot === 'ko' ? koCity() : H[slot];
     const country = (HOST_PAL[city] || [''])[0];
     const flagOf = (c) => (c ? global.RL_DATA.flagFor(c === 'United Kingdom' ? (city === 'Edinburgh' ? 'Scotland' : 'England') : c) || '' : '');
     const th = TH[hostKey(city)] || (slot === 'ko' ? TH.kickoff : slot === 'w' ? TH['career-worlds'] : null) || { a: '#2f6fec', b: '#0b1a44', c: '#ffffff' };
     const pool = slot === 'ko' ? KO_POOL : slot === 'w' ? WORLDS_CITIES : CITIES;
-    const others = pool.filter((c) => c !== city && !Object.values(H).includes(c));
-    const names = Array.from({ length: 24 }, () => pick(others.length ? others : pool)).concat(city);
     const when = { ko: `Season opener · ${KO_VENUES[city] || city}`, m1: 'Split 1 Major · after Opens 1–3', m2: 'Split 2 Major · after Opens 4–6', w: 'Worlds Week · the season finale' }[C.sched && slot !== 'ko' && slot !== 'w' ? '' : slot] || (() => { const sp = +slot.slice(1), os = SCH().filter((x) => x.type === 'open' && x.split === sp); return 'Split ' + sp + ' Major' + (os.length ? ' · after ' + (os.length === 1 ? os[0].name : 'Opens ' + os[0].name.slice(5) + '–' + os[os.length - 1].name.slice(5)) : ''); })();
-    const intro = { ko: 'The season opener has a new home every year. Twenty-four clubs from all seven regions will travel to…', m1: 'The Split 1 Opens are about to start. The sixteen best teams of the split will meet at the Major in…', m2: 'Split 2 is about to start. The second Major of the season will be played in…', w: 'Both Majors and the 1v1 and 2v2 Opens are done. Worlds Week, the season finale, will be held in…' }[C.sched && slot !== 'ko' ? (slot === 'w' ? 'cw' : '') : slot] || (slot === 'w' ? 'The Majors are done. Worlds Week, the season finale, will be held in…' : 'A new split is about to start. Its Major will be played in…');
     // the season so far: hosts already drawn, this one, and those still to come
     const order = Object.keys(drawsFor());
     const chip = (d) => { const c = d === 'ko' ? koCity() : H[d], known = d !== slot && drawnSlot(d) && !(d === 'ko' && false);
       return `<span class="hd-chip${d === slot ? ' cur' : ''}${known ? ' known' : ''}"><small>${esc(drawsFor()[d].name.replace('Club Championship ', ''))}</small><b>${d === slot ? '<i class="hd-q">?</i><i class="hd-a">' + esc(c) + '</i>' : known ? esc(c) : 'To be drawn'}</b></span>`; };
-    const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const el = document.createElement('div');
-    el.className = 'hdraw one' + (reduce ? ' still' : '');
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'RLCS ' + C.season + ' ' + D.name + ' host draw');
-    el.innerHTML = `<div class="hd-in"><header class="hd-head"><small>RLCS ${C.season} · Host draw</small><h2>${esc(D.name.replace('Club Championship ', ''))} <em>host</em></h2><p>${esc(intro)}</p></header>
-      <div class="hd-card big" style="--a:${th.a};--b:${th.b};--c:${th.c};--on:${th.on || '#fff'};--stops:${names.length - 1};--dur:3600ms">
-        <div class="hd-top"><b>${esc(D.name)}</b><small>${slot === 'ko' ? 'Season opener<span class="hd-venue"> · ' + esc(KO_VENUES[city] || city) + '</span>' : esc(when)}</small></div>
-        <div class="hd-reel"><div class="hd-strip">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</div></div>
-        <div class="hd-res"><span class="hd-flag">${flagOf(country)}</span><span>${esc(country)}</span><i>Drawn</i></div>
-      </div>
-      <div class="hd-season">${order.map(chip).join('')}<span class="hd-chip known fixed"><small>Esports World Cup</small><b>${esc(EWC_CITY)}</b></span></div>
-      <div class="hd-ui"><button class="btn hd-skip" type="button">Skip</button><button class="btn primary hd-go" type="button">Continue ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
-    document.body.appendChild(el);
-    document.documentElement.classList.add('cer-open');
-    const card = el.querySelector('.hd-card'), timers = [];
-    const sfx = (n) => global.RLSfx && global.RLSfx.play(n);
-    const finish = (instant) => { timers.forEach(clearTimeout); if (instant) card.style.setProperty('--dur', '1ms'); card.classList.add('spin', 'now', 'won'); el.classList.add('done'); el.querySelector('.hd-go').focus({ preventScroll: true }); };
-    const close = () => { timers.forEach(clearTimeout); document.removeEventListener('keydown', onKey, true); el.classList.add('out'); document.documentElement.classList.remove('cer-open'); setTimeout(() => { el.remove(); if (after) after(); }, reduce ? 0 : 260); };
-    const onKey = (ev) => { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (el.classList.contains('done')) close(); else finish(true); } };
-    document.addEventListener('keydown', onKey, true);
-    el.querySelector('.hd-skip').addEventListener('click', () => (el.classList.contains('done') ? close() : finish(true)));
-    el.querySelector('.hd-go').addEventListener('click', close);
-    if (reduce) { finish(true); return; }
-    sfx('whoosh');
-    timers.push(setTimeout(() => { card.classList.add('spin'); requestAnimationFrame(() => card.classList.add('now')); }, 900));
-    // ticks as the reel slows down
-    for (let k = 0; k < 9; k++) timers.push(setTimeout(() => sfx('hover'), 900 + 3600 * (1 - Math.pow(1 - (k + 1) / 10, 0.45))));
-    timers.push(setTimeout(() => { sfx('impact'); finish(false); }, 900 + 3600));
+    // the other candidates (the same ones when it is watched again), a mix of nearby and far away
+    const info = (c) => { const v = HOST_PAL[c] || ['', '#2f6fec', '#0b1a44', '#ffffff'], t = TH[hostKey(c)]; return { city: c, country: v[0], flag: '', pal: t ? { a: t.a, b: t.b, c: t.c } : { a: v[1], b: v[2], c: v[3] } }; };
+    const known = (c) => !global.RLCutscene.has || global.RLCutscene.has(c), key = (c) => { let h = 7; for (const ch of C.season + slot + c) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+    const others = pool.filter((c) => c !== city && known(c) && !Object.values(H).includes(c)).sort((x, y) => key(x) - key(y)), near = others.filter((c) => CITY_REGION[c] === CITY_REGION[city]).slice(0, 2);
+    const cand = near.concat(others.filter((c) => !near.includes(c))).slice(0, 19);
+    // has the city hosted before in this career?
+    const past = []; Object.keys(C.hosts || {}).map(Number).sort((a, b) => a - b).forEach((y) => Object.entries(C.hosts[y]).forEach(([k, c]) => { if (c === city && y < C.season) past.push([y, { ko: 'Kick-Off', w: 'Worlds' }[k] || 'Major ' + k.slice(1)]); }));
+    const lastT = past[past.length - 1], record = lastT ? `Hosted ${lastT[1]} in ${lastT[0]}${past.length > 1 ? ` · ${E.ordinal(past.length + 1)} time` : ''}` : 'First time hosting';
+    const majors = Object.keys(drawsFor()).filter((d) => d !== 'ko' && d !== 'w');
+    global.RLHostDraw.play({
+      kind: slot === 'ko' ? 'board' : slot === 'w' ? 'wall' : majors.indexOf(slot) % 2 ? 'guess' : 'cards', seed: C.season + '|' + slot + '|' + city, city, country, flag: flagOf(country), pal: { a: th.a, b: th.b, c: th.c },
+      kicker: `RLCS ${C.season} · Host draw`, title: slot === 'ko' ? 'Where does it all kick off?' : slot === 'w' ? 'Who gets the World Championship?' : `Who hosts ${D.name}?`,
+      venue: slot === 'ko' ? KO_VENUES[city] || '' : '', when: slot === 'ko' ? 'RLCS ' + C.season : when, record, again: !!lastT, regionOf: (c) => api.regions[CITY_REGION[c]] || CITY_REGION[c] || (HOST_PAL[c] || [''])[0], others: cand.map(info),
+      chips: order.map(chip).join('') + `<span class="hd-chip known fixed"><small>Esports World Cup</small><b>${esc(EWC_CITY)}</b></span>`, go: `Continue ${global.RLIcon ? global.RLIcon('right') : ''}`,
+      onGuess: (right) => { const k = C.season + '|' + slot, G = C.drawGuess || (C.drawGuess = { n: 0, ok: 0, seen: [] }); if (!G.seen.includes(k)) { G.seen = G.seen.concat(k).slice(-20); G.n++; if (right) G.ok++; save(); } return `Your guesses this career: ${G.ok} of ${G.n} right`; },
+      after,
+    });
   }
 
   /** The host city's intro for a Major (js/cutscene.js), with the 16 qualified teams. */
