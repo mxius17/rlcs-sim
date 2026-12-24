@@ -2985,7 +2985,7 @@
   // main menu keys: arrows move the highlight, Enter opens it
   document.addEventListener('keydown', (ev) => {
     if (state.view !== 'home' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (!app.querySelector('.gm') || document.querySelector('.modal-backdrop, .cut, .hero:not(.gone)')) return;
+    if (!app.querySelector('.gm') || document.querySelector('.modal-backdrop, .cut')) return;
     const t = ev.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
     const i = gmItems.findIndex((x) => x.k === gmGet());
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
@@ -3119,7 +3119,7 @@
   // keyboard: "/" jumps to the search, Esc / Backspace go back a level (like a console's back button)
   document.addEventListener('keydown', (ev) => {
     if (state.view !== 'home' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (document.querySelector('.modal-backdrop, .cut, .hero:not(.gone)')) return;
+    if (document.querySelector('.modal-backdrop, .cut')) return;
     const t = ev.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     if (ev.key === '/' && !typing) { const q = document.getElementById('compQuery'); if (q) { ev.preventDefault(); q.focus(); } return; }
     if (ev.key === 'Escape' || (ev.key === 'Backspace' && !typing)) {
@@ -3882,7 +3882,7 @@
     if (ev.key === 'Escape' && modalRoot.innerHTML) { closeModal(); return; }
     if (ev.key === 'Escape' && live && live.full) { setFull(false); return; }
     const tg = ev.target, typing = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName));
-    if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'k' || ev.key === 'K')) { ev.preventDefault(); if (!document.querySelector('.cut, .side-cer, .hero:not(.gone)')) openJump(); return; }
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'k' || ev.key === 'K')) { ev.preventDefault(); if (!document.querySelector('.cut, .side-cer')) openJump(); return; }
     // F: fullscreen for the live viewer and the ceremonies / intros
     if ((ev.key === 'f' || ev.key === 'F') && !typing && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (document.querySelector('.cut, .side-cer') || (live && document.getElementById('matchCentre')))) {
       ev.preventDefault();
@@ -3890,7 +3890,7 @@
       try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) { toast('Fullscreen is not available here.'); }
       return;
     }
-    const covered = !!document.querySelector('.cut, .side-cer, .hero:not(.gone)');
+    const covered = !!document.querySelector('.cut, .side-cer');
     if (!typing && !covered && !ev.ctrlKey && !ev.metaKey) {
       if (ev.altKey && (ev.key === 'h' || ev.key === 'H' || ev.code === 'KeyH')) { ev.preventDefault(); closeModal(); go('home'); return; }
       if (!ev.altKey && !modalRoot.innerHTML) {
