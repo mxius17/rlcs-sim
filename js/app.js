@@ -3970,7 +3970,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-24b', items: [
+  const WHATS_NEW = { v: '2026-12-24c', items: [
+    ['🏷️', 'Player names that belong in the RLCS', 'New players now get tags built like the real ones: short, a bit bent, regional, with few numbers.'],
     ['🌍', 'Host draws with a show', 'Dribbles, a ball with opinions, now hosts every host draw. Twelve different shows take turns: a race, a shootout, a claw machine, a scratch card, a bracket and more.'],
     ['⏪', 'Rewatch any series', 'Every finished series has a Rewatch button. A match you watched live comes back exactly as it was, down to the last touch; a simulated one is played out to its result. In career, Replays opens every event of the last three seasons.'],
     ['🗺️', 'Map rotations', 'Every season has its own rotation out of 16 stadiums, with new and returning maps each year. Neo Tokyo is always game 6 and Champions Field always decides. Open it with the Maps button of a series.'],

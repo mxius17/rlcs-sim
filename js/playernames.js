@@ -1,42 +1,39 @@
 /* RL Esports Simulator — generated player names (gamer tags).
  *
- * One generator for every made-up player: career rookies, academy prospects, regens, custom worlds and the tournament
- * builder. About 20 tag styles over a ~900-word list and big first-name lists per culture, so a world of 600 players
- * never sounds alike: plain words ("Frost"), word + number ("nova27", "ember2004"), compounds ("IceFox"), prefixes and
- * suffixes ("xRaven", "lilMango", "turboz"), clipped first names ("Raph", "Mateo.G", "Kenta9"), leetspeak ("n1ghtowl"),
- * syllable names ("Zyvarin"), initials ("J.Flint"), reversed and stretched tags ("tsorf", "Novaa"), doubled syllables
- * ("Momo"), culture endings ("Ryokun", "Pedrinho") and more.
- *   RLPlayerName.raw(culture, firstNames, words) -> a tag (career.js styles the case and checks length 3–11)
- *   RLPlayerName.size(words, firsts) -> how many different tags it can make
+ * For every made-up player: career rookies, academy prospects, regens, custom worlds. The tags are built the way real
+ * Rocket League pros name themselves, measured on the ~1,500 real tags in the game's own data (js/data*.js): short (six
+ * letters on average), one word, hardly any digits, very few compounds.
+ *   - invented tags, letter by letter, by the habits of the real ones of that region ("retals", "kofyr", "noly" are real)
+ *   - a plain word with some attitude ("repeat", "Silent"), or the same bent a little ("nightt", "Toxiic", "mtzr")
+ *   - a first name as it is, clipped or bent ("zach", "Kev", "Zamué")
+ *   - a few initials ("kv1"), Arabic number letters in MENA ("M7md"), two words ("BeastMode")
+ *   RLPlayerName.raw(culture, firstNames, region) -> a finished tag with its case; never one of a real player
  */
 (function (global) {
   'use strict';
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const chance = (p) => Math.random() < p;
   const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
   const W = (s) => s.trim().split(/\s+/);
 
+  // words a pro would go by: moods, moves, sounds and a few things - no fruit, no furniture
   const WORDS = W(`
-    frost blaze nova comet echo ember onyx storm thunder rain mist ash cinder spark flare aurora dusk dawn tide wave reef coral canyon summit ridge glacier tundra dune oasis delta river brook creek lake fjord peak cliff cave grove forest willow cedar maple oak pine birch fern moss ivy thorn lotus orchid tulip lily rose sage basil mint clover acorn pebble stone flint slate quartz amber jade ruby opal topaz pearl cobalt copper iron steel chrome silver gold bronze zinc neon argon xenon helium plasma magma lava sol luna stella orion vega sirius nebula galaxy cosmo astro quasar pulsar meteor zenith nadir eclipse horizon
-    wolf fox otter panda koala raven falcon hawk eagle owl lynx tiger lion jaguar puma cougar panther leopard cheetah bear badger ferret weasel mink stoat hare rabbit bunny squirrel beaver moose elk deer stag buck bison yak llama alpaca camel zebra rhino hippo gecko iguana cobra viper python mamba adder newt toad frog shark orca whale dolphin seal walrus squid kraken crab lobster shrimp manta eel pike trout salmon tuna marlin goose duck swan heron crane stork pelican puffin penguin parrot macaw toucan robin wren finch sparrow jay crow magpie vulture condor kite osprey bat moth hornet wasp bee beetle mantis spider scorpion ant
-    pixel byte cipher vector quantum prism nimbus aero turbo nitro jet rocket boost drift flip spin dash zoom blitz bolt volt watt amp ohm laser radar sonar sensor chip core node link sync ping lag glitch patch mod hack code data cache proxy kernel shell root logic matrix vertex photon proton neutron atom ion quark fusion reactor engine motor gear piston valve clutch axle wheel tire rim spoke chassis spoiler decal octane fennec dominus breakout venom
-    mango kiwi lemon lime peach plum cherry berry grape melon papaya guava coconut banana apple pear fig olive pepper chili wasabi ginger cinnamon nutmeg vanilla cocoa mocha latte espresso chai matcha boba toast waffle pancake muffin cookie biscuit donut bagel pretzel nacho taco burrito sushi ramen udon tofu kimchi dumpling bao noodle rice bean corn popcorn candy gummy toffee fudge caramel honey syrup jelly jam
-    swift rapid quick silent sly calm wild brave bold keen sharp lucky salty spicy sleepy lazy crazy hyper mega ultra super giga tiny mini chill cozy fuzzy fluffy sneaky shady shiny glossy vivid lucid rusty dusty misty frosty stormy sunny windy rainy snowy icy toxic atomic sonic cosmic stellar lunar solar polar tidal feral savage noble royal grim dark bright pale crimson scarlet azure cyan teal violet indigo ivory ebony
-    titan atlas odin thor loki freya zeus hermes apollo ares hades kronos nyx hydra sphinx griffin phoenix dragon wyvern golem troll goblin elf dwarf wizard mage rogue ranger paladin knight squire baron duke king queen prince jester bard monk ninja samurai ronin shogun viking pirate corsair raider bandit outlaw sheriff ghost spirit wraith shade specter phantom demon angel seraph oracle prophet nomad drifter wanderer pilgrim
-    dribble flick reset ceiling demo bump pinch whiff save clear rotate shadow challenge fake hook redirect volley smash dunk swipe slide glide soar dive leap vault sprint chase hunt stalk strike crash burst rush surge
-    zero hero nemo kilo alpha omega sigma gamma beta theta kappa zeta iota tango foxtrot bravo charlie romeo juliet oscar sierra victor yankee
-    blitzy mojo jinx vibe hype buzz fizz pop zap zip snap crackle boom bang bam pow wham kaboom yeet bonk boop beep honk vroom whoosh swoosh
-    arrow blade sword spear lance axe hammer anvil shield helm crown throne tower castle bridge harbor anchor compass lantern beacon torch candle mirror crystal rune glyph sigil totem relic
-    jazz blues funk soul disco techno tempo rhythm bass drum chord lyric verse remix vinyl synth reverb echoe chorus
-    chess rook bishop pawn gambit check ace joker spade club heart diamond dice token coin penny nickel dime
-    cloud thunderbolt lightning tornado cyclone typhoon blizzard hail sleet drizzle breeze gust zephyr monsoon
-    paper scissors pencil marker crayon eraser ruler stapler laptop console joystick controller arcade cartridge
-    north south east west polaris equator tropic arctic sahara gobi andes alps everest kilimanjaro
-    `);
-  const SHORT = WORDS.filter((w) => w.length <= 5);
-  const PRE = ['x', 'xx', 'mr', 'lil', 'its', 'not', 'dr', 'sir', 'el', 'le', 'yo', 'just', 'the', 'im', 'iam', 'real', 'big', 'kid', 'king', 'lord', 'capt', 'mc', 'oh', 'sr', 'papa', 'baby', 'young', 'old', 'ice', 'saint', 'pro', 'top', 'ez', 'neo', 'ultra', 'mega', 'mini', 'shy', 'only', 'no', 'one', 'dj', 'mx', 'zz'];
-  const SUF = ['y', 'ie', 'z', 'zz', 'x', 'o', 'io', 'ey', 'ix', 'er', 'ii', 'ito', 'inho', 'ao', 'kun', 'san', 'oo', 'ah', 'ster', 'man', 'boy', 'kid', 'king', 'god', 'rl', 'gg', 'tv', 'ay', 'ee', 'us', 'os', 'is', 'ez', 'ski', 'son', 'ton', 'ly', 'ish', 'zy', 'xd', 'ow', 'aa', 'ox', 'ux', 'en', 'an', 'el', 'ar', 'yo'];
-  // more first names per culture (career.js adds its own lists)
+    silent repeat express special memory vision reveal rise scream extra faded motion notify seek rapid classic chronic sonic static toxic frantic cryptic mystic hectic hexic lucid vivid livid placid rigid solid candid torrid
+    calm numb pale bleak grim stern blunt brisk swift slick sharp crisp fresh frail vague vast mute meek mellow hollow shallow sallow narrow arrow shadow echo ember onyx nova comet lunar solar polar astral atlas orbit eclipse zenith
+    drift glide slide shift lift swerve veer sway spin twist flick snap clutch reset rewind replay react recoil rebound return relay refuse resist revoke remedy rogue rebel ransom riot rumor ruin rust rapture raven
+    haze daze gaze blaze craze maze phase chase trace grace brace pace space fate faith myth oath truth wrath proof pulse impulse verse curse virtue vice venom void vapor vortex vertex apex index cortex helix onset offset outset mindset
+    ghost phantom spectre wraith spirit omen oracle prophet exile nomad drifter stranger outcast outlaw loner sniper striker raider reaper keeper ranger hunter jester
+    fever fury frenzy panic mayhem havoc chaos crisis tension pressure friction reaction fusion fission traction fraction illusion delusion passion mission lesion oblivion legion region union
+    dusk dawn dusty misty foggy frost freeze frozen winter autumn storm thunder static signal cipher syntax vector matrix turbo nitro torque throttle ignite igniter spark flare flash flux flow rush crash clash slash dash smash
+    kid king prince noble royal regal legacy legend rookie prodigy genius maestro virtuoso maverick savant sensei
+    sleepy dreamy moody gloomy lazy hazy shady steady empty lonely lucky risky tricky wicked ragged rugged jaded wasted twisted blessed cursed haunted noted sorted
+    zero first last never always maybe almost only just enough again nowhere tilt tilted salty savage mercy merciless ruthless relentless restless reckless careless timeless endless flawless
+    monk ace joker rook ronin shogun viper cobra falcon hawk wolf lynx krab rat koala
+    crown throne blade dagger lance archer armor sigil rune relic totem prism mirage aura karma zen nirvana euphoria utopia arcade
+    tempo rhythm melody chorus encore echoes octave treble synth disco techno sonata
+  `);
+  const ADJ = W('first fast blue dark lost cold wild mad bad true last late raw slow quick pure lone dead big lil half next old real'), NOUN = W('killer mode boy kid fox wolf storm jack light man star shot fire ice ghost king day night time wave ace hand touch sense dream mind');
   const FIRST = {
     fr: W('alexis antoine bastien benoit cedric clement corentin damien dorian elie emile esteban etienne evan fabien florian gael gaetan hugo jordan kylian lilian loic lorenzo mael marius mathis matteo maxence nolan paul quentin remi romain sacha samuel simon tanguy thibault tom valentin victor yanis'),
     es: W('adrian alberto andres angel antonio bruno cesar cristian dani david eduardo enrique fernando francisco gonzalo hector ignacio jaime jesus joel jon juan lucas luis manuel martin miguel nacho oscar pedro rafa ramon roberto samuel tomas unai victor xavi'),
@@ -60,180 +57,85 @@
     oce: W('aidan alex angus bailey blake brodie callum campbell corey declan ewan fletcher hamish hayden isaac jai jett jordan kai keegan kobe koby liam logan lucas mason max nate noah rhys tama tyson wiremu zac'),
     ssa: W('abdi ade amani ayo baraka bongani chidi dumisani emeka femi jabari juma kagiso kamau kayode kofi lebo mandla mpho mthunzi nkosi obinna oluwaseun sizwe sello simba tafara tau tshepo uche zuberi'),
   };
-  // surnames and local-language words per culture: "J.Rossi", "Kovač", "fuego7", "Kaze"
-  const SURNAME = {
-    fr: W('Martin Bernard Dubois Moreau Laurent Girard Roux Fournier Lambert Fontaine Rousseau Mercier Blanc Garnier Chevalier Faure Leroy Morel Perrin Lefèvre Boyer Gauthier Rivière Lemaire Dupont'),
-    es: W('García Fernández López Martín Sánchez Romero Navarro Torres Ruiz Moreno Jiménez Álvarez Castillo Ortega Delgado Vega Molina Herrera Rubio Iglesias Serrano Cortés Prieto Rey Soto'),
-    de: W('Müller Schmidt Schneider Fischer Weber Wagner Becker Hoffmann Schulz Koch Richter Klein Wolf Neumann Schwarz Braun Krüger Hartmann Lange Werner Vogel Jäger Frank Berger Busch'),
-    en: W('Smith Jones Taylor Brown Wilson Evans Thomas Walker Wright Robinson Thompson White Hughes Edwards Green Hall Wood Harris Clarke Turner Cooper Hill Ward Morgan Baker'),
-    nl: W('deJong Jansen deVries Bakker Visser Smit Meijer deBoer Mulder Bos Vos Peters Hendriks Dekker Brouwer deWit Dijkstra Kok Vermeulen'),
-    nordic: W('Hansen Johansen Olsen Larsen Andersen Nielsen Lindqvist Berg Holm Dahl Lund Nyström Ekström Virtanen Korhonen Mäkinen Lindgren Sandberg Strand Haugen'),
-    pl: W('Nowak Kowalski Wiśniewski Wójcik Kamiński Lewandowski Zieliński Szymański Woźniak Kozłowski Novák Dvořák Svoboda Horák Kovač Bondarenko Shevchenko Petrauskas'),
-    it: W('Rossi Russo Ferrari Esposito Bianchi Romano Colombo Ricci Marino Greco Bruno Gallo Conti DeLuca Costa Giordano Mancini Rizzo Lombardi Moretti'),
-    pt: W('Silva Santos Ferreira Pereira Oliveira Costa Rodrigues Martins Sousa Fernandes Gonçalves Gomes Lopes Marques Alves Almeida Ribeiro Pinto Carvalho Teixeira'),
-    us: W('Johnson Williams Miller Davis Anderson Jackson Martin Lee Harris Clark Lewis Young Allen King Scott Hill Adams Nelson Baker Carter Mitchell Roberts Turner Phillips Parker'),
-    mx: W('Hernández González Rodríguez Pérez Ramírez Flores Cruz Morales Reyes Gutiérrez Ortiz Chávez Ramos Mendoza Vargas Castro Medina Aguilar Herrera Guzmán'),
-    br: W('Souza Lima Barbosa Rocha Dias Nascimento Andrade Moura Freitas Cardoso Teixeira Araújo Correia Cavalcanti Monteiro Mendes Batista Campos Moreira Nunes'),
-    ar: W('González Rodríguez Gómez Fernández Díaz Martínez Pérez Romero Sosa Álvarez Torres Ruiz Benítez Acosta Medina Herrera Suárez Aguirre Pereyra Giménez'),
-    arab: W('AlHarbi AlQahtani AlOtaibi AlDosari AlShehri AlGhamdi AlZahrani AlMutairi AlAnazi AlShammari Haddad Khalil Nasser Mansour Saleh Hamdan Farouk Rahman Aziz Salem'),
-    maghreb: W('Benali Bouzid Haddad Mansouri Belkacem Amrani Cherif Brahimi Saidi Hamidi Boukhari Lahlou Tazi Bennani Ziani Rahmani Mekki Chaoui Fassi Alaoui'),
-    jp: W('Sato Suzuki Takahashi Tanaka Watanabe Ito Yamamoto Nakamura Kobayashi Kato Yoshida Yamada Sasaki Yamaguchi Matsumoto Inoue Kimura Hayashi Shimizu Mori'),
-    kr: W('Kim Lee Park Choi Jung Kang Cho Yoon Jang Lim Han Oh Seo Shin Kwon Hwang Ahn Song Yoo Hong'),
-    sea: W('Nguyen Tran Le Pham Hoang Santos Reyes Cruz Bautista Wong Tan Lim Ng Rahman Hassan Ibrahim Wijaya Saputra Siregar Chaiyaporn'),
-    cn: W('Wang Li Zhang Liu Chen Yang Huang Zhao Wu Zhou Xu Sun Ma Zhu Hu Guo He Lin Luo Gao'),
-    oce: W('Smith Brown Wilson Taylor Ngata Tuilagi Walker Kelly Murphy Ryan Campbell Stewart Thompson Henare Parata Tamihana Fale Vaifale Tupou Sopoaga'),
-    ssa: W('Dlamini Nkosi Ndlovu Mokoena Khumalo Mahlangu Okafor Adeyemi Mensah Boateng Otieno Kamau Mwangi Banda Phiri Moyo Sibanda Chikwanha Nyathi Osei'),
-  };
-  const LOCALW = {
-    fr: W('loup feu nuit ciel orage etoile renard lune soleil vent glace eclair rapide fou roi fleche ombre brume'),
-    es: W('fuego lobo noche cielo rayo estrella zorro luna sol viento hielo rapido loco rey flecha sombra trueno toro'),
-    de: W('blitz wolf nacht himmel sturm stern fuchs mond sonne wind eis schnell kaiser pfeil schatten donner adler'),
-    en: W('bloke mate gaffer chap legend banter cuppa brolly toff geezer'),
-    nl: W('bliksem wolf nacht storm ster vos maan zon wind ijs snel koning pijl schaduw donder'),
-    nordic: W('ulv natt himmel storm stjerne rev maane sol vind is lyn konge pil skygge torden bjorn falk'),
-    pl: W('wilk noc niebo burza gwiazda lis ksiezyc slonce wiatr lod szybki krol strzala cien grzmot orzel'),
-    it: W('lupo fuoco notte cielo fulmine stella volpe luna sole vento ghiaccio veloce re freccia ombra tuono'),
-    pt: W('lobo fogo noite ceu raio estrela raposa lua sol vento gelo rapido rei flecha sombra trovao'),
-    us: W('rodeo canyon bayou maverick hustle clutch rookie slugger buckeye'),
-    mx: W('fuego lobo jaguar chile tormenta rayo estrella guerrero aguila luna sol mole tequila azteca'),
-    br: W('fogo lobo onca raio estrela trovao jacare tucano samba ginga craque garoto molek boto saci'),
-    ar: W('fuego lobo gaucho pampa condor rayo tango mate trueno estrella'),
-    arab: W('nar dheeb layl samaa barq najm thaleb qamar shams reeh saqr asad fahd nimr malik sahm'),
-    maghreb: W('nar dib lil sma barq nejma shems rih sqer sbaa atlas sahara'),
-    jp: W('kaze hoshi tsuki yoru kitsune ryu raijin sora kumo yuki kage hono tora taka shin akai'),
-    kr: W('byeol baram dal bam horangi yong noeul haneul bul bit kkum nabi sori'),
-    sea: W('angin bintang bulan harimau naga api kilat langit apoy bituin hangin buwan'),
-    cn: W('feng long hu xing yue huo lei yun shan hai ying jin'),
-    oce: W('taniwha moana kiwi mana kea tui aroha rangi'),
-    ssa: W('simba moto upepo nyota mwezi jua radi tembo chui ubuntu shumba ndlovu'),
-  };
-  const SYMS = ['.µ', '.x', '.exe', '.gg', '.rl', '.tv', '.jpg', '.zip', '.io', '.dev', '.ex', '.pro'];
-  const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'IX', 'X'];
-  const CULT_END = { jp: ['kun', 'chan', 'san', 'ji', 'ta'], kr: ['ie', 'ah', 'ssi'], br: ['inho', 'zinho', 'ao', 'ito'], mx: ['ito', 'cito', 'in'], ar: ['ito', 'cito'], es: ['ito', 'i', 'ete'], it: ['ino', 'etto', 'uzzo'], pt: ['inho', 'ao'], fr: ['ou', 'ot', 'ie'], de: ['i', 'chen'], nl: ['ie', 'tje'], nordic: ['e', 'i'], pl: ['ek', 'usz'], arab: ['o', 'oo', 'z'], maghreb: ['ou', 'i'], sea: ['ie', 'oy'], cn: ['zi', 'er'], oce: ['o', 'zza', 'y'], ssa: ['o', 'z'], us: ['y', 'ster'], en: ['y', 'o', 'zza'] };
-  const SY1 = W('Ze Ka Vo Ry Ni Lu Ax Bre Ce Da Fi Jo Ky Mi No Py Sa Ty Va Xe Ko Ar El Gu Ha Ji Re Sk Tr Wy Zo Qa Ve Ri Ta Lo Ma Ne Ro Su Za Bo Co Di Fe Ga He Ki Le Mo Nu Po Ru Se Ti Vi Xa Yu Zu');
-  const SY2 = W('r n l x z k v th sh dr mm ss nd rk lt st nt rv lv ck ph rr tt').concat(['']);
-  const SY3 = W('o a ix en ar us yn ie eo an ex y i el ox ion ara ino ett ora ius ari eon yx ith oz uma ela');
-  const L = 'abcdefghijklmnopqrstuvwxyz';
-  const LEET = { a: '4', e: '3', i: '1', o: '0', s: '5', t: '7' };
-  const leet = (w) => w.replace(/[aeiost]/g, (c) => (Math.random() < 0.55 ? LEET[c] : c));
-  const num = () => { const r = Math.random(); return r < 0.55 ? String(ri(1, 99)) : r < 0.75 ? String(ri(0, 9)) + String(ri(0, 9)) : r < 0.9 ? String(ri(100, 999)) : String(ri(1990, 2012)); };
-  function clip(n) {
-    const r = Math.random();
-    if (r < 0.3) return n.slice(0, ri(3, Math.max(3, Math.min(5, n.length))));
-    if (r < 0.5) return n.slice(0, ri(3, 4)) + pick(['y', 'z', 'x', 'o', 'ie', 'i']);
-    if (r < 0.65) return n.replace(/[aeiou](?=[^aeiou]*$)/, '') || n;
-    if (r < 0.8) return n.split('').reverse().join('').slice(0, ri(3, 6));
-    return n;
-  }
-
-  // never hand out a crude or hateful tag (checked on the plain letters, so leetspeak can't sneak past)
-  const BAD = /sex|fuck|fuk|shit|cunt|nazi|nigg|fag|porn|dick|cock|whore|slut|hitler|kkk|penis|vagin|anus|rapist|pedo|boob|tits|cum[0-9]|^cum|bitch|wank|piss|twat|jizz|nsfw|retard|negro|chink|spic|kike/;
+  const BAD = /sex|fuck|fuk|shit|cunt|nazi|nigg|fag|porn|dick|cock|whore|slut|hitler|kkk|penis|vagin|anus|rapist|pedo|boob|tits|cum[0-9]|^cum|bitch|wank|piss|twat|jizz|^bra$|nsfw|retard|negro|chink|spic|kike/;
   const plain = (n) => String(n).toLowerCase().replace(/4/g, 'a').replace(/3/g, 'e').replace(/1/g, 'i').replace(/0/g, 'o').replace(/5/g, 's').replace(/7/g, 't').replace(/[^a-z]/g, '');
-  function raw(culture, firstNames, words) {
-    for (let k = 0; k < 30; k++) { const n = raw1(culture, firstNames, words); if (!BAD.test(plain(n))) return n; }
-    return cap(pick(WORDS));
-  }
-  /** one tag; career.js styles its case and keeps tags of 3–11 characters */
-  function raw1(culture, firstNames, words) {
-    const WL = words && words.length ? WORDS.concat(words) : WORDS;
-    const FN = (firstNames || []).concat(FIRST[culture] || FIRST.en);
-    if (Math.random() < 0.12) { // very large combination styles
-      const SN = SURNAME[culture] || SURNAME.en, q = Math.random() * 100;
-      if (q < 30) { const a = pick(WL), b = pick(WL); return cap(a) + cap(b) + (Math.random() < 0.6 ? String(ri(1, 999)) : ''); }   // MangoRocket42
-      if (q < 55) return cap(pick(SY1) + pick(SY2) + pick(SY3)) + ' ' + pick(SN);                                          // Kavo Rossi
-      if (q < 75) return pick(WL) + '.' + pick(WL);                                                                         // nova.rocket
-      if (q < 90) return pick(L).toUpperCase() + pick(SN) + ri(1, 999);                                                    // JRossi42
-      return cap(pick(LOCALW[culture] || LOCALW.en)) + cap(pick(WL)) + (Math.random() < 0.5 ? String(ri(1, 99)) : '');     // FuegoWolf7
-    }
-    if (Math.random() < 0.38) { // the newer, more varied styles
-      const SN = SURNAME[culture] || SURNAME.en, LW = LOCALW[culture] || LOCALW.en, q = Math.random() * 100;
-      if (q < 10) return pick(SN);                                                                   // Rossi, Kovač
-      if (q < 18) return pick(L).toUpperCase() + (Math.random() < 0.5 ? '.' : '') + pick(SN);        // J.Rossi
-      if (q < 25) return cap(pick(FN)).slice(0, ri(3, 4)) + pick(SN);                                // LucRossi
-      if (q < 35) { const w = pick(LW); const r = Math.random(); return r < 0.4 ? cap(w) : r < 0.7 ? w + num() : w + pick(SUF); } // fuego7, Kaze
-      if (q < 43) return cap(pick(SHORT)) + ' ' + cap(pick(SHORT));                                 // Nova Fox
-      if (q < 48) return cap(clip(pick(FN))) + ' ' + cap(pick(SHORT));                               // Raph Wolf
-      if (q < 54) return pick(SHORT) + pick(['_', '-', '_', '.']) + pick(Math.random() < 0.5 ? SHORT : [num(), pick(SUF), pick(L) + pick(L)]); // nova_fx, ice-fox
-      if (q < 58) return 'xX' + pick(SHORT) + 'Xx';                                                  // xXnovaXx
-      if (q < 64) return String(ri(1, 99)) + pick(WL);                                               // 2fast, 7nova
-      if (q < 69) { const w = pick(WL); const d = w[0] + w.slice(1).replace(/[aeiou]/g, ''); return d.length >= 3 ? d : w; } // frst, dmnd
-      if (q < 76) return pick(WL) + pick(SYMS);                                                      // nova.exe, Nico.µ-style
-      if (q < 81) return cap(pick(WL)) + pick(ROMAN);                                                // NovaIII
-      if (q < 87) return cap(pick(SHORT)) + ri(1, 9) + cap(pick(SHORT));                            // Nova7Fox
-      if (q < 92) return pick(['Mr', 'Dr', 'Sir', 'Lil', 'Big', 'El', 'Le', 'Don', 'King', 'Saint']) + ' ' + cap(pick(Math.random() < 0.5 ? SHORT : SN)); // Mr Rossi, El Lobo
-      if (q < 96) return cap(pick(SN)).slice(0, ri(3, 5)) + num();                                    // Ross7
-      return pick(SY1) + pick(SY2) + pick(SY3) + ' ' + cap(pick(SHORT));                              // Kavo Wolf
-    }
-    if (Math.random() < 0.3) { // big combination styles
-      const q = Math.random() * 100;
-      if (q < 30) return cap(pick(SHORT)) + cap(pick(SHORT)) + num();                                // IceFox7
-      if (q < 55) { const a = pick(WL), b = pick(WL); return a.length + b.length <= 11 ? cap(a) + cap(b) : cap(a) + cap(pick(SHORT)); } // MangoRocket
-      if (q < 72) return pick(SY1) + pick(SY2) + pick(SY3) + pick(SY2) + pick(SY3);                  // Kavirelo
-      if (q < 85) return pick(PRE) + cap(pick(SHORT)) + num();                                       // xNova12
-      if (q < 95) return clip(pick(FN)) + cap(pick(SHORT)) + num();                                  // RaphWolf9
-      return pick(SY1) + pick(SY2) + pick(SY3) + pick(SUF) + num();                                  // Zornoxz7
-    }
-    const r = Math.random() * 100;
-    if (r < 13) return cap(pick(WL));                                                    // Frost
-    if (r < 25) return pick(WL) + num();                                                 // nova27, ember2004
-    if (r < 32) return cap(pick(SHORT)) + cap(pick(SHORT));                              // IceFox
-    if (r < 38) return pick(WL) + pick(SUF);                                             // frosty, turboz
-    if (r < 43) return pick(PRE) + cap(pick(WL));                                        // xRaven, lilMango
-    if (r < 58) return clip(pick(FN));                                                   // Raph, Leon, nayr
-    if (r < 63) return cap(pick(FN)) + (Math.random() < 0.5 ? '.' : '') + pick(L).toUpperCase(); // Mateo.G, AlexR
-    if (r < 67) return pick(FN) + num();                                                 // kenta9
-    if (r < 71) { const e = CULT_END[culture]; return clip(pick(FN)) + (e ? pick(e) : pick(SUF)); } // Ryokun, Pedrinho
-    if (r < 77) return pick(SY1) + pick(SY2) + pick(SY3) + (Math.random() < 0.3 ? pick(SY3) : ''); // Zyvarin
-    if (r < 80) return pick(SY1) + pick(SY2) + pick(SY3) + num();                        // Kalo42
-    if (r < 84) return leet(pick(WL)) + (Math.random() < 0.3 ? num() : '');              // n1ght0wl
-    if (r < 87) return pick(L).toUpperCase() + (Math.random() < 0.4 ? '.' : '') + cap(pick(WL)); // J.Flint, KNova
-    if (r < 89) return pick(WL).split('').reverse().join('');                            // tsorf
-    if (r < 91) { const w = pick(WL); return w + w[w.length - 1].repeat(ri(1, 2)); }      // Novaa, Frostt
-    if (r < 93) { const s = pick(SY1).toLowerCase(); return s + s + (Math.random() < 0.4 ? pick(SUF) : ''); } // momo, kaka
-    if (r < 95) return pick(SHORT) + pick(PRE);                                          // wolfx, novadr
-    if (r < 97) return clip(pick(FN)) + cap(pick(SHORT));                                // RaphWolf
-    if (r < 98.5) return pick(PRE) + pick(FN);                                           // xLucas
-    return pick(L) + pick(L) + pick(L) + num();                                          // jkt77
-  }
 
-  /** how many different tags (case-insensitive, 3–11 characters) the styles can make — counted, not estimated */
-  function size(words, firsts) {
-    const WL = Array.from(new Set(WORDS.concat(words || [])));
-    const FN = Array.from(new Set(Object.values(FIRST).flat().concat(firsts || [])));
-    const ok = (n) => n >= 3 && n <= 11;
-    const nums = (room) => { let c = 0; for (let d = 1; d <= 4; d++) if (d <= room) c += d === 1 ? 10 : d === 2 ? 100 : d === 3 ? 900 : 23; return c; };
-    let t = 0;
-    WL.forEach((w) => { if (ok(w.length)) t += 1; t += nums(11 - w.length); SUF.forEach((x) => ok(w.length + x.length) && t++); PRE.forEach((x) => ok(w.length + x.length) && t++); if (ok(w.length + 1)) t += 26 * 2; });
-    SHORT.forEach((a) => SHORT.forEach((b) => ok(a.length + b.length) && t++));
-    SHORT.forEach((a) => PRE.forEach((p) => ok(a.length + p.length) && t++));
-    FN.forEach((f) => { t += 6; if (ok(f.length + 1)) t += 26; if (ok(f.length + 2)) t += 26; t += nums(11 - f.length); PRE.forEach((p) => ok(f.length + p.length) && t++); SHORT.forEach((s) => ok(Math.min(5, f.length) + s.length) && t++); t += 3 * SUF.length; });
-    const syl = SY1.length * SY2.length * SY3.length;
-    t += syl * (1 + SY3.length) + syl * 110;
-    t += WL.length * 8; // leetspeak variants (a few per word)
-    t += SY1.length * (1 + SUF.length);
-    t += 26 * 26 * 26 * 110;
-    // newer styles: surnames, local words, spaces, joins, wraps, symbols, roman numerals
-    const SNall = Object.values(SURNAME).flat(), LWall = Object.values(LOCALW).flat(), ok12 = (n) => n >= 3 && n <= 12;
-    t += SNall.length * (1 + 26 * 2);
-    FN.forEach((f) => SNall.forEach((x) => { if (ok12(Math.min(4, f.length) + x.length)) t += 2; }));
-    t += LWall.length * (1 + SUF.length) + LWall.reduce((a, w) => a + nums(12 - w.length), 0);
-    SHORT.forEach((a) => SHORT.forEach((b) => { if (ok12(a.length + b.length + 1)) t += 1 + 4; if (ok12(a.length + b.length + 2)) t += 9; }));
-    t += SHORT.length * 4 + 99 * WL.length + WL.length * 2 + WL.length * (SYMS.length + ROMAN.length);
-    t += 10 * (SHORT.length + SNall.length) + SNall.length * 3 * 110 + SY1.length * SY2.length * SY3.length * SHORT.length;
-    // very large combinations
-    const l3 = (k) => (k <= 0 ? 0 : k === 1 ? 10 : k === 2 ? 100 : 1000);
-    WL.forEach((a) => WL.forEach((b) => { const r = 12 - a.length - b.length; if (r >= 0) t += 1 + (r >= 1 ? 9 : 0) + (r >= 2 ? 90 : 0) + (r >= 3 ? 900 : 0); if (ok12(a.length + b.length + 1)) t++; }));
-    let sylCount = 0; SY1.forEach((a) => SY2.forEach((b) => SY3.forEach((c) => { const n = a.length + b.length + c.length; SNall.forEach((x) => { if (ok12(n + 1 + x.length)) sylCount++; }); }))); t += sylCount;
-    SNall.forEach((x) => { const r = 11 - x.length; t += 26 * ((r >= 1 ? 9 : 0) + (r >= 2 ? 90 : 0) + (r >= 3 ? 900 : 0)); });
-    LWall.forEach((a) => WL.forEach((b) => { const r = 12 - a.length - b.length; if (r >= 0) t += 1 + (r >= 1 ? 9 : 0) + (r >= 2 ? 90 : 0); }));
-    // big combination styles
-    SHORT.forEach((a) => SHORT.forEach((b) => { t += nums(11 - a.length - b.length); }));
-    WL.forEach((a) => WL.forEach((b) => ok(a.length + b.length) && t++));
-    SY1.forEach((a) => SY2.forEach((b) => SY3.forEach((c) => { const l3 = a.length + b.length + c.length; SY2.forEach((d) => SY3.forEach((e) => { if (ok(l3 + d.length + e.length)) t++; })); })));
-    PRE.forEach((p) => SHORT.forEach((a) => { t += nums(11 - p.length - a.length); }));
-    FN.forEach((f) => SHORT.forEach((a) => { t += 3 * nums(11 - Math.min(5, f.length) - a.length); }));
-    SY1.forEach((a) => SY2.forEach((b) => SY3.forEach((c) => SUF.forEach((x) => { t += nums(11 - a.length - b.length - c.length - x.length); }))));
-    return t;
+  /* ---------- the real tags: what the invented ones are learned from, and what none of them may be ---------- */
+  let real = null;
+  function corpus() {
+    if (real) return real;
+    const seen = new Map(), walk = (o, d, reg) => {
+      if (!o || typeof o !== 'object' || d > 9) return; if (Array.isArray(o)) { o.forEach((x) => walk(x, d + 1, reg)); return; }
+      const r = typeof o.region === 'string' ? o.region : reg;
+      [o.players, o.roster].forEach((l) => { if (Array.isArray(l)) l.forEach((q) => { const n = typeof q === 'string' ? q : q && q.name; if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), r || ''); }); });
+      Object.values(o).forEach((x) => walk(x, d + 1, r));
+    };
+    ['RL_DATA27', 'RL_DATA', 'RL_HIST'].forEach((k) => walk(global[k], 0, ''));
+    const list = []; seen.forEach((r, n) => { const m = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.!_-]+$/, ''); if (/^[a-z]{3,9}$/.test(m) && /[aeiouy]/.test(m)) list.push([m, r]); });
+    return (real = { all: new Set([...seen.keys()].map((n) => n.replace(/[^a-z0-9]/g, ''))), list, models: {} });
   }
-  global.RLPlayerName = { raw, size, WORDS };
-})(window);
+  /** Which letter follows which three (or two), in the tags of one region (counting most) and of all the others. */
+  function model(region) {
+    const C = corpus(); if (C.models[region]) return C.models[region]; const M = new Map();
+    C.list.forEach(([n, r]) => { const w = r === region ? 5 : 1, t = '^^^' + n + '$'; for (let i = 3; i < t.length; i++) for (const k of [3, 2]) { const c = t.slice(i - k, i); let m = M.get(c); if (!m) M.set(c, (m = {})); m[t[i]] = (m[t[i]] || 0) + w; } });
+    return (C.models[region] = M);
+  }
+  const draw = (m) => { let s = 0; for (const k in m) s += m[k]; let r = Math.random() * s; for (const k in m) { r -= m[k]; if (r <= 0) return k; } return '$'; };
+  const sayable = (n) => !/[bcdfghjklmnpqrstvwxz]{4}|[aeiou]{4}|(.)\1\1|^([bcdfghjklmnpqrstvwxz])\2|[jqvwx][bcdfgjkmpqtvwxz]|q[^u]|aa|uu|ii|yy|h[bcdfgklmnpqstvwxz]/.test(n) && /^([aeiouy]|[bcdfghjklmnprstvwxyz][aeiouy]|[bcdfgkpstvwz][rl]|[skt]h|s[cktpnmwq]|tw|dw|kn|wr|ph|ch|gh|th|sch|kv|mj|nx|ng)/.test(n) && /[aeiouy]/.test(n);
+  /** An invented tag: not a real one, nor one letter away from it. */
+  function invented(region) {
+    const M = model(region), C = corpus();
+    for (let k = 0; k < 60; k++) {
+      let t = '^^^'; while (t.length < 13) { const a = M.get(t.slice(-3)), b = M.get(t.slice(-2)), many = a && Object.keys(a).length > 2; const c = draw(a && (many || chance(0.4)) ? a : b || a || {}); if (c === '$') break; t += c; }
+      const n = t.slice(3); if (n.length < 4 || n.length > 9 || (n.length < 6 && chance(0.4)) || (n.length > 7 && chance(0.4)) || !sayable(n) || near(n, C.all)) continue; return n;
+    }
+    return null;
+  }
+  function near(n, all) {
+    if (all.has(n)) return true; if (n.length < 5) return false;
+    for (let i = 0; i < n.length; i++) { const a = n.slice(0, i), b = n.slice(i + 1); if (all.has(a + b)) return true; for (const c of 'abcdefghijklmnopqrstuvwxyz') if (all.has(a + c + b)) return true; } return false;
+  }
+  /* ---------- bending a word or a name, one small change ---------- */
+  function bend(w) {
+    const opts = [];
+    if (/[aeiou][tnxrlmsk]$|[gh]t$/.test(w) && w.length < 7) opts.push(w + w.slice(-1));                                  // nightt
+    if (/[a-z]i[a-z]/.test(w)) opts.push(w.replace(/([a-z])i/, '$1ii'));                                                            // toxiic
+    if (/[aeiou]/.test(w.slice(1)) && w.length > 4) { const v = w[0] + w.slice(1).replace(/[aeiou]/g, ''); if (v.length >= 3 && v.length <= 5) opts.push(v); } // mtzr
+    if (/s$/.test(w)) opts.push(w.slice(0, -1) + 'z'); if (/ck/.test(w)) opts.push(w.replace('ck', 'k')); if (/c[aou]/.test(w)) opts.push(w.replace(/c(?=[aou])/, 'k')); if (/ic$/.test(w)) opts.push(w.slice(0, -1) + 'k', w.slice(0, -2) + 'yk');
+    if (/y$/.test(w)) opts.push(w.slice(0, -1) + 'i', w.slice(0, -1) + 'ii'); if (/er$/.test(w)) opts.push(w.slice(0, -2) + 'r', w.slice(0, -2) + 'ur'); if (/e$/.test(w)) opts.push(w.slice(0, -1), w.slice(0, -1) + 'y'); if (/i/.test(w)) opts.push(w.replace('i', 'y'));
+    if (w.length <= 6 && !/[xzy]$/.test(w)) opts.push(w + pick(['y', 'z', 'x', 'o', 's'])); if (/ph/.test(w)) opts.push(w.replace('ph', 'f')); if (/[aeiou].*[aeiou]/.test(w) && w.length > 5) opts.push(w.replace(/[aeiou](?=[^aeiou]+$)/, ''));
+    return opts.length ? pick(opts) : w;
+  }
+  const END = { br: ['zin', 'inho', 'zera'], pt: ['inho', 'zin'], es: ['ito', 'i'], mx: ['ito', 'i'], ar: ['ito', 'i'], it: ['ino', 'i'], fr: ['ou', 'y'], de: ['i', 'e'], nl: ['ie', 'y'], nordic: ['e', 'i'], pl: ['ek', 'i'], jp: ['ta', 'ya'], oce: ['o', 'y'], ssa: ['z', 'y'], en: ['y', 'o'], us: ['y', 'o'] };
+  function firstName(culture, FN) {
+    const n = pick(FN).replace(/[^\p{L}]/gu, ''), r = Math.random();
+    if (r < 0.3 && n.length <= 7) return n;                                                                                 // zach, Daniel
+    if (r < 0.52) { const c = n.slice(0, n.length > 5 ? ri(3, 5) : 3); return /[aeiou]$/.test(c) || /[bcdfghjklmnpqrstvwxz]{2}$/.test(c) || c.length === 3 ? c : c.slice(0, 3); } // Kev, matt
+    if (r < 0.66) return n.replace(/[aeiou]?[^aeiou]*$/, '').slice(0, 5) + pick(END[culture] || ['y', 'o', 'z']);            // Pedrinho, Robi
+    if (r < 0.69 && n.length <= 6) return n.split('').reverse().join('');                                                   // nayr
+    return bend(n);
+  }
+  const ARAB = { h: '7', a: '3', s: '9' };
+  /** one tag, letters only or nearly; raw() gives it its case */
+  function one(culture, FN, region) {
+    const arab = culture === 'arab' || culture === 'maghreb', r = Math.random() * 100;
+    if (r < 43) return invented(region);
+    if (r < 57) return pick(WORDS);
+    if (r < 74) return bend(pick(WORDS));
+    if (r < 92) { const n = firstName(culture, FN); if (arab && culture === 'arab' && chance(0.22) && /h/.test(n)) return n.replace('h', ARAB.h).replace(/[aeiou]/, ''); return n; }
+    if (r < 94) { let c = ''; const n = ri(2, 3); while (c.length < n) c += pick('bcdfgjklmnprstvxz'.split('')); return n === 2 ? c + ri(1, 9) : arab ? c + (chance(0.5) ? ri(1, 9) : ri(100, 999)) : c; } // kv1, trk511
+    const a = pick(ADJ), b = pick(NOUN); return a === b || a.length + b.length > 10 ? null : chance(0.5) ? cap(a) + cap(b) : a + b;     // Firstkiller, BlueStorm
+  }
+  function raw(culture, firstNames, region) {
+    const FN = (firstNames || []).concat(FIRST[culture] || FIRST.en), C = corpus();
+    for (let k = 0; k < 200; k++) {
+      let n = one(culture, FN, region || ''); if (!n || n.length < 3 || n.length > 11 || /(.)\1\1/i.test(n)) continue;
+      if (!/\d/.test(n) && n.length <= 7 && chance(culture === 'arab' ? 0.09 : 0.045)) n += chance(0.7) ? ri(1, 9) : ri(10, 99);
+      if (BAD.test(plain(n)) || C.all.has(n.toLowerCase().replace(/[^a-z0-9]/g, ''))) continue;
+      const q = Math.random(); if (!/[a-z][A-Z]/.test(n)) n = q < 0.4 ? n.toLowerCase() : q < 0.965 || n.length > 5 ? cap(n.toLowerCase()) : n.toUpperCase();
+      return chance(0.075) ? n + '.' : n;
+    }
+    return cap(pick(WORDS)) + ri(1, 9);
+  }
+  global.RLPlayerName = { raw };
+})(typeof window !== 'undefined' ? window : globalThis);

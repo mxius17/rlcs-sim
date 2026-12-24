@@ -747,7 +747,7 @@
   }
   const shortWord = () => { let w; do { w = pick(TAG_WORDS); } while (w.length > 5); return w; };
   function rawTag(country, region) {
-    if (global.RLPlayerName) { const c = cultureOf(country, region); return global.RLPlayerName.raw(c, FIRST[c], TAG_WORDS); } // the big generator (js/playernames.js)
+    if (global.RLPlayerName) { const c = cultureOf(country, region); return global.RLPlayerName.raw(c, FIRST[c], region); } // (js/playernames.js: a finished tag, case and all)
     const r = Math.random();
     if (r < 0.3) return cap(pick(TAG_WORDS)); // Frost
     if (r < 0.36) return cap(shortWord()) + cap(shortWord()); // short compounds: IceFox
@@ -768,14 +768,14 @@
     if (u.size % 25 === 0 || u.size < 25) { try { localStorage.setItem(USED_KEY, JSON.stringify(Array.from(u).slice(-5000))); } catch (e) { /* storage full */ } }
   }
   function newName(country, region) {
-    const taken = new Set(Object.values(C.players).map((p) => p.name.toLowerCase()));
+    const bare = (x) => x.toLowerCase().replace(/[.\s_-]+/g, ''), taken = new Set(Object.values(C.players).map((p) => bare(p.name))); // ("nova" and "nova." are one name)
     const used = usedSet();
     for (let i = 0; i < 80; i++) {
-      let n = cleanTag(styleCase(rawTag(country, region)));
-      if (Math.random() < 0.05 && !/[.\s_-]/.test(n)) n += '.';
+      let n = global.RLPlayerName ? cleanTag(rawTag(country, region)) : cleanTag(styleCase(rawTag(country, region)));
+      if (!global.RLPlayerName && Math.random() < 0.05 && !/[.\s_-]/.test(n)) n += '.';
       if (n.length < 3 || n.length > 12) continue;
       const k = n.toLowerCase();
-      if (taken.has(k) || (i < 60 && used.has(k))) continue; // a fresh name, also across this device's earlier careers
+      if (taken.has(bare(n)) || (i < 60 && used.has(k))) continue; // a fresh name, also across this device's earlier careers
       rememberName(n);
       return n;
     }
