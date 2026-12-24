@@ -540,5 +540,32 @@
     });
     if (still) reveal(); else { sfx('whoosh'); (SHOW[o.kind] || SHOW.cards)(); }
   }
+  /* ================= the season's maps =================
+   * A short film at the start of a season: each map of the rotation in turn, full screen, then the whole line-up.
+   * o = { season, maps: [{ id, name, mood, tag }] (games 1 to 7), gone: [names], go, after }
+   */
+  function mapShow(o) {
+    if (show) show.end(true);
+    const still = reduce(), sfx = (n) => global.RLSfx && global.RLSfx.play(n), el = document.createElement('div'), pic = (m) => `img/maps/${m.id}.webp`, fresh = o.maps.filter((m) => m.tag);
+    el.className = 'hdraw ms' + (still ? ' still' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `RLCS ${o.season} map rotation`);
+    el.innerHTML = `<div class="ms-film" aria-hidden="true">${o.maps.map((m, i) => `<div class="ms-shot s${i % 3}${i > 4 ? ' key' : ''}"><img src="${pic(m)}" alt=""><div class="ms-cap"><i>${i + 1}</i><span><small>${i === 6 ? 'Deciding game' : 'Game ' + (i + 1)}</small><b>${esc(m.name)}</b><em>${esc(i === 5 ? 'Always game 6, every season' : i === 6 ? 'If it goes the distance, it ends here' : m.mood)}</em></span>${m.tag ? `<u>${esc(m.tag)}</u>` : ''}</div></div>`).join('')}</div>
+      <div class="ms-title"><img src="${pic(o.maps[6])}" alt=""><small>RLCS ${esc(o.season)}</small><h2>The map rotation</h2></div>
+      <div class="ms-end"><h2><small>RLCS ${esc(o.season)}</small>The map rotation</h2><ol class="ms-line">${o.maps.map((m, i) => `<li class="${i > 4 ? 'key' : ''}" style="--i:${i}"><img src="${pic(m)}" alt=""><small>${i === 6 ? 'Decider' : 'Game ' + (i + 1)}</small><b>${esc(m.name)}</b>${m.tag ? `<u>${esc(m.tag)}</u>` : ''}</li>`).join('')}</ol>
+        ${o.gone.length ? `<p class="ms-gone">Taking a season off: ${o.gone.map((g) => `<span>${esc(g)}</span>`).join(', ')}</p>` : ''}<div class="hs-talk"><span class="hs-ball">${BALL}</span><p class="hs-say"></p></div></div>
+      <div class="ms-dots" aria-hidden="true">${o.maps.map(() => '<i></i>').join('')}</div>
+      <div class="hd-ui"><button class="btn hd-skip" type="button">Skip</button><button class="btn primary hd-go" type="button">${o.go}</button></div>`;
+    document.body.appendChild(el); document.documentElement.classList.add('cer-open');
+    const S = { dead: false, timers: [] }, shots = [...el.querySelectorAll('.ms-shot')], dots = [...el.querySelectorAll('.ms-dots i')], at = (ms, f) => S.timers.push(setTimeout(f, ms)); let done = false; show = S;
+    const onKey = (ev) => { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (done) S.end(); else finish(); } };
+    S.end = (now) => { S.dead = true; S.timers.forEach(clearTimeout); document.removeEventListener('keydown', onKey, true); document.documentElement.classList.remove('cer-open'); if (show === S) show = null; if (now) { el.remove(); return; } el.classList.add('out'); setTimeout(() => { el.remove(); if (o.after) o.after(); }, still ? 0 : 260); };
+    const LINES = fresh.length ? [`${fresh[0].name}${fresh[0].tag === 'Back' ? ' is back! I left my keys there.' : '! I have already bumped into everything there.'}`, `${fresh.length === 1 ? 'One map' : ['', '', 'Two', 'Three', 'Four', 'Five'][fresh.length] + ' maps'} swapped. Time to learn some corners again.`] : ['Same maps, new season. I still get lost.', 'Seven maps. I call the one with the good grass.'];
+    function finish() { if (done || S.dead) return; done = true; S.timers.forEach(clearTimeout); shots.forEach((x) => x.classList.remove('on')); el.classList.remove('rolling'); el.classList.add('done'); el.querySelector('.hs-say').textContent = LINES[o.maps[0].id.length % 2]; const b = el.querySelector('.hs-ball'); b.className = 'hs-ball m-talk hop'; if (!still) sfx('impact'); el.querySelector('.hd-go').focus({ preventScroll: true }); }
+    document.addEventListener('keydown', onKey, true); el.querySelector('.hd-skip').addEventListener('click', finish); el.querySelector('.hd-go').addEventListener('click', () => S.end());
+    if (still) { finish(); return; }
+    // the film starts when its first pictures are there (after two seconds in any case)
+    const ready = Promise.race([Promise.all(shots.slice(0, 3).map((x) => { const im = x.querySelector('img'); return im.decode ? im.decode().catch(() => {}) : null; })), new Promise((r) => setTimeout(r, 2000))]);
+    ready.then(() => { if (S.dead || done) return; el.classList.add('open'); sfx('whoosh'); let t = 1900; shots.forEach((x, i) => { at(t, () => { el.classList.add('rolling'); shots.forEach((y, k) => { y.classList.toggle('was', k === i - 1); if (k < i - 1) y.classList.remove('on'); }); x.classList.add('on'); dots.forEach((d, k) => d.classList.toggle('on', k <= i)); sfx(i > 4 ? 'impact' : 'whoosh'); }); t += i === 6 ? 2700 : i === 5 ? 1900 : 1500; }); at(t, finish); });
+  }
+  global.RLMapShow = { play: mapShow };
   global.RLHostDraw = { play: hostDraw, kinds: ['board', 'cards', 'guess', 'wall', 'wheel', 'race', 'shoot', 'cup', 'boxes', 'scratch', 'letter', 'claw'] };
 })(window);

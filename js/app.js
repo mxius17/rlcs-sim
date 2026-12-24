@@ -1302,10 +1302,17 @@
   const stadiumOf = (gi, bo, T) => (window.RLStadiums ? window.RLStadiums.forGame(gi, bo, mapSeason(T || state.T)) : null);
   const mapNames = (se) => window.RLStadiums.rotation(se).map((s) => esc(s.name)).join(', ');
   /** The map rotation of a season, with a look at every other season's. */
+  const mapSeasons = (top) => { const all = SEASON_KEYS.slice().reverse(); for (let y = 2028; y <= top; y++) all.push(String(y)); return all; };
+  /** A season's seven maps with what is new, for the film at its start (js/ceremony.js RLMapShow). */
+  function mapLineup(season) {
+    const RS = window.RLStadiums; if (!RS) return null; const all = mapSeasons(Math.max(2027, +season || 0)), i = all.indexOf(String(season)); if (i < 0) return null;
+    const ch = i ? RS.changes(all[i], all[i - 1]) : { fresh: [], gone: [] }, seen = new Set(all.slice(0, i).flatMap((k) => RS.rotation(k).map((s) => s.id)));
+    return { season: all[i], maps: RS.rotation(all[i]).map((s, k) => ({ id: s.id, name: s.name, mood: s.mood, tag: k < 5 && ch.fresh.includes(s) ? (seen.has(s.id) ? 'Back' : 'New') : '' })), gone: ch.gone.map((s) => s.name) };
+  }
   function openMaps(season) {
     const RS = window.RLStadiums; if (!RS) return;
     const cs = window.RLCareer && window.RLCareer.summary ? window.RLCareer.summary() : null, top = Math.max(2027, +(cs && cs.season) || 0, +(state.T && state.T.career && state.T.career.season) || 0, +season || 0);
-    const all = SEASON_KEYS.slice().reverse(); for (let y = 2028; y <= top; y++) all.push(String(y));
+    const all = mapSeasons(top);
     const se = all.includes(String(season)) ? String(season) : String(all[all.length - 1]), i = all.indexOf(se), before = all[i - 1], ch = before ? RS.changes(se, before) : { fresh: [], gone: [] }, seen = new Set(all.slice(0, i).flatMap((k) => RS.rotation(k).map((s) => s.id)));
     openModal(`${modalHead('Map rotation', `${esc(seasonLabel(se))} · the same for every event of the season`)}
       <div class="modal-body maps">
@@ -3970,7 +3977,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-24c', items: [
+  const WHATS_NEW = { v: '2026-12-24d', items: [
+    ['🏟️', 'The season opens with its maps', 'Every career season now starts with a short film of its map rotation: what is new, what is back, and who takes a season off. Watch it again under Replays.'],
     ['🏷️', 'Player names that belong in the RLCS', 'New players now get tags built like the real ones: short, a bit bent, regional, with few numbers.'],
     ['🌍', 'Host draws with a show', 'Dribbles, a ball with opinions, now hosts every host draw. Twelve different shows take turns: a race, a shootout, a claw machine, a scratch card, a bracket and more.'],
     ['⏪', 'Rewatch any series', 'Every finished series has a Rewatch button. A match you watched live comes back exactly as it was, down to the last touch; a simulated one is played out to its result. In career, Replays opens every event of the last three seasons.'],
@@ -4102,7 +4110,7 @@
     prepare: (cfg, title, extra) => { stopLive(); const T = E.buildTournament(cfg, getTeam); T.cfg = JSON.parse(JSON.stringify(cfg)); T.title = title || null; if (extra) Object.assign(T, extra); E.refresh(T); T.uid = newUid(); state.arch = null; state.T = T; state.ui.stageTab = null; save(); return T; },
     saveApp: () => save(),
     playLive: (mid) => { go('tournament'); startLive(mid); },
-    archive: archiveEvent, openArchive: openArchiveList,
+    archive: archiveEvent, openArchive: openArchiveList, mapLineup,
     regions: REGIONS, libraryTeams: () => rankedTeams(HAS27 ? '2027' : '2026').filter((t) => !t.custom).map((t) => Object.assign({}, t)),
   });
   if (state.T) { try { E.refresh(state.T); } catch (e) { state.T = null; state.view = 'setup'; } }

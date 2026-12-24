@@ -4152,9 +4152,11 @@
     const autoI = api.state.settings.autoIntros !== false;
     const seen = (k) => (C.cutSeen || []).includes(k);
     const mark = (k) => { C.cutSeen = (C.cutSeen || []).concat(k).slice(-40); save(); };
-    const replay = () => api.render();
+    const replay = () => { showDue = 0; api.render(); }; // (the next one may follow at once)
     // the season's scene overview, at the very start of a season
     if (C.step === 0 && !seen('scene|' + C.season) && sceneEntries(C.season).length) { mark('scene|' + C.season); showDue = Date.now() + 460; setTimeout(() => playSceneOverview(C.season, replay), 350); return; }
+    // the season's map rotation, right after it (still at the first event for whoever moved on quickly)
+    if (C.step <= 1 && autoI && !seen('maps|' + C.season) && global.RLMapShow && api.mapLineup) { mark('maps|' + C.season); showDue = Date.now() + 460; setTimeout(() => playMaps(replay), 350); return; }
     // a host draw that has not been shown yet (also when a fast-forward lands on the event itself: the draw first, then its intro)
     const dn = Object.keys(drawsFor()).find((d) => C.step >= sIdx(drawsFor()[d].at) && C.step <= sIdx(drawsFor()[d].ev));
     if (dn && autoI && !seen('draw|' + C.season + '|' + dn)) { mark('draw|' + C.season + '|' + dn); showDue = Date.now() + 460; setTimeout(() => playHostDraw(dn, replay), 350); return; }
@@ -4171,6 +4173,7 @@
     const rows = [];
     const row = (ic, t, sub, v, when) => rows.push(`<div class="rp-row"><span class="rp-ic" aria-hidden="true">${ic}</span><div class="rp-t"><b>${esc(t)}</b><small>${esc(sub)}${when ? ` · <em>${esc(when)}</em>` : ''}</small></div><button class="btn sm" data-action="career-rp" data-v="${esc(v)}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Play</button></div>`);
     if (sceneEntries(C.season).length) row('🗺', 'Season overview', 'RLCS ' + C.season + ': who is where this season', 'scene');
+    if (global.RLMapShow && api.mapLineup) row('🏟️', 'Map rotation', 'The maps of RLCS ' + C.season, 'maps');
     const D = drawsFor();
     Object.keys(D).forEach((d) => { if (C.step >= sIdx(D[d].at)) row('🎲', 'Host draw · ' + D[d].name.replace('Club Championship ', ''), 'How its host city was drawn', 'draw:' + d); });
     let weekDone = false;
@@ -4186,6 +4189,7 @@
     if (X() && X().hasAwards && X().hasAwards() && X().awardsSeen && X().awardsSeen()) row('🏅', 'Awards night', 'RLCS ' + C.season + ' season awards', 'awards');
     api.openModal(`${api.modalHead('Replays', 'This season’s intros, host draws and ceremonies, to watch again')}<div class="modal-body"><button class="rw-cta" type="button" data-action="career-rewatch"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg><span><b>Rewatch a series</b><small>Any match of the last three seasons, also the ones you simulated</small></span></button><div class="rp-list">${rows.length ? rows.join('') : '<p class="muted">Nothing to replay yet: intros and host draws appear here once they have played.</p>'}</div></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'sm' });
   }
+  function playMaps(after) { const L = C && api.mapLineup(C.season); if (!L) { if (after) after(); return; } global.RLMapShow.play(Object.assign(L, { go: `Continue ${global.RLIcon ? global.RLIcon('right') : ''}`, after })); }
   /** One event's host draw: a reel of candidate cities spinning down to the host, then the season's hosts so far. */
   function playHostDraw(slot, after) {
     if (!C || !drawsFor()[slot]) return;
@@ -5090,6 +5094,7 @@
         const [k, x] = String(v || '').split(':');
         setTimeout(() => {
           if (k === 'scene') playSceneOverview(C.season);
+          else if (k === 'maps') playMaps();
           else if (k === 'draw' && drawsFor()[x]) playHostDraw(x);
           else if (k === 'awards' && X()) X().openAwards(C.season);
           else if (k === 'intro') { const st = SCH().find((e) => e.key === x); if (st) { if (st.type === 'nation') playNationIntro(st); else playMajorIntro(st); } }
