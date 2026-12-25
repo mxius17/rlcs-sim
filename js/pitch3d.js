@@ -983,7 +983,7 @@
     const T = this.T, sc = this.scene, th = this.pitch.theme || null, RS = global.RLStadiums; this.stadiumId = id || null;
     if (!RS) return;
     if (this.env) { sc.remove(this.env.group); this.env.dispose(); this.env = null; }
-    const env = this.env = RS.build(id, { T, canvasTex, theme: th, BLUE, ORANGE, small: this.qual.small,
+    const env = this.env = RS.build(id, { T, canvasTex, theme: th, BLUE, ORANGE, small: this.qual.small, teams: this.pitch.teams,
       boards: () => boardTexture(T, th, th && th.name ? th.name : 'Rocket League Championship Series') });
     sc.add(env.group);
     const K = env.look; sc.background.setHex(K.fog[0]).convertSRGBToLinear(); sc.fog.color.copy(sc.background); sc.fog.near = K.fog[1]; sc.fog.far = K.fog[2];
@@ -1268,7 +1268,7 @@
     this.countdown = countdown;
     this.direct(state, dt);
     { const cp = this.camera.position, far = (this.qual.small ? 11 : 17) * 50 / Math.max(20, this.camera.fov); this.carViews.forEach((cv) => { if (!cv.lo) return; const d = cp.distanceTo(cv.root.position), on = d > far * (cv.lo.visible ? 0.9 : 1.05); if (on !== cv.lo.visible) { cv.lo.visible = on; cv.hi.visible = !on; } }); }
-    if (this.env) { this.env.see(this.camera.position); if (!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches)) this.env.tick(this.real, this.goalCard && this.real - this.goalCard.at < 6 && this.real >= this.goalCard.at ? 1 - Math.max(0, this.real - this.goalCard.at - 3.5) / 2.5 : 0); }
+    if (this.env) { this.env.see(this.camera.position); if (!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches)) this.env.tick(this.real, this.goalCard && this.real - this.goalCard.at < 6 && this.real >= this.goalCard.at ? 1 - Math.max(0, this.real - this.goalCard.at - 3.5) / 2.5 : 0, this.goalCard && this.goalCard.side); this.env.score(this.info); }
     if (!this.visible || this.lost) return; // scrolled away (or the GPU dropped us): keep the logic, skip the drawing
     this.adapt();
     if (this.composer && this.qual.bloom) this.composer.render(); else this.renderer.render(this.scene, this.camera);
