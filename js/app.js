@@ -1700,7 +1700,7 @@
   }
 
   /** How rare / spectacular each goal style is (a bonus when picking the goal of the tournament). */
-  const STYLE_RARITY = { doublereset: 46, ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 26, backboard: 24, airroll: 20,
+  const STYLE_RARITY = { doublereset: 46, mustyreset: 44, wallair: 30, groundpinch: 30, ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 26, backboard: 24, airroll: 20,
     wallshot: 18, longrange: 18, cornerpinch: 16, aerialredirect: 14, aerial: 12, flick: 20, pinch: 10, doublejump: 8, onetimer: 8, chip: 8, bounce: 8, speedflip: 8, redirect: 6, kickoff: 6, halfvolley: 2, power: 0 };
   /** How often physics games produce each goal style (physics/validate/goalstyles.js: 42 games per mode, the styles
       js/phys/physpitch.js reads off what happened), solo goals and assisted goals apart. Kickoff goals are left out: a simulated goal's clock time is not a kickoff's. */
@@ -1708,7 +1708,7 @@
     1: { solo: [['flick', 18], ['power', 15], ['halfvolley', 13], ['aerial', 12], ['airdribble', 12], ['musty', 8], ['flipreset', 5], ['doubletap', 3], ['longrange', 3]] },
     2: { solo: [['halfvolley', 11], ['flick', 9], ['aerial', 8], ['airdribble', 8], ['flipreset', 6], ['musty', 4], ['power', 2], ['longrange', 1]],
       assist: [['backboard', 4], ['flipreset', 2], ['aerialredirect', 2], ['onetimer', 1], ['halfvolley', 2]] },
-    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['doubletap', 4], ['power', 4], ['musty', 2], ['breezi', 1], ['airroll', 2], ['longrange', 1], ['ceiling', 2], ['kuxir', 4]],
+    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['doubletap', 4], ['power', 4], ['musty', 2], ['breezi', 1], ['airroll', 2], ['longrange', 1], ['ceiling', 1], ['kuxir', 4], ['groundpinch', 1], ['mustyreset', 1]],
       assist: [['aerialredirect', 9], ['backboard', 9], ['halfvolley', 8], ['aerial', 4], ['redirect', 3], ['airdribble', 2], ['flipreset', 2], ['onetimer', 1], ['flick', 1], ['musty', 1]] },
   };
   /** A style for a goal that was simulated without being watched: drawn from what physics games really produce in
@@ -3985,7 +3985,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-24j', items: [
+  const WHATS_NEW = { v: '2026-12-25a', items: [
+    ['🪂', 'Wall air dribbles, ground pinches and musty resets', 'The bots take the ball off the wall into an air dribble, dive onto it to pinch it against the floor, and finish flip resets with a backflip. The last man also gets back in goal sooner.'],
     ['🧤', 'Better goalkeeping', 'Keepers wait where the ball will cross the line, steer their jumps and dives, and block firmly. When one player goes out, another covers the goal, and nobody races into their own net any more.'],
     ['🌊', 'Wave dashes, dribble pops and planned double taps', 'The bots land with a wave dash to keep their speed, pop the ball off the roof into an air dribble, and play it off the backboard to finish it themselves when the direct shot is closed.'],
     ['💥', 'Kuxir pinches and better ceiling shots', 'The bots squeeze the ball against the side wall and fire it at goal at up to 200 km/h. Ceiling shots now end with a well-timed flip and go in more often.'],
@@ -4095,7 +4096,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: better goalkeeping.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: wall air dribbles and ground pinches.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

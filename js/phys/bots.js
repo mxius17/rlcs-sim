@@ -40,7 +40,9 @@
   const P = {
     wallUp: 0.8, wuBoost: 18, wuX: 1900, wuOpp: 1000, wuTurn: 25, wuNear: 450, ceilNear: 300, wallTake: 1, wtOpp: 700, wuPush: 2000, wuFwd: 0.75, wuLead: 40, ceil: 1, ceilChance: 0.8, ceilBoost: 14, ceilHelp: 2, ceilOff: 200, ceilNeed: 900, ceilEarly: 1.5, ceilCone: 0.8, ceilMin: 0.3, ceilFlipT: 0.1, fallFlipT: 0.3, thCeil: 30, ceilVk: 0.85, ceilKeep: 22, wuSave: 100, ceilOpp: 1200, ceilFall: 1.1, ceilV: 1500, ceilZ: 1300, ceilX: 2000, ceilVy: 700, ceilBack: 1100, ceilHold: 0.75,
     passLook: 0.85, passGain: 0.1, passFree: 600, thDeep: 0, passDirect: 0, passFrom: 2200, passHome: 1, passRun: 1, passSlow: 1100, passZ: 260, passWait: 0.6,
-    homeBrake: 2600, svAcc: 1400, svReach: 160, svWide: 3, svBlock: 0.9, svFront: -10, guard: 3, gdDepth: 90, gdBackD: 700, gdSlack: 0.1, gdBrake: 2600, gdJumpZ: 125, gdFirst: 250, gdHold: 1,
+    homeBrake: 2600, rtBall: 1500, rtIn: 1800, rtBack: 1, svAcc: 1400, svReach: 160, svWide: 3, svBlock: 0.9, svFront: -10, guard: 3, gdDepth: 90, gdBackD: 700, gdSlack: 0.1, gdBrake: 2600, gdJumpZ: 125, gdFirst: 250, gdHold: 1,
+    wallAir: 0.6, waBoost: 20, waOpp: 420, waOut: 650, waFwd: 80, waUp: 120, waJump: 0.16, waPush: 0.6, waT: 0.3,
+    gpinch: 0.8, gpClose: 1000, gpLine: 0.85, gpLead: 0.55, gpD: 235, gpHold: 0.12, gpNose: 0.5, gpDown: -0.12, gpSq: 1500, gpTurn: 25,
     wave: 1, waveNose: 0.3, waveH: 24, waveBall: 1100, waveWay: 0.5, waveMax: 1950, dbPop: 0.9, popOpp: 650, popBoost: 26, hpPitch: 1, hpNose: 0.75, hpT: 0.3, hpFwd: 30, dtap: 0.8, dtCover: 330, dtD: 2800, dtZ: 750, dtV: 2600, dtTurn: 30,
     pinch: 0.9, pnMaxD: 8500, pnBehind: 40, pnJump: 0.24, pnFlip: 0.13, pnWall: 260, pnX: 3780, pnSq: 900, pnMax: 5600, pnTurn: 38,
     airRoll: 0.6, rollRate: 4.6, rollOff: 0.4, breezi: 0.35,
@@ -48,8 +50,8 @@
     fsCone: 0.9, thFlip: 20, thFlipV: 2350,
     drib: 1, dbChance: 0.9, dbOpp: 650, dbMaxT: 5, dbSpeed: 1350, dbHold: 2200, dbSoft: 2600, dbFlickD: 850, dbRange: 2700, dbMinGoal: 1900,
     touch: 1, thAirZ: 290, thPlain: 14, thSave: 30, thShotD: 4600, thAir: 9, thPass1: 8, thFlickDeg: 34, thPower: 0.17, thFlickV: 1950, thMax: 4300, thAway: 0.65, thGive: 1.7, thAcross: 3200, thPass: 28, thCover: 0, thFree: 500, thPassZ: 430, thBoard: 15,
-    supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 4000, lastBack2: 2300, lastBack1: 1600,
-    exactBall: 1, saveMove: 2, drFree: 0.6, drMaxRel: 0, drSetup: 0, drStrike: 0, drBoost: 20, drFollow: 2, drPick: 1, rdv: 1, rdvFrom: -1000, rdvNear: 120, rdvK: 1.1, rdvFast: 900, rdvMax: 1000, rdvGain: 3, drGood: 800, flipReset: 1, fsFrom: 4500, fsMin: 0.35, fsBack: 135, fsBelow: 35, fsLast: 1500, rsTries: 4, rsMinD: 1400, rsMaxD: 7000, rsKeep: 2600, rsPace: 500, rsMinZ: 480, rsOpp: 330, rsGap: 180, rsTurned: 0.75, rsIn: 380, rsRel: 650, rsTime: 1.6, rsHelp: 1.2, ogAng: 8, carryLook: 1, carryMid: 0, carryIn: 2.5, clFrom: 4500, clLast: 900, shotPick: 1, spFrom: 4000, spMin: 0.3, spWait: 0.4, spCap: 1100, defGo: 3600, defLate: 2, defNoPad: 3600, lastMan: 1, lastManKeep: 500, connectSave: 0.6, exactGap: 0, exactJump: -12, svClose: 1, svCloseD: 1500, svFrom: 1.6, svDeep: 15, lmHold: 0.3, backLook: 1.2, lmBehind: 300, lmHome: 1500, cleanDouble: 1, airSave: 1, asMiss: 220, asEarly: 0.25, kMidX: 0.05, airPlan: 1, apWin: 0.6, apLock: 0.2, apNear: 50, apGraze: 0.5, apGoal: 1.5, apAim: 0.6, apTime: 0.5, apKeep: 0.5, closeIn: 1, ciDist: 1100, ciAlign: 1, ciPower: 0.6, ciTime: 1.2, ciDeep: -6, ciMin: 0.6, ciFlip: 1, ciFlipDeep: -8, airSense: 1, airGoT: 3.2, airContest: 0.8, rehMiss: 90, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, popUp: 1, popUpBoost: 20, popUpRoom: 0, ownThird: 4300, airReserve: 40, raceT: 0.35, dryPen: 0.8, airSaver: 0.65, boxGo: 3600, boxNeed: 2600, airCross: 1, carryCross: 1, crossFrom: 3600, crossWide: 1700, crossOut: 1500, crossZ: 450, boxStay: 3000, boxRun: 1, boxFrom: 0, boxOut: 2400, boxBehind: 600, boxSide: 700, boxPad: 15, boxBoost: 15, airRoles: 1, mateFree: 1, shotOn: 0.3, shotOnDist: 5500, shotOnDot: 0.9, planHits: 1, planCost: 1.5, goAirBase: 0.95, carryFinish: 1600, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 15, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
+    supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 4700, lastBack2: 2300, lastBack1: 1600,
+    exactBall: 1, saveMove: 2, drFree: 0.6, drMaxRel: 0, drSetup: 0, drStrike: 0, drBoost: 20, drFollow: 2, drPick: 1, rdv: 1, rdvFrom: -1000, rdvNear: 120, rdvK: 1.1, rdvFast: 900, rdvMax: 1000, rdvGain: 3, drGood: 800, flipReset: 1, fsFrom: 4500, fsMin: 0.35, fsBack: 135, fsBelow: 35, fsLast: 1500, rsTries: 4, rsMinD: 1400, rsMaxD: 7000, rsKeep: 2600, rsPace: 500, rsMinZ: 480, rsOpp: 330, rsGap: 180, rsTurned: 0.75, rsIn: 380, rsRel: 650, rsTime: 1.6, rsHelp: 1.2, ogAng: 8, carryLook: 1, carryMid: 0, carryIn: 2.5, clFrom: 4500, clLast: 900, shotPick: 1, spFrom: 4000, spMin: 0.3, spWait: 0.4, spCap: 1100, defGo: 3600, defLate: 2, defNoPad: 3600, lastMan: 1, lastManKeep: 500, connectSave: 0.6, exactGap: 0, exactJump: -12, svClose: 1, svCloseD: 1500, svFrom: 1.6, svDeep: 15, lmHold: 0.3, backLook: 1.6, lmBehind: 300, lmHome: 1500, cleanDouble: 1, airSave: 1, asMiss: 220, asEarly: 0.25, kMidX: 0.05, airPlan: 1, apWin: 0.6, apLock: 0.2, apNear: 50, apGraze: 0.5, apGoal: 1.5, apAim: 0.6, apTime: 0.5, apKeep: 0.5, closeIn: 1, ciDist: 1100, ciAlign: 1, ciPower: 0.6, ciTime: 1.2, ciDeep: -6, ciMin: 0.6, ciFlip: 1, ciFlipDeep: -8, airSense: 1, airGoT: 3.2, airContest: 0.8, rehMiss: 90, rehTurn: 4, rehTurnAcc: 25, rehHelp: 0.35, flyGiveUp: 2600, connect: 1, connectR: 150, connectZ: 115, softBack: 70, softBelow: 95, popUp: 1, popUpBoost: 20, popUpRoom: 0, ownThird: 4300, airReserve: 40, raceT: 0.35, dryPen: 0.8, airSaver: 0.65, boxGo: 3600, boxNeed: 2600, airCross: 1, carryCross: 1, crossFrom: 3600, crossWide: 1700, crossOut: 1500, crossZ: 450, boxStay: 3000, boxRun: 1, boxFrom: 0, boxOut: 2400, boxBehind: 600, boxSide: 700, boxPad: 15, boxBoost: 15, airRoles: 1, mateFree: 1, shotOn: 0.3, shotOnDist: 5500, shotOnDot: 0.9, planHits: 1, planCost: 1.5, goAirBase: 0.95, carryFinish: 1600, assistSide: 0.25, assistSideLast: 1, carryCatch: 350, lookBlend: 0, supportAerialBoost: 15, flipTmax: 0.25, airRoll: 1, airRollShare: 0.75, airRollCalm: 0.45, airRollEnd: 0.25, bounceWait: 0, groundZ: 150, ogGuard: 1, ogPost: 1250, ogDist: 4200, takeoffFacing: -1, newFly: 1, flyAfter: 0.25, flyMinT: 0.12, flyCap: 1300, flyLead: 0, flyLeadMax: 600, hitComp: 1, shotSpeed: 2200, flySoftCap: 1300, flyCalm: 120, flySpan: 700, flyAlign: 0.7, flyHold: 700, carrySlip: 0.45, assistBoostOnly: 1, airStrike: 1, strikeT: 0.35, strikeDist: 600, airFlip: 0, flipDist: 260, maxAirBase: 1600, maxAirSkill: 800, aerialMinBoost: 4, assistAcc: 1800, assistMaxT: 2, assistCarry: 1, assistSkill: 0.5,
     airPop: 0, popChance: 0.5, popSkill: 0.25, popBoost: 50, popDist: 1500, popMinGoal: 2600, popOpp: 1300, popRelV: 1800, popAt: 200, popClose: 420, popK: 2.6, popJump: 0.2, popPitch: 0.5, popMaxZ: 140,
     aerialMinZ: 170, aerialAccel: 1020, aerialBoostFrac: 0.6, aerialFacing: -0.2, supportAerialZ: 300,
     jumpMaxZ: 560, reachZ: 520, dodgeDist: 380, flipShotsBase: 0.25, flipShotsSkill: 0.4,
@@ -321,6 +323,14 @@
       if (q.t > 0.5 || c.onGround) this.seq = null;
       return true;
     }
+    if (q.kind === 'walloff') { // off the wall after the ball: a held jump, the nose round to where it goes, and on into the carry
+      out.throttle = 1; out.jump = q.t < P.waJump; if (!c.onGround && q.t > 0.05) { const e = norm(add(sub(this.ballP, c.p), mul(q.dir, 120))), rr = global.RLU.reorient(c, global.RLU.lookAt(norm(add(e, [0, 0, 0.25])), [0, 0, 1]), q.ro || (q.ro = {}), dt); out.pitch = rr.pitch; out.yaw = rr.yaw; out.roll = rr.roll; out.boost = c.boost > 0 && dot(c.f, e) > 0.7; }
+      if (q.t > P.waT) { this.seq = null; if (!c.onGround) this.carry = { t: 0 }; } return true;
+    }
+    if (q.kind === 'gpinch') { // onto the ball from above: a jump, the nose down, and the flip that squeezes it against the floor
+      out.throttle = 1; out.boost = c.boost > 0; out.jump = q.t < P.gpHold; if (q.at > 5 && q.t > P.gpHold + 0.05 && len(sub(this.ballP, c.p)) < P.gpD) q.at = q.t; if (q.t >= q.at && q.t < q.at + 0.05) out.jump = true; if (q.t > 0.05) out.pitch = c.f[2] > -0.35 ? -P.gpNose : 0.2; if (q.t >= q.at) { out.pitch = q.t < q.at + 0.1 ? -1 : -0.2; out.yaw = q.t < q.at + 0.06 ? clamp(dot(norm(flat(sub(this.ballP, c.p))), c.r) * 1.5, -0.6, 0.6) : 0; }
+      if (q.t > 1.1 || (c.onGround && q.t > 0.4)) this.seq = null; return true;
+    }
     if (q.kind === 'wave') { out.jump = q.t < 0.035; out.pitch = q.t < 0.05 ? -q.fx : 0; out.yaw = q.t < 0.05 ? q.rx : 0; out.throttle = 1; if (q.t > 0.12 && (c.onGround || q.t > 0.5)) this.seq = null; return true; }
     if (q.kind === 'hoodpop') { // the ball on the roof, a held jump with the nose coming up under it, and on with it in the air
       out.throttle = 1; out.jump = q.t < 0.2; out.pitch = q.t > 0.04 && c.f[2] < P.hpNose ? P.hpPitch : 0; out.boost = c.f[2] > P.hpNose * 0.75 && c.boost > 0; this.hoodT = this.S.tick / 120;
@@ -383,6 +393,14 @@
     this.ceil = { at: now + T, meet, sx, t0: now, was: 0 }; this.ceils = (this.ceils || 0) + 1; this.aer = null; this.drib = null; this.carry = null; this.seq = null; this.wall = null;
     return [(meet[0] - b[0]) / T, (meet[1] - b[1]) / T, (meet[2] - b[2] + 325 * T * T) / T];
   };
+  /** The other way off the wall: a soft touch infield and up, a jump after it, and the ball carried through the air to the goal. */
+  Bot.prototype.startWallAir = function (S) {
+    if (!P.wallAir || this.ceil || this.carry) return null; const c = S.cars[this.i], g = this.sign, b = S.ball.p, sx = Math.sign(c.p[0]);
+    if (!c.onGround || Math.abs(c.u[0]) < 0.75 || c.p[2] < 260 || c.p[2] > 1250 || Math.abs(c.p[0]) < 3900 || c.boost < P.waBoost || c.f[2] < -0.2) return null; const gd = GOAL_Y - g * b[1];
+    if (gd < 2300 || gd > 6800 || S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, b)) < P.waOpp)) return null;
+    const dir = norm([-sx * Math.abs(b[0]) * 0.85, g * gd, 0]); this.seq = { kind: 'walloff', t: 0, dir }; this.wallAirs = (this.wallAirs || 0) + 1; this.wall = this.aer = this.drib = null; this.wallAirT = S.tick / 120;
+    return [-sx * P.waOut, clamp(c.v[1] + g * P.waFwd, -1700, 1700), clamp(c.v[2] + P.waUp, 250, Math.sqrt(1300 * Math.max(200, 1750 - b[2])))]; // (as fast as the car comes off the wall, a touch more forward and up)
+  };
   /**
    * Taking the ball up the wall, the way into a ceiling shot: out wide with room around him, he pushes it at the side wall at
    * an angle, follows it up with the wheels on the wall, and the touch up there is the lob (startCeil).
@@ -405,6 +423,13 @@
     if (hit.d < 350 || hit.d > 1700 || sx * n[0] < 0.5 || g * n[1] < -0.25 || dot(norm(flat(c.f)), n) < 0.55 || gd < 1800 || gd > P.pnMaxD || (len(c.v) < 900 && c.boost < 20)) return false;
     if (S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, hit.q)) < Math.min(700, hit.d))) return false;
     this.pnAt = now; if (Math.random() > P.pinch * this.sk.s) return false; this.pin = { t0: now, sx, at: now + hit.t }; this.pinTries = (this.pinTries || 0) + 1; this.drib = this.aer = this.seq = null; return true;
+  };
+  /** A ball on the floor right ahead with their goal behind it, closing fast: worth a ground pinch instead of a plain hit? */
+  Bot.prototype.tryGround = function (S, pred, c) {
+    if (!P.gpinch || !c.onGround || c.u[2] < 0.98 || this.seq || S.ball.p[2] > 125 || Math.abs(S.ball.v[2]) > 180) return false; const g = this.sign, b = S.ball.p, e = flat(sub(b, c.p)), d = len(e), n = norm(e), gd = GOAL_Y - g * b[1], cl = dot(sub(c.v, S.ball.v), n), t = (d - 150) / Math.max(1, cl);
+    if (cl < P.gpClose || t > P.gpLead || t < P.gpLead - 0.14 || gd < 1500 || gd > 7500 || dot(n, norm(flat(c.v))) < 0.97 || dot(n, norm(sub([clamp(b[0] * 0.3, -500, 500), g * GOAL_Y, 0], [b[0], b[1], 0]))) < P.gpLine) return false;
+    const now = S.tick / 120; if (this.gpAt != null && now >= this.gpAt && now - this.gpAt < 1) return false; this.gpAt = now; if (Math.random() > P.gpinch * this.sk.s) return false;
+    this.seq = { kind: 'gpinch', t: 0, at: 9 }; this.gpTries = (this.gpTries || 0) + 1; return true;
   };
   Bot.prototype.pinchPlay = function (S, pred, c, out, dt) {
     const K = this.pin, now = S.tick / 120, b = S.ball.p, e = sub(b, c.p), d = len(e), rel = dot(sub(c.v, S.ball.v), norm(e)); this.dbg = 'pinch'; this.seq = null;
@@ -519,6 +544,7 @@
     if (this.seq && this.runSeq(c, dt, out)) return out;
 
     if (this.ceil && this.ceilShot(S, pred, c, out, dt)) return out;
+    if (role === 'attack' && !this.aer && !this.carry && !this.drib && !this.wall && !this.ceil && !this.pin && !S.kickoffPhase && this.tryGround(S, pred, c)) { this.runSeq(c, dt, out); return out; }
     if (this.pin ? !S.kickoffPhase : role === 'attack' && !this.seq && !this.aer && !this.carry && !this.drib && !this.wall && !this.ceil && !S.kickoffPhase && this.tryPinch(S, pred, c)) { if (this.pinchPlay(S, pred, c, out, dt)) return out; }
     if (this.wall ? !S.kickoffPhase : role === 'attack' && !this.seq && !this.aer && !this.carry && !this.drib && !S.kickoffPhase && this.tryWall(S, c)) { if (this.upWall(S, pred, c, out)) return out; }
     if (this.carry) { if (c.onGround) this.carry = null; else return this.airCarry(S, c, out, dt, pred); }
@@ -899,7 +925,7 @@
       if (!best || on > best.on) best = { on, fx, rx };
     }
     if (!best || best.on < (this.ceil ? P.ceilMin : P.fsMin)) return false;
-    this.carry = null; this.aer = null; this.flipped = (this.flipped || 0) + 1; if (this.gotReset) { this.resetShots = (this.resetShots || 0) + 1; this.resetFlipT = S.tick / 120; this.resetN = this.airResets || 1; }
+    this.carry = null; this.aer = null; this.flipped = (this.flipped || 0) + 1; if (this.gotReset) { this.resetShots = (this.resetShots || 0) + 1; this.resetFlipT = S.tick / 120; this.resetN = this.airResets || 1; this.resetBack = best.fx < -0.6; }
     this.seq = { kind: 'airflip', t: 0, fx: best.fx, rx: best.rx }; this.dbg = 'flip-shot'; this.runSeq(c, 1 / 120, out); return true;
   };
   /** Going for a flip reset: under way together with the ball and closing on it gently, the car turns its wheels to it. */
@@ -968,7 +994,8 @@
     }
     // a flip in hand: into the ball the moment that is a shot
     if (P.flipReset && this.flipShot(S, c, gD, out)) return out;
-    if (P.flipReset && this.goReset(S, c, K, gD, toGoal, out, dt)) return out;
+    // (off the wall the ball is brought on toward the goal first)
+    if (P.flipReset && !(this.wallAirT != null && S.tick / 120 - this.wallAirT < P.waPush) && this.goReset(S, c, K, gD, toGoal, out, dt)) return out;
     // stop when it got away, it's dropping onto the car's roof, boost ran out, or it has gone on long enough
     if (len(e) > P.carryLose || c.boost < 2 || K.t > P.carryMaxT || c.onGround) { this.carry = null; return out; }
     const a = add(add(mul(e, P.carryKp), mul(ev, P.carryKd)), [0, 0, 650]);
@@ -1854,7 +1881,8 @@
       tgt = [clamp(ball[0] * 0.55, -2600, 2600), yy, 0];
       if (this.defending || this.sign * (ball[1] - own[1]) < P.dangerDist) tgt = [clamp(ball[0] * P.kMidX, -650, 650), own[1] + this.sign * P.keeperDepth, 0]; // they have it (or it's in our end): in the goal
       if (this.sign * (yy - own[1]) < 900) tgt[0] = clamp(ball[0] * 0.3, -700, 700); // deep: stay in front of the goal
-      speed = this.sign * (ball[1] - c.p[1]) < 0 ? MAXV : P.backSpeed; // caught ahead of the ball: hurry back
+      if (P.rtBack && this.rush) tgt = [clamp(ball[0] * 0.2, -500, 500), own[1] + this.sign * P.keeperDepth, 0];
+      speed = this.rush || this.sign * (ball[1] - c.p[1]) < 0 ? MAXV : P.backSpeed; // caught ahead of the ball: hurry back
     }
     // the spot moves smoothly (players drive rotation paths, they don't chase a jumping point)
     if (this.posT && this.posRole === role) { const k = Math.min(1, P.posSmooth / 120); this.posT = [this.posT[0] + (tgt[0] - this.posT[0]) * k, this.posT[1] + (tgt[1] - this.posT[1]) * k, 0]; tgt = this.posT; }
@@ -1863,7 +1891,7 @@
     // ... but not with the goal to mind: the last man stays in it (and the second man takes no big detour) while they
     // have the ball or it is in our end
     const danger = this.defending || this.sign * (ball[1] - own[1]) < P.dangerDist;
-    const noPads = P.guardGoal && (danger || soon) && role !== 'support', noBig = P.guardGoal && (danger || soon) && (role !== 'support' || P.guardGoal > 1);
+    const noPads = (this.rush && role !== 'support' && P.rtBack) || (P.guardGoal && (danger || soon) && role !== 'support'), noBig = noPads || P.guardGoal && (danger || soon) && (role !== 'support' || P.guardGoal > 1);
     let pad = noPads ? null : this.padOnWay(c, S, tgt, box ? P.boxPad : P.padNeedPos);
     // rotating back: swing through a big pad on our side (the back-corner / side boost) when under ~70, as players do
     if (!noBig && !(box && c.boost > P.boxBoost) && c.boost < P.bigPadNeed && this.sign * (c.p[1] - ball[1]) > -P.bigPadBehind) {
@@ -1959,6 +1987,10 @@
     // the last man is the one nearest our goal of those not going for the ball, not the slowest to it (a player keeps the job
     // until the other is clearly deeper, so they don't swap back and forth)
     mine.forEach((b) => { b.held = false; });
+    // the ball on its way to our end (or theirs to play) and nobody in front of the goal: that comes before boost and position
+    const sg0 = mine[0] ? mine[0].sign : 1, bq = ballAt(S, pred, 0.8).p, danger = sg0 * bq[1] < P.rtBall && (sg0 * (bq[1] - S.ball.p[1]) < -250 || (mine[0] && mine[0].defending));
+    const inGoal = (b) => { const c = S.cars[b.i], dep = GOAL_Y + sg0 * c.p[1]; return dep > -150 && dep < P.rtIn && Math.abs(c.p[0]) < 1700 && c.p[2] < 300; };
+    const nobody = danger && !mine.some(inGoal); mine.forEach((b) => { b.rush = nobody; });
     if (P.lmHold && sorted.length > 2) {
       // the only one behind the ball does not step out to it unless he is clearly there first: a teammate goes, he holds
       const f = sorted[0], sg = f.sign, by = sg * S.ball.p[1], deep = (b) => sg * S.cars[b.i].p[1], up = sorted.slice(1).every((b) => deep(b) > by - P.lmBehind);
@@ -2021,6 +2053,13 @@
       }
       // a pinch: the ball squeezed between a fast car and the side wall. The physics lets it slip out at 90-130 km/h; in the game it is
       // fired out - so it gets that speed, toward their goal as far as the squeeze points that way
+      if (!kickoff && P.gpinch && p[2] < 260 && gd > 1200) { // ... or against the floor, from above
+        const w = (b.past || []).reduce((m, q) => (q.k < c.hitTick && (!m || q.k > m.k) ? q : m), null), rel = w ? sub(w.cv, w.bv) : null, e = w ? norm(sub(w.bp, w.cp)) : null, sq = w ? dot(rel, e) : 0;
+        if (w && w.bp[2] < 118 && e[2] < P.gpDown && sq > P.gpSq && g * v[1] > 600 && !c.onGround) {
+          const s = clamp(3000 + (sq - P.gpSq) * 1.2 + 400 * Math.random(), 3000, 5000), tg = [clamp(p[0] * 0.2 + gauss() * 380, -950, 950), g * (GOAL_Y + 60), 200 + 330 * Math.random()], q = sub(tg, p), T = len(q) / s, uh = norm([q[0] / T, q[1] / T, q[2] / T + 325 * T]), o = norm(v), an = Math.acos(clamp(dot(o, uh), -1, 1)) * 57.3, k = Math.min(1, P.gpTurn * b.sk.s / Math.max(1, an)), n = mul(norm(add(mul(o, 1 - k), mul(uh, k))), s);
+          if (n.every(Number.isFinite)) { phys.setBall([p[0], p[1], Math.max(p[2], 95)], n, A.ball.w); b.gpinchT = A.tick / 120; b.gpinches = (b.gpinches || 0) + 1; did = { i: b.i, kind: 'pinch' }; bots.forEach((q) => { q.pred = null; }); continue; }
+        }
+      }
       if (!kickoff && P.pinch && Math.abs(p[0]) > 3650) {
         const w = (b.past || []).reduce((m, q) => (q.k < c.hitTick && (!m || q.k > m.k) ? q : m), null), sx = Math.sign(p[0]);
         if (w && Math.abs(w.bp[0]) > 4096 - P.pnWall && w.bp[2] < 1200) {
@@ -2031,7 +2070,7 @@
           }
         }
       }
-      if (!kickoff && !b.saving && c.onGround && Math.abs(c.u[0]) > 0.75) { const u = b.startCeil(A); if (u) { phys.setBall(p, u, A.ball.w); did = { i: b.i, kind: 'ceiling' }; bots.forEach((o) => { o.pred = null; }); continue; } }
+      if (!kickoff && !b.saving && c.onGround && Math.abs(c.u[0]) > 0.75) { const u = (b.sk.s > 0.3 && Math.random() < P.wallAir && b.startWallAir(A)) || b.startCeil(A) || b.startWallAir(A); if (u) { phys.setBall(p, u, A.ball.w); did = { i: b.i, kind: 'ceiling' }; bots.forEach((o) => { o.pred = null; }); continue; } }
       if (!kickoff && b.wall && c.onGround) { // the push up the wall: a few degrees toward the line it was meant to take
         if (c.u[2] > 0.95) { const d = norm([b.wall.sx, g * P.wuFwd, 0]), h = norm(flat(v)), an = Math.acos(clamp(dot(d, h), -1, 1)) * 57.3, k = Math.min(1, P.wuTurn / Math.max(1, an)), n = norm(add(mul(h, 1 - k), mul(d, k))), f = clamp(len(flat(v)), P.wuPush, 2300); phys.setBall(p, [n[0] * f, n[1] * f, Math.min(v[2], 40)], A.ball.w); b.wall.hit = A.tick / 120; did = { i: b.i, kind: 'wall' }; bots.forEach((q) => { q.pred = null; }); } continue;
       }

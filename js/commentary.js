@@ -22,7 +22,7 @@
   };
   const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => (v[k] != null ? v[k] : ''));
   const STYLE = { aerial: 'in the air', aerialredirect: 'with an aerial redirect', airdribble: 'off an air dribble', longrange: 'from distance', wallshot: 'off the wall',
-    onetimer: 'first time', halfvolley: 'on the half-volley', redirect: 'with a redirect', kickoff: 'straight from the kickoff', ceiling: 'off a ceiling shot', flipreset: 'with a flip reset', doublereset: 'with a double flip reset', airroll: 'with an air roll shot', breezi: 'with a Breezi flick', kuxir: 'with a Kuxir pinch', musty: 'with a musty flick', flick: 'with a flick', pinch: 'off a pinch', doubletap: 'with a double tap', backboard: 'off the backboard', chip: 'with a chip' };
+    onetimer: 'first time', halfvolley: 'on the half-volley', redirect: 'with a redirect', kickoff: 'straight from the kickoff', ceiling: 'off a ceiling shot', flipreset: 'with a flip reset', doublereset: 'with a double flip reset', mustyreset: 'with a musty flip reset', wallair: 'after an air dribble off the wall', groundpinch: 'with a ground pinch', airroll: 'with an air roll shot', breezi: 'with a Breezi flick', kuxir: 'with a Kuxir pinch', musty: 'with a musty flick', flick: 'with a flick', pinch: 'off a pinch', doubletap: 'with a double tap', backboard: 'off the backboard', chip: 'with a chip' };
 
   function start(A, B) {
     return { A, B, goals: {}, saves: {}, demos: {}, score: [0, 0], worst: [0, 0], lastT: 0, lastPick: {}, zone: null, zoneSince: 0, said: {}, colorN: 0 };
