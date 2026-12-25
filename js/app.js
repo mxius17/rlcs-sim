@@ -4079,7 +4079,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-25f', items: [
+  const WHATS_NEW = { v: '2026-12-25g', items: [
+    ['🐉', 'Every stadium has its own life', 'A dragon over Forbidden Temple, a steam train through Deadeye Canyon, a whale outside Aquadome, a driving train in Neo Tokyo, balloons, tractors, shuttles - and fire and fireworks after goals at Champions Field.'],
     ['🏟️', 'Better-looking stadiums', 'All 16 arenas have real rows of fans who jump at goals, waving flags, railings, banners, stewards and photographers, drifting clouds, proper mountains and grass you can see up close.'],
     ['🖌️', 'Pick your own decals', 'Cars stay automatic unless you want to choose: open Car decals in the settings, on a team page or during a match, and give any player any of the 200 decals.'],
     ['🌆', '200 decals, in the host city\'s colours', 'Another 100 decals, and at a host city\'s event every one of them is painted in the city\'s own palette. Some even carry its name.'],
@@ -4196,7 +4197,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: all 16 stadiums look better.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: every stadium has its own sights.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
