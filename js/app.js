@@ -3985,7 +3985,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-25b', items: [
+  const WHATS_NEW = { v: '2026-12-25c', items: [
+    ['🎨', '100 car decals', 'Every player now drives a car with a look of their own: 100 decals from flames and tiger stripes to circuit boards and shark teeth, always in the team\'s side colour, with their own trim and rims.'],
     ['🎯', 'Smarter passes and longer wall dribbles', 'Before a pass, the bots now work out who gets to the ball first and whether somebody can cut it out. Touches high by the side wall turn into real air dribbles, some with five touches and more.'],
     ['🪂', 'Wall air dribbles, ground pinches and musty resets', 'The bots take the ball off the wall into an air dribble, dive onto it to pinch it against the floor, and finish flip resets with a backflip. The last man also gets back in goal sooner.'],
     ['🧤', 'Better goalkeeping', 'Keepers wait where the ball will cross the line, steer their jumps and dives, and block firmly. When one player goes out, another covers the goal, and nobody races into their own net any more.'],
@@ -4097,7 +4098,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: smarter passes and longer wall dribbles.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 100 car decals. Every player has their own.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
