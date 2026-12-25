@@ -67,6 +67,7 @@
       soft: new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }),
     };
     this.rs = 7; // the same arena looks the same every time
+    this.tiers = []; this.uni = { t: { value: 0 }, hype: { value: 0 } }; this.hype = 0;
   }
   const BP = Builder.prototype;
   BP.r = function (a, b) { this.rs = (this.rs * 16807) % 2147483647; return a + (this.rs / 2147483647) * (b - a); };
@@ -98,6 +99,11 @@
     const g = new this.T.BoxGeometry(w, h, d), U = g.attributes.uv, N = g.attributes.normal, k = cell || 16, o = Math.floor(this.r(0, 8)) / 8;
     for (let i = 0; i < U.count; i++) { const side0 = Math.abs(N.getX(i)) > 0.5 ? d : w; if (Math.abs(N.getY(i)) > 0.5) U.setXY(i, 0.001, 0.001); else U.setXY(i, o + (U.getX(i) * side0) / k, o + (U.getY(i) * h) / k); }
     this.add(side, kind, g, col, M, x, y + h / 2, z);
+    if (h > 24) { // the roof: a parapet, machine rooms, a tank or a mast (worked out from the size, so nothing else moves)
+      const q = (n) => Math.abs(Math.sin(w * 12.9 + h * 7.7 + n * 3.1)), dk = '#' + new this.T.Color(col).multiplyScalar(0.55).getHexString(), Y = y + h;
+      this.box(side, 'lit', w + 0.7, 0.8, d + 0.7, dk, M, x, Y + 0.1, z); this.box(side, 'lit', w * (0.25 + 0.2 * q(1)), 2 + 2 * q(2), d * 0.4, dk, M, x + w * 0.2 * (q(3) - 0.5), Y + 1.4, z);
+      if (q(4) > 0.55) this.cyl(side, 'lit', 0.08, 0.22, 7 + 6 * q(5), 4, '#4a5060', M, x - w * 0.28, Y + 4, z); else if (q(4) > 0.25) this.cyl(side, 'lit', w * 0.1, w * 0.1, 3, 8, dk, M, x - w * 0.27, Y + 1.9, z + d * 0.15);
+    }
   };
   /** The rounded outline of the pitch, off metres outside the walls: [x, z, outward normal x, z, length so far]. */
   function outline(off) {
@@ -137,43 +143,83 @@
   BP.mat = function (kind, tex, o) { const T = this.T; this.tex.push(tex); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1, 1); this.mats[kind] = new (o && o.lit ? T.MeshLambertMaterial : T.MeshBasicMaterial)(Object.assign({ map: tex, vertexColors: true, side: T.DoubleSide }, o && o.p)); };
   BP.done = function () {
     const T = this.T;
-    Object.keys(this.buf).forEach((key) => { const [side, kind] = key.split('|'), B = this.buf[key], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(B.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(B.c, 3)); if (this.mats[kind].map) g.setAttribute('uv', new T.Float32BufferAttribute(B.uv, 2)); const m = new T.Mesh(g, this.mats[kind]); if (kind === 'soft') m.renderOrder = 2; this.sides[side].add(m); });
+    Object.keys(this.buf).forEach((key) => { const [side, kind] = key.split('|'), B = this.buf[key], g = new T.BufferGeometry();
+      if (kind === 'lit' || (this.mats[kind].isMeshLambertMaterial && kind !== 'crowd')) for (let i = 0; i < B.p.length; i += 9) { // shade: darker near the ground and under things, every face a touch different
+        const q = Math.abs(Math.sin(B.p[i] * 12.99 + B.p[i + 1] * 78.2 + B.p[i + 2] * 37.7)); for (let k = i; k < i + 9; k += 3) { const y = B.p[k + 1], a = Math.min(1, Math.max(0, (y + 0.5) / 7)), f = (0.68 + 0.32 * a * (2 - a)) * (B.n[k + 1] < -0.25 ? 0.6 : 1) * (0.965 + 0.07 * q); B.c[k] *= f; B.c[k + 1] *= f; B.c[k + 2] *= f; } } g.setAttribute('position', new T.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(B.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(B.c, 3)); if (this.mats[kind].map) g.setAttribute('uv', new T.Float32BufferAttribute(B.uv, 2)); const m = new T.Mesh(g, this.mats[kind]); if (kind === 'soft') m.renderOrder = 2; this.sides[side].add(m); });
     this.buf = {};
   };
 
   /* ================= shared pieces ================= */
   /** The sky all round. o: { top, mid, low, ground, sun: [across 0-1, height 0-1, size, colour], clouds, stars, cloudCol } */
   BP.sky = function (o) {
-    const T = this.T, self = this, tx = this.H.canvasTex(T, 1024, 512, (g, w, h) => {
-      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, o.top); gr.addColorStop(0.3, o.mid); gr.addColorStop(0.5, o.low); gr.addColorStop(0.56, o.ground || o.low); gr.addColorStop(1, o.ground || o.low); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < (o.stars || 0); i++) { g.fillStyle = `rgba(255,255,255,${self.r(0.2, 0.9).toFixed(2)})`; const s = self.r(0.6, 1.7); g.fillRect(self.r(0, w), Math.pow(self.r(0, 1), 1.3) * h * 0.46, s, s); }
-      if (o.sun) { const [u, v, s, c] = o.sun, x = u * w, y = (0.5 - v * 0.5) * h, q = g.createRadialGradient(x, y, 0, x, y, s * 6); q.addColorStop(0, c); q.addColorStop(0.16, c); q.addColorStop(0.2, c.replace(/[\d.]+\)$/, '0.42)')); q.addColorStop(1, c.replace(/[\d.]+\)$/, '0)')); g.fillStyle = q; g.fillRect(x - s * 6, y - s * 6, s * 12, s * 12); }
-      for (let i = 0; i < (o.clouds || 0); i++) { const x = self.r(0, w), y = h * self.r(0.27, 0.47), s = self.r(16, 44); for (let k = 0; k < 9; k++) { const a = x + self.r(-1.7, 1.7) * s, b = y + self.r(-0.22, 0.16) * s, r = s * self.r(0.35, 0.8), q = g.createRadialGradient(a, b, 0, a, b, r); q.addColorStop(0, (o.cloudCol || 'rgba(255,255,255,A)').replace('A', '0.32')); q.addColorStop(1, (o.cloudCol || 'rgba(255,255,255,A)').replace('A', '0')); g.fillStyle = q; g.save(); g.translate(0, b * 0.45); g.scale(1, 0.55); g.fillRect(a - r, b - r, r * 2, r * 2); g.restore(); } }
+    const T = this.T, self = this, W = this.H.small ? 1024 : 2048, tx = this.H.canvasTex(T, W, W / 2, (g, w, h) => {
+      const K = w / 1024, gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, o.top); gr.addColorStop(0.3, o.mid); gr.addColorStop(0.5, o.low); gr.addColorStop(0.56, o.ground || o.low); gr.addColorStop(1, o.ground || o.low); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < (o.stars || 0) * 1.6; i++) { const c = self.pick(['255,255,255', '255,255,255', '200,220,255', '255,226,200']), s = Math.pow(self.r(0, 1), 5) * 1.7 * K + 0.6 * K, x = self.r(0, w), y = Math.pow(self.r(0, 1), 1.3) * h * 0.46; g.fillStyle = `rgba(${c},${self.r(0.25, 0.95).toFixed(2)})`; g.beginPath(); g.arc(x, y, s * 0.6, 0, 7); g.fill(); }
+      if (o.stars > 300) for (let i = 0; i < 260; i++) { const x = self.r(0, w), y = h * (0.2 + 0.1 * Math.sin((x / w) * 6.283 + 1)) + self.r(-1, 1) * self.r(0, 1) * h * 0.09, r = self.r(8, 30) * K, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(170,190,255,0.05)'); q.addColorStop(1, 'rgba(170,190,255,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } // the milky way
+      let sx = 0, sy = 0; if (o.sun) { const [u, v, s0, c] = o.sun, s = s0 * K; sx = u * w; sy = (0.5 - v * 0.5) * h; [[11, '0.16)'], [6, '0.34)']].forEach(([k, a]) => { const q = g.createRadialGradient(sx, sy, 0, sx, sy, s * k); q.addColorStop(0, c.replace(/[\d.]+\)$/, a)); q.addColorStop(1, c.replace(/[\d.]+\)$/, '0)')); g.fillStyle = q; g.fillRect(sx - s * k, sy - s * k, s * k * 2, s * k * 2); }); g.fillStyle = c; g.beginPath(); g.arc(sx, sy, s, 0, 7); g.fill(); }
+      if (o.clouds) this.clouds(g, w, h, o, sx / w, o.sun ? 1 : 0);
+      const hz = g.createLinearGradient(0, h * 0.4, 0, h * 0.53); hz.addColorStop(0, 'rgba(0,0,0,0)'); hz.addColorStop(1, o.low); g.globalAlpha = 0.55; g.fillStyle = hz; g.fillRect(0, h * 0.4, w, h * 0.13); g.globalAlpha = 1; // haze over the horizon
     });
     const m = new T.Mesh(new T.SphereGeometry(440, 40, 20), new T.MeshBasicMaterial({ map: tx, side: T.BackSide, fog: false, depthWrite: false })); m.renderOrder = -5; this.group.add(m);
+    if (o.clouds) this.anim.push((t) => { m.rotation.y = t * 0.0011; }); // the clouds drift
+  };
+  /** Clouds from layered noise (wrapping round the sky), lit from the side of the sun, flatter toward the horizon. */
+  BP.clouds = function (g, w, h, o, su) {
+    const W = this.H.small ? 256 : 512, Hh = W / 4, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const q = cv.getContext('2d'), im = q.createImageData(W, Hh), D = im.data, seed = this.r(0, 1000), N = 64;
+    const tab = new Float32Array(N * N); { let z = Math.floor(seed * 1000) + 1; for (let i = 0; i < N * N; i++) { z = (z * 16807) % 2147483647; tab[i] = z / 2147483647; } }
+    const noise = (x, y, px) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a0 = ((xi % px) + px) % px, a = a0 & (N - 1), b = ((a0 + 1) % px) & (N - 1), c = (yi & (N - 1)) * N, d = ((yi + 1) & (N - 1)) * N; return (tab[c + a] * (1 - u) + tab[c + b] * u) * (1 - v) + (tab[d + a] * (1 - u) + tab[d + b] * u) * v; };
+    const f = (i, j) => { const p = 0.35 + 0.65 * (1 - j / Hh), y = (j / Hh) * 3.6 / p; let s = 0, a = 0.52, px = 16, x = (i / W) * 16, yy = y; for (let k = 0; k < 5; k++) { s += a * noise(x, yy + k * 17, px); x *= 2; yy *= 2; px *= 2; a *= 0.5; } return s; };
+    const m = /rgba\((\d+),(\d+),(\d+)/.exec(o.cloudCol || 'rgba(255,255,255,A)'), C = [+m[1], +m[2], +m[3]], lo = 0.62 - Math.min(0.2, o.clouds * 0.0055), F = new Float32Array(W * Hh); for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) F[j * W + i] = f(i, j);
+    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const v = F[j * W + i], a = Math.max(0, Math.min(1, (v - lo) / 0.17)), sd = i / W < su ? 3 : -3, l = Math.max(-1, Math.min(1, (v - F[Math.max(0, j - 3) * W + (i + sd + W) % W]) * 9)), k = j * W * 4 + i * 4, b = 0.86 + 0.16 * l - 0.2 * Math.max(0, a - 0.55), edge = Math.min(1, j / (Hh * 0.18)) * Math.min(1, (Hh - j) / (Hh * 0.16)); D[k] = Math.min(255, C[0] * b); D[k + 1] = Math.min(255, C[1] * b); D[k + 2] = Math.min(255, C[2] * (b + 0.02)); D[k + 3] = a * a * (3 - 2 * a) * 235 * edge; }
+    q.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, W, Hh, 0, h * 0.06, w, h * 0.42);
   };
   BP.ground = function (col, y, size) { const T = this.T, m = new T.Mesh(new T.PlaneGeometry(size || 760, size || 760), new T.MeshLambertMaterial({ color: new T.Color(col).convertSRGBToLinear(), polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 })); m.rotation.x = -Math.PI / 2; m.position.y = y == null ? -1 : y; this.group.add(m); };
   /** The event's LED boards right behind the glass. */
-  BP.boards = function (off, y1, y2) { if (!this.mats.board) this.mat('board', this.H.boards()); this.ring('board', off, y1, off + 0.4, y2, '#ffffff', { rep: 42 }); };
-  /** The people in the seats. seat: the colour of the rows; day: 0 (night, dark clothes, phone lights) to 1 (daylight). */
+  BP.boards = function (off, y1, y2) { this.hasBoards = true; if (!this.mats.board) { this.mat('board', this.H.boards()); const m = this.mats.board; this.anim.push((t) => { m.map.offset.x = -((t * 0.012) % 1); }); } this.ring('board', off, y1, off + 0.4, y2, '#ffffff', { rep: 42 }); };
+  /** The people in the seats. seat: the colour of the rows; day: 0 (night, dark clothes, phone lights) to 1 (daylight).
+   *  A picture of 16 rows with 128 people each: 12 rows seen from the front, 4 from above (heads and shoulders, for the step
+   *  between the rows). Everybody moves a little on his own, and jumps when b.hype goes up (a goal); at night phones flash. */
   BP.crowd = function (seat, day) {
-    const self = this, H = this.H, th = H.theme, fans = [H.BLUE, H.ORANGE, H.BLUE, H.ORANGE, '#f1f3f6', '#f3c93a'].concat(th ? [th.a, th.c || th.a] : []), plain = day > 0.5 ? ['#4a5a78', '#8b5a4a', '#d9d4c8', '#3f6f5a', '#6d6f7c', '#a9b7c8'] : ['#2c3448', '#433846', '#3a4452', '#54505e'];
-    this.crowdCol = '#ffffff';
-    this.mat('crowd', H.canvasTex(this.T, 1024, 256, (g, w, h) => {
-      g.fillStyle = seat; g.fillRect(0, 0, w, h);
-      for (let q = 0; q < 14; q++) { const y = (q * h) / 14, rh = h / 14; g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, y, w, rh * 0.3); g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, y + rh * 0.86, w, rh * 0.14);
-        for (let x = self.r(0, 6); x < w; x += self.r(8.5, 12.5)) { if (self.r(0, 1) < 0.1) continue; const c = self.r(0, 1) < 0.55 ? self.pick(fans) : self.pick(plain), up = self.r(0, 1) < 0.16 ? 3 : 0; g.globalAlpha = 0.4 + 0.55 * day + self.r(-0.06, 0.06); g.fillStyle = c; g.fillRect(x, y + rh * 0.48 - up, 7.5, rh * 0.5 + up); if (up) { g.fillRect(x - 1.5, y + rh * 0.12, 2, 8); g.fillRect(x + 7, y + rh * 0.12, 2, 8); } g.fillStyle = self.pick(['#e0b896', '#c08c66', '#8d5f42', '#f0cfb0']); g.fillRect(x + 1.8, y + rh * 0.18 - up, 4.2, 5.4); } }
-      g.globalAlpha = 1; for (let i = 0; i < (1 - day) * 130; i++) { g.fillStyle = '#ffffff'; g.globalAlpha = self.r(0.5, 1); g.fillRect(self.r(0, w), self.r(0, h), 2.4, 2.4); } g.globalAlpha = 1;
-      for (let i = 0; i < 4; i++) { const x = (i + 0.5) * 256; g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(x, 0, 13, h); } // the stairs
+    const self = this, H = this.H, T = this.T, th = H.theme, fans = [H.BLUE, H.ORANGE, H.BLUE, H.ORANGE, '#f1f3f6', '#f3c93a'].concat(th ? [th.a, th.c || th.a] : []), plain = ['#4a5a78', '#8b5a4a', '#d9d4c8', '#3f6f5a', '#6d6f7c', '#a9b7c8', '#22262f', '#7b2f3a'], skin = ['#e8c09c', '#c78f68', '#8d5f42', '#f2d3b6', '#5f3d2a'], hair = ['#2a1c14', '#15110f', '#6b4526', '#c79a55', '#8a8a8e', '#3a2a20'];
+    this.crowdCol = '#ffffff'; const small = H.small, dim = 0.68 + 0.44 * day, mixc = (c, k) => { const n = parseInt(c.slice(1), 16), f = (v) => Math.min(255, Math.round(v * k)).toString(16).padStart(2, '0'); return '#' + f(n >> 16 & 255) + f(n >> 8 & 255) + f(n & 255); };
+    this.mat('crowd', H.canvasTex(T, small ? 1024 : 2048, small ? 512 : 1024, (g, w, h) => {
+      const cw = w / 128, rh = h / 16; g.scale(cw / 16, rh / 64); // (a person: 16 x 64 units)
+      const hx = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888888'), S = hx(seat);
+      for (let q = 0; q < 16; q++) { const y0 = (15 - q) * 64, top = q >= 12; g.fillStyle = mixc(S, top ? 0.74 : 0.9); g.fillRect(0, y0, 2048, 64); if (!top) { g.fillStyle = mixc(S, 0.6); g.fillRect(0, y0, 2048, 9); }
+        for (let i = 0; i < 128; i++) { const x = i * 16, stair = i % 32 === 0 || i % 32 === 1; if (stair) { g.fillStyle = mixc('#a9adb4', dim * (top ? 0.75 : 0.5)); g.fillRect(x, y0, 16, 64); continue; }
+          if (self.r(0, 1) < 0.07) { g.fillStyle = mixc(S, top ? 0.8 : 1); g.fillRect(x + 2, y0 + 26, 12, 34); continue; } // an empty seat
+          const c = mixc(hx(self.r(0, 1) < 0.56 ? self.pick(fans) : self.pick(plain)), dim * self.r(0.82, 1.06)), sk = mixc(self.pick(skin), dim), hr = mixc(self.pick(hair), dim), k = self.r(0, 1);
+          if (top) { g.fillStyle = c; g.beginPath(); g.ellipse(x + 8, y0 + 34, 7.6, 17, 0, 0, 7); g.fill(); g.fillStyle = hr; g.beginPath(); g.ellipse(x + 8, y0 + 32, 4, 11, 0, 0, 7); g.fill(); continue; }
+          g.fillStyle = c; g.beginPath(); g.moveTo(x + 1, y0 + 64); g.lineTo(x + 1.4, y0 + 38); g.quadraticCurveTo(x + 2, y0 + 31, x + 8, y0 + 30); g.quadraticCurveTo(x + 14, y0 + 31, x + 14.6, y0 + 38); g.lineTo(x + 15, y0 + 64); g.fill(); // the shoulders
+          g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(x + 11.5, y0 + 34, 3, 30); g.fillStyle = sk; g.fillRect(x + 6.4, y0 + 26, 3.2, 6); g.beginPath(); g.ellipse(x + 8, y0 + 20.5, 3.7, 8.6, 0, 0, 7); g.fill(); g.fillStyle = hr; g.beginPath(); g.ellipse(x + 8, y0 + 15.5, 3.9, 6, 0, Math.PI, 7 + 2.4); g.fill();
+          if (k < 0.14) { g.strokeStyle = sk; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x + 2.4, y0 + 36); g.lineTo(x + 1.6, y0 + 13); g.moveTo(x + 13.6, y0 + 36); g.lineTo(x + 14.4, y0 + 13); g.stroke(); } // arms up
+          else if (k < 0.3) { g.fillStyle = mixc(hx(self.pick(fans)), dim * 1.05); g.fillRect(x + 3, y0 + 31, 10, 6); g.fillRect(x + 9, y0 + 36, 3, 15); } // a scarf
+          else if (k < 0.38) { g.fillStyle = mixc(hx(self.pick(fans)), dim); g.beginPath(); g.ellipse(x + 8, y0 + 14, 4.4, 5, 0, Math.PI, 7 + 2.4); g.fill(); g.fillRect(x + 3, y0 + 13, 6, 2.6); } // a cap
+        } }
     }));
+    const m = this.mats.crowd, U = this.uni; m.extensions = { derivatives: true }; m.onBeforeCompile = (sh) => { sh.uniforms.uT = U.t; sh.uniforms.uH = U.hype; sh.uniforms.uN = { value: 1 - day };
+      sh.fragmentShader = 'uniform float uT; uniform float uH; uniform float uN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+        vec2 cq = vUv; float cc = floor(cq.x * 128.0), bb = floor(fract(cq.y) * 16.0), ph = fract(sin(cc * 12.9898 + bb * 78.233) * 43758.5453), fl = 0.0;
+        if (bb < 11.5) { float f = fract(cq.y * 16.0), near = 1.0 - smoothstep(0.35, 1.1, fwidth(vUv.x * 128.0)), amp = (0.035 + uH * 0.3 * step(0.25, ph)) * near; f = clamp(f - amp * abs(sin(uT * (1.6 + ph * 2.4 + uH * 4.0) + ph * 6.283)), 0.01, 0.99); cq.y = (bb + f) / 16.0;
+          float s1 = fract(sin((cc + floor(vUv.x) * 128.0) * 3.17 + floor(cq.y * 16.0 + floor(vUv.y)) * 9.71 + floor(uT * 5.0 + ph * 9.0) * 1.37) * 9371.3); fl = step(0.9993 - uH * 0.004, s1) * (0.35 + uN); if (fl > 0.0) { vec2 o = vec2(fract(vUv.x * 128.0) - 0.5, (f - 0.62) * 1.25); fl *= smoothstep(0.3, 0.04, length(o)) * 1.8; } }
+        vec4 texelColor = mapTexelToLinear(texture2D(map, cq)); diffuseColor *= texelColor; diffuseColor.rgb += vec3(fl);`); };
   };
-  /** A tier of seats full of people. */
-  BP.tier = function (o1, y1, o2, y2, sides, col) { this.ring('crowd', o1, y1, o2, y2, col || this.crowdCol, { rep: 62, sides, v1: Math.min(1, Math.hypot(o2 - o1, y2 - y1) / 17) }); };
+  /** A tier of seats full of people: real steps, a row of people on each. */
+  BP.tier = function (o1, y1, o2, y2, sides, col) {
+    const T = this.T, len = Math.hypot(o2 - o1, y2 - y1), n = Math.max(3, Math.min(this.H.small ? 9 : 17, Math.round(len / (this.H.small ? 1.9 : 1.12)))), base = new T.Color(col || this.crowdCol), k = this.nTier = (this.nTier || 0) + 5, hx = (f) => '#' + base.clone().multiplyScalar(f).getHexString();
+    for (let i = 0; i < n; i++) {
+      const a = o1 + ((o2 - o1) * i) / n, b = o1 + ((o2 - o1) * (i + 1)) / n, y = y1 + ((y2 - y1) * i) / n, h = (y2 - y1) / n, v = (i * 5 + k) % 12, t = 12 + ((i + k) % 4), lit = 0.86 + 0.14 * (i / n), rep = 61 * Math.max(1, Math.min(1.7, h / 0.68));
+      this.ring('crowd', a, y, a, y + h, hx(lit), { rep, sides, v0: (v + 0.02) / 16, v1: (v + 0.98) / 16 }); this.ring('crowd', a, y + h, b, y + h, hx(lit * 0.86), { rep, sides, v0: (t + 0.02) / 16, v1: (t + 0.98) / 16 });
+    }
+    this.tiers.push({ o1, y1, o2, y2, sides });
+  };
   /** The arena's own name on a panel. */
   BP.sign = function (kind, text, bg, fg, w, h, font) {
     this.mat(kind, this.H.canvasTex(this.T, 1024, Math.round((1024 * h) / w), (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = ch * 0.62; do { g.font = `${font || '800 italic'} ${Math.round(s)}px "Barlow Condensed", "Inter Tight", Impact, sans-serif`; s *= 0.94; } while (g.measureText(text).width > cw * 0.9 && s > 8); g.fillText(text, cw / 2, ch / 2 + ch * 0.03); }));
   };
-  BP.tree = function (side, M, x, z, s, leaf, trunk) { this.cyl(side, 'lit', 0.16 * s, 0.26 * s, 2.4 * s, 5, trunk || '#5a4030', M, x, 1.2 * s, z); [[0, 3, 0, 1.4], [0.9, 2.6, 0.3, 1], [-0.8, 2.7, -0.3, 1.05]].forEach(([a, b, c, r], i) => this.ball(side, 'lit', r * s, Array.isArray(leaf) ? leaf[i % leaf.length] : leaf, M, x + a * s, b * s, z + c * s, 0.8)); };
+  BP.tree = function (side, M, x, z, s, leaf, trunk) { this.cyl(side, 'lit', 0.16 * s, 0.26 * s, 2.4 * s, 5, trunk || '#5a4030', M, x, 1.2 * s, z); [[0, 3.15, 0, 1.35], [0.95, 2.6, 0.3, 1], [-0.85, 2.7, -0.35, 1.05], [0.1, 2.45, 0.85, 0.85]].forEach(([a, b, c, r], i) => { const T = this.T, g = new T.IcosahedronGeometry(r * s, 1), P = g.attributes.position, base = Array.isArray(leaf) ? leaf[i % leaf.length] : leaf, q = new T.Color(), R = r * s;
+    for (let k = 0; k < P.count; k++) { const f = 1 + 0.13 * Math.sin(P.getX(k) * 7.3 / R + P.getY(k) * 5.1 / R + i * 2 + x) + 0.07 * Math.sin(P.getZ(k) * 11 / R); P.setXYZ(k, P.getX(k) * f, P.getY(k) * f * 0.84, P.getZ(k) * f); } g.computeVertexNormals();
+    this.add(side, 'lit', g, (v) => { q.set(base).multiplyScalar(0.7 + 0.36 * Math.max(0, Math.min(1, (v.y / R + 0.9) / 1.7))); return '#' + q.getHexString(); }, M, x + a * s, b * s, z + c * s); }); };
   BP.palm = function (side, M, x, z, s) { this.cyl(side, 'lit', 0.14 * s, 0.24 * s, 5 * s, 5, '#7a5c3c', M, x, 2.5 * s, z); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; this.box(side, 'lit', 2.5 * s, 0.07 * s, 0.55 * s, i % 2 ? '#3d7a3a' : '#4f8f45', M, x + Math.cos(a) * 1.05 * s, 4.85 * s, z + Math.sin(a) * 1.05 * s, 0, -a, -0.42); } };
   /** A curved, upswept roof (w x d at the eaves, h high). */
   BP.roof = function (side, w, d, h, curl, col, M, x, y, z, top) {
@@ -182,16 +228,63 @@
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); this.add(side, 'lit', g, col, M, x, y, z);
   };
   BP.arch = function (side, kind, r, tube, col, M, x, y, z, sy) { const g = new this.T.TorusGeometry(r, tube, 5, 14, Math.PI); if (sy) g.scale(1, sy, 1); this.add(side, kind, g, col, M, x, y, z); };
-  /** Mountains, hills or towers far off, all round. */
-  BP.peaks = function (n, r0, r1, h0, h1, col, y) { for (let i = 0; i < n; i++) { const a = ((i + this.r(-0.3, 0.3)) / n) * Math.PI * 2, R = this.r(r0, r1), h = this.r(h0, h1); this.cyl('all', 'lit', 0, h * this.r(0.75, 1.15), h, 6, typeof col === 'function' ? col : this.pick([].concat(col)), null, Math.cos(a) * R, (y || -2) + h / 2, Math.sin(a) * R, 0, this.r(0, 3), 0); } };
-  BP.beam = function (x, y, z, len, r, col, tx, tz, sp) { // a searchlight in the sky, slowly sweeping
-    const T = this.T, g = new T.CylinderGeometry(r, r * 0.12, len, 12, 1, true); g.translate(0, len / 2, 0); const c = new T.Color(col), P = g.attributes.position, a = []; for (let i = 0; i < P.count; i++) { const f = 1 - P.getY(i) / len; a.push(c.r * f, c.g * f, c.b * f); } g.setAttribute('color', new T.Float32BufferAttribute(a, 3));
-    const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); m.position.set(x, y, z); m.rotation.set(tx, 0, tz); this.group.add(m);
+  /** Mountains or hills far off, all round: two ridges with slopes and valleys, hazier toward the back (snow: white tops from there). */
+  BP.peaks = function (n, r0, r1, h0, h1, col, y) {
+    const T = this.T, C = typeof col === 'function' ? [col({ y: 0 }), col({ y: 99 })] : [].concat(col), y0 = y || -2, S = this.H.small ? 96 : 176, V = 6, C0 = new T.Color(), HZ0 = new T.Color(this.look ? this.look.fog[0] : 0x889099), tmp = new T.Color(), ph = this.r(0, 99);
+    const wave = (a, k) => { let s = 0; for (let q = 1; q < 6; q++) s += Math.pow(1 - Math.abs(Math.sin(a * n * 0.16 * q * k + ph * q * 1.7 + k * 5)), 1.6) / q; return s / 2.28; };
+    [[r1, 1, 0.42], [(r0 + r1) / 2.05, 0.62, 0.12]].forEach(([R0, k, haze], layer) => { const pos = [], cl = [], P = [];
+      for (let i = 0; i <= S; i++) { const a = ((i % S) / S) * Math.PI * 2, top = (h0 + (h1 - h0) * Math.min(1, wave(Math.round(i % S) / S * 6.283, layer + 1.3))) * k, row = []; for (let j = 0; j <= V; j++) { const t = j / V, jag = j && j < V ? Math.sin(a * 41 + j * 2.4 + ph) * 0.05 + Math.sin(a * 97 + j * 5.1) * 0.035 : 0, R = R0 - (1 - t) * h1 * 0.95 * k + Math.sin(a * 23 + j * 1.9) * 5 * (1 - t); row.push([Math.cos(a) * R, y0 + top * Math.max(0, Math.pow(t, 1.18) + jag * t), Math.sin(a) * R, t, a, j]); } P.push(row); }
+      const face = (A, B, D) => { const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } const li = 0.72 + 0.42 * Math.max(-0.7, (nx * 0.5 + ny * 0.62 + nz * 0.42) / l), t = (A[3] + B[3] + D[3]) / 3; C0.set(C[C.length > 1 && t > 0.52 ? (typeof col === 'function' ? 1 : (A[5] + Math.floor(A[4] * 9)) % C.length) : 0]).convertSRGBToLinear().multiplyScalar(li); tmp.copy(HZ0).convertSRGBToLinear(); C0.lerp(tmp, haze + (1 - t) * 0.22); [A, B, D].forEach((q) => { pos.push(q[0], q[1], q[2]); cl.push(C0.r, C0.g, C0.b); }); };
+      for (let i = 0; i < S; i++) for (let j = 0; j < V; j++) { const a = P[i][j], b = P[i + 1][j], c = P[i + 1][j + 1], d = P[i][j + 1]; if ((i + j) % 2) { face(a, b, c); face(a, c, d); } else { face(a, b, d); face(b, c, d); } }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })); m.renderOrder = -4 + layer; this.group.add(m); });
+  };
+  BP.beam = function (x, y, z, len, r, col, tx, tz, sp) { // a searchlight in the sky, slowly sweeping: bright in the middle, soft at its edges
+    const T = this.T, g = new T.CylinderGeometry(r, r * 0.12, len, 18, 1, true); g.translate(0, len / 2, 0);
+    const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.FrontSide, uniforms: { uC: { value: new T.Color(col) } }, vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vU; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; vU = position.y / ' + len.toFixed(1) + '; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 uC; varying vec3 vN; varying vec3 vV; varying float vU; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uC, 0.42 * pow(f, 2.2) * pow(max(0.0, 1.0 - vU), 1.4)); }' })); m.position.set(x, y, z); m.rotation.set(tx, 0, tz); this.group.add(m);
     this.anim.push((t) => { m.rotation.x = tx + Math.sin(t * sp) * 0.16; m.rotation.z = tz + Math.cos(t * sp * 0.8) * 0.2; });
   };
   /** Windows, some of them lit. */
   BP.windows = function (kind, wall, lights, share, o) {
-    const self = this, O = o || {}; this.mat(kind, this.H.canvasTex(this.T, 256, 256, (g, w, h) => { g.fillStyle = wall; g.fillRect(0, 0, w, h); const nx = O.nx || 8, ny = O.ny || 12, cw = w / nx, ch = h / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const on = self.r(0, 1) < share; g.fillStyle = on ? self.pick(lights) : O.off || 'rgba(255,255,255,0.05)'; g.globalAlpha = on ? self.r(0.45, 1) : 1; g.fillRect(i * cw + cw * 0.18, j * ch + ch * 0.22, cw * (O.wide || 0.64), ch * 0.54); } g.globalAlpha = 1; }));
+    const self = this, O = o || {}; this.mat(kind, this.H.canvasTex(this.T, this.H.small ? 256 : 512, this.H.small ? 256 : 512, (g, w, h) => { g.fillStyle = wall; g.fillRect(0, 0, w, h); const nx = O.nx || 8, ny = O.ny || 12, cw = w / nx, ch = h / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const on = self.r(0, 1) < share; g.fillStyle = on ? self.pick(lights) : O.off || 'rgba(255,255,255,0.05)'; g.globalAlpha = on ? self.r(0.45, 1) : 1; const X = i * cw + cw * 0.18, Y = j * ch + ch * 0.22, a = cw * (O.wide || 0.64), b = ch * 0.54; g.fillRect(X, Y, a, b); g.globalAlpha = on ? 0.3 : 0.5; const q = g.createLinearGradient(0, Y, 0, Y + b); q.addColorStop(0, on ? 'rgba(255,255,255,0.7)' : 'rgba(170,200,240,0.28)'); q.addColorStop(1, 'rgba(0,0,0,0.45)'); g.fillStyle = q; g.fillRect(X, Y, a, b); g.globalAlpha = 0.35; g.fillStyle = '#000'; g.fillRect(X + a / 2 - 0.6, Y, 1.2, b); g.globalAlpha = 0.22; g.fillStyle = '#fff'; g.fillRect(i * cw, j * ch + ch * 0.9, cw, 1.4); g.fillStyle = '#000'; g.fillRect(i * cw, j * ch + ch * 0.96, cw, 1.4); } g.globalAlpha = 1; }));
+  };
+
+  /** A person standing: about 1.1 high. */
+  BP.person = function (side, M, x, y, z, top, legs, skin, turn) { this.box(side, 'lit', 0.3, 0.5, 0.2, legs, M, x, y + 0.25, z, 0, turn || 0, 0); this.box(side, 'lit', 0.42, 0.46, 0.25, top, M, x, y + 0.72, z, 0, turn || 0, 0); this.box(side, 'lit', 0.21, 0.24, 0.21, skin, M, x, y + 1.08, z, 0, turn || 0, 0); };
+  /** What every ground has: railings, stewards and photographers behind the glass, dark ways into the stands, team banners, big
+   *  flags waving in the crowd, and something in the air (mood). */
+  BP.life = function (id) {
+    const T = this.T, H = this.H, small = H.small, look = this.look, team = (s, m) => { const x = m.elements[12]; return x < 0 ? H.BLUE : H.ORANGE; }, SK = ['#e8c09c', '#c78f68', '#8d5f42', '#5f3d2a'];
+    if (this.hasBoards) {
+      this.around(1.7, small ? 9 : 5.4, (s, M, i) => { const k = this.r(0, 1); if (k < 0.42) this.person(s, M, 0, 0, 0, '#f2a01f', '#20242e', this.pick(SK), Math.PI); /* a steward watching the stands */ else if (k < 0.74) { this.person(s, M, 0, -0.28, 0.1, '#2b3140', '#1a1d25', this.pick(SK)); this.box(s, 'lit', 0.22, 0.18, 0.42, '#12141a', M, 0.05, 0.78, 0.42); this.cyl(s, 'lit', 0.09, 0.09, 0.4, 7, '#d8dde6', M, 0.05, 0.78, 0.75, Math.PI / 2); } else if (k < 0.86) { this.box(s, 'lit', 0.5, 0.42, 0.75, '#1b1e27', M, 0, 1.25, 0); this.cyl(s, 'lit', 0.15, 0.18, 0.45, 8, '#3a4152', M, 0, 1.25, 0.55, Math.PI / 2); [[-0.3, 0.2], [0.3, 0.2], [0, -0.35]].forEach(([a, c]) => this.cyl(s, 'lit', 0.03, 0.03, 1.15, 4, '#555d70', M, a * 0.7, 0.55, c * 0.7)); this.person(s, M, 0.1, 0, -0.7, '#384058', '#1a1d25', this.pick(SK)); } });
+      this.ring('lit', 0.55, 0.02, 3.35, 0.02, '#4b505c', { rep: 6 });
+    }
+    this.tiers.forEach((t, q) => { const up = (t.y2 - t.y1) / (t.o2 - t.o1), rail = q === 0 ? '#c9d1de' : '#dfe5ee';
+      this.ring('lit', t.o1 - 0.05, t.y1 + 0.92, t.o1 - 0.05, t.y1 + 1.0, rail, { sides: t.sides }); this.ring('lit', t.o1 - 0.05, t.y1 + 0.5, t.o1 - 0.05, t.y1 + 0.55, rail, { sides: t.sides });
+      this.around(t.o1 - 0.05, small ? 5.2 : 2.6, (s, M) => { if (t.sides && !t.sides.includes(s)) return; this.box(s, 'lit', 0.06, 1, 0.06, rail, M, 0, 0.5, 0); }, t.y1);
+      if (t.o2 - t.o1 > 4.5) this.around(t.o1 + (t.o2 - t.o1) * 0.4, 22, (s, M, i) => { if (t.sides && !t.sides.includes(s)) return; const y = t.y1 + (t.o2 - t.o1) * 0.4 * up; this.box(s, 'lit', 3, 0.26, 1.9, '#8f97a6', M, 0, y + 2.05, 0.55); this.box(s, 'lit', 0.26, 2.1, 1.9, '#7b8392', M, -1.4, y + 0.95, 0.55); this.box(s, 'lit', 0.26, 2.1, 1.9, '#7b8392', M, 1.4, y + 0.95, 0.55); this.box(s, 'glow', 2.6, 1.95, 0.1, '#0b0e15', M, 0, y + 0.95, 0.9); this.box(s, 'glow', 2.2, 0.12, 0.12, look.bloom > 0.4 ? '#ffe9b8' : '#cfd8e6', M, 0, y + 1.8, 1.0); });
+      if (q < 2) this.around(t.o1 - 0.09, small ? 24 : 15, (s, M, i) => { if (t.sides && !t.sides.includes(s)) return; const c = team(s, M); this.box(s, 'lit', 4.6, 0.84, 0.05, i % 3 === 2 ? '#f1f4f8' : c, M, 0, 0.44, 0.08); this.box(s, 'lit', 4.6, 0.13, 0.06, i % 3 === 2 ? c : '#f1f4f8', M, 0, 0.44, 0.09); }, t.y1); });
+    if (this.tiers.length) this.flags(small ? 8 : 18);
+    const M = { mannfield: ['dust', '#ffffff'], temple: ['petal', '#ffc2d4'], futura: ['petal', '#ffd9ea'], utopia: ['dust', '#ffe9d8'], sovereign: ['dust', '#ffd98a'], neotokyo: ['ember', '#ff7fd8'], champions: ['dust', '#bcd0ff'], dfh: ['rain', '#c9dce8'], urban: ['dust', '#ffcf9a'], beckwith: ['petal', '#e8913a'], aquadome: ['bubble', '#c9fbff'], salty: ['dust', '#fff6dc'], starbase: ['ember', '#8fd8ff'], deadeye: ['dust', '#f0c08a'], farmstead: ['dust', '#fff2b0'], estadio: ['petal', '#ff9ad0'] }[id];
+    if (M) this.mood(M[0], M[1], small ? 90 : 240);
+  };
+  /** Big flags in the crowd, in the team's colours, waving (one mesh, moved on the graphics card). */
+  BP.flags = function (n) {
+    const T = this.T, H = this.H, pos = [], col = [], wv = [], C = new T.Color(), t = this.tiers[0], o = outline(t.o1 + (t.o2 - t.o1) * 0.55), tot = o[o.length - 1][4], y = t.y1 + (t.y2 - t.y1) * 0.55, quad = (P, c) => { C.set(c).convertSRGBToLinear(); [0, 1, 2, 0, 2, 3].forEach((k) => { pos.push(P[k][0], P[k][1], P[k][2]); wv.push(P[k][3], P[k][4]); col.push(C.r, C.g, C.b); }); };
+    for (let i = 0; i < n; i++) { const at = ((i + this.r(0.15, 0.85)) / n) * tot; let k = 0; while (k < o.length - 2 && o[k + 1][4] < at) k++; const a = o[k], b = o[k + 1], f = (at - a[4]) / Math.max(1e-6, b[4] - a[4]), x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f, tx = -a[3], tz = a[2], w = 3, h = 1.9, ph = this.r(0, 6.28), base = y + 1.1, c = x < 0 ? H.BLUE : H.ORANGE, kind = i % 3;
+      quad([[x, y, z, 0, ph], [x + tx * 0.09, y, z + tz * 0.09, 0, ph], [x + tx * 0.09, base + h, z + tz * 0.09, 0, ph], [x, base + h, z, 0, ph]], '#d8dde6');
+      const N = 7; for (let j = 0; j < N; j++) for (let q = 0; q < 3; q++) { const u0 = j / N, u1 = (j + 1) / N, v0 = q / 3, v1 = (q + 1) / 3, P = (u, v) => [x + tx * w * u, base + h * v, z + tz * w * u, u, ph]; quad([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], kind === 0 ? (q === 1 ? '#f4f6fa' : c) : kind === 1 ? ((j + q) % 2 ? c : '#f4f6fa') : c); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('wv', new T.Float32BufferAttribute(wv, 2));
+    const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), U = this.uni; m.onBeforeCompile = (s) => { s.uniforms.uT = U.t; s.uniforms.uH = U.hype; s.vertexShader = 'attribute vec2 wv; uniform float uT; uniform float uH; varying float vS;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat w1 = sin(uT * (3.2 + uH * 3.0) + wv.y - wv.x * 5.0) * wv.x; transformed.y += w1 * 0.28 + sin(uT * 1.3 + wv.y) * wv.x * 0.35; transformed.x += w1 * 0.42; transformed.z += w1 * 0.42; vS = 0.82 + 0.26 * cos(uT * (3.2 + uH * 3.0) + wv.y - wv.x * 5.0) * step(0.01, wv.x);'); s.fragmentShader = 'varying float vS;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vS;'); };
+    const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; this.group.add(mesh);
+  };
+  /** Something drifting in the air: 'petal', 'dust', 'bubble', 'ember' or 'rain' - one cloud of points, moved on the graphics card. */
+  BP.mood = function (kind, colour, n) {
+    const T = this.T, pos = [], C = new T.Color(colour), rain = kind === 'rain'; if (rain) n *= 2.4; for (let i = 0; i < n; i++) pos.push(this.r(-66, 66), this.r(0, 30), this.r(-47, 47));
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); const up = kind === 'bubble' ? 1.5 : kind === 'ember' ? 0.7 : kind === 'dust' ? 0.12 : rain ? -26 : -0.95, U = this.uni;
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: kind === 'petal' ? T.NormalBlending : T.AdditiveBlending, uniforms: { uT: U.t, uC: { value: C }, uP: { value: Math.min(2, global.devicePixelRatio || 1) } },
+      vertexShader: `uniform float uT; uniform float uP; varying float vA; varying float vR; void main(){ float h = fract(sin(dot(position.xz, vec2(12.98, 78.23))) * 43758.5); vec3 p = position; p.y = mod(p.y + uT * (${up.toFixed(2)}) * (0.6 + h * 0.8), 30.0); p.x += sin(uT * (0.3 + h * 0.5) + h * 40.0) * ${rain ? '0.0' : '2.2'}; p.z += cos(uT * (0.25 + h * 0.4) + h * 70.0) * ${rain ? '0.0' : '1.8'}; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; float d = -mv.z; gl_PointSize = clamp(${kind === 'petal' ? '150.0' : kind === 'bubble' ? '130.0' : rain ? '210.0' : '64.0'} * (0.5 + h) * uP / d, 1.0, ${rain ? '26.0' : '15.0'} * uP); vR = uT * (1.0 + h * 2.0) + h * 30.0; vA = smoothstep(0.0, 3.0, p.y) * smoothstep(30.0, 25.0, p.y) * smoothstep(2.0, 6.0, d) * ${kind === 'petal' ? '0.85' : kind === 'dust' ? '(0.22 + 0.2 * sin(uT * 1.4 + h * 50.0))' : kind === 'ember' ? '(0.55 + 0.35 * sin(uT * 3.0 + h * 50.0))' : rain ? '0.2' : '0.42'}; }`,
+      fragmentShader: `uniform vec3 uC; varying float vA; varying float vR; void main(){ vec2 q = gl_PointCoord - 0.5; ${kind === 'petal' ? 'float c = cos(vR), s = sin(vR); q = mat2(c, -s, s, c) * q; q.y *= 1.0 + 1.6 * abs(sin(vR * 0.7)); float a = smoothstep(0.42, 0.34, length(q * vec2(1.0, 1.7)));' : kind === 'bubble' ? 'float l = length(q); float a = smoothstep(0.5, 0.44, l) * (0.22 + smoothstep(0.3, 0.46, l)) + smoothstep(0.12, 0.0, length(q - vec2(0.15, -0.17)));' : rain ? 'float a = smoothstep(0.045, 0.0, abs(q.x)) * smoothstep(0.5, 0.2, abs(q.y));' : 'float a = smoothstep(0.5, 0.0, length(q));'} if (a * vA < 0.01) discard; gl_FragColor = vec4(uC, a * vA); }` });
+    const pts = new T.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 3; this.group.add(pts);
   };
 
   /* ================= the seven arenas ================= */
@@ -347,10 +440,10 @@
   /** Builds an arena's surroundings. H: { T, canvasTex, crowd(), boards(), BLUE, ORANGE, theme }. Returns { group, look, turf,
    *  see(camera position), tick(seconds), dispose() }. */
   function build(id, H) {
-    const st = byId(id), b = new Builder(H); BUILD[st.id](b); b.done();
+    const st = byId(id), b = new Builder(H); BUILD[st.id](b); b.life(st.id); b.done();
     return { id: st.id, group: b.group, look: b.look, turf: b.turf,
       see(p) { b.sides.near.visible = p.z < HZ + 2.5 && !(p.y > 24 && p.z > 16); /* (nor over a high camera's shoulder) */ b.sides.far.visible = p.z > -HZ - 2.5; b.sides.blue.visible = p.x > -HX + 0.5; b.sides.orange.visible = p.x < HX - 0.5; },
-      tick(t) { b.anim.forEach((f) => f(t)); },
+      tick(t, hype) { b.uni.t.value = t % 3600; b.uni.hype.value += ((hype || 0) - b.uni.hype.value) * 0.09; b.anim.forEach((f) => f(t)); },
       dispose() { b.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } };
   }
   /** Another arena: its card (as in LIST) and the function that builds it. */
@@ -472,7 +565,11 @@
       b.box(s, 'lit', w + 0.6, 0.25, 3.4, '#5e3c26', N, 0, 4.4, 3.2, 0.12); [-1, 0, 1].forEach((e) => b.box(s, 'lit', 0.3, 4.4, 0.3, '#e6d0a4', N, e * w * 0.46, 2.2, 4.7)); [-1, 1].forEach((e) => { b.box(s, 'glow', 1.6, 1.9, 0.1, '#ffdf9a', N, e * w * 0.28, 2.6, 1.56); if (h > 8.4) b.box(s, 'lit', 1.5, 2, 0.1, '#3a2a22', N, e * w * 0.26, 6.6, 1.56); }); b.box(s, 'lit', 1.7, 3, 0.12, '#3a2418', N, 0, 1.5, 1.57); }));
     b.around(12.6, 13, (s, M, i) => { const N = b.moved(M, 0, 5.2, 0); if (i % 2) { b.cyl(s, 'lit', 0.5, 0.55, 4.6, 7, '#4f8a4a', N, 0, 2.3, 0); [[-1, 1.8], [1, 2.6]].forEach(([e, y]) => { b.cyl(s, 'lit', 0.32, 0.32, 1.3, 6, '#4f8a4a', N, e * 0.8, y, 0, 0, 0, Math.PI / 2); b.cyl(s, 'lit', 0.32, 0.32, 1.7, 6, '#4f8a4a', N, e * 1.4, y + 0.8, 0); }); } else { b.cyl(s, 'lit', 0.8, 0.8, 1.8, 9, '#7a4a2a', N, 0, 0.9, 0); b.cyl(s, 'lit', 0.8, 0.8, 1.8, 9, '#8f5a34', N, 1.8, 0.9, 0.2); } });
     ['far', 'near'].forEach((s) => { const M = b.at(s, 38, 32, 4.6); b.cyl(s, 'lit', 4.6, 4.6, 8, 14, '#8a5a38', M, 0, 19, 0); b.cyl(s, 'lit', 0, 5.2, 3.4, 14, '#5e3c26', M, 0, 24.7, 0); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => b.box(s, 'lit', 0.6, 15.4, 0.6, '#74492e', M, x * 3.2, 7.7, z * 3.2)); });
-    const mesa = (a, q, r, h) => { const x = Math.cos(a) * q, z = Math.sin(a) * q; [[0.36, 1, 0.92, '#b5532f'], [0.3, 0.9, 0.86, '#d17a48'], [0.24, 0.85, 0.8, '#a84a2c'], [0.1, 0.79, 0.76, '#dc8f58']].reduce((y, [f, r0, r1, c]) => { b.cyl('all', 'lit', r * r1, r * r0, h * f, 9, c, null, x, y + (h * f) / 2, z); return y + h * f; }, 0); };
+    const LAYER = ['#8f3f26', '#b5532f', '#c96a3c', '#a84a2c', '#d98a55', '#b5532f', '#dc8f58', '#c4673a', '#e0a06a', '#a84a2c'], rock = new b.T.Color();
+    const mesa = (a, q, r, h) => { // a table mountain: scree at the foot, then worn layers one on the other
+      const N = b.H.small ? 14 : 24, K = 11, ph = a * 7, R = (i, k) => { const t = k / K, w = (i / N) * 6.283, foot = t < 0.3 ? (0.3 - t) * 1.5 : 0; return r * (0.8 + foot + 0.09 * Math.sin(w * 3 + ph) + 0.055 * Math.sin(w * 7 + ph * 2) + 0.035 * Math.sin(w * 13 + k) + (k % 2 ? 0.035 : 0)); }, pos = [], at = (i, k) => { const w = (i / N) * 6.283, d = R(i % N, k); return [Math.cos(w) * d, (h * k) / K, Math.sin(w) * d]; };
+      for (let k = 0; k < K; k++) for (let i = 0; i < N; i++) { const A = at(i, k), B = at(i + 1, k), C = at(i + 1, k + 1), D = at(i, k + 1); pos.push(...A, ...C, ...B, ...A, ...D, ...C); if (k === K - 1) pos.push(...D, 0, h + 0.6, 0, ...C); }
+      const g = new b.T.BufferGeometry(); g.setAttribute('position', new b.T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); let n = 0, c = ''; b.add('all', 'lit', g, () => { if (n % 3 === 0) { const y = (pos[n * 3 + 1] + pos[n * 3 + 4] + pos[n * 3 + 7]) / 3; rock.set(LAYER[Math.min(9, Math.floor((y / h) * 10))]).multiplyScalar(0.92 + 0.14 * Math.abs(Math.sin(n * 1.7))); c = '#' + rock.getHexString(); } n++; return c; }, null, Math.cos(a) * q, 0, Math.sin(a) * q); };
     for (let i = 0; i < 22; i++) mesa((i / 22) * 6.283 + b.r(-0.1, 0.1), b.r(120, 230), b.r(12, 30), b.r(34, 82));
   });
 

@@ -658,11 +658,26 @@
       'Window': new T.MeshStandardMaterial({ color: 0x0b1422, metalness: 0.95, roughness: 0.08, emissive: 0x081426, emissiveIntensity: 0.35 }),
     });
   }
+  /** A lighter copy of a geometry: corners that fall into the same small cell become one (cells: how many along its longest side). */
+  function thin(T, geo, cells) {
+    const g = geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, ix = g.index, n = ix ? ix.count : P.count; g.computeBoundingBox(); const b = g.boundingBox, s = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / cells, rep = new Map(), out = [];
+    const id = (i) => { const k = Math.round(P.getX(i) / s) + ',' + Math.round(P.getY(i) / s) + ',' + Math.round(P.getZ(i) / s) + ',' + (Math.abs(N.getX(i)) > 0.7 ? 1 : Math.abs(N.getY(i)) > 0.7 ? 2 : 3) + (U ? ',' + Math.round(U.getY(i) * 3) : ''); let v = rep.get(k); if (v == null) { v = i; rep.set(k, v); } return v; };
+    for (let i = 0; i < n; i += 3) { const t = [0, 1, 2].map((k) => id(ix ? ix.getX(i + k) : i + k)); if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) out.push(t); }
+    const q = new T.BufferGeometry(), a = new Float32Array(out.length * 9), m = new Float32Array(out.length * 9), u = new Float32Array(out.length * 6);
+    out.forEach((t, i) => t.forEach((v, k) => { const o = i * 9 + k * 3, w = i * 6 + k * 2; a[o] = P.getX(v); a[o + 1] = P.getY(v); a[o + 2] = P.getZ(v); m[o] = N.getX(v); m[o + 1] = N.getY(v); m[o + 2] = N.getZ(v); if (U) { u[w] = U.getX(v); u[w + 1] = U.getY(v); } }));
+    q.setAttribute('position', new T.BufferAttribute(a, 3)); q.setAttribute('normal', new T.BufferAttribute(m, 3)); q.setAttribute('uv', new T.BufferAttribute(u, 2)); return q;
+  }
+  /** The light car: one mesh per material (the wheels do not turn), and all of it in one for the shadow. Made once. */
+  function lightFennec(T) {
+    if (FENNEC.lo) return FENNEC.lo; const by = new Map(); FENNEC.scene.updateMatrixWorld(true);
+    FENNEC.scene.traverse((o) => { if (!o.isMesh) return; const nm = o.material && o.material.name, w = /^Alpha - /.test((o.parent && o.parent.name || '') + (o.name || '')) || /Rim|Tread/.test(nm), g = thin(T, o.geometry, /Rim/.test(nm) ? 8 : w ? 10 : /Chassis/.test(nm) ? 18 : 34); g.applyMatrix4(o.matrixWorld); (by.get(nm) || by.set(nm, []).get(nm)).push(g); });
+    const parts = [...by].map(([nm, l]) => [nm, joinGeo(T, l)]); FENNEC.lo = { parts, all: joinGeo(T, parts.map((x) => x[1])) }; FENNEC.lo.all.deleteAttribute('uv'); FENNEC.lo.all.deleteAttribute('normal'); return FENNEC.lo;
+  }
   /** a Fennec for one car, in uu (forward +x, wheels on y = 0): the model, its wheels (spin + steer) and their centres */
   function makeFennec(T, side, look) {
     const F = FENNEC.fit, m = Object.assign({}, fennecMats(T, side), look || {});
     const car = FENNEC.scene.clone(true);
-    car.traverse((o) => { if (o.isMesh) { const nm = o.material && o.material.name; o.userData.part = nm; o.material = m[nm] || m.Paint; o.castShadow = true; } });
+    car.traverse((o) => { if (o.isMesh) { const nm = o.material && o.material.name; o.userData.part = nm; o.material = m[nm] || m.Paint; o.castShadow = false; } });
     car.updateMatrixWorld(true);
     const wheels = [];
     car.traverse((o) => { if (/^Alpha - (FR|FL|BR|BL)/.test(o.name || '')) wheels.push(o); });
@@ -675,7 +690,10 @@
       car.updateMatrixWorld(true); spin.attach(w);
       return { g: spin, holder: steer, r: (sz.y / 2) * F.s, front: /F[RL]/.test(w.name), centre: new T.Vector3(c.x * F.s + F.x, c.y * F.s + F.y, c.z * F.s + F.z) };
     });
-    return { group: wrapG, wheels: out };
+    // far away and in its shadow: the light version
+    const L0 = lightFennec(T), lo = new T.Group(); L0.parts.forEach(([nm, g]) => { const q = new T.Mesh(g, m[nm] || m.Paint); q.userData.part = nm; lo.add(q); }); lo.visible = false; wrapG.add(lo);
+    const sh = new T.Mesh(L0.all, FENNEC.shade || (FENNEC.shade = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))); sh.castShadow = true; sh.userData.shade = true; wrapG.add(sh);
+    return { group: wrapG, wheels: out, hi: car, lo };
   }
   /** another look for a car that is already there; the old pictures are let go */
   function setLook(group, look) { const old = new Set(); group.traverse((o) => { const p = o.isMesh && o.userData.part; if (p && look[p]) { if (o.material !== look[p]) old.add(o.material); o.material = look[p]; } }); old.forEach((m) => { if (m.userData.own) { if (m.map && m.map.isCanvasTexture) m.map.dispose(); m.dispose(); } }); }
@@ -684,7 +702,7 @@
     const car = cv.car, model = car.model;
     const f = makeFennec(T, cv.k.side, carLook(T, cv, cv.team, cv.host));
     model.children.slice().forEach((ch) => { if (ch !== car.flame && !car.resets.includes(ch)) ch.visible = false; });
-    model.add(f.group); cv.body = f.group;
+    model.add(f.group); cv.body = f.group; cv.hi = f.hi; cv.lo = f.lo;
     car.wheels = f.wheels;
     car.resets.forEach((r, i) => { const w = f.wheels[i]; if (w) r.position.copy(w.centre); });
     car.fennec = true;
@@ -827,6 +845,10 @@
     for (let i = 0; i < 28; i++) { const m = new T.Mesh(rg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); m.visible = false; sc.add(m); this.rings.push({ m, life: 0, max: 1, r: 1, delay: 0, on: false }); }
   };
 
+  /** several geometries as one (positions, normals and uvs) */
+  function joinGeo(T, list) {
+    const g = new T.BufferGeometry(); [['position', 3], ['normal', 3], ['uv', 2]].forEach(([k, n]) => { if (!list.every((q) => q.attributes[k])) return; let len = 0; list.forEach((q) => { len += q.attributes[k].count * n; }); const a = new Float32Array(len); let o = 0; list.forEach((q) => { const A = q.attributes[k]; if (A.array.length === A.count * n && !A.isInterleavedBufferAttribute) a.set(A.array, o); else for (let i = 0; i < A.count; i++) { a[o + i * n] = A.getX(i); a[o + i * n + 1] = A.getY(i); if (n > 2) a[o + i * n + 2] = A.getZ(i); } o += A.count * n; }); g.setAttribute(k, new T.BufferAttribute(a, n)); }); return g;
+  }
   View3D.prototype.buildArena = function (th) {
     const T = this.T, sc = this.scene;
     // floor: field outline with the goal boxes, turf texture mapped from field coordinates
@@ -841,6 +863,9 @@
     for (let i = 0; i < pa.count; i++) uv.setXY(i, (pa.getX(i) + FL) / (2 * FL), 1 - (pa.getZ(i) + W * SC) / (2 * W * SC));
     uv.needsUpdate = true;
     const floor = this.floor = new T.Mesh(fg, new T.MeshStandardMaterial({ map: global.RLStadiums ? null : turfTexture(T, th), roughness: 0.92, metalness: 0 }));
+    // blades of grass: a small tile laid over the turf picture, seen up close and gone with distance
+    const blades = canvasTex(T, 256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5200; i++) { const x = Math.random() * w, y = Math.random() * h, l = 5 + Math.random() * 11, v = Math.random() < 0.5 ? 255 : 0; g.strokeStyle = `rgba(${v},${v},${v * 0.8},${0.1 + Math.random() * 0.2})`; g.lineWidth = 0.8 + Math.random(); for (const [a, b] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { if (x + a < -14 || x + a > w + 14 || y + b < -16 || y + b > h + 16) continue; g.beginPath(); g.moveTo(x + a, y + b); g.lineTo(x + a + (Math.random() - 0.5) * 5, y + b - l); g.stroke(); } } }, { repeat: [1, 1] }); blades.wrapS = blades.wrapT = T.RepeatWrapping; blades.encoding = T.LinearEncoding; blades.anisotropy = 1;
+    floor.material.extensions = { derivatives: true }; floor.material.onBeforeCompile = (sh) => { sh.uniforms.uB = { value: blades }; sh.fragmentShader = 'uniform sampler2D uB;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vUv * vec2(74.0, 50.0); float a = texture2D(uB, q).r - 0.5, b = texture2D(uB, q * 0.23 + 0.31).r - 0.5; diffuseColor.rgb *= 1.0 + a * 0.62 * (1.0 - smoothstep(0.02, 0.5, fwidth(q.x))) + b * 0.42; }'); };
     floor.receiveShadow = true; sc.add(floor);
     // glass walls, with an opening for each goal mouth
     const wallMat = new T.MeshStandardMaterial({ color: 0xa9c2ec, transparent: true, opacity: 0.07, roughness: 0.1, metalness: 0.2, side: T.FrontSide, depthWrite: false });
@@ -855,6 +880,9 @@
     }, { repeat: [1, 1] });
     const hexMat = (col) => new T.MeshBasicMaterial({ map: hexTex, color: hexNum(col), transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false, side: T.FrontSide });
     const hexA = hexMat(BLUE), hexB = hexMat(ORANGE);
+    // everything that does not move is gathered into one mesh per material: a few pictures to draw instead of hundreds
+    const heap = new Map(), gather = (mat, geo, m) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); if (m) g.applyMatrix4(m); (heap.get(mat) || heap.set(mat, []).get(mat)).push(g); };
+    const pour = () => { const out = new Map(); heap.forEach((list, mat) => { const m = new T.Mesh(joinGeo(T, list), mat); sc.add(m); out.set(mat, m); }); heap.clear(); return out; };
     const panel = (x1, y1, x2, y2, z1, z2) => {
       // face the inside of the arena: wind the quad so its normal points toward the centre
       const nx = -(y2 - y1), ny = x2 - x1;
@@ -865,8 +893,7 @@
       geo.setAttribute('position', new T.Float32BufferAttribute(v, 3));
       geo.setAttribute('uv', new T.Float32BufferAttribute([0, h1, L2, h1, L2, h2, 0, h1, L2, h2, 0, h2], 2));
       geo.computeVertexNormals();
-      sc.add(new T.Mesh(geo, wallMat));
-      sc.add(new T.Mesh(geo, (x1 + x2) / 2 < 0 ? hexA : hexB));
+      gather(wallMat, geo); gather((x1 + x2) / 2 < 0 ? hexA : hexB, geo);
     };
     // the curved ramps between the floor and the walls (quarter pipes) and under the ceiling: drawn from the physics
     // engine's own arena mesh, so the ball and the cars roll on exactly the surface that is shown
@@ -925,11 +952,11 @@
       runs.forEach((r) => { for (let i = 0; i < r.length - 1; i++) { ramp(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]); ramp(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1], true); } });
     }
     // light strips: along the top of the floor ramp (blue half / orange half), under the ceiling and part way up
-    const strip = (x1, y1, x2, y2, z, h, col, op) => {
+    const stripMats = {}, strip = (x1, y1, x2, y2, z, h, col, op) => {
       const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
-      const m = new T.Mesh(new T.BoxGeometry(l * SC, h * SC, 0.12), new T.MeshBasicMaterial({ color: hexNum(col), transparent: true, opacity: op == null ? 0.9 : op }));
-      m.position.set(((x1 + x2) / 2) * SC, z * SC, ((y1 + y2) / 2) * SC); m.rotation.y = -Math.atan2(dy, dx); sc.add(m);
-      (this.strips = this.strips || []).push({ m, col: m.material.color.getHex(), op: m.material.opacity });
+      const o = op == null ? 0.9 : op, key = hexNum(col) + '|' + o; let mat = stripMats[key];
+      if (!mat) { mat = stripMats[key] = new T.MeshBasicMaterial({ color: hexNum(col), transparent: true, opacity: o }); (this.strips = this.strips || []).push({ m: { material: mat }, col: mat.color.getHex(), op: o }); }
+      gather(mat, new T.BoxGeometry(l * SC, h * SC, 0.12), new T.Matrix4().makeRotationY(-Math.atan2(dy, dx)).setPosition(((x1 + x2) / 2) * SC, z * SC, ((y1 + y2) / 2) * SC));
     };
     runs.forEach((r) => { for (let i = 0; i < r.length - 1; i++) { const [x1, y1] = r[i], [x2, y2] = r[i + 1], col = x1 + x2 < 0 ? BLUE : ORANGE; strip(x1, y1, x2, y2, R, 26, col, 0.95); strip(x1, y1, x2, y2, CEIL - 512, 14, th ? th.a : '#9fb4e0', 0.55); strip(x1, y1, x2, y2, 640, 8, col, 0.35); } });
     // goals: frame, glowing mouth, nets
@@ -947,6 +974,7 @@
       this['goalGlow' + (s < 0 ? 'A' : 'B')] = glow;
       strip(s * L, -GW, s * L, GW, GH + 30, 20, col, 1);
     });
+    pour();
   };
 
   /** What stands round the pitch: the arena of this game (js/stadiums.js) - sky, light, turf and buildings. Called again when
@@ -955,7 +983,7 @@
     const T = this.T, sc = this.scene, th = this.pitch.theme || null, RS = global.RLStadiums; this.stadiumId = id || null;
     if (!RS) return;
     if (this.env) { sc.remove(this.env.group); this.env.dispose(); this.env = null; }
-    const env = this.env = RS.build(id, { T, canvasTex, theme: th, BLUE, ORANGE,
+    const env = this.env = RS.build(id, { T, canvasTex, theme: th, BLUE, ORANGE, small: this.qual.small,
       boards: () => boardTexture(T, th, th && th.name ? th.name : 'Rocket League Championship Series') });
     sc.add(env.group);
     const K = env.look; sc.background.setHex(K.fog[0]).convertSRGBToLinear(); sc.fog.color.copy(sc.background); sc.fog.near = K.fog[1]; sc.fog.far = K.fog[2];
@@ -967,10 +995,11 @@
 
   View3D.prototype.buildPads = function () {
     const T = this.T;
+    const bases = []; let baseM = null;
     this.padMeshes = this.pitch.pads.map((p) => {
       const g = new T.Group(); g.position.set(p.x * SC, 0, p.y * SC);
       const baseMat = new T.MeshStandardMaterial({ color: 0x1a2030, metalness: 0.5, roughness: 0.5 });
-      const base = new T.Mesh(new T.CylinderGeometry(p.big ? 1.25 : 0.8, p.big ? 1.4 : 0.9, 0.12, 20), baseMat); base.position.y = 0.06; base.receiveShadow = true; g.add(base);
+      const base = new T.Mesh(new T.CylinderGeometry(p.big ? 1.25 : 0.8, p.big ? 1.4 : 0.9, 0.12, 20), baseMat); base.position.set(p.x * SC, 0.06, p.y * SC); base.updateMatrix(); bases.push(base.geometry.toNonIndexed().applyMatrix4(base.matrix)); baseM = baseM || baseMat;
       let orb = null;
       if (p.big) {
         orb = new T.Mesh(new T.SphereGeometry(0.5, 18, 14), new T.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a10, emissiveIntensity: 1.6, roughness: 0.4 }));
@@ -983,6 +1012,7 @@
       this.scene.add(g);
       return { p, g, orb, disc };
     });
+    if (bases.length) { const m = new T.Mesh(joinGeo(T, bases), baseM); m.receiveShadow = true; this.scene.add(m); }
   };
 
   View3D.prototype.buildBall = function () {
@@ -1237,7 +1267,8 @@
     this.flashT = Math.max(0, this.flashT - dt * 0.9); this.flash.intensity = this.flashT * this.flashT * 6;
     this.countdown = countdown;
     this.direct(state, dt);
-    if (this.env) { this.env.see(this.camera.position); if (!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches)) this.env.tick(this.real); }
+    { const cp = this.camera.position, far = (this.qual.small ? 11 : 17) * 50 / Math.max(20, this.camera.fov); this.carViews.forEach((cv) => { if (!cv.lo) return; const d = cp.distanceTo(cv.root.position), on = d > far * (cv.lo.visible ? 0.9 : 1.05); if (on !== cv.lo.visible) { cv.lo.visible = on; cv.hi.visible = !on; } }); }
+    if (this.env) { this.env.see(this.camera.position); if (!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches)) this.env.tick(this.real, this.goalCard && this.real - this.goalCard.at < 6 && this.real >= this.goalCard.at ? 1 - Math.max(0, this.real - this.goalCard.at - 3.5) / 2.5 : 0); }
     if (!this.visible || this.lost) return; // scrolled away (or the GPU dropped us): keep the logic, skip the drawing
     this.adapt();
     if (this.composer && this.qual.bloom) this.composer.render(); else this.renderer.render(this.scene, this.camera);
