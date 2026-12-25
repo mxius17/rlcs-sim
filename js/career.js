@@ -912,7 +912,7 @@
   function worldCard() {
     const W = global.RLWorld; if (!W) return '';
     const w = worldId() && W.get(worldId());
-    if (w) return `<div class="cs-viewer cs-world on"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Custom world: ${esc(w.name)}</b><small>${w.real ? 'This career uses your own generated teams, with the real RLCS players dealt onto them (and generated players where they run out).' : 'This career uses your own generated teams and players instead of the real RLCS rosters.'} Real organisations can still join and return along the way.</small></div><div class="cs-viewer-r"><button class="btn" data-action="nav" data-v="world">${global.RLIcon ? global.RLIcon('edit') : ''} Edit world</button><button class="btn" data-action="career-world-off">Use the real RLCS rosters</button></div></div>`;
+    if (w) return `<div class="cs-viewer cs-world on"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Custom world: ${esc(w.name)}</b><small>${w.real ? 'This career uses your own generated teams, with the real RLCS players dealt onto them (and generated players where they run out).' : 'This career uses your own generated teams and players instead of the real RLCS rosters.'}${worldAdv(w.id).scene ? ' Real organisations can still join and return along the way.' : ' The clubs stay the same: nobody joins or leaves.'}</small></div><div class="cs-viewer-r"><button class="btn" data-action="nav" data-v="world">${global.RLIcon ? global.RLIcon('edit') : ''} Edit world</button><button class="btn" data-action="career-world-off">Use the real RLCS rosters</button></div></div>`;
     const list = W.list.filter((x) => W.ready(W.get(x.id)));
     return `<div class="cs-viewer cs-world"><span class="vw-eye" aria-hidden="true">🌍</span><div class="cs-viewer-t"><b>Play in a custom world</b><small>A whole scene of generated teams in every region, every team and player customisable. Build one, then start any kind of career in it.</small></div><div class="cs-viewer-r">${list.length ? `<div class="seg">${list.slice(0, 4).map((x) => `<button data-action="career-world-on" data-v="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : ''}<button class="btn" data-action="nav" data-v="world">${list.length ? 'Manage worlds' : 'Create a world'} ${global.RLIcon ? global.RLIcon('right') : ''}</button></div></div>`;
   }
@@ -945,6 +945,10 @@
     ui.csSeen = S; ui.csAt = at;
   }
 
+  /** What a custom world sets of the advanced settings. (Prize money, development, retirements and slot shifts come with its rules.) */
+  function worldAdv(wid) { const R = (wid && global.RLWorld && global.RLWorld.rules && global.RLWorld.rules(wid)) || {}; return Object.assign({}, ADV_DEF, { budget: +R.budget || 1, talent: +R.talent || 1, market: +R.market || 1, scene: R.scene === false ? 0 : 1 }); }
+  const worldBudget = () => (worldId() ? worldAdv(worldId()).budget : 1);
+
   /* ---------------- new career ---------------- */
   function newCareer(teamId, level, vreg, org) {
     const wid = worldId(), lib = libTeams(); api.state.ui.csStart = null;
@@ -975,7 +979,7 @@
     bump();
     if (org) startAsOrg(org);
     { // advanced settings picked before the start (a custom world has its own, in the world editor)
-      const A = wid ? Object.assign({}, ADV_DEF) : advGet(); C.adv = A;
+      const A = wid ? worldAdv(wid) : advGet(); C.adv = A;
       if (advChanged(A).length) {
         C.rules = C.rules || {};
         if (A.prize !== 1) C.rules.prize = (+C.rules.prize || 1) * A.prize;
@@ -3349,7 +3353,7 @@
     const lk = ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build', L = ORG_LEVELS[lk];
     const dk = DIFF[ui.cdiff] ? ui.cdiff : 'normal';
     const tier = Math.max(o.tier, L.amb === 'super' ? 3 : L.amb === 'strong' ? 2 : 1);
-    const budget = Math.round((Math.round(startBudget(tier, L.amb === 'super' ? 90 : L.amb === 'strong' ? 82 : 72) * (lk === 'grass' ? 0.7 : 1) / 1000) * 1000 * DIFF[dk].start) / 1000) * 1000;
+    const budget = Math.round(Math.round(Math.round(startBudget(tier, L.amb === 'super' ? 90 : L.amb === 'strong' ? 82 : 72) * (lk === 'grass' ? 0.7 : 1) / 1000) * DIFF[dk].start) * worldBudget()) * 1000;
     const moved = !o.own && reg !== o.region;
     const ownGen = (api.state.ui.cown || {}).players === 'gen' ? genSquad(reg) : null;
     const story = o.own ? (o.taken ? `<b class="co-bad">That name belongs to an existing organisation. Pick another one.</b>` : `${esc(o.name || 'Your club')} is a brand-new organisation, founded for the 2027 season in ${esc(api.regions[reg])}. ${esc(tierName(o.tier))} backing: ${o.tier >= 4 ? 'big money from day one' : o.tier >= 3 ? 'a solid budget' : 'every dollar counts'}.`)
@@ -3727,7 +3731,7 @@
     const tier = rank <= (big ? 2 : 1) ? 1 : rank <= (big ? 5 : 2) ? 2 : rank <= (big ? 10 : 5) ? 3 : 4; // same tiers as the board's objectives
     const tierN = orgTier(t.name, !!t.partner, E.teamStrength(t));
     const dk = DIFF[ui.cdiff] ? ui.cdiff : 'normal';
-    const budget = Math.round((startBudget(tierN, E.teamStrength(t)) * DIFF[dk].start) / 1000) * 1000; // same formula as a new career
+    const budget = Math.round(Math.round((startBudget(tierN, E.teamStrength(t)) * DIFF[dk].start) / 1000) * worldBudget()) * 1000; // same formula as a new career
     const stars = t.ovr >= 90 ? 5 : t.ovr >= 86 ? 4.5 : t.ovr >= 82 ? 4 : t.ovr >= 78 ? 3.5 : t.ovr >= 74 ? 3 : t.ovr >= 70 ? 2.5 : 2;
     const starHtml = [1, 2, 3, 4, 5].map((n) => `<i class="${stars >= n ? 'f' : stars >= n - 0.5 ? 'h' : ''}">★</i>`).join('');
     const ages = t.players.slice(0, 4).map((p) => { if (p.age != null) return +p.age; const b = bornOf(p.name, p.country); return b ? ageFromBorn(b) : null; }).filter((a) => a != null);

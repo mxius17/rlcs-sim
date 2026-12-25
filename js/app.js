@@ -4081,7 +4081,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-25j', items: [
+  const WHATS_NEW = { v: '2026-12-26a', items: [
+    ['🌍', 'More rules for custom worlds', 'The world editor now also sets your starting budget, breakout talents, how busy the transfer market is, and whether clubs join and leave.'],
     ['🗓️', 'Format and settings after the club', 'With the real rosters, the season format and the advanced settings now have a page each after you choose your club. In a custom world you start right away, because the world already has them.'],
     ['📋', 'New club picker for careers', 'All clubs in a list on the left, the chosen one with squad, budget, expectations and the Start button right beside it. Other ways to start a career are tabs at the top; on phones, tap a club to open it.'],
     ['📊', 'Live scoreboards in the stadiums', 'The screens in every arena show the real score and clock. Fans hold up a giant banner of their team, do the wave, and paper rains in the scorer\'s colours after a goal - plus many more small scenes around every pitch.'],
@@ -4202,7 +4203,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: format and settings pages after you pick a club.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: four more rules for custom worlds.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

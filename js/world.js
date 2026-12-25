@@ -274,7 +274,7 @@
 
   /* ---------------- world rules ----------------
      Per-world settings a career in the world starts with (career.js reads them with RLWorld.rules(id)). */
-  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, slots: 'rlcs', shifts: true, splits: [{ opens: 3, major: true }, { opens: 3, major: true }], kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true, lcq: true, lpTeams: 10, lpLegs: 1, lpPlayoffs: false };
+  const RULE_DEF = { year: 2027, prize: 1, dev: 1, retire: 0, budget: 1, talent: 1, market: 1, scene: true, slots: 'rlcs', shifts: true, splits: [{ opens: 3, major: true }, { opens: 3, major: true }], kickoff: true, ewc: 'pre', nations: 'post', side: true, cups: true, lcq: true, lpTeams: 10, lpLegs: 1, lpPlayoffs: false };
   const SEASON_KEYS = ['splits', 'kickoff', 'ewc', 'nations', 'side', 'cups', 'lcq', 'lpTeams', 'lpLegs', 'lpPlayoffs'];
   const LP_KEYS = ['lpTeams', 'lpLegs', 'lpPlayoffs'];
   const MAX_LEAGUES = 10;
@@ -285,6 +285,10 @@
     prize: { n: 'Prize money', o: [[0.25, '× 0.25 · grassroots'], [0.5, '× 0.5'], [1, '× 1 · RLCS'], [2, '× 2'], [5, '× 5 · mega money']] },
     dev: { n: 'Player development', o: [[0.6, 'Slow'], [1, 'Normal'], [1.5, 'Fast'], [2.2, 'Very fast']] },
     retire: { n: 'Retirement', o: [[-3, 'Early (from 26)'], [0, 'Normal (from 29)'], [3, 'Late (from 32)'], [8, 'Very late (from 37)']] },
+    budget: { n: 'Your starting budget', o: [[0.5, 'Tight · half'], [1, 'Normal'], [2, 'Rich · double'], [5, 'Loaded · five times']] },
+    talent: { n: 'Breakout talents', o: [[0.4, 'Rare'], [1, 'Normal'], [2, 'Frequent']] },
+    market: { n: 'Transfer market', o: [[0.5, 'Quiet'], [1, 'Normal'], [1.6, 'Busy']] },
+    scene: { n: 'Clubs joining and leaving', o: [[true, 'Yes'], [false, 'No: the same clubs stay']] },
     slots: { n: 'Major & Worlds slots', o: [['rlcs', 'RLCS (EU 5, NA 4, SAM 2, MENA 2 …)'], ['equal', 'Equal regions'], ['big2', 'Big two (EU and NA)'], ['strength', 'By region strength']] },
     shifts: { n: 'Slots shift with results', o: [[true, 'Yes'], [false, 'No: fixed for good']] },
     kickoff: { n: 'Kick-Off', o: [[true, 'Yes · season opener'], [false, 'No Kick-Off']] },
