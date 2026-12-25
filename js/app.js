@@ -3440,7 +3440,9 @@
     mini.addEventListener('click', () => { const b = el.querySelector('.bgm-np'); if (b) b.click(); });
     const narrow = window.matchMedia('(max-width: 820px)');
     function dock(on) {
-      if (!on || !narrow.matches) { if (mini.parentNode) mini.remove(); return; }
+      // also on the pages before a career: their Start and Next buttons are where the pill would lie
+      const start = state.view === 'career' && window.RLCareer && !window.RLCareer.has(); document.body.classList.toggle('bgm-docked', start);
+      if (!on || !(narrow.matches || start)) { if (mini.parentNode) mini.remove(); return; }
       const bar = [...document.querySelectorAll('.gm-icons, .hx-icons, .topbar-actions')].find((x) => x.offsetParent !== null && !x.closest('.cut, .modal-root'));
       if (!bar) { if (mini.parentNode !== document.body) { mini.classList.add('float'); document.body.appendChild(mini); } return; }
       mini.classList.remove('float');
@@ -3749,14 +3751,14 @@
       case 'brand-open': openBrand(); break;
       case 'brand-pick': s.theme = v || null; closeModal(); persistRender(); break;
       case 'brand-studio': closeModal(); if (window.RLStudio && s.theme) window.RLStudio.selected = s.theme; go('studio'); break;
-      case 'home-career-new': {
+      case 'home-career-new': { state.ui.csStart = null;
         if (!window.RLCareer.has()) { go('career'); break; }
         // the current career stays in its slot; the new one gets an empty slot
         if (window.RLCareer.newSave()) { go('career'); toast('Your previous career is saved. Switch back any time from Career saves.'); }
         else { window.RLCareer.openSaves(); toast(`All ${window.RLCareer.maxSaves} save slots are in use. Delete one to start another career.`); }
         break;
       }
-      case 'home-pro-new': {
+      case 'home-pro-new': { state.ui.csStart = null;
         state.ui.proNew = true; state.ui.proForm = null;
         if (window.RLCareer.has() && !window.RLCareer.newSave()) { state.ui.proNew = false; window.RLCareer.openSaves(); toast(`All ${window.RLCareer.maxSaves} save slots are in use. Delete one to start another career.`); break; }
         go('career'); break;
@@ -4079,7 +4081,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-25i', items: [
+  const WHATS_NEW = { v: '2026-12-25j', items: [
+    ['🗓️', 'Format and settings after the club', 'With the real rosters, the season format and the advanced settings now have a page each after you choose your club. In a custom world you start right away, because the world already has them.'],
     ['📋', 'New club picker for careers', 'All clubs in a list on the left, the chosen one with squad, budget, expectations and the Start button right beside it. Other ways to start a career are tabs at the top; on phones, tap a club to open it.'],
     ['📊', 'Live scoreboards in the stadiums', 'The screens in every arena show the real score and clock. Fans hold up a giant banner of their team, do the wave, and paper rains in the scorer\'s colours after a goal - plus many more small scenes around every pitch.'],
     ['🐉', 'Every stadium has its own life', 'A dragon over Forbidden Temple, a steam train through Deadeye Canyon, a whale outside Aquadome, a driving train in Neo Tokyo, balloons, tractors, shuttles - and fire and fireworks after goals at Champions Field.'],
@@ -4199,7 +4202,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: a clearer club picker for careers.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: format and settings pages after you pick a club.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
@@ -4220,7 +4223,7 @@
       formerTeams: () => { const cur = new Set(rankedTeams(SEASON_KEYS[0]).map((t) => t.name.toLowerCase())), seen = new Set(), out = []; SEASON_KEYS.slice(1).forEach((se) => rankedTeams(se).filter((t) => !t.custom).forEach((t) => { const k = t.name.toLowerCase(); if (cur.has(k) || seen.has(k)) return; seen.add(k); out.push(Object.assign({ last: se }, t)); })); return out; },
       libraryNames: () => allTeams().map((t) => String(t.name).toLowerCase()),
       confirm: (title, sub, btn, fn) => { openModal(`${modalHead(title, sub)}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" id="wdConfirm">${esc(btn)}</button></div>`, { size: 'sm' }); $('#wdConfirm').onclick = fn; },
-      startCareer: (id) => { state.ui.cworld = id; state.ui.cmode = null; state.ui.cpick = null; go('career'); window.scrollTo({ top: 0 }); } });
+      startCareer: (id) => { state.ui.csStart = null; state.ui.cworld = id; state.ui.cmode = null; state.ui.cpick = null; go('career'); window.scrollTo({ top: 0 }); } });
   }
   window.RLCareer.init({
     E, state, esc, badge, toast, openModal, closeModal, modalHead, launch, go, render: () => render(), getTeam,

@@ -581,6 +581,7 @@
         const f = ui.proForm, name = String(f.name || '').trim();
         if (name.length < 2) { K.api().toast('Give your player a name (at least two characters).'); const n = document.getElementById('proName'); if (n) n.focus(); return true; }
         if (Object.values(global.RL_DATA.teams || []).some((t) => (t.players || []).some((p) => p.name.toLowerCase() === name.toLowerCase()))) { K.api().toast('That name belongs to a real pro. Pick another one.'); return true; }
+        if (K.setupFirst(a, el, { name, sub: 'Player career · ' + K.api().regions[f.region], badge: `<i class="pks-ic">${ic('person')}</i>`, go: 'Start player career' })) return true;
         K.newCareer(null, 'normal', f.region);
         create({ name, country: f.country, region: f.region, pos: f.pos });
         ui.proNew = false; ui.ctab = 'central'; ui.cview = 'next';

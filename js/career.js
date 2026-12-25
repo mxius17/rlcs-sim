@@ -919,37 +919,35 @@
 
   /** Real-roster careers can use any season preset from the world editor (a custom world brings its own season instead). */
   const seasonPick = () => { const k = api.state.ui.cseason, W = global.RLWorld; return k && k !== 'rlcs' && W && W.presets && W.presets().some((p) => p.k === k && !p.std) ? k : null; };
-  /** The Advanced settings card on the start screen, and its window. */
-  function advCard() {
-    const A = advGet(), ch = advChanged(A);
-    const sum = ch.length ? ch.map((a) => a.name + ': ' + a.opts.find((o) => o[0] === A[a.k])[1]).join(' · ') : 'Prize money, budgets, player development, retirements, the transfer market and the scene, all at their normal settings.';
-    return `<div class="cs-viewer cs-world cs-adv${ch.length ? ' on' : ''}"><span class="vw-eye" aria-hidden="true">⚙️</span><div class="cs-viewer-t"><b>Advanced settings${ch.length ? ` <span class="pill">${ch.length} changed</span>` : ''}</b><small>${esc(sum)}</small></div><div class="cs-viewer-r"><button class="btn" data-action="career-adv">${global.RLIcon ? global.RLIcon('edit') : ''} ${ch.length ? 'Change' : 'Adjust'}</button>${ch.length ? '<button class="btn" data-action="career-adv-reset">Reset</button>' : ''}</div></div>`;
+  /* A career with the real rosters: after the club (or player, organisation, viewer) come two pages, the season format and the
+   * advanced settings. A custom world has both in its editor, so there the career starts straight away. */
+  const SETUP = ['Season format', 'Advanced settings'];
+  /** Start button pressed: shows the two pages first and returns true; false when the career may start. who: { name, sub, badge, go } */
+  function setupFirst(a, el, who) {
+    const d = (el && el.dataset) || {}, ui = api.state.ui; if (worldId() || d.final) return false;
+    ui.csStart = Object.assign({ a, id: d.id || '', v: d.v || '' }, who); ui.csStep = 0; api.render(); window.scrollTo({ top: 0 }); return true;
   }
-  function openAdvanced() {
-    const A = advGet();
-    const rows = ADV.map((a) => `<div class="adv-row"><div class="adv-t"><b>${esc(a.name)}</b><small>${esc(a.help)}</small></div><div class="seg adv-seg" role="radiogroup" aria-label="${esc(a.name)}">${a.opts.map(([v, n]) => `<button type="button" role="radio" aria-checked="${A[a.k] === v}" class="${A[a.k] === v ? 'active' : ''}" data-adv="${a.k}" data-val="${v}">${esc(n)}</button>`).join('')}</div></div>`).join('');
-    api.openModal(`${api.modalHead('Advanced settings', 'For the next career you start. Your choices are kept for later careers too.')}<div class="modal-body"><div class="adv-list">${rows}</div></div><div class="modal-foot"><button class="btn" data-action="career-adv-reset">Reset to normal</button><button class="btn primary" data-action="career-adv-done">Done</button></div>`, { size: 'md' });
-    const root = document.getElementById('modalRoot');
-    if (root) root.querySelectorAll('[data-adv]').forEach((b) => b.addEventListener('click', () => {
-      const o = advGet(); o[b.dataset.adv] = +b.dataset.val; advSet(o);
-      b.parentNode.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-checked', on); });
-    }));
-  }
-  function seasonCard() {
-    const W = global.RLWorld; if (!W || !W.presets || worldId()) return '';
-    const k = seasonPick(), p = k && W.presets().find((x) => x.k === k);
-    return `<div class="cs-viewer cs-world cs-season${p ? ' on' : ''}"><span class="vw-eye" aria-hidden="true">🗓️</span><div class="cs-viewer-t"><b>Season format: ${esc(p ? p.n : 'RLCS 2027')}</b><small>${p ? esc(p.d) + ' Played with the real RLCS teams and players.' : 'The real calendar: Kick-Off, two splits of three Opens and a Major, the EWC, the Last Chance Qualifier and Worlds. Pick a preset to play the real rosters through a different season.'}</small></div><div class="cs-viewer-r"><button class="btn" data-action="career-season-pick">${global.RLIcon ? global.RLIcon('edit') : ''} ${p ? 'Change format' : 'Choose a format'}</button>${p ? '<button class="btn" data-action="career-season" data-v="rlcs">Back to RLCS</button>' : ''}</div></div>`;
-  }
-  function openSeasonPicker() {
-    const W = global.RLWorld; if (!W || !W.presets) return;
-    const cur = seasonPick() || 'rlcs';
-    const card = (p) => `<button type="button" class="wd-preset${(p.std ? 'rlcs' : p.k) === cur ? ' on' : ''}" data-action="career-season" data-v="${esc(p.std ? 'rlcs' : p.k)}"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${p.leagues ? p.leagues + ' League Play · ' : ''}${p.opens} Opens · ${p.majors} Major${p.majors === 1 ? '' : 's'} · ${p.steps} steps${p.free ? ' · free order' : ''}</em></button>`;
-    api.openModal(`${api.modalHead('Season format', 'Every season of this career follows the format you pick, with the real RLCS teams and players. The draws, points, qualification and Worlds work as usual.')}<div class="wd-preset-grid cs-season-grid">${W.presets().map(card).join('')}</div>`, { size: 'lg' });
+  function renderSetup(app) {
+    const ui = api.state.ui, S = ui.csStart, at = ui.csStep ? 1 : 0, W = global.RLWorld, I = (n) => (global.RLIcon ? global.RLIcon(n) : ''), cur = seasonPick() || 'rlcs', P = W && W.presets ? W.presets() : [], sel = P.find((p) => (p.std ? 'rlcs' : p.k) === cur), A = advGet(), ch = advChanged(A);
+    const facts = (p) => `${p.leagues ? p.leagues + ' League Play · ' : ''}${p.opens} Opens · ${p.majors} Major${p.majors === 1 ? '' : 's'} · ${p.steps} steps${p.free ? ' · free order' : ''}`;
+    const format = () => `<p class="pks-lead">Every season of this career follows the format you pick, with the real RLCS teams and players. The draws, points, qualification and Worlds work as usual.</p>
+      <div class="pks-formats" role="radiogroup" aria-label="Season format">${P.map((p) => { const k = p.std ? 'rlcs' : p.k, on = k === cur; return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-action="career-season" data-v="${esc(k)}"><b>${p.std ? 'RLCS 2027' : esc(p.n)}</b><small>${p.std ? 'The real calendar: Kick-Off, two splits of three Opens and a Major, the EWC, the Last Chance Qualifier and Worlds.' : esc(p.d)}</small><em>${facts(p)}</em></button>`; }).join('')}</div>`;
+    const advanced = () => `<div class="pks-lead pks-advtop"><p>Leave everything on normal for the standard game. Your choices are kept for later careers too.</p>${ch.length ? '<button class="btn sm" data-action="career-adv-reset">Reset to normal</button>' : ''}</div>
+      <div class="pks-adv">${ADV.filter((a) => a.k !== 'budget' || !/viewer|pro-/.test(S.a)).map((a) => `<div class="${A[a.k] !== ADV_DEF[a.k] ? 'chg' : ''}"><div><b id="adv-${a.k}">${esc(a.name)}</b><small>${esc(a.help)}</small></div><div class="seg" role="radiogroup" aria-labelledby="adv-${a.k}">${a.opts.map(([v, n]) => `<button type="button" role="radio" aria-checked="${A[a.k] === v}" class="${A[a.k] === v ? 'active' : ''}" data-action="career-advset" data-k="${a.k}" data-v="${v}">${esc(n)}</button>`).join('')}</div></div>`).join('')}</div>`;
+    const arrow = '<svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg>', sums = [sel && !sel.std ? sel.n : 'RLCS 2027', ch.length ? `${ch.length} changed` : 'All normal'];
+    app.innerHTML = `<div class="pkc pks ${ui.csSeen === S && ui.csAt === at ? '' : 'pkc-enter'}">
+        <div class="pkc-head"><button class="btn sm" data-action="career-setup" data-v="${at - 1}"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Back</button><h1>${SETUP[at]}</h1></div>
+        <div class="pks-top"><div class="pks-who">${S.badge}<span><b>${esc(S.name)}</b><small>${esc(S.sub || '')}</small></span><button class="btn sm" data-action="career-setup" data-v="-1">Change</button></div>
+          <ol class="pks-steps" aria-label="Setup steps">${SETUP.map((n, k) => `<li><button class="${k === at ? 'on' : k < at ? 'done' : ''}"${k === at ? ' aria-current="step"' : ''} data-action="career-setup" data-v="${k}"><i>${k < at ? I('check') || '✓' : k + 1}</i><span><b>${n}</b><small>${esc(sums[k])}</small></span></button></li>`).join('')}</ol></div>
+        <section class="pks-page">${at ? advanced() : format()}</section>
+        <div class="pks-foot"><button class="btn" data-action="career-setup" data-v="${at - 1}"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Back</button>${at ? `<button class="btn primary pkc-go" data-action="${esc(S.a)}" data-id="${esc(S.id)}" data-v="${esc(S.v)}" data-final="1"><span>${esc(S.go)}</span> ${arrow}</button>` : `<button class="btn primary pkc-go" data-action="career-setup" data-v="1"><span>Next: ${SETUP[1]}</span> ${arrow}</button>`}</div>
+      </div>`;
+    ui.csSeen = S; ui.csAt = at;
   }
 
   /* ---------------- new career ---------------- */
   function newCareer(teamId, level, vreg, org) {
-    const wid = worldId(), lib = libTeams();
+    const wid = worldId(), lib = libTeams(); api.state.ui.csStart = null;
     C = { v: 1, viewer: (!teamId && !org) || undefined, vreg: teamId || org ? undefined : vreg || 'EU', diff: DIFF[level] ? level : 'normal', agesV2: true, econV2: true, hostsV2: true, schedV2: true, schedV3: true, schedV4: true, schedV5: true, schedV6: true, schedV7: true, schedV8: true, rep: 0, season: 2027, step: 0, user: teamId ? 'c:' + teamId : null, teams: {}, players: {}, nextPid: 1, points: {}, results: {}, news: [], history: [], trophies: [], fa: [], seasonFin: { prize: 0, sponsor: 0, salaries: 0, transfers: 0 }, objectives: [], board: 60, stepNews: [], roll: {} };
     lib.forEach((t) => {
       const cid = 'c:' + t.id;
@@ -976,8 +974,8 @@
     resetPoints();
     bump();
     if (org) startAsOrg(org);
-    { // advanced settings picked on the start screen
-      const A = advGet(); C.adv = A;
+    { // advanced settings picked before the start (a custom world has its own, in the world editor)
+      const A = wid ? Object.assign({}, ADV_DEF) : advGet(); C.adv = A;
       if (advChanged(A).length) {
         C.rules = C.rules || {};
         if (A.prize !== 1) C.rules.prize = (+C.rules.prize || 1) * A.prize;
@@ -3701,10 +3699,10 @@
     const t = lib.find((x) => x.id === ui.cpick) || lib[0], I = (n) => (global.RLIcon ? global.RLIcon(n) : '');
     const way = ['club', 'player', 'org', 'watch'].includes(ui.cway) && !(ui.cway === 'player' && !global.RLPro) ? ui.cway : 'club';
     const old = app.querySelector('.pkc-list'), wasTop = old ? old.scrollTop : 0, setupOpen = ui.csetup == null ? !(global.matchMedia && global.matchMedia('(max-width: 900px)').matches) : ui.csetup;
-    // the frame round everything: title, the ways to start, the settings for the new career
+    // the frame round everything: title, the ways to start, the world it is played in
     const WAYS = [['club', 'office', 'Run a club', `${all.length} teams to choose from`], ['player', 'person', 'Player career', 'Create your own pro'], ['org', 'star', 'Organisation', 'Bring one in or create your own'], ['watch', 'eye', 'Just watch', 'Neutral viewer']].filter((w) => w[0] !== 'player' || global.RLPro);
-    const W0 = worldId() && global.RLWorld && global.RLWorld.get(worldId()), sp = seasonPick() && global.RLWorld.presets().find((x) => x.k === seasonPick()), nAdv = advChanged(advGet()).length;
-    const setup = `<details class="pkc-setup"${setupOpen ? ' open' : ''}><summary><b>Career settings</b><span>${W0 ? esc(W0.name) : `Real rosters · ${esc(sp ? sp.n : 'RLCS 2027')}`} · ${nAdv ? nAdv + ' setting' + (nAdv > 1 ? 's' : '') + ' changed' : 'normal settings'}</span></summary><div class="pkc-setup-g">${worldCard()}${seasonCard()}${advCard()}</div></details>`;
+    const W0 = worldId() && global.RLWorld && global.RLWorld.get(worldId()), wc = worldCard();
+    const setup = wc ? `<details class="pkc-setup"${setupOpen ? ' open' : ''}><summary><b>World</b><span>${W0 ? `${esc(W0.name)} · season format and settings come from this world` : 'Real RLCS teams and players'}</span></summary><div class="pkc-setup-g">${wc}</div></details>` : '';
     const page = (body, cls) => `<div class="pkc pkc-${way} ${cls || ''}">
         <div class="pkc-head"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button><h1>${way === 'club' ? 'Choose your club' : 'New career'}</h1><span class="muted">${lib.length} teams · RLCS 2027</span>${slotList().length ? `<button class="btn sm pkc-saves" data-action="career-saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves (${slotList().length})</button>` : ''}</div>
         <div class="pkc-ways" role="tablist" aria-label="How to start">${WAYS.map(([k, ic, n, d]) => `<button role="tab" aria-selected="${k === way}" class="${k === way ? 'on' : ''}" data-action="career-way" data-v="${k}"><i aria-hidden="true">${I(ic)}</i><span><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>
@@ -3765,7 +3763,7 @@
           </div>
           <footer class="pkc-start">
             <div class="pkc-diff"><span id="cpDiff">Difficulty</span><div class="seg" role="radiogroup" aria-labelledby="cpDiff">${Object.entries(DIFF).map(([k, d]) => `<button role="radio" aria-checked="${k === dk}" class="${k === dk ? 'active' : ''}" data-action="career-diff" data-v="${k}">${d.name}</button>`).join('')}</div><small>${esc(DIFF[dk].blurb)}</small></div>
-            <button class="btn primary pkc-go" data-action="career-pick" data-id="${esc(t.id)}"><span>Start career with ${esc(t.name)}</span> <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>
+            <button class="btn primary pkc-go" data-action="career-pick" data-id="${esc(t.id)}"><span>${worldId() ? 'Start career with' : 'Continue with'} ${esc(t.name)}</span> <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>
           </footer>
         </section></div>
         <p class="pkc-keys" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> Swap teams</span><span><kbd><svg class="ic ic-enter"><use href="#i-enter"></use></svg></kbd> Advance</span><span><kbd>Esc</kbd> Back</span></p>`, `${motion} ${ui.cpOpen ? 'pkc-open' : ''}`);
@@ -5088,17 +5086,17 @@
     if (a.startsWith('pro-') && global.RLPro && global.RLPro.onAction(a, el)) return true;
     if (['career-play', 'career-sim', 'career-close-window', 'career-next-season'].includes(a) && C && !V() && userTeam().roster.length < 3) { api.toast('You need at least three players. Sign someone in the transfer market.'); return true; }
     switch (a) {
-      case 'career-pick': newCareer(id, api.state.ui.cdiff || 'normal'); api.go('career'); return true;
+      case 'career-pick': { const t = libTeams().find((x) => x.id === id); if (t && setupFirst(a, el, { name: t.name, sub: `RLCS ${t.region} · ${t.ovr} OVR`, badge: api.badge(t, 'md'), go: `Start career with ${t.name}` })) return true; } newCareer(id, api.state.ui.cdiff || 'normal'); api.go('career'); return true;
       case 'career-forecast': openForecast(); return true;
       case 'career-preview-season': openPreview(); return true;
       case 'career-preview-odds': previewOdds(); return true;
-      case 'career-viewer': newCareer(null, 'normal', v || 'EU'); api.state.ui.ctab = 'central'; api.state.ui.cview = 'next'; api.go('career'); return true;
+      case 'career-viewer': if (setupFirst(a, el, { name: 'Neutral viewer', sub: api.regions[v || 'EU'], badge: `<i class="pks-ic">${global.RLIcon ? global.RLIcon('eye') : ''}</i>`, go: 'Start as neutral viewer' })) return true; newCareer(null, 'normal', v || 'EU'); api.state.ui.ctab = 'central'; api.state.ui.cview = 'next'; api.go('career'); return true;
       case 'career-scene': playSceneOverview(C.season); return true;
       case 'career-replays': openReplays(); return true;
       case 'career-rewatch': api.openArchive(C.arch || 'none'); return true;
-      case 'career-adv': openAdvanced(); return true;
-      case 'career-adv-done': api.closeModal(); api.render(); { const n = advChanged(advGet()).length; api.toast(n ? n + ' advanced setting' + (n === 1 ? '' : 's') + ' will apply to your new career.' : 'Advanced settings are back to normal.'); } return true;
-      case 'career-adv-reset': advSet(Object.assign({}, ADV_DEF)); if (document.querySelector('#modalRoot .adv-list')) { api.closeModal(); openAdvanced(); } else api.render(); api.toast('Advanced settings reset to normal.'); return true;
+      case 'career-setup': { const ui = api.state.ui; if (+v < 0) ui.csStart = null; else ui.csStep = +v; api.render(); window.scrollTo({ top: 0 }); return true; }
+      case 'career-advset': { const o = advGet(); o[el.dataset.k] = +v; advSet(o); api.render(); return true; }
+      case 'career-adv-reset': advSet(Object.assign({}, ADV_DEF)); api.render(); api.toast('Advanced settings reset to normal.'); return true;
       case 'career-rp': {
         api.closeModal();
         const [k, x] = String(v || '').split(':');
@@ -5177,8 +5175,7 @@
       case 'career-edit-logo': { const t = C.teams[id]; if (!t || !readEditTeam(id)) return true; t.logoGen = true; t.logoSeed = ri(1, 9999); delete t.logoCustom; t.logoName = t.logoKey = 'gen:' + id; /* its own key: never overwrites a real logo */ refreshGenLogo(t); bump(); save(); openEditTeam(id); api.render(); return true; }
       case 'career-edit-player': openEditPlayer(id); return true;
       case 'career-edit-player-save': if (saveEditPlayer(id)) { bump(); save(); api.closeModal(); api.toast(C.players[id].name + ' saved.'); api.render(); } return true;
-      case 'career-season-pick': openSeasonPicker(); return true;
-      case 'career-season': api.state.ui.cseason = v === 'rlcs' ? null : v; api.closeModal && api.closeModal(); api.render(); return true;
+      case 'career-season': api.state.ui.cseason = v === 'rlcs' ? null : v; api.render(); return true;
       case 'career-world-on': api.state.ui.cworld = v; api.state.ui.cpick = null; api.render(); return true;
       case 'career-world-off': api.state.ui.cworld = null; api.state.ui.cpick = null; api.render(); return true;
       case 'career-duo-set': { C.duoPick = C.duoPick || {}; Object.keys(C.duoPick).forEach((k) => { if (k === id || C.duoPick[k] === id || (v && (k === v || C.duoPick[k] === v))) delete C.duoPick[k]; }); if (v) C.duoPick[id] = v; save(); openDuo(id); api.render(); api.toast(v ? `${C.players[id].name} will team up with ${C.players[v].name} in 2v2.` : `${C.players[id].name} picks a partner automatically.`); return true; }
@@ -5190,10 +5187,12 @@
         if (o.own) { if (!o.ok) { api.toast(o.taken ? 'That name is already taken.' : 'Give your club a name first.'); return true; } const ui = api.state.ui;
           const gen = (ui.cown || {}).players === 'gen' ? genSquad(o.region).map((g) => ({ name: cleanGenName(g.name), country: g.country, age: g.age })) : null;
           if (gen && genIssues(gen).some(Boolean)) { api.toast(genIssues(gen).find(Boolean)); return true; }
+          if (setupFirst(a, el, { name: o.name, sub: 'Your own club', badge: `<img class="pks-logo" src="${ownLogo(o)}" alt="" />`, go: `Start with ${o.name}` })) return true;
           newCareer(null, ui.cdiff || 'normal', null, { name: o.name, tag: o.tag, color: o.color, tier: o.tier, kind: 'found', org: true, logoGen: true, logoOpt: Object.assign({}, logoDesign()), own: true, region: o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build', gen }); ui.cmode = null; api.go('career'); return true; } const ui = api.state.ui;
         const oreg = REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region;
         const ogen = (ui.cown || {}).players === 'gen' ? genSquad(oreg).map((g) => ({ name: cleanGenName(g.name), country: g.country, age: g.age })) : null;
         if (ogen && genIssues(ogen).some(Boolean)) { api.toast(genIssues(ogen).find(Boolean)); return true; }
+        { const lg = { name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, kind: o.kind }; lg.logoGen = wantsGenLogo(lg); registerLogo(lg); if (setupFirst(a, el, { name: o.name, sub: o.kind === 'enter' ? 'Joins Rocket League' : 'Returning club', badge: api.badge(lg, 'md'), go: `Start with ${o.name}` })) return true; }
         newCareer(null, ui.cdiff || 'normal', null, { gen: ogen, name: o.name, tag: o.tag, color: o.color, logoKey: o.logoKey, tier: o.tier, kind: o.kind, sport: o.sport, lastLabel: o.lastLabel, old: o.old, home: o.region, region: REGIONS.includes(ui.corgReg) ? ui.corgReg : o.region, level: ORG_LEVELS[ui.corgLvl] ? ui.corgLvl : 'build' }); ui.cmode = null; api.go('career'); return true; }
       case 'career-quit':
         api.openModal(`${api.modalHead('End this career?', 'Your save for this career will be deleted. This cannot be undone.')}<div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn danger" data-action="career-quit-confirm">End career</button></div>`, { size: 'sm' });
@@ -5299,6 +5298,7 @@
   function render(app) {
     if (!uiRestored) { uiRestored = true; try { const o = JSON.parse(localStorage.getItem('rlsim.careerUi') || '{}'); UI_KEYS.forEach((k) => { if (o[k] != null && api.state.ui[k] == null) api.state.ui[k] = o[k]; }); } catch (e) { /* ignore */ } }
     setTimeout(rememberUi, 0);
+    if (!C && api.state.ui.csStart && !worldId()) { renderSetup(app); return; }
     if (api.state.ui.proNew && global.RLPro) { app.innerHTML = global.RLPro.creatorHTML(); global.RLPro.bindCreator(app); return; }
     if (!C) (api.state.ui.cmode === 'org' ? renderOrgStart(app) : renderStart(app)); else { renderHub(app); calAnimate(app); }
   }
@@ -5320,7 +5320,7 @@
     init(a) {
       api = a; E = a.E;
       if (global.RLPro) global.RLPro.attach({
-        get C() { return C; }, api: () => api, esc: (s) => api.esc(s), news, teamObj, ovr, step, REGIONS, ROOKIE_COUNTRIES, get SCHEDULE() { return SCH(); }, money, salaryFor, valueFor, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, addPlayer, placeLabel, nationPlayers, newCareer, eventCfg,
+        get C() { return C; }, api: () => api, setupFirst, esc: (s) => api.esc(s), news, teamObj, ovr, step, REGIONS, ROOKIE_COUNTRIES, get SCHEDULE() { return SCH(); }, money, salaryFor, valueFor, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, addPlayer, placeLabel, nationPlayers, newCareer, eventCfg,
         X: () => X(), render: () => api.render(),
       });
       if (global.RLCareerX) global.RLCareerX.attach({
@@ -5336,7 +5336,7 @@
           const nav = (d) => { const b = document.querySelectorAll('.cs-nav, .pkc-nav')[d > 0 ? 1 : 0]; if (b) { ev.preventDefault(); b.click(); } };
           if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') nav(-1); else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') nav(1);
           else if (ev.key === 'Enter' && !(ev.target && ev.target.closest && ev.target.closest('button:not(.pkc-row), summary'))) { const b = document.querySelector('.cs-go, .pkc-go'); if (b) b.click(); }
-          else if (ev.key === 'Escape') { if (api.state.ui.cmode === 'org') { api.state.ui.cmode = null; api.render(); } else if (api.state.ui.cway && api.state.ui.cway !== 'club') { api.state.ui.cway = 'club'; api.render(); } else api.go('home'); }
+          else if (ev.key === 'Escape') { const S = api.state.ui; if (S.csStart) { if (S.csStep) S.csStep = 0; else S.csStart = null; api.render(); window.scrollTo({ top: 0 }); } else if (api.state.ui.cmode === 'org') { api.state.ui.cmode = null; api.render(); } else if (api.state.ui.cway && api.state.ui.cway !== 'club') { api.state.ui.cway = 'club'; api.render(); } else api.go('home'); }
           return;
         }
         if (document.querySelector('#modalRoot .modal') || /input|select|textarea/i.test((ev.target && ev.target.tagName) || '')) return;
