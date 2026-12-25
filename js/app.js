@@ -3985,7 +3985,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-25a', items: [
+  const WHATS_NEW = { v: '2026-12-25b', items: [
+    ['🎯', 'Smarter passes and longer wall dribbles', 'Before a pass, the bots now work out who gets to the ball first and whether somebody can cut it out. Touches high by the side wall turn into real air dribbles, some with five touches and more.'],
     ['🪂', 'Wall air dribbles, ground pinches and musty resets', 'The bots take the ball off the wall into an air dribble, dive onto it to pinch it against the floor, and finish flip resets with a backflip. The last man also gets back in goal sooner.'],
     ['🧤', 'Better goalkeeping', 'Keepers wait where the ball will cross the line, steer their jumps and dives, and block firmly. When one player goes out, another covers the goal, and nobody races into their own net any more.'],
     ['🌊', 'Wave dashes, dribble pops and planned double taps', 'The bots land with a wave dash to keep their speed, pop the ball off the roof into an air dribble, and play it off the backboard to finish it themselves when the direct shot is closed.'],
@@ -4096,7 +4097,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: wall air dribbles and ground pinches.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: smarter passes and longer wall dribbles.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
