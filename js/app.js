@@ -1143,7 +1143,7 @@
     const cams = window.RLPitch3D.CAMS;
     return `<div class="live-bar view-bar"><div class="seg" aria-label="View"><button class="${v3 ? '' : 'active'}" data-action="live-view" data-v="2d">2D</button><button class="${v3 ? 'active' : ''}" data-action="live-view" data-v="3d">3D</button></div>
       ${v3 ? `<div class="seg" aria-label="Camera">${cams.map(([k, l]) => `<button class="${(state.settings.cam || 'auto') === k ? 'active' : ''}" data-action="live-cam" data-v="${k}">${l}</button>`).join('')}</div>
-      <button class="btn sm ${state.settings.replays !== false ? 'on' : ''}" data-action="live-replays" aria-pressed="${state.settings.replays !== false}">Goal replays: ${state.settings.replays !== false ? 'on' : 'off'}</button>` : ''}
+      <button class="btn sm ${state.settings.replays !== false ? 'on' : ''}" data-action="live-replays" aria-pressed="${state.settings.replays !== false}">Goal replays: ${state.settings.replays !== false ? 'on' : 'off'}</button><button class="btn sm" data-action="decals">Decals</button>` : ''}
       ${window.RLPhysPitch && window.RLPhysPitch.available() && !(live && live.rewatch) ? `<button class="btn sm ${state.settings.physics !== false ? 'on' : ''}" data-action="live-physics" aria-pressed="${state.settings.physics !== false}" title="Real physics: the game is played out by bots on Rocket League's physics engine and decides the result. Scripted: the match engine decides and the pitch acts it out. Applies from the next series.">${live && live.phys ? 'Real physics' : 'Scripted play'} (next series: ${state.settings.physics !== false ? 'physics' : 'scripted'})</button>` : ''}
       <button class="btn sm" data-action="live-fullscreen" title="Full screen (F)">⛶ Full screen</button></div>`;
   }
@@ -2402,6 +2402,7 @@
         <div class="field"><label for="setBgC">Background colour</label><div class="acc-row" role="radiogroup" aria-label="Background colour">${Object.entries(BG_PRESETS).map(([k, [n, c]]) => `<button type="button" role="radio" aria-checked="false" class="acc-sw bg-sw" style="--sw:${c}" data-action="set-bg" data-c="${c}" title="${n}"><i></i><span>${n}</span></button>`).join('')}<label class="acc-pick" title="Any colour"><input type="color" id="setBgC" value="${okColor(st.bg) ? st.bg : BG_PRESETS.navy[1]}" /><span>Any colour</span></label></div><p class="help" id="bgNote" style="margin:4px 0 0"></p>
           <button type="button" class="btn sm" data-action="reset-colours" style="margin-top:6px">Reset colours</button></div>
         <div class="field"><label for="setIntros">Intros and ceremonies</label><select class="select" id="setIntros">${[['full', 'Play the full intro'], ['short', 'Short: skip the broadcast opener, show the city'], ['off', 'Off: start them yourself']].map(([k, n]) => `<option value="${k}" ${(st.autoIntros === false ? 'off' : st.introLen || 'full') === k ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="help" style="margin:4px 0 0">Off: Major intros and trophy ceremonies wait for you to start them (the Watch intro and Replay ceremony buttons).</p></div>
+        ${window.RLDecals ? `<div class="field"><label>Car decals</label><div class="toolbar"><button type="button" class="btn" data-action="decals">Choose decals</button><span class="help" id="setDecalsNow">${esc(dcLine())}</span></div></div>` : ''}
         <div class="field"><label for="setWake">Phones and tablets</label><label class="sfx-switch"><input type="checkbox" id="setWake" ${st.wake !== false ? 'checked' : ''} /> <span>Keep the screen on during matches and intros</span></label><label class="sfx-switch"><input type="checkbox" id="setBuzz" ${st.buzz !== false ? 'checked' : ''} /> <span>Vibrate on goals</span></label></div>
         <div class="field"><label for="setConfirm">Live matches</label><label class="sfx-switch"><input type="checkbox" id="setConfirm" ${st.confirmLeave !== false ? 'checked' : ''} /> <span>Ask before leaving a series mid-game</span></label></div>
         <hr class="divider" />
@@ -2412,6 +2413,96 @@
       </div>
       <div class="modal-foot"><button class="btn primary" data-action="save-settings">Save</button></div>`, { size: 'sm' });
     bindColourPickers();
+  }
+  /* ---------------- Car decals: automatic (everybody has their own), or picked by hand ----------------
+     state.settings.decals = { on, p: { "<player name, lower case>": "<decal name>" } }. Off by default; whoever has no pick
+     keeps the automatic one. */
+  const dcSet = () => state.settings.decals || (state.settings.decals = { on: false, p: {} });
+  if (window.RLDecals) window.RLDecals.choice = (n) => { const d = state.settings.decals; if (!d || !d.on || !d.p) return null; const k = d.p[String(n || '').toLowerCase()], i = k ? window.RLDecals.index(k) : -1; return i < 0 ? null : i; };
+  let DC = null;
+  /** Whose cars to offer first: the match that is on, the career squad, the team asked for, the starred teams. */
+  function dcGroups(teamId) {
+    const out = [], seen = new Set(), add = (label, t) => { if (!t || !t.players || !t.players.length || seen.has(t.name)) return; seen.add(t.name); out.push({ label, name: t.name, color: t.color, players: t.players.map((p) => p.name) }); };
+    if (teamId) add('Team', allTeams().find((x) => x.id === teamId));
+    if (live && live.pitch && live.pitch.teams) live.pitch.teams.forEach((t) => add('In this match', t));
+    try { const c = window.RLCareer && window.RLCareer.has() && window.RLCareer.summary(); if (c && c.team && c.team.players) add('Your career team', c.team); } catch (e) { /* no career */ }
+    favs().slice(0, 4).forEach((n) => add('Starred', teamByName(n))); if (out.length < 2) rankedTeams().slice(0, 3).forEach((t) => add('Top team', t)); return out;
+  }
+  function dcFind(q) {
+    q = q.trim().toLowerCase(); if (q.length < 2) return null; const out = []; let n = 0; const seen = new Set();
+    for (const t of rankedTeams().concat(allTeams())) { if (n > 30) break; const club = t.name.toLowerCase().includes(q), ps = t.players.filter((p) => (club || p.name.toLowerCase().includes(q)) && !seen.has(p.name.toLowerCase())); if (!ps.length) continue; ps.forEach((p) => seen.add(p.name.toLowerCase())); n += ps.length; out.push({ label: '', name: t.name, color: t.color, players: ps.map((p) => p.name) }); }
+    return out;
+  }
+  function openDecals(teamId, name) {
+    const D = window.RLDecals, V3 = window.RLPitch3D; if (!D) return; if (DC) dcClose(); const groups = dcGroups(teamId), first = groups[0];
+    const th = live && live.pitch && live.pitch.theme || (state.view === 'career' && window.RLCareer && window.RLCareer.theme()) || (state.T && themeOf(state.T.theme)) || null, host = th && th.a ? th : null;
+    DC = { groups, name: name || (first ? first.players[0] : 'Player'), color: first ? first.color : '#ffffff', side: 'A', host: !!host, theme: host, q: '', dq: '', big: null, small: null, io: null, todo: [], raf: 0 };
+    { const g = groups.find((x) => x.players.includes(DC.name)); if (g) DC.color = g.color; }
+    openModal(`${modalHead('Car decals', 'Everybody has a decal of their own. Pick one yourself wherever you like.')}
+      <div class="modal-body dc"><div class="dc-l"><div class="seg dc-mode" role="group" aria-label="Decals"><button data-action="dc-mode" data-v="auto">Automatic</button><button data-action="dc-mode" data-v="mine">My picks</button></div>
+          <p class="help dc-note" id="dcNote"></p>
+          <div class="dc-stage"><canvas id="dcCar" aria-label="The car, drag to turn it"></canvas><div class="dc-cap"><b id="dcName"></b><span id="dcWhat"></span></div></div>
+          <div class="dc-tools"><div class="seg" role="group" aria-label="Colours"><button data-action="dc-side" data-v="A">Side 1</button><button data-action="dc-side" data-v="B">Side 2</button></div>${host ? `<button class="btn sm" data-action="dc-host" id="dcHost">${esc(host.city || host.name)} colours</button>` : ''}<button class="btn sm" data-action="dc-random">Surprise me</button><button class="btn sm" data-action="dc-reset" id="dcReset">Back to automatic</button></div>
+          <label class="sr-only" for="dcQ">Find a player or club</label><input class="input" id="dcQ" placeholder="Find a player or club" autocomplete="off" /><div class="dc-people" id="dcPeople"></div></div>
+        <div class="dc-r"><div class="dc-rh"><label class="sr-only" for="dcD">Find a decal</label><input class="input" id="dcD" placeholder="Find a decal" autocomplete="off" /><span id="dcN"></span></div><div class="dc-grid" id="dcGrid" role="listbox" aria-label="Decals">${D.LIST.map((x, i) => `<button class="dc-card" role="option" data-action="dc-pick" data-v="${i}" data-n="${esc(x[0].toLowerCase())}"><canvas width="8" height="5"></canvas><span>${esc(x[0])}</span></button>`).join('')}</div></div></div>
+      <div class="modal-foot"><button class="btn" data-action="dc-clear" id="dcClear" style="margin-right:auto">Remove all my picks</button><button class="btn primary" data-action="close-modal">Done</button></div>`, { cls: 'dc-modal', focus: false, onClose: dcClose });
+    $('#dcQ').addEventListener('input', (e) => { DC.q = e.target.value; dcPeople(); });
+    $('#dcD').addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); let n = 0; document.querySelectorAll('.dc-card').forEach((c) => { const on = !q || c.dataset.n.includes(q); c.hidden = !on; if (on) n++; }); $('#dcN').textContent = q ? n + ' found' : D.LIST.length + ' decals'; });
+    $('#dcN').textContent = D.LIST.length + ' decals'; const me = DC, cv = $('#dcCar');
+    if (V3 && V3.supported()) {
+      try {
+        me.big = new V3.Garage(cv, { w: 420, h: 250 }); const st = document.createElement('canvas'); me.small = new V3.Garage(st, { w: 168, h: 104, still: true, px: 512 });
+        const fit = () => { if (DC === me && me.big) { const w = cv.parentNode.clientWidth; if (w > 40) me.big.size(w, Math.round(w * (window.innerWidth <= 760 ? 0.46 : 0.58))); } }; me.fit = fit; window.addEventListener('resize', fit); fit();
+        Promise.all([me.big.ready, me.small.ready]).then(() => { setTimeout(() => { if (DC !== me) return; dcPaint(); dcThumbs(); }, 60); setTimeout(() => { if (DC === me) dcPaint(); }, 900); });
+        let drag = null; cv.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } }); cv.addEventListener('pointermove', (e) => { if (!drag || !me.big) return; me.big.angle += (e.clientX - drag[0]) * 0.011; me.big.tilt = Math.max(0.08, Math.min(1.35, me.big.tilt + (e.clientY - drag[1]) * 0.007)); drag = [e.clientX, e.clientY]; me.big.draw(); }); ['pointerup', 'pointercancel'].forEach((k) => cv.addEventListener(k, () => { drag = null; }));
+      } catch (e) { me.big = me.small = null; }
+    }
+    me.io = new IntersectionObserver((es) => { es.forEach((e) => { e.target._seen = e.isIntersecting; if (e.isIntersecting && e.target._k !== me.key) dcQueue(e.target); }); }, { root: null, rootMargin: '160px' });
+    document.querySelectorAll('.dc-card').forEach((c) => me.io.observe(c)); dcPeople(); dcPaint(); dcThumbs();
+  }
+  function dcClose() { const me = DC; DC = null; if (!me) return; cancelAnimationFrame(me.raf); if (me.io) me.io.disconnect(); if (me.fit) window.removeEventListener('resize', me.fit); [me.big, me.small].forEach((g) => g && g.dispose()); }
+  /** the colours to show the car in: the match or host city's, else blue and orange */
+  const dcCols = () => (DC.host && DC.theme && window.RLPitch.teamColors ? window.RLPitch.teamColors(DC.theme) : window.RLPitch.teamColors(null));
+  const dcLook = (i) => ({ decal: i, side: DC.side, name: DC.name, team: DC.color, host: DC.host ? DC.theme : null, cols: dcCols() });
+  const dcMine = (n) => { const i = window.RLDecals.choice(n); return i; };
+  const dcNow = () => { const i = dcMine(DC.name); return i == null ? window.RLDecals.auto(DC.name) : i; };
+  function dcPeople() {
+    const found = dcFind(DC.q), g = found || DC.groups, box = $('#dcPeople'); if (!box) return;
+    box.innerHTML = g.length ? g.map((t) => `<div class="dc-team" style="--tc:${esc(t.color || '#888')}"><small>${t.label ? `<i>${esc(t.label)}</i> ` : ''}${esc(t.name)}</small><div>${t.players.map((n) => `<button class="dc-pl${n === DC.name ? ' on' : ''}${dcMine(n) != null ? ' has' : ''}" data-action="dc-who" data-v="${esc(n)}" data-c="${esc(t.color || '')}">${esc(n)}</button>`).join('')}</div></div>`).join('') : '<p class="help">Nobody found.</p>';
+  }
+  function dcPaint() {
+    if (!DC) return; const D = window.RLDecals, d = dcSet(), i = dcNow(), own = dcMine(DC.name) != null, cols = dcCols(), n = Object.keys(d.p).length;
+    document.querySelectorAll('.dc-mode button').forEach((b) => { const on = (b.dataset.v === 'mine') === !!d.on; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+    $('#dcNote').textContent = d.on ? 'Your picks are used. Everyone without one stays automatic.' : n ? 'All cars are automatic. Your ' + n + (n === 1 ? ' pick is' : ' picks are') + ' kept for later.' : 'All cars are automatic. Tap a decal to pick one yourself.';
+    $('#dcName').textContent = D.LIST[i][0]; $('#dcWhat').textContent = DC.name + (own ? ' · your pick' : ' · automatic');
+    document.querySelectorAll('.dc-card').forEach((c) => { const on = +c.dataset.v === i; c.classList.toggle('on', on); c.setAttribute('aria-selected', on); });
+    document.querySelectorAll('.dc-tools [data-action="dc-side"]').forEach((b) => { const on = b.dataset.v === DC.side; b.classList.toggle('active', on); b.style.setProperty('--sc', cols[b.dataset.v === 'A' ? 0 : 1]); });
+    if ($('#dcHost')) { $('#dcHost').classList.toggle('on', DC.host); $('#dcHost').setAttribute('aria-pressed', DC.host); } $('#dcReset').disabled = !own; $('#dcClear').disabled = !n;
+    if (DC.big && DC.big.body) DC.big.show(dcLook(i)); else if (!DC.big) dcFlat($('#dcCar'), i, 640, 260);
+  }
+  /** without 3D: the side of the car as it is painted */
+  function dcFlat(cv, i, w, h) { const c = dcCols(), L = dcLook(i), a = L.side === 'A' ? 0 : 1, pic = window.RLDecals.draw(i, c[a], L.team, window.RLDecals.number(L.name), c[1 - a], L.host, 512), k = 512 / 260; cv.width = w; cv.height = h; cv.getContext('2d').drawImage(pic, 30 * k, 3 * k, 200 * k, 104 * k, 0, 0, w, h); }
+  /** the small pictures: only those in sight, a few at a time */
+  function dcThumbs() { if (!DC) return; DC.key = [DC.name, DC.color, DC.side, DC.host].join('|'); document.querySelectorAll('.dc-card').forEach((c) => { if (c._seen && c._k !== DC.key) dcQueue(c); }); }
+  function dcQueue(c) { if (!DC.todo.includes(c)) DC.todo.push(c); if (!DC.raf) DC.raf = requestAnimationFrame(dcStep); }
+  function dcStep() {
+    if (!DC) return; DC.raf = 0; if (DC.small && !DC.small.body) return; const t0 = performance.now();
+    while (DC.todo.length && performance.now() - t0 < 12) { const c = DC.todo.shift(); if (!c._seen || c.hidden || c._k === DC.key) continue; const i = +c.dataset.v, cv = c.firstElementChild; if (DC.small) { DC.small.show(dcLook(i)); const s = DC.small.canvas; cv.width = s.width; cv.height = s.height; cv.getContext('2d').drawImage(s, 0, 0); } else dcFlat(cv, i, 200, 104); c._k = DC.key; }
+    if (DC.todo.length) DC.raf = requestAnimationFrame(dcStep);
+  }
+  /** a change: saved, shown here, and on the cars of a match that is on */
+  function dcChanged() { save(); dcPeople(); dcPaint(); if (live && live.view && live.view.relook) live.view.relook(); const l = document.getElementById('setDecalsNow'); if (l) l.textContent = dcLine(); }
+  const dcLine = () => { const d = state.settings.decals; return d && d.on ? Object.keys(d.p).length + (Object.keys(d.p).length === 1 ? ' pick of your own' : ' picks of your own') + ', the rest automatic' : 'Automatic'; };
+  function dcAction(a, v, el) {
+    if (!DC) return; const d = dcSet(), D = window.RLDecals, key = DC.name.toLowerCase();
+    if (a === 'dc-mode') { d.on = v === 'mine'; dcChanged(); }
+    else if (a === 'dc-pick') { d.on = true; d.p[key] = D.LIST[+v][0]; dcChanged(); }
+    else if (a === 'dc-random') { d.on = true; d.p[key] = D.LIST[Math.floor(Math.random() * D.LIST.length)][0]; dcChanged(); const c = document.querySelector('.dc-card.on'); if (c) c.scrollIntoView({ block: 'nearest' }); }
+    else if (a === 'dc-reset') { delete d.p[key]; if (!Object.keys(d.p).length) d.on = false; dcChanged(); }
+    else if (a === 'dc-clear') { d.p = {}; d.on = false; dcChanged(); toast('All cars are automatic again.'); }
+    else if (a === 'dc-who') { DC.name = v; DC.color = el.dataset.c || '#ffffff'; dcPeople(); dcPaint(); dcThumbs(); }
+    else if (a === 'dc-side') { DC.side = v; dcPaint(); dcThumbs(); }
+    else if (a === 'dc-host') { DC.host = !DC.host; dcPaint(); dcThumbs(); }
   }
   const SHORTCUTS = [
     ['Anywhere', [['Ctrl + K', 'Jump to a team, event or page'], ['?', 'Show this help'], ['/', 'Search this page'], ['M', 'Sound effects on / off'], ['Alt + H', 'Main menu'], ['Esc', 'Close a pop-up']]],
@@ -2726,6 +2817,7 @@
         art: `<div class="hub-art-modes"><span>Speed</span><span>Sound</span><span>Music</span><span>Theme</span></div>`, head: 'Options, help and credits',
         tiles: () => [
           { t: 'Settings', s: 'Speed, simulation style, sound, music and theme.', m: 'OPT', c: '#64748b', a: 'open-settings', v: '', big: true },
+          { t: 'Car decals', s: '200 looks for the cars. Automatic, or pick your own.', m: 'CAR', c: '#ec4899', a: 'decals', v: '' },
           { t: 'Sound effects', s: window.RLSfx && window.RLSfx.on ? 'On · click to mute' : 'Off · click to turn on', m: window.RLSfx && window.RLSfx.on ? 'ON' : 'OFF', c: '#0ea5e9', a: 'sfx-toggle', v: '' },
           { t: 'How it works', s: 'Ratings, formats and how series are simulated.', m: '?', c: '#6366f1', a: 'open-guide', v: '' },
           { t: 'Data: Liquipedia', s: 'Rosters and event data (CC-BY-SA 3.0).', m: 'LP', c: '#475569', href: 'https://liquipedia.net/rocketleague/Main_Page' },
@@ -3466,7 +3558,7 @@
             <div class="tp-name">
               <span class="tp-eyebrow">${esc(seasonLabel(se))} · ${esc(REGIONS[t.region] || t.region)}</span>
               <h1>${esc(t.name)}</h1>
-              <div class="tp-tags"><button type="button" class="tp-fav${isFav(t.name) ? ' on' : ''}" data-action="fav-team" data-v="${esc(t.name)}" aria-pressed="${isFav(t.name)}" title="${isFav(t.name) ? 'Remove from your favourites' : 'Add to your favourites: they come first in Quick jump and get a star in the rankings'}">${isFav(t.name) ? '★ Favourite' : '☆ Add to favourites'}</button><span class="region-tag">${esc(t.region)}</span><span class="pill">${esc(t.tag || '')}</span>${titles ? `<span class="pill gold" title="Real titles at the events in the simulator">🏆 ${titles} title${titles === 1 ? '' : 's'}</span>` : ''}</div>
+              <div class="tp-tags"><button type="button" class="tp-fav${isFav(t.name) ? ' on' : ''}" data-action="fav-team" data-v="${esc(t.name)}" aria-pressed="${isFav(t.name)}" title="${isFav(t.name) ? 'Remove from your favourites' : 'Add to your favourites: they come first in Quick jump and get a star in the rankings'}">${isFav(t.name) ? '★ Favourite' : '☆ Add to favourites'}</button>${window.RLDecals ? `<button type="button" class="tp-fav" data-action="decals" data-v="${esc(t.id)}" title="Choose the look of this team's cars">Car decals</button>` : ''}<span class="region-tag">${esc(t.region)}</span><span class="pill">${esc(t.tag || '')}</span>${titles ? `<span class="pill gold" title="Real titles at the events in the simulator">🏆 ${titles} title${titles === 1 ? '' : 's'}</span>` : ''}</div>
             </div>
             <div class="tp-ovr"><b>${t.ovr}</b><small>Team rating</small></div>
           </div>
@@ -3744,6 +3836,8 @@
         break;
       }
       case 'open-settings': openSettings(); break;
+      case 'decals': openDecals(v || null); break;
+      case 'dc-mode': case 'dc-pick': case 'dc-random': case 'dc-reset': case 'dc-clear': case 'dc-who': case 'dc-side': case 'dc-host': dcAction(a, v, el); break;
       case 'save-settings': state.settings.speed = +$('#setSpeed').value; state.settings.mode = $('#setMode').value; if ($('#setMotion')) state.settings.motion = $('#setMotion').value; if ($('#setIntros')) { const v = $('#setIntros').value; state.settings.autoIntros = v !== 'off'; state.settings.introLen = v === 'off' ? (state.settings.introLen || 'full') : v; applyIntroPrefs(); } if ($('#setWake')) state.settings.wake = $('#setWake').checked; if ($('#setBuzz')) state.settings.buzz = $('#setBuzz').checked; if ($('#setConfirm')) state.settings.confirmLeave = $('#setConfirm').checked; if (window.RLSfx && $('#setSfx')) window.RLSfx.set({ on: $('#setSfx').checked, vol: +$('#setVol').value / 100, music: $('#setMusic').checked, mvol: +$('#setMVol').value / 100, bgm: $('#setBgm').checked, bvol: +$('#setBVol').value / 100 }); syncSfxBtn(); applyDisplay(); closeModal(); persistRender(); break;
       case 'sfx-toggle': if (window.RLSfx) { window.RLSfx.toggle(); syncSfxBtn(); toast(window.RLSfx.on ? 'Sound effects on' : 'Sound effects off'); if (state.view === 'home') renderHome(); } break;
       case 'jump': openJump(); break;
@@ -3985,7 +4079,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-25d', items: [
+  const WHATS_NEW = { v: '2026-12-25e', items: [
+    ['🖌️', 'Pick your own decals', 'Cars stay automatic unless you want to choose: open Car decals in the settings, on a team page or during a match, and give any player any of the 200 decals.'],
     ['🌆', '200 decals, in the host city\'s colours', 'Another 100 decals, and at a host city\'s event every one of them is painted in the city\'s own palette. Some even carry its name.'],
     ['🎨', '100 car decals', 'Every player now drives a car with a look of their own: 100 decals from flames and tiger stripes to circuit boards and shark teeth, always in the team\'s side colour, with their own trim and rims.'],
     ['🎯', 'Smarter passes and longer wall dribbles', 'Before a pass, the bots now work out who gets to the ball first and whether somebody can cut it out. Touches high by the side wall turn into real air dribbles, some with five touches and more.'],
@@ -4052,6 +4147,7 @@
     if (state.T) add('Page', 'Resume tournament', state.T.title || E.FORMATS[state.T.format].name, () => go('tournament'));
     if (state.T && !state.T.career) { const T = state.T, tt = T.title || E.FORMATS[T.format].name; (T.teams || []).forEach((id) => { const t = getTeam(id); if (!t || !t.name) return; const st = T.champion === id ? 'Champions' : (T.eliminated || {})[id] ? 'Out' : 'Still in'; add('In this tournament', t.name, `${tt} · ${st} · OVR ${t.ovr}`, () => { state.ui.filter = t.name; go('tournament'); setTimeout(() => { const c = document.querySelector('.trun'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); }, state.view === 'tournament' ? 60 : 0); }); }
     add('Action', 'Settings', 'Speed, sound, display, backup', () => openSettings());
+    if (window.RLDecals) add('Action', 'Car decals', 'Automatic, or pick your own', () => openDecals());
     add('Action', 'Compare teams', 'Head to head odds for any two teams', () => openH2H());
     add('Action', 'Keyboard shortcuts', 'All the keys', () => openShortcuts());
     add('Action', 'How it works', 'Guide', () => openGuide());
@@ -4099,7 +4195,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 200 car decals, in the host city’s colours.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: pick your own car decals, if you like.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

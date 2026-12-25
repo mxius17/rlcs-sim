@@ -263,18 +263,23 @@
   /** The name a city decal carries: the host's, else the league's. */
   const cityOf = (h) => { const n = h && (h.city || String(h.name || '').replace(/,.*$/, '').replace(/\b(RLCS|20\d\d|Major|World Championship|Worlds|Winter|Spring|Fall|Kick-Off|Club|Open|League|Cup|Esports|FIFAe|Nations?)\b/gi, '').trim()) || ''; return (n.length > 2 && n.length < 17 ? n : 'RLCS').toUpperCase(); };
   /** The unrolled picture of decal i for a car: base (side) and team colours, and the player's number. */
-  function draw(i, base, team, num, other, host) {
-    const city = cityOf(host), key = [i, base, team, num, other, host ? [host.a, host.b, host.c, city] : ''].join('|'); if (cache.has(key)) return cache.get(key);
-    const [, kind, o] = LIST[i], C = palette(base, team, other, host), cv = document.createElement('canvas'), k = 1024 / (W + PAD * 2); cv.width = 1024; cv.height = 1024; const g = cv.getContext('2d'); g.fillStyle = C.base; g.fillRect(0, 0, 1024, 1024);
+  let scratch = null;
+  function draw(i, base, team, num, other, host, px) {
+    const city = cityOf(host), key = [i, base, team, num, other, host ? [host.a, host.b, host.c, city] : ''].join('|'); if (!px && cache.has(key)) return cache.get(key);
+    const [, kind, o] = LIST[i], C = palette(base, team, other, host), cv = px ? scratch || (scratch = document.createElement('canvas')) : document.createElement('canvas'), Z = px || 1024, k = Z / (W + PAD * 2); cv.width = Z; cv.height = Z; const g = cv.getContext('2d'); g.fillStyle = C.base; g.fillRect(0, 0, Z, Z);
     [[0, true, false], [HT + 6, false, false], [HT + HS + 12, false, true]].forEach(([y, top, mir]) => { const H = top ? HT : HS; g.save(); g.scale(k, k); g.translate(PAD, y + 3); g.beginPath(); g.rect(L, -2.5, W + PAD * 2, H + 5); g.clip(); K[kind](g, { top, mir, H, mid: HT / 2, num, city }, C, o, rng(hash(kind + i) + (top ? 1 : 2))); g.restore(); });
-    if (cache.size > 40) cache.delete(cache.keys().next().value); cache.set(key, cv); return cv;
+    if (px) return cv; if (cache.size > 12) cache.delete(cache.keys().next().value); cache.set(key, cv); return cv;
   }
   /** Where a point of the paint is in that picture. n: the triangle's normal, p: 0..1 along (forward), across, up. */
   const uv = (side, x, w, h) => { const y = side === 'top' ? w * HT + 3 : (side === 'mir' ? HT + HS + 12 : HT + 6) + 3 + (1 - h) * HS; return [(PAD + x * W) / (W + PAD * 2), y * (1024 / (W + PAD * 2)) / 1024]; };
   /** Every player has a decal of their own (by name); two in one match never share one. */
-  function pick(names) { const used = new Set(); return names.map((n) => { let i = hash('decal:' + String(n || '').toLowerCase()) % LIST.length; while (used.has(i)) i = (i + 37) % LIST.length; used.add(i); return i; }); }
+  function pick(names) {
+    const mine = names.map((n) => { const f = global.RLDecals.choice, c = f && f(n); return c == null || !LIST[c] ? null : c; }), used = new Set(mine.filter((c) => c != null)); // (decals chosen by hand first, see js/app.js)
+    return names.map((n, k) => { if (mine[k] != null) return mine[k]; let i = auto(n); while (used.has(i)) i = (i + 37) % LIST.length; used.add(i); return i; });
+  }
+  const auto = (n) => hash('decal:' + String(n || '').toLowerCase()) % LIST.length;
   const FINISH = { g: [0.2, 0.32], m: [0.05, 0.72], c: [0.62, 0.2], p: [0.38, 0.24] }, RIMS = ['#ffffff', '#ffffff', '#3a3f4a', '#ffd98a', null, '#9fb4cc'];
-  global.RLDecals = { LIST, draw, uv, pick, number: (n) => 1 + hash('no:' + n) % 99, finish: (i) => FINISH[LIST[i][3] || 'g'], trim: (i, base, team, other, host) => { const C = palette(base, team, other, host); return C[['black', 'white', 'dark', 'acc', 'light', 'black'][hash('trim:' + LIST[i][0]) % 6]]; }, accent: (base, team, other, host) => palette(base, team, other, host).acc, rim: (n, acc) => { const r = RIMS[hash('rim:' + n) % RIMS.length]; return r || acc; }, UNFOLD: HS / W };
+  global.RLDecals = { LIST, draw, uv, pick, auto, choice: null, index: (name) => LIST.findIndex((x) => x[0] === name), number: (n) => 1 + hash('no:' + n) % 99, finish: (i) => FINISH[LIST[i][3] || 'g'], trim: (i, base, team, other, host) => { const C = palette(base, team, other, host); return C[['black', 'white', 'dark', 'acc', 'light', 'black'][hash('trim:' + LIST[i][0]) % 6]]; }, accent: (base, team, other, host) => palette(base, team, other, host).acc, rim: (n, acc) => { const r = RIMS[hash('rim:' + n) % RIMS.length]; return r || acc; }, UNFOLD: HS / W };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -629,10 +634,10 @@
     });
   }
   /** Body, trim and rims of one car: its player's decal in the side's colour. */
-  function carLook(T, cv, team, host) {
-    const D = global.RLDecals; if (!D || cv.decal == null) return null; const base = cv.k.side === 'A' ? BLUE : ORANGE, other = cv.k.side === 'A' ? ORANGE : BLUE, name = cv.k.name || '', f = D.finish(cv.decal), acc = team && team.color || '#ffffff';
-    const t = new T.CanvasTexture(D.draw(cv.decal, base, acc, D.number(name), other, host)); t.flipY = false; t.anisotropy = 8; t.encoding = T.sRGBEncoding; const tr = new T.Color(D.trim(cv.decal, base, acc, other, host)).convertSRGBToLinear();
-    return { 'Fennec - Body': new T.MeshStandardMaterial({ map: t, metalness: f[0], roughness: f[1], emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.16 }), Paint: new T.MeshStandardMaterial({ color: tr, metalness: 0.3, roughness: 0.35, emissive: tr, emissiveIntensity: 0.12 }), 'Alpha Rim': new T.MeshStandardMaterial({ map: FENNEC.tex.rim, normalMap: FENNEC.tex.rimN, color: new T.Color(D.rim(name, D.accent(base, acc, other, host))), metalness: 0.85, roughness: 0.28 }) };
+  function carLook(T, cv, team, host, cols, px) {
+    const D = global.RLDecals; if (!D || cv.decal == null) return null; const two = cols || [BLUE, ORANGE], base = two[cv.k.side === 'A' ? 0 : 1], other = two[cv.k.side === 'A' ? 1 : 0], name = cv.k.name || '', f = D.finish(cv.decal), acc = team && team.color || '#ffffff';
+    const t = new T.CanvasTexture(D.draw(cv.decal, base, acc, D.number(name), other, host, px)); t.flipY = false; t.anisotropy = 8; t.encoding = T.sRGBEncoding; const tr = new T.Color(D.trim(cv.decal, base, acc, other, host)).convertSRGBToLinear();
+    const out = { 'Fennec - Body': new T.MeshStandardMaterial({ map: t, metalness: f[0], roughness: f[1], emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.16 }), Paint: new T.MeshStandardMaterial({ color: tr, metalness: 0.3, roughness: 0.35, emissive: tr, emissiveIntensity: 0.12 }), 'Alpha Rim': new T.MeshStandardMaterial({ map: FENNEC.tex.rim, normalMap: FENNEC.tex.rimN, color: new T.Color(D.rim(name, D.accent(base, acc, other, host))), metalness: 0.85, roughness: 0.28 }) }; Object.values(out).forEach((m) => { m.userData.own = true; }); return out;
   }
   /** materials for one side: paint and body trim in the side's colour, the rest from the model's textures */
   function fennecMats(T, side) {
@@ -657,7 +662,7 @@
   function makeFennec(T, side, look) {
     const F = FENNEC.fit, m = Object.assign({}, fennecMats(T, side), look || {});
     const car = FENNEC.scene.clone(true);
-    car.traverse((o) => { if (o.isMesh) { const nm = o.material && o.material.name; o.material = m[nm] || m.Paint; o.castShadow = true; } });
+    car.traverse((o) => { if (o.isMesh) { const nm = o.material && o.material.name; o.userData.part = nm; o.material = m[nm] || m.Paint; o.castShadow = true; } });
     car.updateMatrixWorld(true);
     const wheels = [];
     car.traverse((o) => { if (/^Alpha - (FR|FL|BR|BL)/.test(o.name || '')) wheels.push(o); });
@@ -672,12 +677,14 @@
     });
     return { group: wrapG, wheels: out };
   }
+  /** another look for a car that is already there; the old pictures are let go */
+  function setLook(group, look) { const old = new Set(); group.traverse((o) => { const p = o.isMesh && o.userData.part; if (p && look[p]) { if (o.material !== look[p]) old.add(o.material); o.material = look[p]; } }); old.forEach((m) => { if (m.userData.own) { if (m.map && m.map.isCanvasTexture) m.map.dispose(); m.dispose(); } }); }
   /** swap a car view's procedural body for the Fennec (keeps the flame, reset lights and team accents logic) */
   function fitFennec(T, cv, sceneRef) {
     const car = cv.car, model = car.model;
     const f = makeFennec(T, cv.k.side, carLook(T, cv, cv.team, cv.host));
     model.children.slice().forEach((ch) => { if (ch !== car.flame && !car.resets.includes(ch)) ch.visible = false; });
-    model.add(f.group);
+    model.add(f.group); cv.body = f.group;
     car.wheels = f.wheels;
     car.resets.forEach((r, i) => { const w = f.wheels[i]; if (w) r.position.copy(w.centre); });
     car.fennec = true;
@@ -769,7 +776,7 @@
     View3D.last = this; // the live view (for debugging from the console)
     this.intro = { start: null }; // a flyover during the first countdown of each game
   }
-  View3D.supported = supported;
+  View3D.supported = supported; View3D.Garage = Garage;
 
   /** Bloom (three.js UnrealBloomPass) plus a final pass that does the tone mapping and sRGB output. */
   View3D.prototype.setupPost = function () {
@@ -1028,6 +1035,26 @@
       return { k, team, host: this.pitch.theme || null, decal: looks[ci], root, yaw, tilt, car, spin: 0, lastX: k.x, lastY: k.y, wasDead: false, wallBlend: 0 };
     });
   };
+
+  /** The decals were changed (js/app.js, the picker): repaint the cars that are on the pitch. */
+  View3D.prototype.relook = function () {
+    const D = global.RLDecals; if (!D || !this.carViews) return; const now = D.pick(this.carViews.map((cv) => cv.k.name));
+    this.carViews.forEach((cv, i) => { if (cv.decal === now[i]) return; cv.decal = now[i]; if (cv.body) { try { setLook(cv.body, carLook(this.T, cv, cv.team, cv.host)); } catch (e) { /* keep the old one */ } } });
+  };
+
+  /* ---------- the garage: one car on its own, for the decal picker ---------- */
+  function Garage(canvas, opts) {
+    const T = global.THREE, o = opts || {}; this.T = T; this.canvas = canvas; this.angle = o.angle == null ? 0.75 : o.angle; this.tilt = 0.42; this.px = o.px || 0; this.body = null; this.want = null;
+    this.r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: !!o.still }); this.r.outputEncoding = T.sRGBEncoding; this.r.toneMapping = T.ACESFilmicToneMapping; this.r.toneMappingExposure = 0.92;
+    this.sc = new T.Scene(); this.sc.add(new T.HemisphereLight(0xffffff, 0x4a5470, 0.85)); const d = new T.DirectionalLight(0xffffff, 1.05); d.position.set(80, 160, 120); this.sc.add(d); const b = new T.DirectionalLight(0xbcd0ff, 0.35); b.position.set(-90, 60, -110); this.sc.add(b);
+    this.cam = new T.PerspectiveCamera(28, 1.6, 1, 2000); this.size(o.w || 320, o.h || 200);
+    this.ready = new Promise((ok) => loadFennec(T, () => { if (this.gone) return; this.body = makeFennec(T, 'A').group; this.sc.add(this.body); ok(); }));
+  }
+  Garage.prototype.size = function (w, h) { this.r.setPixelRatio(Math.min(2, global.devicePixelRatio || 1)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.draw(); };
+  Garage.prototype.draw = function () { if (this.gone || !this.body) return; const a = this.angle, t = this.tilt, R = 218 * Math.max(1, 1.5 / this.cam.aspect); this.cam.position.set(14 + Math.cos(a) * Math.cos(t) * R, 16 + Math.sin(t) * R, Math.sin(a) * Math.cos(t) * R); this.cam.lookAt(14, 16, 0); this.r.render(this.sc, this.cam); };
+  /** look: { decal, side, name, team (colour), host (theme), cols: [A, B] } */
+  Garage.prototype.show = function (L) { if (!this.body) return; setLook(this.body, carLook(this.T, { decal: L.decal, k: { side: L.side, name: L.name } }, { color: L.team }, L.host || null, L.cols, this.px)); this.draw(); };
+  Garage.prototype.dispose = function () { this.gone = true; try { this.r.dispose(); this.r.forceContextLoss(); } catch (e) { /* ignore */ } };
 
   /* ---------- mounting into the page ---------- */
   View3D.prototype.mount = function (wrap) {
