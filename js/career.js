@@ -3698,16 +3698,30 @@
     const reg = ui.careerReg || 'all';
     const all = libTeams();
     const lib = all.slice().sort((a, b) => b.ovr - a.ovr).filter((t) => (reg === 'all' || t.region === reg) && (!q || t.name.toLowerCase().includes(q)));
-    let t = lib.find((x) => x.id === ui.cpick) || lib[0];
-    const list = `<div class="cs-browse">
-        <div class="cs-filters"><div class="seg">${[['all', 'All'], ...REGIONS.map((k) => [k, k])].map(([k, v]) => `<button class="${k === reg ? 'active' : ''}" data-action="career-reg" data-v="${k}">${v}</button>`).join('')}</div>
-          <div class="search"><input class="input" id="careerQ" placeholder="Search teams" value="${esc(ui.careerQ || '')}" aria-label="Search teams" /></div></div>
-        <div class="cs-list">${lib.slice(0, 120).map((x) => `<button class="cs-item ${t && x.id === t.id ? 'on' : ''}" data-action="career-preview" data-id="${esc(x.id)}">${api.badge(x, 'sm')}<span><b>${esc(x.name)}</b><small>${esc(x.region)} · ${x.ovr}</small></span></button>`).join('') || '<p class="muted">No teams match.</p>'}</div>
+    const t = lib.find((x) => x.id === ui.cpick) || lib[0], I = (n) => (global.RLIcon ? global.RLIcon(n) : '');
+    const way = ['club', 'player', 'org', 'watch'].includes(ui.cway) && !(ui.cway === 'player' && !global.RLPro) ? ui.cway : 'club';
+    const old = app.querySelector('.pkc-list'), wasTop = old ? old.scrollTop : 0, setupOpen = ui.csetup == null ? !(global.matchMedia && global.matchMedia('(max-width: 900px)').matches) : ui.csetup;
+    // the frame round everything: title, the ways to start, the settings for the new career
+    const WAYS = [['club', 'office', 'Run a club', `${all.length} teams to choose from`], ['player', 'person', 'Player career', 'Create your own pro'], ['org', 'star', 'Organisation', 'Bring one in or create your own'], ['watch', 'eye', 'Just watch', 'Neutral viewer']].filter((w) => w[0] !== 'player' || global.RLPro);
+    const W0 = worldId() && global.RLWorld && global.RLWorld.get(worldId()), sp = seasonPick() && global.RLWorld.presets().find((x) => x.k === seasonPick()), nAdv = advChanged(advGet()).length;
+    const setup = `<details class="pkc-setup"${setupOpen ? ' open' : ''}><summary><b>Career settings</b><span>${W0 ? esc(W0.name) : `Real rosters · ${esc(sp ? sp.n : 'RLCS 2027')}`} · ${nAdv ? nAdv + ' setting' + (nAdv > 1 ? 's' : '') + ' changed' : 'normal settings'}</span></summary><div class="pkc-setup-g">${worldCard()}${seasonCard()}${advCard()}</div></details>`;
+    const page = (body, cls) => `<div class="pkc pkc-${way} ${cls || ''}">
+        <div class="pkc-head"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button><h1>${way === 'club' ? 'Choose your club' : 'New career'}</h1><span class="muted">${lib.length} teams · RLCS 2027</span>${slotList().length ? `<button class="btn sm pkc-saves" data-action="career-saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves (${slotList().length})</button>` : ''}</div>
+        <div class="pkc-ways" role="tablist" aria-label="How to start">${WAYS.map(([k, ic, n, d]) => `<button role="tab" aria-selected="${k === way}" class="${k === way ? 'on' : ''}" data-action="career-way" data-v="${k}"><i aria-hidden="true">${I(ic)}</i><span><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>
+        ${body}${setup}
       </div>`;
-    if (!t) { app.innerHTML = `<div class="cs"><div class="cs-title"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button><h1>Choose your club</h1></div>${list}</div>`; bindQ(app); return; }
+    const bind = () => { bindQ(app); const d = app.querySelector('.pkc-setup'); if (d) d.addEventListener('toggle', () => { ui.csetup = d.open; }); };
+    if (way !== 'club') { app.innerHTML = page(`<div class="pkc-other">${way === 'player' ? proCard() : way === 'org' ? orgCard() : viewerCard()}</div>`); bind(); return; }
+    const LIM = ui.cpAll ? 1e4 : 120, rows = lib.slice(0, LIM); if (t && !rows.includes(t)) rows.push(t);
+    const list = `<div class="pkc-browse">
+        <div class="pkc-find"><div class="search"><input class="input" id="careerQ" placeholder="Search teams" value="${esc(ui.careerQ || '')}" aria-label="Search teams" /></div>
+          <div class="pkc-regs" role="group" aria-label="Region">${[['all', 'All'], ...REGIONS.map((k) => [k, k])].map(([k, v]) => `<button aria-pressed="${k === reg}" class="${k === reg ? 'on' : ''}" data-action="career-reg" data-v="${k}"${k === 'all' ? '' : ` title="${esc(api.regions[k])}"`}>${v}</button>`).join('')}</div></div>
+        <div class="pkc-list">${rows.map((x) => `<button class="pkc-row ${t && x.id === t.id ? 'on' : ''}"${t && x.id === t.id ? ' aria-current="true"' : ''} data-action="career-preview" data-v="open" data-id="${esc(x.id)}" style="--tc:${x.color || 'var(--azure)'}">${api.badge(x, 'sm')}<span><b>${esc(x.name)}</b><small>${esc(x.region)}</small></span><em>${x.ovr}</em></button>`).join('') || '<p class="muted">No teams match.</p>'}${lib.length > LIM ? `<button class="btn sm pkc-more" data-action="career-all">Show all ${lib.length} teams</button>` : ''}</div>
+      </div>`;
+    if (!t) { app.innerHTML = page(`<div class="pkc-split">${list}<div class="pkc-detail pkc-none"><p class="muted">No club to show. Try another name or region.</p></div></div>`); bind(); return; }
     const idx = lib.indexOf(t);
     const prev = lib[(idx - 1 + lib.length) % lib.length], next = lib[(idx + 1) % lib.length];
-    const motion = lastPick === null ? 'cs-enter' : lastPick !== t.id ? (idx >= lastPickIdx ? 'cs-swap cs-from-r' : 'cs-swap cs-from-l') : '';
+    const motion = lastPick === null ? 'pkc-enter' : lastPick !== t.id ? 'pkc-swap' : '';
     lastPick = t.id; lastPickIdx = idx;
     const regTeams = all.filter((x) => x.region === t.region).sort((a, b) => b.ovr - a.ovr);
     const rank = regTeams.findIndex((x) => x.id === t.id) + 1;
@@ -3729,44 +3743,40 @@
     ];
     const lineup = t.players.slice(0, 4);
     const desc = `${esc(t.name)} ${rank === 1 ? 'are the highest-rated team' : 'are ranked ' + E.ordinal(rank) + ' of ' + regTeams.length} in ${esc(api.regions[t.region])} going into the 2027 RLCS season, with a team rating of ${t.ovr}. The roster is led by ${esc(lineup.slice().sort((a, b) => b.rating - a.rating)[0].name)} (${lineup.slice().sort((a, b) => b.rating - a.rating)[0].rating})${lineup.length > 3 ? `, with ${esc(lineup[3].name)} as the substitute` : ''}.`;
-    app.innerHTML = `
-      <div class="cs ${motion}">
-        <div class="cs-title"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button>${slotList().length ? `<button class="btn sm" data-action="career-saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves (${slotList().length})</button>` : ''}<h1>Choose your club</h1><span class="muted">${lib.length} teams · RLCS 2027</span></div>
-        ${worldCard()}${seasonCard()}${advCard()}${proCard()}${orgCard()}${viewerCard()}
-        <div class="cs-card">
-          <div class="cs-left">
-            <div class="cs-box"><b>${esc(api.regions[t.region])}</b><span class="cs-region" style="--rc:${REG_COL[t.region] || 'var(--azure)'}">${esc(t.region)}</span></div>
-            <div class="cs-club">
-              <h2>${esc(t.name)}</h2>
-              <div class="cs-crest"><button class="cs-nav" data-action="career-preview" data-id="${esc(prev.id)}" aria-label="Previous club"><svg class="ic ic-chev-left" aria-hidden="true"><use href="#i-chev-left"></use></svg></button>${api.badge(t, 'xl')}<button class="cs-nav" data-action="career-preview" data-id="${esc(next.id)}" aria-label="Next club"><svg class="ic ic-chev-right" aria-hidden="true"><use href="#i-chev-right"></use></svg></button></div>
-              <div class="cs-stars" aria-label="${stars} stars">${starHtml}</div>
-            </div>
-            <div class="cs-box"><b>RLCS ${(() => { const w = worldId(), R = w && global.RLWorld && global.RLWorld.rules ? global.RLWorld.rules(w) : null; return R ? R.year : 2027; })()}</b><span class="cs-league">Club Championship</span></div>
+    const LV = ['crit', 'vhigh', 'high', 'med', 'low', 'vlow'], yr = (() => { const w = worldId(), R = w && global.RLWorld && global.RLWorld.rules ? global.RLWorld.rules(w) : null; return R ? R.year : 2027; })();
+    app.innerHTML = page(`<div class="pkc-split">${list}
+        <section class="pkc-detail" aria-label="${esc(t.name)}" style="--tc:${t.color || 'var(--azure)'}">
+          <button class="btn sm pkc-back" data-action="career-cpback"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> All clubs</button>
+          <header class="pkc-hero">${api.badge(t, 'xl')}
+            <div class="pkc-id"><h2>${esc(t.name)}</h2><p>RLCS ${esc(t.region)} · ${E.ordinal(rank)} seed</p><div class="pkc-stars" aria-label="${stars} stars">${starHtml}</div></div>
+            <div class="pkc-step"><button class="pkc-nav" data-action="career-preview" data-id="${esc(prev.id)}" aria-label="Previous club"><svg class="ic ic-chev-left" aria-hidden="true"><use href="#i-chev-left"></use></svg></button><button class="pkc-nav" data-action="career-preview" data-id="${esc(next.id)}" aria-label="Next club"><svg class="ic ic-chev-right" aria-hidden="true"><use href="#i-chev-right"></use></svg></button></div>
+          </header>
+          <dl class="pkc-facts">
+            <div><dt>Team rating</dt><dd data-count="${t.ovr}" data-suf=" OVR">${t.ovr} OVR</dd></div>
+            <div><dt>Transfer budget</dt><dd data-count="${budget}" data-fmt="money">${money(budget)}</dd><small>${esc(tierName(tierN))} org</small></div>
+            <div><dt>Home region</dt><dd class="pkc-txt">${esc(api.regions[t.region])}</dd></div>
+            <div><dt>Competition</dt><dd class="pkc-txt">RLCS ${yr}</dd><small>Club Championship</small></div>
+          </dl>
+          <p class="pkc-desc">${desc}</p>
+          <div class="pkc-cols">
+            <div><h3>Squad</h3><ul class="pkc-squad">${lineup.map((p, k) => `<li><i>${p.rating}</i><b>${p.flag || ''} ${esc(p.name)}</b><small>${k < 3 ? 'Starter' : 'Sub'}</small></li>`).join('')}</ul>
+              <h3>Season objectives</h3><ul class="pkc-obj">${previewObjectives(rank, t.region).map((o) => `<li>${esc(o)}</li>`).join('')}</ul></div>
+            <div><h3>Board expectations</h3><ul class="pkc-exp">${exp.map(([l, n]) => { const k = Math.min(6, n); return `<li class="${LV[k - 1]}"><b>${l}</b><span>${LEVELS[k][0]}</span><i aria-hidden="true"><u style="width:${Math.round(((7 - k) / 6) * 100)}%"></u></i></li>`; }).join('')}</ul></div>
           </div>
-          <div class="cs-mid">
-            <h3>Board<br>expectations</h3>
-            ${exp.map(([l, n]) => `<div class="cs-exp"><b>${l}</b><span class="lv ${LEVELS[Math.min(6, n)][1]}"><i>${Math.min(6, n)}</i>${LEVELS[Math.min(6, n)][0]}</span></div>`).join('')}
-            <div class="cs-obj"><small>Season objectives</small>${previewObjectives(rank, t.region).map((o) => `<span>${esc(o)}</span>`).join('')}</div>
-          </div>
-          <div class="cs-right">
-            <div class="cs-about"><small>${esc(t.name)}</small><b>RLCS ${esc(t.region)} · ${E.ordinal(rank)} seed</b><p>${desc}</p></div>
-            <div class="cs-money"><div><small>Transfer budget</small><span class="cs-tier">${esc(tierName(tierN))} org</span><b data-count="${budget}" data-fmt="money">${money(budget)}</b></div><span class="cs-coin" aria-hidden="true">$</span><div><small>Team rating</small><b data-count="${t.ovr}" data-suf=" OVR">${t.ovr} OVR</b></div></div>
-            <div class="cs-bottom">
-              <div class="cs-lineup">${lineup.map((p, k) => `<div class="cs-player"><span class="cs-shirt" style="--tc:${t.color || 'var(--azure)'}">${p.rating}</span><b>${p.flag || ''} ${esc(p.name)}</b><small>${k < 3 ? 'Starter' : 'Sub'}</small></div>`).join('')}</div>
-              <div class="cs-home"><span class="cs-arena" aria-hidden="true"></span><small>Home region</small><b>${esc(api.regions[t.region])}</b></div>
-            </div>
-          </div>
-        </div>
-        <div class="cs-diff"><span class="cs-diff-l">Difficulty</span><div class="seg" role="radiogroup" aria-label="Difficulty">${Object.entries(DIFF).map(([k, d]) => `<button role="radio" aria-checked="${k === dk}" class="${k === dk ? 'active' : ''}" data-action="career-diff" data-v="${k}">${d.name}</button>`).join('')}</div><small>${esc(DIFF[dk].blurb)}</small></div>
-        <div class="cs-legend"><button class="cs-key" data-action="career-pick" data-id="${esc(t.id)}"><kbd><svg class="ic ic-enter" aria-hidden="true"><use href="#i-enter"></use></svg></kbd> Advance</button><button class="cs-key" data-action="nav" data-v="home"><kbd>Esc</kbd> Back</button><span class="cs-key"><kbd>←</kbd><kbd>→</kbd> Swap teams</span><button class="btn primary cs-go" data-action="career-pick" data-id="${esc(t.id)}">Start career with ${esc(t.name)} <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button></div>
-        ${list}
-      </div>`;
-    bindQ(app);
+          <footer class="pkc-start">
+            <div class="pkc-diff"><span id="cpDiff">Difficulty</span><div class="seg" role="radiogroup" aria-labelledby="cpDiff">${Object.entries(DIFF).map(([k, d]) => `<button role="radio" aria-checked="${k === dk}" class="${k === dk ? 'active' : ''}" data-action="career-diff" data-v="${k}">${d.name}</button>`).join('')}</div><small>${esc(DIFF[dk].blurb)}</small></div>
+            <button class="btn primary pkc-go" data-action="career-pick" data-id="${esc(t.id)}"><span>Start career with ${esc(t.name)}</span> <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>
+          </footer>
+        </section></div>
+        <p class="pkc-keys" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> Swap teams</span><span><kbd><svg class="ic ic-enter"><use href="#i-enter"></use></svg></kbd> Advance</span><span><kbd>Esc</kbd> Back</span></p>`, `${motion} ${ui.cpOpen ? 'pkc-open' : ''}`);
+    bind();
+    // the list stays where it was; a club chosen with the arrows is brought into sight
+    const L = app.querySelector('.pkc-list'), on = L && L.querySelector('.pkc-row.on'); if (L) { L.scrollTop = wasTop; if (on && L.scrollHeight > L.clientHeight + 4) { const a = on.offsetTop - L.offsetTop, b = a + on.offsetHeight; if (a < L.scrollTop) L.scrollTop = Math.max(0, a - 6); else if (b > L.scrollTop + L.clientHeight) L.scrollTop = b - L.clientHeight + 6; } }
     if (motion) countUp(app);
   }
   function bindQ(app) {
     const inp = app.querySelector('#careerQ');
-    if (inp) inp.addEventListener('input', () => { api.state.ui.careerQ = inp.value; const pos = inp.selectionStart; renderStart(app); const n = app.querySelector('#careerQ'); n.focus(); n.setSelectionRange(pos, pos); });
+    if (inp) inp.addEventListener('input', () => { api.state.ui.careerQ = inp.value; const pos = inp.selectionStart; renderStart(app); const n = app.querySelector('#careerQ'); n.focus({ preventScroll: true }); n.setSelectionRange(pos, pos); });
   }
 
   /** One line on an event's format for the hub. */
@@ -5126,7 +5136,10 @@
       case 'career-diff': api.state.ui.cdiff = v; api.render(); return true;
       case 'career-setdiff': if (C && DIFF[v]) { C.diff = v; save(); api.toast('Difficulty set to ' + DIFF[v].name + '. It applies from now on.'); api.render(); } return true;
       case 'career-reg': api.state.ui.careerReg = v; api.render(); return true;
-      case 'career-preview': api.state.ui.cpick = id; api.render(); return true;
+      case 'career-preview': { const ui = api.state.ui, small = v === 'open' && global.matchMedia && global.matchMedia('(max-width: 900px)').matches; if (small && !ui.cpOpen) { ui.cpY = window.scrollY; ui.cpOpen = true; } ui.cpick = id; api.render(); if (small) window.scrollTo(0, 0); return true; }
+      case 'career-cpback': api.state.ui.cpOpen = false; api.render(); window.scrollTo(0, api.state.ui.cpY || 0); return true;
+      case 'career-way': api.state.ui.cway = v; api.state.ui.cpOpen = false; api.render(); return true;
+      case 'career-all': api.state.ui.cpAll = true; api.render(); return true;
       case 'career-orgmode': api.state.ui.cmode = v === 'club' ? null : 'org'; api.state.ui.corgStep = 0; if (v === 'own') { api.state.ui.corgTab = 'own'; api.state.ui.cownStep = 0; } else if (v !== 'club' && api.state.ui.corgTab === 'own') api.state.ui.corgTab = 'fresh'; api.render(); window.scrollTo({ top: 0 }); return true;
       case 'career-orgtab': api.state.ui.corgTab = v; api.state.ui.corgPick = null; if (v === 'own') api.state.ui.cownStep = 0; else api.state.ui.corgStep = 0; api.render(); return true;
       case 'career-orgpick': api.state.ui.corgPick = v; api.state.ui.corgReg = null; api.render(); return true;
@@ -5320,10 +5333,10 @@
         if (api.state.view !== 'career' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
         if (!C) {
           if (document.querySelector('#modalRoot .modal') || /input|select|textarea/i.test((ev.target && ev.target.tagName) || '')) return;
-          const nav = (d) => { const b = document.querySelectorAll('.cs-nav')[d > 0 ? 1 : 0]; if (b) { ev.preventDefault(); b.click(); } };
-          if (ev.key === 'ArrowLeft') nav(-1); else if (ev.key === 'ArrowRight') nav(1);
-          else if (ev.key === 'Enter' && !(ev.target && ev.target.closest && ev.target.closest('button'))) { const b = document.querySelector('.cs-go'); if (b) b.click(); }
-          else if (ev.key === 'Escape') { if (api.state.ui.cmode === 'org') { api.state.ui.cmode = null; api.render(); } else api.go('home'); }
+          const nav = (d) => { const b = document.querySelectorAll('.cs-nav, .pkc-nav')[d > 0 ? 1 : 0]; if (b) { ev.preventDefault(); b.click(); } };
+          if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') nav(-1); else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') nav(1);
+          else if (ev.key === 'Enter' && !(ev.target && ev.target.closest && ev.target.closest('button:not(.pkc-row), summary'))) { const b = document.querySelector('.cs-go, .pkc-go'); if (b) b.click(); }
+          else if (ev.key === 'Escape') { if (api.state.ui.cmode === 'org') { api.state.ui.cmode = null; api.render(); } else if (api.state.ui.cway && api.state.ui.cway !== 'club') { api.state.ui.cway = 'club'; api.render(); } else api.go('home'); }
           return;
         }
         if (document.querySelector('#modalRoot .modal') || /input|select|textarea/i.test((ev.target && ev.target.tagName) || '')) return;

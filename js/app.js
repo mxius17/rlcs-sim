@@ -4079,7 +4079,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-25h', items: [
+  const WHATS_NEW = { v: '2026-12-25i', items: [
+    ['📋', 'New club picker for careers', 'All clubs in a list on the left, the chosen one with squad, budget, expectations and the Start button right beside it. Other ways to start a career are tabs at the top; on phones, tap a club to open it.'],
     ['📊', 'Live scoreboards in the stadiums', 'The screens in every arena show the real score and clock. Fans hold up a giant banner of their team, do the wave, and paper rains in the scorer\'s colours after a goal - plus many more small scenes around every pitch.'],
     ['🐉', 'Every stadium has its own life', 'A dragon over Forbidden Temple, a steam train through Deadeye Canyon, a whale outside Aquadome, a driving train in Neo Tokyo, balloons, tractors, shuttles - and fire and fireworks after goals at Champions Field.'],
     ['🏟️', 'Better-looking stadiums', 'All 16 arenas have real rows of fans who jump at goals, waving flags, railings, banners, stewards and photographers, drifting clouds, proper mountains and grass you can see up close.'],
@@ -4198,7 +4199,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: live scoreboards and more life in the stadiums.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: a clearer club picker for careers.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
