@@ -2199,6 +2199,7 @@
   const SPORT_LABEL = { football: 'Football club', 'american football': 'NFL team', baseball: 'MLB team', 'ice hockey': 'NHL team' };
   const sportOf = (name) => SPORT[String(name).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')] || null;
   (global.RL_SPORT_CLUBS || []).forEach(([name, tag, color, region, tier, sport]) => { SPORT[String(name).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')] = sport; BIG_ORGS.push([name, tag, color, region, tier]); });
+  if (global.RLDecals) global.RLDecals.brands = BIG_ORGS;
   const sportLabel = (s) => SPORT_LABEL[s] || 'Sports club';
   const FOUND_A = ['Nova', 'Apex', 'Polar', 'Ember', 'Vanta', 'Zenith', 'Arcadia', 'Solstice', 'Hyperion', 'Crimson', 'Obsidian', 'Aurora', 'Kinetic', 'Halcyon', 'Velocity', 'Monarch', 'Paragon', 'Lumen', 'Tempest', 'Nightfall', 'Ascend', 'Wildfire', 'Riptide', 'Northwind', 'Sable', 'Ironclad', 'Valor', 'Eclipse', 'Overdrive', 'Afterburn'];
   const FOUND_B = ['Esports', 'Esports', 'Gaming', 'Esports Club', 'Collective', 'Club', 'GG', 'Squad'];
@@ -5320,6 +5321,8 @@
     countries: ROOKIE_COUNTRIES,
   };
   global.RLCareer = {
+    /** Every club outside this season's list, for the team decals (js/app.js): new to the game, former clubs, sports clubs, and what this career brought. */
+    decalClubs() { const o = orgChoices(), out = { fresh: o.fresh, past: o.past, sport: o.sport, mine: [] }; if (C) { Object.keys(C.teams).forEach((id) => { const t = teamObj(id); if (t) out.mine.push(t); }); Object.values(C.gone || {}).forEach((t) => out.mine.push(t)); } return out; },
     /** Stats set by hand (js/app.js, the stats editor): { ps, st, rating }. */
     setStats(pid, o) { const p = C && C.players[pid]; if (!p) return false; if (o.st) { p.st = o.st; p.ps = o.ps; if (p.r0 == null) p.r0 = p.rating; p.rating = o.rating; p.pot = Math.max(p.pot, p.rating); if (p.rs == null) p.rs = p.rating; } else { p.rating = clamp(o.rating || p.rating, 40, 99); delete p.st; delete p.ps; delete p.r0; } bump(); save(); return true; },
     /** Play any intro, host draw or ceremony that is due (called from the event page during a career event). */

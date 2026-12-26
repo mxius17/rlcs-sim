@@ -259,12 +259,107 @@
     ['Butterfly House', 'icons', { i: 'butterfly', r: 9, c: S('black acc') }, 'p'], ['Belfry', 'icons', { i: 'bat', r: 10, c: S('black') }, 'm'], ['Haunted', 'icons', { i: 'ghost', r: 8.5, c: S('white') }],
     ['Jackpot', 'icons', { i: 'gem', r: 8.5, c: S('acc white') }, 'c'], ['Shore Leave', 'icons', { i: 'anchor', r: 9, c: S('white dark') }, 'm'], ['Leaky Tap', 'icons', { i: 'drop', r: 7, c: S('dark light') }, 'p'], ['Match Ball', 'icons', { i: 'ball', r: 10, c: S('white black') }], ['Host Skyline', 'city', { s: 15, c: S('dark acc') }],
   ];
+  /* ---- team decals: one for every club there is, or ever will be -----
+     Always built the same way: the club's logo on the roof, the bonnet and both sides, over a pattern only this club has. The pattern,
+     its cut, its trim and its colourway come from the club's name, the colours from the logo. Never from the side or the event. */
+  const TEAM = new Map(), INK = '#0d1017', SNOW = '#f5f7fb', logoOf = (t) => { const F = t.nation && global.RLFlags && global.RLFlags.url(t.tag), G = global.RL_LOGOS || {}; return F || G[t.logoKey] || G[t.side ? t.club : t.name] || null; };
+  const chroma = (c) => { const p = rgb(c); return (Math.max(...p) - Math.min(...p)) / 255; };
+  const clubKey = (n) => { const a = String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s*\([^)]*team\)$/, ''), b = a.replace(/\b(team|esports?|e-sports|gaming|club)\b/g, '').replace(/[^\p{L}\p{N}]/gu, ''); return b || a.trim(); };
+  // the known clubs' colours (for logos in black and white): one per club, whatever season's data it comes from
+  let brand = null; const brandOf = (k) => { if (!brand) { brand = new Map(); const put = (n, c) => { const q = clubKey(n); if (/^#[0-9a-f]{6}$/i.test(c || '') && !/^#1f8bff$/i.test(c) && !brand.has(q)) brand.set(q, c); }; (api.brands || []).forEach((x) => put(x[0], x[2])); [global.RL_DATA27, global.RL_DATA].concat((global.RL_HIST || {}).seasons || []).forEach((d) => ((d && d.teams) || []).forEach((t) => put(t.logoKey || t.name, t.color))); } return brand.get(k); };
+  // real clubs whose own colours are better known than what can be read from a small logo: main, second (w: on a white car)
+  const KIT = new Map(`Real Madrid febe10 1e3a8a w;Bayern Munich dc052d 0066b2;Manchester United da291c fbe122;Liverpool FC c8102e 00b2a9;Chelsea FC 034694 dba111;Arsenal FC ef0107 f5f7fb;Tottenham Hotspur 132257 132257 w;Newcastle United 1a1c22 f5f7fb w;Juventus 111318 f5f7fb w;Inter Milan 0068a8 0d1017;AC Milan fb090b 0d1017;SSC Napoli 12a0d7 f5f7fb;Borussia Dortmund fde100 0d1017;Atlético Madrid cb3524 f5f7fb;Athletic Club ee2523 f5f7fb;SL Benfica e83030 f5f7fb;Feyenoord e2001a 0d1017;Celtic FC 018749 f5f7fb;Olympique Lyonnais 1e40af da291c w;LA Galaxy 00245d ffd200;Inter Miami CF f7b5cd 0d1017;Los Angeles FC c39e6d 0d1017;Seattle Sounders 5d9741 005595;Atlanta United 80000a a19060;Club América fbe122 1b2a6b;Tigres UANL fcb514 0055a4;Chivas Guadalajara cd1f2d 1b2a6b w;CF Monterrey 1e3a8a f5f7fb;Kansas City Chiefs e31837 ffb81c;Green Bay Packers 203731 ffb612;San Francisco 49ers aa0000 b3995d;New England Patriots 002244 c60c30;Pittsburgh Steelers ffb612 0d1017;New York Yankees 0c2340 f5f7fb;Los Angeles Dodgers 005a9c f5f7fb;Chicago Cubs 0e3386 cc3433;Boston Red Sox bd3039 0c2340;Toronto Maple Leafs 00205b f5f7fb;Montréal Canadiens af1e2d 192168;Edmonton Oilers ff4c00 041e42;Boca Juniors 0a3a82 fcd116;SE Palmeiras 006437 f5f7fb;Colo-Colo 111318 111318 w;Club Nacional 1e3a8a d71920 w;Atlético Nacional 00843d f5f7fb;Millonarios 1d4ed8 f5f7fb;Universitario 8f1d2c e2c9a0;Alianza Lima 1e3a8a f5f7fb;Al Ahly d71920 d4a531;Zamalek d71920 d71920 w;Al Hilal 1d4ed8 f5f7fb;Al Nassr fde047 1d4ed8;Al Ittihad fbbf24 0d1017;Wydad AC dc2626 f5f7fb;Raja Casablanca 16a34a f5f7fb;Melbourne Victory 0b2a5b f5f7fb;Sydney FC 38bdf8 0b2a5b;Western Sydney Wanderers dc2626 0d1017;Wellington Phoenix fbbf24 0d1017;Jeonbuk Hyundai Motors 16a34a fbbf24;Kaizer Chiefs fbbf24 0d1017;Orlando Pirates 111318 f5f7fb w;Mamelodi Sundowns facc15 1d4ed8;FC Barcelona a50044 004d98;PSG Esports 0a2a5e da291c;Galatasaray Esports a90432 fdb912;Flamengo Esports c8102e 0d1017;Team Vitality f5e000 0d1017;Natus Vincere ffe500 0d1017;Fnatic ff5900 0d1017;G2 Esports ee3d23 0d1017;Manchester City Esports 6cabdd 1c2c5b;Wolves Esports fdb913 0d1017;OpTic Gaming 9bc93c 0d1017;Team Liquid 0a2240 7cc4ff;Cloud9 00aeef f5f7fb;Spacestation Gaming f8b620 0d1017;Dignitas ffd21f 0d1017;NRG f43f1f 0d1017`.split(';').map((x) => { const m = x.match(/^(.*?) ([0-9a-f]{6}) ([0-9a-f]{6})( w)?$/); return [clubKey(m[1]), { main: '#' + m[2], two: '#' + m[3], way: m[4] ? 'light' : null }]; }));
+  // words in a name that ask for a pattern
+  const WORDS = [[/dragon|wyvern|drake/, 'Dragonhide,Plated'], [/shark|orca|whale/, 'Great White,Night Hunter,High Tide'], [/lion|tiger|panther|puma|jaguar|bengal|leopard|cougar/, 'Clawed,Double Swipe,Tigershift,Leopard'], [/wolf|wolves|bear|raptor|hound|fox/, 'Clawed,Double Swipe'], [/falcon|eagle|raven|hawk|owl|bird|duck|phoenix|wing/, 'Featherweight,Black Falcon'], [/fire|flame|ember|blaze|inferno/, 'Hot Start,Cold Burn,Molten'], [/storm|thunder|bolt|lightning|volt|charge/, 'Overcharge,Storm Front,Thunderhead'], [/pirate|skull|buccaneer|raider|bandit/, 'Little Pirates'], [/star|cosmic|nova|galaxy|astral|comet|meteor/, 'Star Shower,Meteor Shower,Star Rain,Deep Space'], [/ice|frost|frozen|polar|snow|avalanche|winter/, 'Ice Pick,First Snow'], [/king|royal|monarch|crown|knight/, 'Royal'], [/rocket/, 'Lift Off'], [/ninja|samurai|ronin|blade/, 'Falling Apart,Broken Glass'], [/wave|tide|ocean|sea|river/, 'High Tide,Old Sea,Slipstream'], [/panda/, 'Panda Lunch'], [/bee|hornet|wasp/, 'Hive,Honey Trail'], [/spider|web/, 'Spinneret,Caught'], [/koi|fish/, 'Koi Pond'], [/ghost|phantom|spirit/, 'Haunted'], [/pixel|arcade|retro/, 'Low Res,Falling Blocks']];
+  const LOUD = new Set('number pow tag flagband face eyes skull shark mandala print code'.split(' ')), OUT = new Set(['Captain Star', 'Bullseye', 'Pirates', 'Ringed Planet']), POOL = LIST.map((x, i) => i).filter((i) => !LOUD.has(LIST[i][1]) && !OUT.has(LIST[i][0]));
+  /** Everything about a club's decal that comes from its name. */
+  function design(key) {
+    const R = rng(hash('team decal:' + key)), at = (a) => a[Math.floor(R() * a.length)], w = WORDS.filter((x) => x[0].test(key)).flatMap((x) => x[1].split(',')).map((n) => LIST.findIndex((x) => x[0] === n)).filter((i) => i >= 0), i = w.length ? at(w) : at(POOL), src = LIST[i], o = Object.assign({}, src[2]);
+    const z = 0.8 + R() * 0.55; ['r', 'w', 'step'].forEach((k) => { if (typeof o[k] === 'number') o[k] *= z; }); if (typeof o.n === 'number') o.n = Math.max(2, Math.round(o.n * (0.8 + R() * 0.5))); if (typeof o.s === 'number') o.s = src[1] === 'halftone' ? o.s * z : Math.floor(R() * 9999);
+    const roll = R(), cut = Math.floor(R() * 6), trim = Math.floor(R() * 12), way = roll < 0.66 ? 'main' : roll < 0.88 ? 'dark' : 'light', seed = Math.floor(R() * 1e9), slant = -34 + R() * 68, swap = R() < 0.4;
+    return { i, kind: src[1], name: src[0], o, cut, trim, way, seed, slant, swap, edge: 84 + R() * 34, fin: at(['g', 'g', 'm', 'c', 'p']), sx: 1.12 + R() * 0.3, dx: (R() - 0.5) * 24 };
+  }
+  function teamColours(E) { // the club's own palette, in the same roles the patterns use
+    const D = E.d, main = E.main, two = E.two, ok = (c, b, n) => dist(c, b) >= n, far = (b, l) => l.find((c) => c && ok(c, b, 105)) || (lumi(b) > 0.4 ? INK : SNOW); let way = E.way || D.way; if (lumi(main) < 0.035) way = E.way || 'dark'; else if (lumi(main) > 0.86 && chroma(main) < 0.3 && !E.way) way = D.seed % 2 ? 'light' : 'dark';
+    // every tone is one of the club's colours, or a shade of one: black and white only where nothing else can be read
+    let C; const T2 = two && chroma(two) > 0.2 ? two : null;
+    if (way === 'main') { const b = main, dk = mix(b, INK, 0.74), lt = mix(b, SNOW, 0.86); C = { base: b, acc: far(b, [two, lt, dk]), white: far(b, D.swap ? [T2, lt, dk] : [lt, T2, dk]), black: far(b, D.swap ? [dk, T2, lt] : [T2, dk, lt]), light: mix(b, SNOW, 0.34), pale: mix(b, SNOW, 0.66), dark: mix(b, INK, 0.38), deep: mix(b, INK, 0.6) }; if (lumi(b) < 0.12) { C.dark = mix(b, SNOW, 0.2); C.deep = mix(b, SNOW, 0.12); } }
+    else if (way === 'dark') { const m = lumi(main) < 0.12 ? mix(main, SNOW, 0.3) : main, b = mix(INK, main, 0.16); C = { base: b, acc: far(b, [T2, mix(m, SNOW, 0.6), SNOW]), white: m, black: far(b, [D.swap ? T2 : null, mix(m, SNOW, 0.35), SNOW]), light: mix(b, m, 0.8), pale: mix(m, SNOW, 0.35), dark: mix(b, m, 0.55), deep: mix(b, m, 0.36) }; }
+    else { const m = lumi(main) > 0.7 ? mix(main, INK, 0.3) : main, b = mix(SNOW, main, 0.1); C = { base: b, acc: far(b, [T2, mix(m, INK, 0.45), INK]), white: m, black: far(b, [D.swap ? T2 : null, mix(m, INK, 0.3), INK]), light: mix(b, m, 0.55), pale: mix(b, m, 0.32), dark: mix(m, INK, 0.2), deep: mix(m, INK, 0.42) }; }
+    return C;
+  }
+  /** What a logo is made of: its main colour and the one that goes with it. */
+  function tones(img, want) {
+    const N = 44, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data, bin = new Map(); let sum = 0, lum = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 150) continue; const k = (d[i] >> 5) << 6 | (d[i + 1] >> 5) << 3 | d[i + 2] >> 5, b = bin.get(k) || bin.set(k, [0, 0, 0, 0]).get(k); b[0]++; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2]; sum++; lum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; }
+    const l = [...bin.values()].map((b) => ({ n: b[0] / sum, c: '#' + [1, 2, 3].map((k) => Math.round(b[k] / b[0]).toString(16).padStart(2, '0')).join('') })).filter((x) => x.n > 0.025);
+    const near = want && l.filter((x) => dist(x.c, want) < 95).sort((a, b) => b.n - a.n)[0], main = near || l.slice().sort((a, b) => b.n * (0.06 + chroma(b.c)) - a.n * (0.06 + chroma(a.c)))[0]; if (!main) return null;
+    const two = l.filter((x) => dist(x.c, main.c) > 105).sort((a, b) => b.n * (0.35 + chroma(b.c)) - a.n * (0.35 + chroma(a.c)))[0]; return { main: main.c, two: two && two.c, lum: lum / sum, flat: l.filter((x) => dist(x.c, main.c) > 75).reduce((n, x) => n + x.n, 0) < 0.1 };
+  }
+  /** The logo as a sticker: with an edge around it, so it stands out on any pattern. */
+  function sticker(E) {
+    const N = 320, m = 26, cv = document.createElement('canvas'), art = document.createElement('canvas'); cv.width = cv.height = art.width = art.height = N; const a = art.getContext('2d'), g = cv.getContext('2d'); let lum = E.lum;
+    if (E.img) { const w = E.img.naturalWidth || 1, h = E.img.naturalHeight || 1, k = (N - m * 2) / Math.max(w, h); a.imageSmoothingQuality = 'high'; a.drawImage(E.img, N / 2 - w * k / 2, N / 2 - h * k / 2, w * k, h * k); }
+    else { const s = String(E.name && E.name.length < 5 ? E.name : E.tag || E.name || '?').slice(0, 5).toUpperCase(); E.flat = true; a.font = '900 italic 150px "Barlow Condensed", Impact, sans-serif'; const q = Math.min(1.6, (N - m * 2.6) / a.measureText(s).width); a.translate(N / 2, N / 2); a.scale(q, q); a.textAlign = 'center'; a.textBaseline = 'middle'; a.fillStyle = E.main; a.fillText(s, 0, 6); lum = lumi(E.main); }
+    const under = teamColours(E).base; if (E.flat && dist(E.main, under) < 90) { a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'source-in'; a.fillStyle = lumi(under) > 0.42 ? INK : SNOW; a.fillRect(0, 0, N, N); lum = lumi(under) > 0.42 ? 0 : 1; } // a one-colour logo on a car of that colour: in black or white
+    const sil = document.createElement('canvas'); sil.width = sil.height = N; const q = sil.getContext('2d'); q.drawImage(art, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = lum > 0.42 ? INK : SNOW; q.fillRect(0, 0, N, N);
+    for (let i = 0; i < 24; i++) g.drawImage(sil, Math.cos(i / 24 * TAU) * 9, Math.sin(i / 24 * TAU) * 9); g.drawImage(art, 0, 0); return cv;
+  }
+  /** The decal of a club: an id that works wherever a decal's number does. t: { name, logoKey, tag, color, nation, side, club }. */
+  function team(t) {
+    if (!t || t.mixed || !(t.name || t.club)) return null; const src = logoOf(t), own = t.side ? t.club : t.name, lk = t.logoKey && !/:/.test(t.logoKey) ? t.logoKey : own, key = (t.nation ? 'nation ' : '') + clubKey(lk), id = 'T:' + key + '#' + hash(src || t.tag || '').toString(36); if (TEAM.has(id)) return id;
+    const known = brandOf(key), col = known || (/^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#3b82f6'), E = { id, key, name: own, tag: t.tag, src, d: design(key), main: col, two: null, lum: 0.5, img: null, done: false }; TEAM.set(id, E);
+    if (!src) { E.done = true; E.wait = Promise.resolve(); return id; }
+    E.wait = new Promise((ok) => { const im = new Image(); im.onload = () => { try { E.img = im; const c = tones(im, chroma(col) > 0.2 ? known : null); if (c) { E.lum = c.lum; E.flat = c.flat; if (chroma(c.main) > 0.14 || (!known && chroma(col) < 0.14)) { E.main = c.main; E.two = c.two; } else E.two = c.main; } } catch (e) { /* its own colour then */ } const kit = KIT.get(key); if (kit) { E.main = kit.main; E.two = kit.two; if (kit.way) E.way = kit.way; } E.done = true; ok(); }; im.onerror = () => { E.done = true; ok(); }; im.src = src; }); return id;
+  }
+  const isTeam = (i) => typeof i === 'string', TRIMS = [
+    () => {}, (g, v, C) => { if (v.top) [-6, 2].forEach((d) => box(g, L, v.mid + d, W + 60, 4, C.acc)); else box(g, L, 55, W + 60, 4, C.acc); },
+    (g, v, C) => { if (v.top) poly(g, [[E, -4], [178, -4], [190, HT / 2], [178, HT + 4], [E, HT + 4]], C.acc); else poly(g, [[E, -4], [182, -4], [172, HS + 4], [E, HS + 4]], C.acc); },
+    (g, v, C) => { if (v.top) box(g, L, -4, 46, HT + 8, C.black); else poly(g, [[L, -4], [28, -4], [10, HS + 4], [L, HS + 4]], C.black); },
+    (g, v, C) => { if (v.top) { box(g, L, -4, W + 60, 11, C.black); box(g, L, HT - 7, W + 60, 11, C.black); } else { box(g, L, 49, W + 60, 20, C.black); box(g, L, 46, W + 60, 2, C.acc); } },
+    (g, v, C) => { [[36, 9, C.acc], [50, 4, C.white]].forEach(([x, w, c]) => poly(g, [[x + 16, -4], [x + 16 + w, -4], [x + w - 8, v.H + 4], [x - 8, v.H + 4]], c)); },
+    (g, v, C) => { if (v.top) [9, HT - 11].forEach((y) => box(g, L, y, W + 60, 2, C.white)); else { box(g, L, 13, W + 60, 1.6, C.white); box(g, L, 52, W + 60, 1.6, C.white); } },
+    (g, v, C) => { if (v.top) { poly(g, [[120, -4], [146, -4], [92, HT + 4], [66, HT + 4]], C.acc); } else poly(g, [[150, -4], [168, -4], [140, HS + 4], [122, HS + 4]], C.acc); },
+    (g, v, C) => { [0, 1, 2].forEach((i) => { const x = 196 - i * 10; if (v.top) line(g, [[x - 26, -4], [x, HT / 2], [x - 26, HT + 4]], C.acc, 4); else line(g, [[x - 8, -4], [x - 22, HS + 4]], C.acc, 4); }); },
+    (g, v, C) => { for (let x = L; x < E; x += 9) if (v.top) { box(g, x, 5, 5, 3, C.acc); box(g, x, HT - 8, 5, 3, C.acc); } else box(g, x, 54, 5, 3, C.acc); },
+    (g, v, C) => { if (v.top) { poly(g, [[L, HT / 2 - 20], [60, HT / 2 - 5], [60, HT / 2 + 5], [L, HT / 2 + 20]], C.white); } else poly(g, [[L, 60], [110, 52], [E, 60], [E, HS + 4], [L, HS + 4]], C.white); },
+    (g, v, C) => { if (v.top) { box(g, 24, -4, 5, HT + 8, C.acc); box(g, 176, -4, 5, HT + 8, C.acc); } else { box(g, 24, -4, 5, HS + 8, C.acc); box(g, 176, -4, 5, HS + 8, C.acc); } },
+  ];
+  /** where the pattern goes: everywhere, or only part of the car (the rest stays plain) */
+  function cutTo(g, v, D) {
+    const x = D.edge, s = D.slant, H = v.H; g.beginPath();
+    if (D.cut === 2) { g.moveTo(L, -5); g.lineTo(x + s, -5); if (v.top) { g.lineTo(x, H / 2); g.lineTo(x + s, H + 5); } else g.lineTo(x, H + 5); g.lineTo(L, H + 5); }
+    else if (D.cut === 3) { g.moveTo(E, -5); g.lineTo(x + s, -5); if (v.top) { g.lineTo(x, H / 2); g.lineTo(x + s, H + 5); } else g.lineTo(x, H + 5); g.lineTo(E, H + 5); }
+    else if (D.cut === 4 && v.top) { g.rect(L, -5, W + 60, 31); g.rect(L, H - 26, W + 60, 31); }
+    else if (D.cut === 5) { g.moveTo(L, -5); g.lineTo(x - 26 + s, -5); g.lineTo(x - 26, H + 5); g.lineTo(L, H + 5); g.closePath(); g.moveTo(E, -5); g.lineTo(x + 44 + s, -5); g.lineTo(x + 44, H + 5); g.lineTo(E, H + 5); }
+    else g.rect(L, -5, W + 60, H + 10);
+    g.closePath(); g.clip();
+  }
+  /** How much of the car (roof and one side) wears the club's colours. */
+  function colourShare(id) {
+    const E1 = TEAM.get(id), Z = 128, g = document.createElement('canvas'); g.width = g.height = Z; const q = g.getContext('2d', { willReadFrequently: true }); q.drawImage(drawTeam(id, 512, true), 0, 0, Z, Z); const k = Z / (W + PAD * 2), d = q.getImageData(Math.round(PAD * k), 3, Math.round(W * k), Math.round((HT + HS) * k)).data, hue = (r, g2, b) => { const mx = Math.max(r, g2, b), c = mx - Math.min(r, g2, b); return c < 28 ? null : (mx === r ? ((g2 - b) / c + 6) % 6 : mx === g2 ? (b - r) / c + 2 : (r - g2) / c + 4) * 60; };
+    const own = [E1.main, E1.two].filter(Boolean).map((c) => hue(...rgb(c))).filter((h) => h != null); if (!own.length) return 1; let n = 0, all = 0; for (let i = 0; i < d.length; i += 4) { all++; const h = hue(d[i], d[i + 1], d[i + 2]); if (h != null && own.some((o) => { const x = Math.abs(o - h); return Math.min(x, 360 - x) < 22; })) n++; } return n / all;
+  }
+  function drawTeam(id, px, bare) {
+    const E1 = TEAM.get(id), key = id + (E1.done ? '' : '~') + (bare ? '!' : ''); if (!px && cache.has(key)) return cache.get(key);
+    if (E1.done && !E1.way) { E1.way = E1.d.way; if (E1.way !== 'main' && lumi(E1.main) > 0.035 && (lumi(E1.main) < 0.86 || chroma(E1.main) >= 0.3) && colourShare(id) < 0.4) { E1.way = 'main'; E1.sticker = null; } }
+    const D = E1.d, C = teamColours(E1), cv = px ? scratch || (scratch = document.createElement('canvas')) : document.createElement('canvas'), Z = px || 1024, k = Z / (W + PAD * 2), S = bare ? null : E1.sticker || (E1.done ? E1.sticker = sticker(E1) : null); cv.width = cv.height = Z; const g = cv.getContext('2d'); g.fillStyle = C.base; g.fillRect(0, 0, Z, Z);
+    [[0, true, false], [HT + 6, false, false], [HT + HS + 12, false, true]].forEach(([y, top, mir]) => {
+      const H = top ? HT : HS, v = { top, mir, H, mid: HT / 2, num: 1, city: '' }; g.save(); g.scale(k, k); g.translate(PAD, y + 3); g.beginPath(); g.rect(L, -2.5, W + PAD * 2, H + 5); g.clip();
+      g.save(); cutTo(g, v, D); g.translate(100 + D.dx, 0); g.scale(D.sx, 1); g.translate(-100, 0); K[D.kind](g, v, C, D.o, rng(D.seed + (top ? 1 : 2))); g.restore(); g.save(); TRIMS[D.trim](g, v, C); g.restore();
+      if (S) (top ? [[158, HT / 2, 48], [70, HT / 2, 57]] : [[97, 41, 34]]).forEach(([x, q, w]) => { g.save(); g.translate(x, q); if (top) { g.scale(1, -1); g.rotate(-Math.PI / 2); } else if (mir) g.scale(-1, 1); g.imageSmoothingQuality = 'high'; g.drawImage(S, -w / 2, -w / 2, w, w); g.restore(); });
+      g.restore();
+    });
+    if (px) return cv; if (cache.size > 12) cache.delete(cache.keys().next().value); cache.set(key, cv); return cv;
+  }
+  const uses = (n) => hash('drives the team decal:' + String(n || '').toLowerCase()) % 100 < 35; // who drives it: about one player in three
   const cache = new Map();
   /** The name a city decal carries: the host's, else the league's. */
   const cityOf = (h) => { const n = h && (h.city || String(h.name || '').replace(/,.*$/, '').replace(/\b(RLCS|20\d\d|Major|World Championship|Worlds|Winter|Spring|Fall|Kick-Off|Club|Open|League|Cup|Esports|FIFAe|Nations?)\b/gi, '').trim()) || ''; return (n.length > 2 && n.length < 17 ? n : 'RLCS').toUpperCase(); };
   /** The unrolled picture of decal i for a car: base (side) and team colours, and the player's number. */
   let scratch = null;
   function draw(i, base, team, num, other, host, px) {
+    if (isTeam(i)) return drawTeam(i, px);
     const city = cityOf(host), key = [i, base, team, num, other, host ? [host.a, host.b, host.c, city] : ''].join('|'); if (!px && cache.has(key)) return cache.get(key);
     const [, kind, o] = LIST[i], C = palette(base, team, other, host), cv = px ? scratch || (scratch = document.createElement('canvas')) : document.createElement('canvas'), Z = px || 1024, k = Z / (W + PAD * 2); cv.width = Z; cv.height = Z; const g = cv.getContext('2d'); g.fillStyle = C.base; g.fillRect(0, 0, Z, Z);
     [[0, true, false], [HT + 6, false, false], [HT + HS + 12, false, true]].forEach(([y, top, mir]) => { const H = top ? HT : HS; g.save(); g.scale(k, k); g.translate(PAD, y + 3); g.beginPath(); g.rect(L, -2.5, W + PAD * 2, H + 5); g.clip(); K[kind](g, { top, mir, H, mid: HT / 2, num, city }, C, o, rng(hash(kind + i) + (top ? 1 : 2))); g.restore(); });
@@ -273,13 +368,15 @@
   /** Where a point of the paint is in that picture. n: the triangle's normal, p: 0..1 along (forward), across, up. */
   const uv = (side, x, w, h) => { const y = side === 'top' ? w * HT + 3 : (side === 'mir' ? HT + HS + 12 : HT + 6) + 3 + (1 - h) * HS; return [(PAD + x * W) / (W + PAD * 2), y * (1024 / (W + PAD * 2)) / 1024]; };
   /** Every player has a decal of their own (by name); two in one match never share one. */
-  function pick(names) {
-    const mine = names.map((n) => { const f = global.RLDecals.choice, c = f && f(n); return c == null || !LIST[c] ? null : c; }), used = new Set(mine.filter((c) => c != null)); // (decals chosen by hand first, see js/app.js)
-    return names.map((n, k) => { if (mine[k] != null) return mine[k]; let i = auto(n); while (used.has(i)) i = (i + 37) % LIST.length; used.add(i); return i; });
+  function pick(names, teams) {
+    const club = (k) => team(teams && teams[k]), mine = names.map((n, k) => { const f = global.RLDecals.choice, c = f && f(n); return c === 'team' ? club(k) : c == null || !LIST[c] ? null : c; }), used = new Set(mine.filter((c) => c != null)); // (decals chosen by hand first, see js/app.js)
+    return names.map((n, k) => { if (mine[k] != null) return mine[k]; const t = uses(n) ? club(k) : null; if (t) return t; let i = auto(n); while (used.has(i)) i = (i + 37) % LIST.length; used.add(i); return i; });
   }
+  /** Resolves when the logos of these decals are loaded; true if there was something to wait for. */
+  const wait = (l) => { const w = l.filter((i) => isTeam(i) && !TEAM.get(i).done).map((i) => TEAM.get(i).wait); return Promise.all(w).then(() => w.length > 0); };
   const auto = (n) => hash('decal:' + String(n || '').toLowerCase()) % LIST.length;
   const FINISH = { g: [0.2, 0.32], m: [0.05, 0.72], c: [0.62, 0.2], p: [0.38, 0.24] }, RIMS = ['#ffffff', '#ffffff', '#3a3f4a', '#ffd98a', null, '#9fb4cc'];
-  global.RLDecals = { LIST, draw, uv, pick, auto, choice: null, index: (name) => LIST.findIndex((x) => x[0] === name), number: (n) => 1 + hash('no:' + n) % 99, finish: (i) => FINISH[LIST[i][3] || 'g'], trim: (i, base, team, other, host) => { const C = palette(base, team, other, host); return C[['black', 'white', 'dark', 'acc', 'light', 'black'][hash('trim:' + LIST[i][0]) % 6]]; }, accent: (base, team, other, host) => palette(base, team, other, host).acc, rim: (n, acc) => { const r = RIMS[hash('rim:' + n) % RIMS.length]; return r || acc; }, UNFOLD: HS / W };
+  const api = global.RLDecals = { team, uses, wait, isTeam, brands: null, teamInfo: (id) => { const E = TEAM.get(id), C = teamColours(E); return { name: E.name, key: E.key, pattern: E.d.name, design: E.d, cols: [C.base, C.white, C.acc, C.black], main: E.main }; }, bare: (id, px) => drawTeam(id, px, true), colourShare, clubKey, LIST, draw, uv, pick, auto, choice: null, index: (name) => LIST.findIndex((x) => x[0] === name), number: (n) => 1 + hash('no:' + n) % 99, finish: (i) => FINISH[isTeam(i) ? TEAM.get(i).d.fin : LIST[i][3] || 'g'], trim: (i, base, team, other, host) => { if (isTeam(i)) return base; /* (the bumpers and sills keep the side's colour) */ const C = palette(base, team, other, host); return C[['black', 'white', 'dark', 'acc', 'light', 'black'][hash('trim:' + LIST[i][0]) % 6]]; }, accent: (base, team, other, host) => palette(base, team, other, host).acc, rim: (n, acc) => { const r = RIMS[hash('rim:' + n) % RIMS.length]; return r || acc; }, UNFOLD: HS / W };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -1050,7 +1147,8 @@
     const T = this.T;
     const teams = this.pitch.teams || [];
     loadFennec(T, () => { if (this.disposed || !this.carViews) return; this.carViews.forEach((cv) => { try { fitFennec(T, cv, this.scene); } catch (e) { /* keep the procedural car */ } }); });
-    const looks = global.RLDecals ? global.RLDecals.pick(this.pitch.cars.map((k) => k.name)) : [];
+    const looks = global.RLDecals ? global.RLDecals.pick(this.pitch.cars.map((k) => k.name), this.pitch.cars.map((k) => teams[k.side === 'A' ? 0 : 1])) : [];
+    if (global.RLDecals) global.RLDecals.wait(looks).then((late) => { if (late && !this.disposed && this.carViews) this.carViews.forEach((cv) => { if (global.RLDecals.isTeam(cv.decal) && cv.body) try { setLook(cv.body, carLook(this.T, cv, cv.team, cv.host)); } catch (e) { /* keep the old one */ } }); });
     this.carViews = this.pitch.cars.map((k, ci) => {
       const team = teams[k.side === 'A' ? 0 : 1] || {};
       const bodyHex = hexNum(k.side === 'A' ? BLUE : ORANGE);
@@ -1068,7 +1166,8 @@
 
   /** The decals were changed (js/app.js, the picker): repaint the cars that are on the pitch. */
   View3D.prototype.relook = function () {
-    const D = global.RLDecals; if (!D || !this.carViews) return; const now = D.pick(this.carViews.map((cv) => cv.k.name));
+    const D = global.RLDecals; if (!D || !this.carViews) return; const now = D.pick(this.carViews.map((cv) => cv.k.name), this.carViews.map((cv) => cv.team));
+    D.wait(now).then((late) => { if (late && !this.disposed && this.carViews) this.carViews.forEach((cv, i) => { if (D.isTeam(cv.decal) && cv.body) try { setLook(cv.body, carLook(this.T, cv, cv.team, cv.host)); } catch (e) { /* keep the old one */ } }); });
     this.carViews.forEach((cv, i) => { if (cv.decal === now[i]) return; cv.decal = now[i]; if (cv.body) { try { setLook(cv.body, carLook(this.T, cv, cv.team, cv.host)); } catch (e) { /* keep the old one */ } } });
   };
 
