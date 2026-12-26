@@ -5373,6 +5373,8 @@
     countries: ROOKIE_COUNTRIES,
   };
   global.RLCareer = {
+    /** Which decal era a step of this career is in (js/app.js, decEra): one more with every big event. Without a step: now. */
+    decalEra(at) { if (!C) return null; const BIG = /^(kickoff|major|ewc|worlds|sidew)$/, l = SCH(), n = l.filter((s) => BIG.test(s.type)).length, s = at || C, k = l.slice(0, (s.step | 0) + 1).filter((x) => BIG.test(x.type)).length; return ((s.season | 0) - 2020) * n + k; },
     /** Every club outside this season's list, for the team decals (js/app.js): new to the game, former clubs, sports clubs, and what this career brought. */
     decalClubs() { const o = orgChoices(), out = { fresh: o.fresh, past: o.past, sport: o.sport, mine: [] }; if (C) { Object.keys(C.teams).forEach((id) => { const t = teamObj(id); if (t) out.mine.push(t); }); Object.values(C.gone || {}).forEach((t) => out.mine.push(t)); } return out; },
     /** Stats set by hand (js/app.js, the stats editor): { ps, st, rating }. */
