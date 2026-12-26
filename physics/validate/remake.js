@@ -1,0 +1,18 @@
+// How long the scenes of a rewatched, simulated series take to make (js/rewatch.js), and whether they hold what they should.
+// node remake.js seconds seed [prof]   env OLD=path of another rewatch.js, GOALS=1: only short scenes that end in a goal
+global.window = globalThis;
+require('../../js/engine.js'); require('../../js/stats.js'); require('../../js/pitch.js');
+globalThis.RocketSimWasm = require('../../js/phys/rsweb.js');
+['arena', 'rlphys', 'rlu', 'bots', 'physpitch'].forEach((f) => require(process.env.PHYS ? process.env.PHYS + '/' + f + '.js' : '../../js/phys/' + f + '.js')); require(process.env.OLD || '../../js/rewatch.js');
+const SEC = +process.argv[2] || 60; let sd = +process.argv[3] || 1; const rnd = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+Math.random = rnd; const mk = (id, r) => ({ id, name: id, players: [0, 1, 2].map((i) => ({ name: id + i, rating: r })), ovr: r }), A = mk('A', 90), B = mk('B', 86), TICKS = { n: 0 };
+{ const t = RLPhysPitch.prototype.tick; RLPhysPitch.prototype.tick = function () { TICKS.n++; return t.apply(this, arguments); }; }
+const E = RLEngine, no = (n) => (n[0] === 'A' ? 0 : 3) + +n[1];
+const orders = () => { if (process.env.GOALS) return [...Array(20)].map(() => { const h = rnd() < 0.5 ? 0 : 3, a = Math.floor(rnd() * 3), b = rnd() < 0.55 ? (a + 1 + Math.floor(rnd() * 2)) % 3 : -1; return { d: 18 + rnd() * 14, goal: { side: h ? 'B' : 'A', a: a + h, b: b < 0 ? -1 : b + h }, list: rnd() < 0.6 ? [{ type: 'save', t: 8, a: 3 - h + Math.floor(rnd() * 3), b: h + Math.floor(rnd() * 3) }] : [] }; }); const r = E.simSeries(TT, { id: 'm', a: 'A', b: 'B', bo: 3 }, (i) => (i === 'A' ? A : B)), out = []; r.games.forEach((g) => { const goals = g.events.filter((e) => e.type === 'goal'); let t = 0; const seg = []; goals.forEach((e) => { if (e.t > 300 && t < 300) { seg.push([t, 300, null]); t = 300; } seg.push([t, e.t, e]); t = e.t; }); if (t < 300) seg.push([t, 300, null]);
+  seg.forEach(([a, b, e]) => { const d = b - a, l = g.events.filter((x) => (x.type === 'save' || x.type === 'demo') && x.t > a && x.t <= b).slice(0, Math.max(1, Math.floor(d / 14))); const from = Math.min(12, d / 3), step = Math.max(0, d - from - 6) / (l.length || 1);
+    out.push({ d, goal: e && { side: e.side, a: no(e.scorer), b: e.assist ? no(e.assist) : -1 }, list: l.map((x, k) => ({ type: x.type, t: Math.max(from + k * step, Math.min(from + (k + 1) * step, x.t - a)), a: no(x.type === 'save' ? x.shooter : x.who), b: no(x.type === 'save' ? x.saver : x.victim) })) }); }); }); return out; };
+const TT = { overrides: {}, settings: { upset: 1, goals: 'normal', matchType: 'normal' }, stats: {}, teams: ['A', 'B'], stages: [] };
+const K = new RLRewatch.Maker(A, B), wait = () => new Promise((r) => { const f = () => (K.P.ready ? r() : setTimeout(f, 20)); f(); });
+wait().then(() => { const T0 = Date.now(), out = []; let q = [];
+  while (Date.now() - T0 < SEC * 1000) { if (!q.length) q = orders(); const need = q.shift(), t0 = performance.now(), n0 = TICKS.n; K.start(need); let ok = true; while (!K.work(200)) if (Date.now() - T0 > SEC * 1000 + 20000) { ok = false; break; } if (!ok) break; const c = K.job.scene; out.push({ d: need.d, ms: performance.now() - t0, ticks: TICKS.n - n0, len: c.n, tries: c.tries, items: need.list.length, miss: c.got.filter((x) => x == null).length, goal: !!need.goal, wrong: !!K.job.wrong, pass: K.job.pass !== false, off: need.goal ? c.len / need.d : 1 }); }
+  console.log(JSON.stringify(out)); });

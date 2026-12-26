@@ -11,7 +11,7 @@
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const len = (a) => Math.hypot(a[0], a[1], a[2]);
+  const len = (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); // (hypot does the same many times slower, and this is asked for all the time)
   const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const flat = (a) => [a[0], a[1], 0];
   const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
@@ -164,15 +164,16 @@
   // ---------- reading the play ----------
   /** Earliest moment this car can be at the ball (ground or low ball), with the time it would take. */
   Bot.prototype.reach = function (c, pred, maxZ) {
-    const sp = Math.max(0, dot(c.v, c.f)), boost = c.boost;
+    const sp = Math.max(0, dot(c.v, c.f)), boost = c.boost, wait = this.sk.react * 0.5 + P.skReachT * (1 - this.sk.s);
+    // distance a car covers in t: accelerate (throttle + boost while it lasts) up to 2300
+    const acc = boost > 10 ? 1600 : 900, tAcc = Math.max(0, (MAXV - sp) / acc), full = sp * tAcc + 0.5 * acc * tAcc * tAcc, X = c.p[0], Y = c.p[1], Z = c.p[2], r = c.r, f = c.f;
     for (const s of pred) {
       if (s.p[2] > maxZ) continue;
-      const d = Math.max(0, len(flat(sub(s.p, c.p))) - 120);
-      // distance a car covers in t: accelerate (throttle + boost while it lasts) up to 2300
-      const acc = boost > 10 ? 1600 : 900, tAcc = Math.max(0, (MAXV - sp) / acc), t = s.t;
-      const turn = Math.abs(Math.atan2(dot(sub(s.p, c.p), c.r), dot(sub(s.p, c.p), c.f))) * 0.35;
-      const tt = Math.max(0, t - turn - this.sk.react * 0.5 - P.skReachT * (1 - this.sk.s));
-      const cover = tt < tAcc ? sp * tt + 0.5 * acc * tt * tt : sp * tAcc + 0.5 * acc * tAcc * tAcc + MAXV * (tt - tAcc);
+      const dx = s.p[0] - X, dy = s.p[1] - Y, d = Math.max(0, Math.sqrt(dx * dx + dy * dy) - 120), t = s.t, t0 = Math.max(0, t - wait);
+      if ((t0 < tAcc ? sp * t0 + 0.5 * acc * t0 * t0 : full + MAXV * (t0 - tAcc)) < d) continue; // (not even if it needed no turn: most of the path)
+      const dz = s.p[2] - Z, turn = Math.abs(Math.atan2(dx * r[0] + dy * r[1] + dz * r[2], dx * f[0] + dy * f[1] + dz * f[2])) * 0.35;
+      const tt = Math.max(0, t - turn - wait);
+      const cover = tt < tAcc ? sp * tt + 0.5 * acc * tt * tt : full + MAXV * (tt - tAcc);
       if (cover >= d) return { s, t };
     }
     return null;
@@ -189,7 +190,7 @@
     const sp = Math.max(700, len(c.v));
     for (const q of pred) {
       if (q.p[2] < 250 || q.p[2] > this.sk.maxAerialZ || q.t < 0.4) continue; if (q.t > P.airGoT) break;
-      const e = flat(sub(q.p, c.p)), d = len(e), turn = Math.acos(clamp(dot(flat(c.f), norm(e)), -1, 1)) * 0.3;
+      const e = flat(sub(q.p, c.p)), d = len(e); if (0.25 + q.p[2] / 1500 + d / Math.min(2000, sp + 500) >= q.t + 0.15) continue; const turn = Math.acos(clamp(dot(flat(c.f), norm(e)), -1, 1)) * 0.3;
       if (turn + 0.25 + q.p[2] / 1500 + d / Math.min(2000, sp + 500) < q.t + 0.15) return q.t;
     }
     return null;
@@ -2045,9 +2046,12 @@
   { const think0 = Bot.prototype.think; Bot.prototype.think = function () { const o = think0.apply(this, arguments); this.lastOut = o; return o; }; }
   /** The ball's path for this tick: simulated 10 times a second (the costly part) and re-timed in between - and at once
    *  after a touch, so nobody plays for a ball that has just gone elsewhere. M: any object kept for the match. */
-  function readPath(phys, S, M) {
+  function readPath(phys, S, M, hold) {
+    // hold (scenes made ahead, js/rewatch.js): a ball nobody has touched stays on the path worked out for it, so that one is kept
+    // for up to `hold` ticks as long as the ball is where it should be
+    if (hold && M.raw && M.n + 1 - M.at < hold && M.n + 1 - M.at >= 12 && S.cars.every((c) => c.hitTick <= M.hits)) { const k = (M.n + 1 - M.at) / 3 - 1, i = Math.floor(k), a = M.raw[i], b = M.raw[i + 1], w = k - i, p = S.ball.p; if (a && b && Math.abs(a.p[0] + (b.p[0] - a.p[0]) * w - p[0]) + Math.abs(a.p[1] + (b.p[1] - a.p[1]) * w - p[1]) + Math.abs(a.p[2] + (b.p[2] - a.p[2]) * w - p[2]) < 9) { const n = ++M.n, age = (n - M.at) / 120; return M.raw.filter((q) => q.t > age + 1e-4).map((q) => ({ p: q.p, v: q.v, t: q.t - age })); } }
     const hits = S.cars.reduce((m, c) => Math.max(m, c.hitTick), -1), n = M.n = (M.n || 0) + 1;
-    if (!M.raw || n - M.at >= 12 || hits !== M.hits) { M.raw = phys.predict(160, 3); M.at = n; M.hits = hits; return M.raw; }
+    if (!M.raw || n - M.at >= 12 || hits !== M.hits) { M.raw = phys.predict(hold ? 160 + Math.ceil(hold / 3) : 160, 3); M.at = n; M.hits = hits; return M.raw; }
     const age = (n - M.at) / 120; return M.raw.filter((q) => q.t > age + 1e-4).map((q) => ({ p: q.p, v: q.v, t: q.t - age }));
   }
   /**

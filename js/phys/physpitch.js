@@ -88,18 +88,20 @@
     const phys = this.phys, S = this.nextS || phys.read();
     this.tickN = (this.tickN || 0) + 1;
     // the ball's path: simulated 10 times a second, re-timed in between (it is the costly part)
-    this.pred = global.RLBots.readPath(phys, S, this.path || (this.path = {}));
+    this.pred = global.RLBots.readPath(phys, S, this.path || (this.path = {}), this.pathHold);
     // the team plan is redone 20 times a second (players don't change their minds faster than that)
     if (!this.roles || this.tickN % 6 === 0 || this.kickoffPhase) this.roles = new Map([...global.RLBots.teamRoles(S, this.pred, this.bots, 0, this.kickoffPhase), ...global.RLBots.teamRoles(S, this.pred, this.bots, 1, this.kickoffPhase)]);
     const roles = this.roles;
     S.kickoffPhase = this.kickoffPhase;
     // a bot that hits an error resets its plan and coasts for the tick: the match never stalls on one bad decision
-    this.bots.forEach((b) => { let o; try { o = b.think(S, this.pred, roles.get(b), TICK); } catch (e) { b.seq = null; b.aer = null; b.carry = null; o = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false }; if (!this.botErr) { this.botErr = 1; console.warn('bot error', e); } } phys.control(b.i, o); });
+    this.bots.forEach((b) => { let o; // (scenes made ahead: a player simply driving, away from the ball, decides 60 times a second instead of 120, one far from the play 30 times)
+      if (this.calm && !this.kickoffPhase && b.lastOut && (this.tickN + b.i) % 4) { const c = S.cars[b.i], q = roles.get(b), d = S.ball.p; if (b.calmRole === q && c.onGround && !c.demoed && c.u[2] > 0.95 && !b.seq && !b.aer && !b.carry && !b.ceil && !b.wall && !b.pin && !b.drib && !b.hunt && !b.runTo && !b.lastOut.jump && (Math.abs(c.p[0] - d[0]) + Math.abs(c.p[1] - d[1]) > ((this.tickN + b.i) % 2 ? 1500 : q === 'support' || q === 'back' ? 2600 : 1e9))) { phys.control(b.i, b.lastOut); return; } }
+      b.calmRole = roles.get(b); try { o = b.think(S, this.pred, roles.get(b), TICK); } catch (e) { b.seq = null; b.aer = null; b.carry = null; o = { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false }; if (!this.botErr) { this.botErr = 1; console.warn('bot error', e); } } phys.control(b.i, o); });
     try { global.RLBots.airAssist(phys, this.bots, S, TICK); } catch (e) { /* the air control help is optional */ } // (js/phys/bots.js)
     phys.step(1);
     let A = this.nextS = phys.read();
     const help = global.RLBots.touchHelp && global.RLBots.touchHelp(phys, this.bots, A, this.kickoffPhase); if (help) { A = this.nextS = phys.read(); this.path = null; this.lastHelp = Object.assign(help, { t: this.simT }); } // (js/phys/bots.js: the finer touch)
-    this.kickT += TICK; if (this.tickN % 4 === 0) this.signs(A);
+    this.kickT += TICK; if (this.tickN % 4 === 0 && !this.quiet) this.signs(A);
     // touches (and the shot / save they make)
     A.cars.forEach((c, i) => {
       if (c.hitTick >= 0 && c.hitTick !== this.lastHit[i]) {

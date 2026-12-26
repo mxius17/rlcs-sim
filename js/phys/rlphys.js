@@ -59,7 +59,8 @@
   /** Boost pads: [{p, big, active, cooldown}]. */
   Phys.prototype.pads = function () {
     const M = this.M, q = M._rs_pads() >> 2, H = M.HEAPF32, n = H[q], out = [];
-    for (let i = 0; i < n; i++) { const o = q + 1 + i * 6; out.push({ p: v3(H, o), big: H[o + 3] > 0.5, active: H[o + 4] > 0.5, cooldown: H[o + 5] }); }
+    const at = this.padAt && this.padAt.length === n ? this.padAt : (this.padAt = [...Array(n)].map((_, i) => v3(H, q + 1 + i * 6))); // (they do not move)
+    for (let i = 0; i < n; i++) { const o = q + 1 + i * 6; out.push({ p: at[i], big: H[o + 3] > 0.5, active: H[o + 4] > 0.5, cooldown: H[o + 5] }); }
     return out;
   };
   /** Ball prediction: n samples every `stride` ticks, as [{p, v, t}] (t in seconds from now). */
