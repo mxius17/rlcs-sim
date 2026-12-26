@@ -2462,7 +2462,7 @@
     const th = live && live.pitch && live.pitch.theme || (state.view === 'career' && window.RLCareer && window.RLCareer.theme()) || (state.T && themeOf(state.T.theme)) || null, host = th && th.a ? th : null;
     DC = { groups, name: name || (first ? first.players[0] : 'Player'), color: first ? first.color : '#ffffff', side: 'A', host: !!host, theme: host, q: '', dq: '', big: null, small: null, io: null, todo: [], raf: 0 };
     { const g = groups.find((x) => x.players.includes(DC.name)); if (g) { DC.color = g.color; DC.t = g.t; } else if (first) DC.t = first.t; }
-    openModal(`${modalHead('Car decals', 'About one player in three drives the team’s decal, the others one of their own, some of them with fixed colours. Pick one yourself wherever you like.')}
+    openModal(`${modalHead('Car decals', 'About 60% of players drive a colour-changing decal, 20% one with fixed colours and 20% their team’s. Pick one yourself wherever you like.')}
       <div class="modal-body dc"><div class="dc-l"><div class="seg dc-mode" role="group" aria-label="Decals"><button data-action="dc-mode" data-v="auto">Automatic</button><button data-action="dc-mode" data-v="mine">My picks</button></div>
           <p class="help dc-note" id="dcNote"></p>
           <div class="dc-stage"><canvas id="dcCar" aria-label="The car, drag to turn it"></canvas><div class="dc-cap"><b id="dcName"></b><span id="dcWhat"></span></div></div>
@@ -2538,7 +2538,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   let TDC = null, tdcGen = [];
   const TDC_KITS = [[1, 'Home'], [2, 'Away'], [3, 'Third']];
   const TDC_TABS = [['team', 'Team decals', 'Home, away and third for every club'], ['own', 'All decals', 'Every design that is not a team’s'], ['fixed', 'Fixed-colour decals', 'Always look the same, no club needed']];
-  const TDC_LEAD = { team: 'Every club has three decals of its own, like kits: home, away and third. Each has the logo over its own pattern, in the club’s colours at every event. The blue side drives home, the orange side away, and the third comes out when away looks too much like the opponent. About one player in three drives them.', own: 'Every design a player can have. Most take on the colours of the match: blue or orange, and the host city’s colours at its events. The others keep colours of their own.', fixed: 'Designs with colours of their own. They look the same on both sides and at every event, but belong to no club. Only the bumpers and sills show the side.' };
+  const TDC_LEAD = { team: 'Every club has three decals of its own, like kits: home, away and third. Each has the logo over its own pattern, in the club’s colours at every event. The blue side drives home, the orange side away, and the third comes out when away looks too much like the opponent. About one player in five drives them.', own: 'Every design a player can have. Most take on the colours of the match: blue or orange, and the host city’s colours at its events. The others keep colours of their own.', fixed: 'Designs with colours of their own. They look the same on both sides and at every event, but belong to no club. Only the bumpers and sills show the side.' };
   /** the colours the presets are shown in: blue, orange, or a host city's */
   function tdcCols() { const m = state.ui.tdcLook || 'A', th = m === 'host' ? themeOf(state.ui.tdcCity) : null; return { side: m === 'B' ? 'B' : 'A', host: th && th.a ? th : null, cols: window.RLPitch.teamColors(th && th.a ? th : null), m, city: th ? th.city || th.name : '' }; }
   function tdcRandomCity() { const l = galList().filter((x) => x.kind === 'host' && x.k !== state.ui.tdcCity); if (l.length) state.ui.tdcCity = l[Math.floor(Math.random() * l.length)].k; }
@@ -4202,7 +4202,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26j', items: [
+  const WHATS_NEW = { v: '2026-12-26k', items: [
+    ['🎲', 'Who drives which decal', '60% of players now drive a colour-changing decal, 20% one with fixed colours and 20% their team’s.'],
     ['👕', 'Home, away and third decals', 'Every club now has three team decals, like kits. The blue side drives home, the orange side away, and the third comes out when away looks too much like the opponent.'],
     ['🍩', 'Fifty more fixed-colour decals', 'Now a hundred: ball pits, doughnuts, feathers, chrome, dice, quilted leather, jellyfish, a black hole and many more.'],
     ['🧊', 'Decals that look three-dimensional', 'Shapes with thickness and shadows, carved and rounded patterns, optical-illusion surfaces and logos that stand off the car. The cars themselves are as smooth as before.'],
@@ -4334,7 +4335,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: home, away and third decals for every club.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: a 60-20-20 mix of decals in matches.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

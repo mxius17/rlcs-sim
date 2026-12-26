@@ -672,7 +672,7 @@
     });
     if (px) return cv; if (cache.size > 12) cache.delete(cache.keys().next().value); cache.set(key, cv); return cv;
   }
-  const uses = (n) => hash('drives the team decal:' + String(n || '').toLowerCase()) % 100 < 35; // who drives it: about one player in three
+  const uses = (n) => hash('drives the team decal:' + String(n || '').toLowerCase()) % 100 < 20; // who drives it: 20 % of the players (the rest: 60 % colour-changing, 20 % fixed colours, see auto)
   const cache = new Map();
   const SIZE = global.matchMedia && (global.matchMedia('(max-width: 900px)').matches || global.matchMedia('(pointer: coarse)').matches) ? 1024 : 1536; // (sharper where there is memory for it)
   /** The name a city decal carries: the host's, else the league's. */
@@ -697,8 +697,8 @@
   /** Resolves when the logos of these clubs are loaded. */
   const ready = (l) => Promise.all(l.map((t) => team(t)).filter(Boolean).map((i) => TEAM.get(i).wait));
   const wait = (l) => { const w = l.filter((i) => isTeam(i) && !(TEAM.get(TEAM.get(i).home) || TEAM.get(i)).done).map((i) => TEAM.get(i).wait); return Promise.all(w).then(() => w.length > 0); };
-  /** a player's own decal; three in ten of them have one with fixed colours (the first 50 keep their drivers) */
-  const auto = (n) => { const q = String(n || '').toLowerCase(), h = hash('fixed colours:' + q); return h % 100 < 16 ? OWN + (h >>> 8) % 50 : h % 100 < 30 ? OWN + 50 + (h >>> 8) % (LIST.length - OWN - 50) : hash('decal:' + q) % OWN; };
+  /** a player's own decal; a quarter of those not in the team decal have one with fixed colours, 20 % of all players (the first 50 keep their drivers) */
+  const auto = (n) => { const q = String(n || '').toLowerCase(), h = hash('fixed colours:' + q); return h % 100 < 13 ? OWN + (h >>> 8) % 50 : h % 100 < 25 ? OWN + 50 + (h >>> 8) % (LIST.length - OWN - 50) : hash('decal:' + q) % OWN; };
   const FINISH = { g: [0.2, 0.32], m: [0.05, 0.72], c: [0.62, 0.2], p: [0.38, 0.24] }, RIMS = ['#ffffff', '#ffffff', '#3a3f4a', '#ffd98a', null, '#9fb4cc'];
   const api = global.RLDecals = { ready, matchKit, loaded: (id) => { const E = TEAM.get(id); return !!(E.home ? TEAM.get(E.home) : E).done; }, OWN, isFixed, team, uses, wait, isTeam, brands: null, teamInfo: (id) => { const E = TEAM.get(id); if (E.home) dress(E); else settle(E); const C = teamColours(E); return { kit: E.kit || 1, base: C.base, name: E.name, key: E.key, pattern: E.d.name, design: E.d, cols: [C.base, C.white, C.acc, C.black], main: E.main }; }, bare: (id, px) => drawTeam(id, px, true), colourShare, clubKey, LIST, draw, uv, pick, auto, choice: null, index: (name) => LIST.findIndex((x) => x[0] === name), number: (n) => 1 + hash('no:' + n) % 99, finish: (i) => FINISH[isTeam(i) ? TEAM.get(i).d.fin : LIST[i][3] || 'g'], trim: (i, base, team, other, host) => { if (isTeam(i) || isFixed(i)) return base; /* (the bumpers and sills keep the side's colour) */ const C = palette(base, team, other, host); return C[['black', 'white', 'dark', 'acc', 'light', 'black'][hash('trim:' + LIST[i][0]) % 6]]; }, accent: (base, team, other, host) => palette(base, team, other, host).acc, rim: (n, acc) => { const r = RIMS[hash('rim:' + n) % RIMS.length]; return r || acc; }, UNFOLD: HS / W, thumb: SIZE > 1024 ? 640 : 512 };
 })(typeof window !== 'undefined' ? window : globalThis);
