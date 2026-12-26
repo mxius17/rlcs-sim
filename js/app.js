@@ -2490,7 +2490,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   const dcCols = () => (DC.host && DC.theme && window.RLPitch.teamColors ? window.RLPitch.teamColors(DC.theme) : window.RLPitch.teamColors(null));
   const dcLook = (i) => ({ decal: i, side: DC.side, name: DC.name, team: DC.color, host: DC.host ? DC.theme : null, cols: dcCols() });
   const dcMine = (n) => window.RLDecals.choice(n);
-  const dcTeamId = () => (DC.t ? window.RLDecals.team(DC.t) : null);
+  const dcTeamId = () => (DC.t ? window.RLDecals.team(DC.t, DC.side === 'B' ? 2 : 1) : null); // (side 1 shows home, side 2 away)
   const dcNow = () => { const D = window.RLDecals, i = dcMine(DC.name), t = dcTeamId(); return i === 'team' ? (t || D.auto(DC.name)) : i == null ? (t && D.uses(DC.name) ? t : D.auto(DC.name)) : i; };
   function dcPeople() {
     const found = dcFind(DC.q), g = found || DC.groups, box = $('#dcPeople'); if (!box) return;
@@ -2500,7 +2500,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     if (!DC) return; const D = window.RLDecals, d = dcSet(), i = dcNow(), own = dcMine(DC.name) != null, cols = dcCols(), n = Object.keys(d.p).length;
     document.querySelectorAll('.dc-mode button').forEach((b) => { const on = (b.dataset.v === 'mine') === !!d.on; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
     $('#dcNote').classList.toggle('give', DC.give != null); $('#dcNote').textContent = DC.give != null ? 'Tap the players who should drive ' + D.LIST[DC.give][0] + '.' : d.on ? 'Your picks are used. Everyone without one stays automatic.' : n ? 'All cars are automatic. Your ' + n + (n === 1 ? ' pick is' : ' picks are') + ' kept for later.' : 'All cars are automatic. Tap a decal to pick one yourself.';
-    const isT = D.isTeam(i); $('#dcName').textContent = isT ? 'Team decal' : D.LIST[i][0]; if ($('#dcTeam')) $('#dcTeam').lastElementChild.textContent = DC.t ? 'Team decal: ' + (DC.t.club && DC.t.side ? DC.t.club : DC.t.name) : 'Team decal'; $('#dcWhat').textContent = DC.name + (own ? ' · your pick' : ' · automatic');
+    const isT = D.isTeam(i); $('#dcName').textContent = isT ? (DC.side === 'B' ? 'Team decal, away' : 'Team decal, home') : D.LIST[i][0]; if ($('#dcTeam')) $('#dcTeam').lastElementChild.textContent = DC.t ? 'Team decal: ' + (DC.t.club && DC.t.side ? DC.t.club : DC.t.name) : 'Team decal'; $('#dcWhat').textContent = DC.name + (own ? ' · your pick' : ' · automatic');
     document.querySelectorAll('.dc-card').forEach((c) => { const on = c.dataset.v === 'team' ? isT : +c.dataset.v === i; c.classList.toggle('on', on); c.setAttribute('aria-selected', on); });
     document.querySelectorAll('.dc-tools [data-action="dc-side"]').forEach((b) => { const on = b.dataset.v === DC.side; b.classList.toggle('active', on); b.style.setProperty('--sc', cols[b.dataset.v === 'A' ? 0 : 1]); });
     if ($('#dcHost')) { $('#dcHost').classList.toggle('on', DC.host); $('#dcHost').setAttribute('aria-pressed', DC.host); } $('#dcReset').disabled = !own; $('#dcClear').disabled = !n;
@@ -2529,15 +2529,16 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     else if (a === 'dc-reset') { delete d.p[key]; if (!Object.keys(d.p).length) d.on = false; dcChanged(); }
     else if (a === 'dc-clear') { d.p = {}; d.on = false; dcChanged(); toast('All cars are automatic again.'); }
     else if (a === 'dc-who') { DC.name = v; DC.color = el.dataset.c || '#ffffff'; DC.t = ((DC.shown || DC.groups)[+el.dataset.g] || {}).t || DC.t; if (DC.give != null) dcChanged(); dcPeople(); dcPaint(); dcThumbs(); }
-    else if (a === 'dc-side') { DC.side = v; dcPaint(); dcThumbs(); }
+    else if (a === 'dc-side') { DC.side = v; dcPeople(); dcPaint(); dcThumbs(); }
     else if (a === 'dc-host') { DC.host = !DC.host; dcPaint(); dcThumbs(); }
   }
   /* ---------------- Team decals: the gallery ----------------
      Every club the game knows, each with its own decal (js/pitch3d.js, RLDecals.team). */
   const TDC_KINDS = [['all', 'All'], ['now', 'RLCS 2027'], ['past', 'Former clubs'], ['fresh', 'New to Rocket League'], ['sport', 'Sports clubs'], ['nat', 'Nations'], ['new', 'Your and new clubs']];
   let TDC = null, tdcGen = [];
-  const TDC_TABS = [['team', 'Team decals', 'One for every club'], ['own', 'All decals', 'Every design that is not a team’s'], ['fixed', 'Fixed-colour decals', 'Always look the same, no club needed']];
-  const TDC_LEAD = { team: 'Every club has one decal of its own: its logo over a pattern nobody else has, in the club’s colours at every event. About one player in three drives it.', own: 'Every design a player can have. Most take on the colours of the match: blue or orange, and the host city’s colours at its events. The others keep colours of their own.', fixed: 'Designs with colours of their own. They look the same on both sides and at every event, but belong to no club. Only the bumpers and sills show the side.' };
+  const TDC_KITS = [[1, 'Home'], [2, 'Away'], [3, 'Third']];
+  const TDC_TABS = [['team', 'Team decals', 'Home, away and third for every club'], ['own', 'All decals', 'Every design that is not a team’s'], ['fixed', 'Fixed-colour decals', 'Always look the same, no club needed']];
+  const TDC_LEAD = { team: 'Every club has three decals of its own, like kits: home, away and third. Each has the logo over its own pattern, in the club’s colours at every event. The blue side drives home, the orange side away, and the third comes out when away looks too much like the opponent. About one player in three drives them.', own: 'Every design a player can have. Most take on the colours of the match: blue or orange, and the host city’s colours at its events. The others keep colours of their own.', fixed: 'Designs with colours of their own. They look the same on both sides and at every event, but belong to no club. Only the bumpers and sills show the side.' };
   /** the colours the presets are shown in: blue, orange, or a host city's */
   function tdcCols() { const m = state.ui.tdcLook || 'A', th = m === 'host' ? themeOf(state.ui.tdcCity) : null; return { side: m === 'B' ? 'B' : 'A', host: th && th.a ? th : null, cols: window.RLPitch.teamColors(th && th.a ? th : null), m, city: th ? th.city || th.name : '' }; }
   function tdcRandomCity() { const l = galList().filter((x) => x.kind === 'host' && x.k !== state.ui.tdcCity); if (l.length) state.ui.tdcCity = l[Math.floor(Math.random() * l.length)].k; }
@@ -2569,7 +2570,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       <div class="gal-tools"><input class="input" id="tdcQ" placeholder="${tab === 'team' ? 'Search a club' : 'Search a decal'}" value="${esc(ui.tdcQ || '')}" aria-label="${tab === 'team' ? 'Search a club' : 'Search a decal'}" />
         ${tab === 'team' ? `<div class="seg" role="group" aria-label="Kind of club">${TDC_KINDS.map(([k, n]) => `<button class="${k === kind ? 'active' : ''}" aria-pressed="${k === kind}" data-action="tdc-kind" data-v="${k}">${n} <small>${all.filter((x) => k === 'all' || x.kind === k).length}</small></button>`).join('')}</div>`
           : `<div class="seg" role="group" aria-label="Show them in">${[['A', 'Blue side'], ['B', 'Orange side'], ['host', L.city ? esc(L.city) + ' · next city' : 'Host city']].map(([k, n]) => `<button class="${k === L.m ? 'active' : ''}" aria-pressed="${k === L.m}" data-action="tdc-look" data-v="${k}">${n}</button>`).join('')}</div>`}</div>
-      <div class="tdc-bar"><p class="muted gal-count">${list.length} ${tab === 'team' ? 'team decal' : 'decal'}${list.length === 1 ? '' : 's'}</p>${tab === 'team' && kind === 'new' ? '<button class="btn sm" data-action="tdc-more">Create 12 more clubs</button>' : ''}</div>
+      <div class="tdc-bar"><p class="muted gal-count">${tab === 'team' ? `${list.length} club${list.length === 1 ? '' : 's'}, ${list.length * 3} team decals` : `${list.length} decal${list.length === 1 ? '' : 's'}`}</p>${tab === 'team' ? `<div class="seg" role="group" aria-label="Which decal">${TDC_KITS.map(([k, n]) => `<button class="${k === (ui.tdcKit || 1) ? 'active' : ''}" aria-pressed="${k === (ui.tdcKit || 1)}" data-action="tdc-kit" data-v="${k}">${n}</button>`).join('')}</div>` : ''}${tab === 'team' && kind === 'new' ? '<button class="btn sm" data-action="tdc-more">Create 12 more clubs</button>' : ''}</div>
       <div class="tdc-grid">${list.map((x, i) => `<button class="tdc-card" data-action="tdc-open" data-v="${i}"><canvas width="8" height="5" aria-hidden="true"></canvas><span class="tdc-n">${x.t ? `${badge(x.t, 'sm')}<span><b>${esc(x.t.name)}</b><small>${esc(x.sub)}</small></span>` : `<span><b>${esc(x.n)}</b>${tab === 'own' ? `<small>${D.isFixed(x.i) ? 'Fixed colours' : 'Colour-changing'}</small>` : ''}</span>`}</span></button>`).join('') || `<p class="muted">No ${tab === 'team' ? 'club' : 'decal'} matches.</p>`}</div></div>`;
     const me = TDC = { list, todo: [], raf: 0, g: null, io: null }, qi = $('#tdcQ'); qi.addEventListener('input', () => { ui.tdcQ = qi.value; clearTimeout(ui.tdcT); ui.tdcT = setTimeout(() => { if (state.view !== 'teamdecals') return; const pos = qi.selectionStart; renderTeamDecals(); const n = $('#tdcQ'); n.focus(); n.setSelectionRange(pos, pos); }, 180); });
     try { if (window.RLPitch3D && window.RLPitch3D.supported()) { me.g = new window.RLPitch3D.Garage(document.createElement('canvas'), { w: 236, h: 150, still: true, px: D.thumb }); me.g.tilt = 0.6; me.g.ready.then(() => setTimeout(() => { if (TDC === me) { me.ok = true; tdcStep(); } }, 80)); } else me.ok = true; } catch (e) { me.g = null; me.ok = true; }
@@ -2578,21 +2579,21 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   function tdcStep() {
     const me = TDC, D = window.RLDecals; if (!me) return; me.raf = 0; if (!me.ok) return; const t0 = performance.now();
-    while (me.todo.length && performance.now() - t0 < 12) { const c = me.todo.shift(); if (!c._seen || c._k) continue; const it = me.list[+c.dataset.v], id = it.t ? D.team(it.t) : it.i, look = it.t ? { side: 'A', cols: ['#1f8bff', '#ff7a1a'], host: null } : tdcCols(); c._k = 1; const go2 = () => { if (TDC !== me || !c._seen) { c._k = 0; return; } const cv = c.firstElementChild; if (me.g) { me.g.show(Object.assign({ decal: id, name: 'x', team: '#ffffff' }, look)); const s = me.g.canvas; cv.width = s.width; cv.height = s.height; cv.getContext('2d').drawImage(s, 0, 0); } else tdcFlat(cv, id, look); }; if (D.wait && !me.list[+c.dataset.v].loaded) { me.list[+c.dataset.v].loaded = 1; D.wait([id]).then(go2); } else go2(); }
+    while (me.todo.length && performance.now() - t0 < 12) { const c = me.todo.shift(); if (!c._seen || c._k) continue; const it = me.list[+c.dataset.v], kn = state.ui.tdcKit || 1, id = it.t ? D.team(it.t, kn) : it.i, look = it.t ? { side: kn === 1 ? 'A' : 'B', cols: ['#1f8bff', '#ff7a1a'], host: null } : tdcCols(); c._k = 1; const go2 = () => { if (TDC !== me || !c._seen) { c._k = 0; return; } const cv = c.firstElementChild; if (me.g) { me.g.show(Object.assign({ decal: id, name: 'x', team: '#ffffff' }, look)); const s = me.g.canvas; cv.width = s.width; cv.height = s.height; cv.getContext('2d').drawImage(s, 0, 0); } else tdcFlat(cv, id, look); }; if (D.wait && !me.list[+c.dataset.v].loaded) { me.list[+c.dataset.v].loaded = 1; D.wait([id]).then(go2); } else go2(); }
     if (me.todo.length) me.raf = requestAnimationFrame(tdcStep);
   }
   function tdcFlat(cv, id, l) { const c = (l && l.cols) || ['#1f8bff', '#ff7a1a'], a = l && l.side === 'B' ? 1 : 0, pic = window.RLDecals.draw(id, c[a], '#ffffff', 45, c[1 - a], l && l.host, 512), k = 512 / 260; cv.width = 400; cv.height = 208; cv.getContext('2d').drawImage(pic, 30 * k, 3 * k, 200 * k, 104 * k, 0, 0, 400, 208); }
   /** One club's decal, large, to turn around. */
   function openTeamDecal(t, list, at) {
-    const D = window.RLDecals, id = D.team(t); if (!id) return; let side = 'A', g = null, fit = null, gone = false; const cols = ['#1f8bff', '#ff7a1a'], ps = (t.players || []).map((p) => (typeof p === 'string' ? p : p && p.name)).filter(Boolean).slice(0, 4), use = ps.filter((n) => { const c = D.choice && D.choice(n); return c === 'team' || (c == null && D.uses(n)); });
-    openModal(`${modalHead(t.name, 'Team decal')}<div class="modal-body tdc-one"><div class="dc-stage"><canvas id="tdcCar" aria-label="The car, drag to turn it"></canvas></div>
+    const D = window.RLDecals; let kn = state.ui.tdcKit || 1, id = D.team(t, kn); if (!id) return; let side = kn === 1 ? 'A' : 'B', g = null, fit = null, gone = false; const cols = ['#1f8bff', '#ff7a1a'], ps = (t.players || []).map((p) => (typeof p === 'string' ? p : p && p.name)).filter(Boolean).slice(0, 4), use = ps.filter((n) => { const c = D.choice && D.choice(n); return c === 'team' || (c == null && D.uses(n)); });
+    openModal(`${modalHead(t.name, 'Team decals')}<div class="modal-body tdc-one"><div class="seg tdc-kits" role="group" aria-label="Which decal">${TDC_KITS.map(([k, n]) => `<button data-tdkit="${k}">${n}</button>`).join('')}</div><div class="dc-stage"><canvas id="tdcCar" aria-label="The car, drag to turn it"></canvas></div>
       <div class="tdc-facts"><div><small>Pattern</small><b id="tdcP"></b></div><div><small>Club colours</small><span class="tdc-sw" id="tdcC"></span></div><div><small>Who drives it</small><b>${use.length ? esc(use.join(', ')) : ps.length ? 'Nobody in this squad right now' : 'No squad yet'}</b></div></div>
-      <div class="seg" role="group" aria-label="Side"><button class="active" data-tdside="A">Blue side</button><button data-tdside="B">Orange side</button></div><p class="help" style="margin:0">Only the bumpers and sills take the side’s colour, so you can still tell the teams apart. The decal itself never changes.</p></div>
+      <p class="help" id="tdcWhen" style="margin:0"></p></div>
       <div class="modal-foot">${list && list.length > 1 ? `<button class="btn" data-action="tdc-open" data-v="${(at + list.length - 1) % list.length}">Previous</button><button class="btn" data-action="tdc-open" data-v="${(at + 1) % list.length}" style="margin-right:auto">Next</button>` : '<button class="btn" data-action="tdc-tab" data-v="team" data-go="1" style="margin-right:auto">All team decals</button>'}<button class="btn primary" data-action="close-modal">Done</button></div>`, { cls: 'tdc-modal', focus: false, onClose: () => { gone = true; if (fit) window.removeEventListener('resize', fit); if (g) g.dispose(); } });
-    const cv = $('#tdcCar'), show = () => { if (gone) return; if (g && g.body) g.show({ decal: id, side, name: t.name, team: '#ffffff', cols }); else if (!g) tdcFlat(cv, id); }, facts = () => { const I = D.teamInfo(id); if ($('#tdcP')) { $('#tdcP').textContent = I.pattern; $('#tdcC').innerHTML = [...new Set(I.cols)].map((c) => `<i style="background:${c}"></i>`).join(''); } };
+    const cv = $('#tdcCar'), show = () => { if (gone) return; if (g && g.body) g.show({ decal: id, side, name: t.name, team: '#ffffff', cols }); else if (!g) tdcFlat(cv, id); }, facts = () => { const I = D.teamInfo(id); if ($('#tdcP')) { $('#tdcP').textContent = I.pattern; $('#tdcC').innerHTML = [...new Set(I.cols)].map((c) => `<i style="background:${c}"></i>`).join(''); $('#tdcWhen').textContent = ['Driven on the blue side.', 'Driven on the orange side.', 'Comes out on the orange side when the away decal looks too much like the opponent’s car.'][kn - 1] + ' Only the bumpers and sills take the side’s colour.'; document.querySelectorAll('[data-tdkit]').forEach((b) => { const on = +b.dataset.tdkit === kn; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); } };
     try { if (window.RLPitch3D && window.RLPitch3D.supported()) { g = new window.RLPitch3D.Garage(cv, { w: 420, h: 250 }); fit = () => { const w = cv.parentNode.clientWidth; if (w > 40) g.size(w, Math.round(w * 0.56)); }; window.addEventListener('resize', fit); fit(); g.ready.then(() => { show(); setTimeout(show, 700); }); dragCar(cv, g); } } catch (e) { g = null; }
     D.wait([id]).then(() => { if (!gone) { facts(); show(); } });
-    document.querySelectorAll('[data-tdside]').forEach((b) => b.addEventListener('click', () => { side = b.dataset.tdside; document.querySelectorAll('[data-tdside]').forEach((x) => x.classList.toggle('active', x === b)); show(); }));
+    document.querySelectorAll('[data-tdkit]').forEach((b) => b.addEventListener('click', () => { kn = +b.dataset.tdkit; id = D.team(t, kn); side = kn === 1 ? 'A' : 'B'; facts(); show(); }));
   }
   /** One preset, large: colour-changing or with colours of its own. */
   function openPreset(x, list, at) {
@@ -3088,7 +3089,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     items.push({ k: 'gallery', t: 'Theme gallery', wm: 'Themes', c: '#f472b6', a: 'nav', v: 'gallery', s: '1,066 themes, intros and music',
       prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Host cities and events</span><h2>Theme <em>gallery</em></h2><p>Every host city and event has its own colours, pattern, intro and music. Watch any intro or listen to its theme.</p></div>${galStrip()}` });
     if (window.RLDecals) items.push({ k: 'teamdecals', t: 'Decal gallery', wm: 'Decals', c: '#22d3ee', a: 'nav', v: 'teamdecals', s: 'Team, colour-changing and fixed-colour decals',
-      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Cars</span><h2>Decal <em>gallery</em></h2><p>Every club’s own team decal, 200 decals that take the colours of the match, and 100 that always look the same.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="teamdecals">Open the gallery</button></div>` });
+      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Cars</span><h2>Decal <em>gallery</em></h2><p>Three team decals for every club, 200 decals that take the colours of the match, and 100 that always look the same.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="teamdecals">Open the gallery</button></div>` });
     items.push({ k: 'settings', t: 'Settings', c: TABS.settings.c, a: 'hub-path', v: 'settings', s: 'Speed, sound, music, help', prev: tabPrev('settings') });
     gmItems = items; gmKey = '';
     let sel = state.ui.menuSel; if (!items.some((x) => x.k === sel)) sel = items[0].k;
@@ -3665,7 +3666,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
             <div class="tp-name">
               <span class="tp-eyebrow">${esc(seasonLabel(se))} · ${esc(REGIONS[t.region] || t.region)}</span>
               <h1>${esc(t.name)}</h1>
-              <div class="tp-tags"><button type="button" class="tp-fav${isFav(t.name) ? ' on' : ''}" data-action="fav-team" data-v="${esc(t.name)}" aria-pressed="${isFav(t.name)}" title="${isFav(t.name) ? 'Remove from your favourites' : 'Add to your favourites: they come first in Quick jump and get a star in the rankings'}">${isFav(t.name) ? '★ Favourite' : '☆ Add to favourites'}</button>${window.RLDecals ? `<button type="button" class="tp-fav" data-action="decals" data-v="${esc(t.id)}" title="Choose the look of this team's cars">Car decals</button><button type="button" class="tp-fav" data-action="tdc-team" data-v="${esc(t.id)}" title="The decal only this club has">Team decal</button>` : ''}<span class="region-tag">${esc(t.region)}</span><span class="pill">${esc(t.tag || '')}</span>${titles ? `<span class="pill gold" title="Real titles at the events in the simulator">🏆 ${titles} title${titles === 1 ? '' : 's'}</span>` : ''}</div>
+              <div class="tp-tags"><button type="button" class="tp-fav${isFav(t.name) ? ' on' : ''}" data-action="fav-team" data-v="${esc(t.name)}" aria-pressed="${isFav(t.name)}" title="${isFav(t.name) ? 'Remove from your favourites' : 'Add to your favourites: they come first in Quick jump and get a star in the rankings'}">${isFav(t.name) ? '★ Favourite' : '☆ Add to favourites'}</button>${window.RLDecals ? `<button type="button" class="tp-fav" data-action="decals" data-v="${esc(t.id)}" title="Choose the look of this team's cars">Car decals</button><button type="button" class="tp-fav" data-action="tdc-team" data-v="${esc(t.id)}" title="This club's home, away and third decal">Team decals</button>` : ''}<span class="region-tag">${esc(t.region)}</span><span class="pill">${esc(t.tag || '')}</span>${titles ? `<span class="pill gold" title="Real titles at the events in the simulator">🏆 ${titles} title${titles === 1 ? '' : 's'}</span>` : ''}</div>
             </div>
             <div class="tp-ovr"><b>${t.ovr}</b><small>Team rating</small></div>
           </div>
@@ -3952,6 +3953,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       case 'open-settings': openSettings(); break;
       case 'decals': openDecals(v || null); break;
       case 'tdc-kind': state.ui.tdcKind = v; render(); break;
+      case 'tdc-kit': state.ui.tdcKit = +v; render(); break;
       case 'tdc-more': tdcMake(12); render(); break;
       case 'tdc-open': if (TDC && TDC.list[+v]) { const l = TDC.list; closeModal(); if (l[+v].t) openTeamDecal(l[+v].t, l, +v); else openPreset(l[+v], l, +v); } break;
       case 'tdc-tab': if (el.dataset.go) { state.ui.tdcTab = v; closeModal(); go('teamdecals'); break; } state.ui.tdcTab = v; state.ui.tdcQ = ''; render(); break;
@@ -4200,7 +4202,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26i', items: [
+  const WHATS_NEW = { v: '2026-12-26j', items: [
+    ['👕', 'Home, away and third decals', 'Every club now has three team decals, like kits. The blue side drives home, the orange side away, and the third comes out when away looks too much like the opponent.'],
     ['🍩', 'Fifty more fixed-colour decals', 'Now a hundred: ball pits, doughnuts, feathers, chrome, dice, quilted leather, jellyfish, a black hole and many more.'],
     ['🧊', 'Decals that look three-dimensional', 'Shapes with thickness and shadows, carved and rounded patterns, optical-illusion surfaces and logos that stand off the car. The cars themselves are as smooth as before.'],
     ['✨', 'Even more detail on every decal', 'Racing strips, vents, pinstripe scrolls, stencils and more on top of each design, stripes around the wheel arches, bevelled patterns, and paint that catches the light.'],
@@ -4331,7 +4334,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 50 more fixed-colour decals.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: home, away and third decals for every club.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
