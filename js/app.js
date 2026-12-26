@@ -4202,7 +4202,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26l', items: [
+  const WHATS_NEW = { v: '2026-12-26m', items: [
+    ['🛡️', 'Choose any club’s logo in custom worlds', 'Open a team in the world editor and tap its logo: design it piece by piece, upload your own picture, or take one of over 400 existing logos.'],
     ['🖌️', '100 more colour-changing decals', 'Art deco fans, race liveries, spray fades, constellations, feathers, quilted paint, chrome, dice and more, all in the colours of the match or the host city.'],
     ['🎲', 'Who drives which decal', '60% of players now drive a colour-changing decal, 20% one with fixed colours and 20% their team’s.'],
     ['👕', 'Home, away and third decals', 'Every club now has three team decals, like kits. The blue side drives home, the orange side away, and the third comes out when away looks too much like the opponent.'],
@@ -4336,7 +4337,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 100 more colour-changing decals.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: choose club logos yourself in custom worlds.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

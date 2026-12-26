@@ -968,6 +968,7 @@
       const base = E.teamStrength(t);
       const tier = orgTier(t.name, !!t.partner, base);
       C.teams[cid] = { id: cid, name: t.name, tag: t.tag, region: t.region, color: t.color, roster, tier, budget: startBudget(tier, base) };
+      if (t.logoRef) C.teams[cid].logoKey = t.logoRef; else if (t.logoOwn) { Object.assign(C.teams[cid], { logoCustom: t.logoOwn.d, logoColor: t.logoOwn.color, logoKey: 'custom:' + cid, logoWorld: t.logoOwn }); applyCustomLogo(C.teams[cid]); }
       if (t.logoGen) { C.teams[cid].logoGen = true; C.teams[cid].logoSeed = t.logoSeed; }
       if (teamId && cid === 'c:' + teamId) C.teams[cid].budget = Math.round((C.teams[cid].budget * diff().start) / 1000) * 1000;
     });
@@ -2346,6 +2347,8 @@
   function genLogo(name, color, tag, monoOnly, seed, opt) {
     const O = opt && typeof opt === 'object' ? opt : null; // a logo designed by hand: every choice fixed, nothing random
     if (O && typeof O.img === 'string' && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(O.img)) return O.img; // an uploaded image
+    if (O && O.text) tag = String(O.text); // its own letters instead of the club's tag
+    if (O && O.nm && O.arch !== 'wordmark') name = String(O.nm); // (the name it was designed under: a later rename does not change the drawing)
     const h = (k) => hash(name + (seed ? '#' + seed : '') + '|' + k), pk = (arr, k) => arr[Math.floor(h(k) * arr.length)];
     const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#3b82f6';
     const lumOf = (x) => 0.2126 * parseInt(x.slice(1, 3), 16) / 255 + 0.7152 * parseInt(x.slice(3, 5), 16) / 255 + 0.0722 * parseInt(x.slice(5, 7), 16) / 255;
@@ -3319,22 +3322,23 @@
   const LOGO_DECOS = ['None', 'Star', 'Three stars', 'Ribbon', 'Top bar'];
   const LOGO_C2 = ['#f8fafc', '#0c1224', '#facc15', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#3b82f6', '#0ea5e9', '#22c55e', '#94a3b8'];
   const LOGO_DEFAULT = { shape: 'shield', style: 0, emblem: 'tag', c2: '#f8fafc', font: 0, italic: true, inner: false, bar: false, deco: 0, withTag: false, arch: 'badge', v: 0, vseed: 0 };
-  const logoTarget = () => (api.state.ui.logoEdit && C ? api.state.ui.logoEdit.d : logoDesign());
+  const logoTarget = () => (api.state.ui.logoEdit && (C || api.state.ui.logoEdit.ext) ? api.state.ui.logoEdit.d : logoDesign());
   const logoDesign = () => { const w = (api.state.ui.cown = api.state.ui.cown || {}); return (w.logo = Object.assign({}, LOGO_DEFAULT, w.logo || {})); };
   const ownLogo = (o) => genLogo(o.name || 'Your Club', o.color, o.tag || 'YOU', false, 0, logoDesign());
   /** The logo designer for your own club: shape, style, emblem, second colour and lettering. */
-  function logoDesigner(o) {
+  function logoDesigner(o, part) {
     const d = logoTarget(), mini = (inner) => `<svg viewBox="0 0 64 64" aria-hidden="true">${inner}</svg>`;
     const btn = (k, v, on, inner, label) => `<button role="radio" aria-checked="${on}" class="co-opt ${on ? 'on' : ''}" data-action="career-logo" data-k="${k}" data-v="${esc(String(v))}" title="${esc(label)}" aria-label="${esc(label)}">${inner}</button>`;
     const textish = d.emblem === 'tag' || d.emblem === 'letter';
     const up = `<div class="co-lrow co-up"><small>Your own image</small><div class="co-upr"><label class="btn sm co-upbtn">${global.RLIcon ? global.RLIcon('upload') : ''} ${d.img ? 'Replace image' : 'Upload image'}<input type="file" id="ownImg" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>${d.img ? `<button class="btn sm" data-action="career-logo" data-k="noimg">Remove image</button>` : ''}<span class="muted">PNG, JPG, WEBP, GIF or SVG. Square images work best.</span></div></div>`;
+    if (part === 'up') return `<div class="co-step co-logo">${up}<p class="muted co-imgnote">${d.img ? 'Your image is the club logo.' : 'Pick a picture from your device. It is made to fit and stays see-through where it is.'}</p></div>`;
     if (d.img) return `<div class="co-step co-logo"><h3><i>★</i> Logo</h3>${up}<p class="muted co-imgnote">Your image is the club logo. Remove it to design one instead.</p></div>`;
     return `<div class="co-step co-logo"><h3><i>★</i> Logo <button class="btn sm co-rand" data-action="career-logo" data-k="random">${global.RLIcon ? global.RLIcon('replay') : ''} Surprise me</button></h3>
-      ${up}
+      ${part ? '' : up}
       <div class="co-lrow"><small>Logo type</small><div class="seg co-font" role="radiogroup" aria-label="Logo type">${LOGO_ARCH.map(([k, n]) => `<button role="radio" aria-checked="${(d.arch || 'badge') === k}" class="${(d.arch || 'badge') === k ? 'active' : ''}" data-action="career-logo" data-k="arch" data-v="${k}">${n}</button>`).join('')}</div>${(d.arch || 'badge') !== 'badge' ? `<button class="btn sm co-rand" data-action="career-logo" data-k="variant">${global.RLIcon ? global.RLIcon('replay') : ''} Next variant</button>` : ''}</div>
       ${['badge', 'pixel'].includes(d.arch || 'badge') ? `<div class="co-lrow"><small>Shape</small><div class="co-opts" role="radiogroup" aria-label="Logo shape">${Object.keys(GEN_SHAPES).map((k) => btn('shape', k, d.shape === k, mini(`<path d="${GEN_SHAPES[k]}" fill="currentColor"/>`), k)).join('')}</div></div>` : ''}
       ${(d.arch || 'badge') === 'badge' ? `<div class="co-lrow"><small>Style</small><div class="co-opts" role="radiogroup" aria-label="Logo style">${LOGO_STYLES.map((n, i) => btn('style', i, d.style === i, `<img src="${genLogo(o.name || 'Your Club', o.color, o.tag || 'YOU', false, 0, Object.assign({}, d, { style: i }))}" alt="" />`, n)).join('')}</div></div>` : ''}
-      <div class="co-lrow"><small>Emblem</small><div class="co-opts" role="radiogroup" aria-label="Logo emblem">${btn('emblem', 'tag', d.emblem === 'tag', `<b>${esc((o.tag || 'TAG').slice(0, 4))}</b>`, 'Tag')}${btn('emblem', 'letter', d.emblem === 'letter', `<b>${esc((o.tag || 'T')[0])}</b>`, 'Initial')}${Object.keys(GEN_GLYPHS).map((k) => btn('emblem', k, d.emblem === k, `<svg viewBox="0 0 64 64" fill="currentColor" color="currentColor" style="--bg:#1b2438" aria-hidden="true">${GEN_GLYPHS[k]}</svg>`, k)).join('')}</div></div>
+      <div class="co-lrow"><small>Emblem</small>${part ? `<label class="co-letters">Letters in the logo<input class="input" id="edText" maxlength="4" placeholder="${esc(o.tag || '')}" value="${esc(d.text || '')}" autocomplete="off" /></label>` : ''}<div class="co-opts" role="radiogroup" aria-label="Logo emblem">${btn('emblem', 'tag', d.emblem === 'tag', `<b>${esc((d.text || o.tag || 'TAG').slice(0, 4))}</b>`, 'Tag')}${btn('emblem', 'letter', d.emblem === 'letter', `<b>${esc((d.text || o.tag || 'T')[0])}</b>`, 'Initial')}${Object.keys(GEN_GLYPHS).map((k) => btn('emblem', k, d.emblem === k, `<svg viewBox="0 0 64 64" fill="currentColor" color="currentColor" style="--bg:#1b2438" aria-hidden="true">${GEN_GLYPHS[k]}</svg>`, k)).join('')}</div></div>
       <div class="co-lrow"><small>Second colour</small><div class="co-cols co-c2" role="radiogroup" aria-label="Second colour">${LOGO_C2.map((c) => `<button role="radio" aria-checked="${c === d.c2}" class="${c === d.c2 ? 'on' : ''}" style="--sw:${c}" data-action="career-logo" data-k="c2" data-v="${c}" aria-label="Second colour ${c}"></button>`).join('')}<label class="co-pick-col" title="Any colour"><input type="color" id="ownC2" value="${d.c2}" aria-label="Any second colour" /></label></div></div>
       ${(d.arch || 'badge') === 'badge' ? `<div class="co-lrow"><small>Decoration</small><div class="seg co-font" role="radiogroup" aria-label="Decoration">${LOGO_DECOS.map((n, i) => `<button role="radio" aria-checked="${(+d.deco || 0) === i}" class="${(+d.deco || 0) === i ? 'active' : ''}" data-action="career-logo" data-k="deco" data-v="${i}">${n}</button>`).join('')}</div></div>` : ''}
       <div class="co-lrow">${textish || d.withTag ? `<small>Lettering</small><div class="seg co-font" role="radiogroup" aria-label="Font">${LOGO_FONTS.map((n, i) => `<button role="radio" aria-checked="${d.font === i}" class="${d.font === i ? 'active' : ''}" data-action="career-logo" data-k="font" data-v="${i}">${n}</button>`).join('')}</div>` : '<small>Details</small>'}
@@ -3448,11 +3452,12 @@
     const c2 = root.querySelector('#ownC2'); if (c2) c2.addEventListener('change', () => { getD().c2 = c2.value; redraw(); });
     const img = root.querySelector('#ownImg'); if (img) img.addEventListener('change', () => { const f = img.files && img.files[0]; if (f) readLogoImage(f, (url) => { getD().img = url; redraw(); }); });
     root.querySelectorAll('[data-logo-t]').forEach((cb) => cb.addEventListener('change', () => { getD()[cb.dataset.logoT] = cb.checked; redraw(); }));
+    const tx = root.querySelector('#edText'); if (tx) tx.addEventListener('input', () => { const D2 = getD(), E2 = api.state.ui.logoEdit, v = tx.value.replace(/[^\p{L}\p{N}]/gu, '').toUpperCase().slice(0, 4); if (v) D2.text = v; else delete D2.text; const im = root.querySelector('.co-stick .co-edimg:last-child img'); if (im) im.src = genLogo(E2.ext.name, E2.color, E2.ext.tag, false, 0, D2); }); // (only the preview: redrawing everything would swallow the next click)
     const col = root.querySelector('#edCol'); if (col) col.addEventListener('change', () => { api.state.ui.logoEdit.color = col.value; redraw(); });
   }
   /** Change your club's logo (and main colour) during a career. */
   function openLogoEditor() {
-    const E2 = api.state.ui.logoEdit; if (!E2 || !C || V()) return;
+    const E2 = api.state.ui.logoEdit; if (E2 && E2.ext) { openLogoStudio(); return; } if (!E2 || !C || V()) return;
     const t = userTeam(), o = { name: t.name, tag: t.tag, color: E2.color };
     const prev = genLogo(t.name, E2.color, t.tag, false, 0, E2.d);
     api.openModal(`${api.modalHead('Club logo', 'Design a new logo for ' + esc(t.name) + ' or upload your own image.')}
@@ -3461,9 +3466,44 @@
         <div class="co-lrow"><small>Main colour</small><div class="co-cols co-c2" role="radiogroup" aria-label="Main colour">${OWN_COLS.map((c) => `<button role="radio" aria-checked="${c === E2.color}" class="${c === E2.color ? 'on' : ''}" style="--sw:${c}" data-action="career-logoedcol" data-v="${c}" aria-label="Colour ${c}"></button>`).join('')}<label class="co-pick-col" title="Any colour"><input type="color" id="edCol" value="${/^#[0-9a-f]{6}$/i.test(E2.color) ? E2.color : '#3b82f6'}" aria-label="Any colour" /></label></div></div>
         ${logoDesigner(o)}
       </div>
-      <div class="modal-foot">${t.logoCustom ? '<button class="btn" data-action="career-logorestore">Restore original logo</button>' : ''}<button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-logosave">Save logo</button></div>`, { size: 'lg', cls: 'co-edmodal', focus: false, onClose: () => { api.state.ui.logoEdit = null; } });
+      <div class="modal-foot">${t.logoCustom && t.logoOrig ? '<button class="btn" data-action="career-logorestore">Restore original logo</button>' : ''}<button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="career-logosave">Save logo</button></div>`, { size: 'lg', cls: 'co-edmodal', focus: false, onClose: () => { api.state.ui.logoEdit = null; } });
     const root = document.querySelector('.co-edmodal'); if (root) bindLogoInputs(root, () => api.state.ui.logoEdit.d, openLogoEditor);
   }
+  /* The logo studio: the same designer for any club, used by the world editor (js/world.js). Three ways: design it, upload a picture, or take
+     a logo that exists. E2.ext: { name, tag, now (badge html), real (its own real logo's name), save({ d } | { ref }, colour), back() } */
+  let realLogos = null;
+  const logoNames = () => realLogos || (realLogos = Object.keys(global.RL_LOGOS || {}).filter((n) => !GEN_SET.has(n) && !/:/.test(n) && LOGO_BOOK.has(n)).sort((a, b) => a.localeCompare(b)));
+  const LOGO_BOOK = new Set(Object.keys(global.RL_LOGOS || {})); // (the logos that came with the app, before anything is generated)
+  function logoGrid(E2) {
+    const q = String(E2.q || '').trim().toLowerCase(), l = logoNames().filter((n) => !q || n.toLowerCase().includes(q)), n = E2.more || 60;
+    return `<p class="muted co-found">${l.length} logo${l.length === 1 ? '' : 's'}</p><div class="co-logos" role="radiogroup" aria-label="Existing logos">${l.slice(0, n).map((x) => `<button type="button" role="radio" aria-checked="${E2.ref === x}" class="${E2.ref === x ? 'on' : ''}" data-action="career-logoref" data-v="${esc(x)}" title="${esc(x)}"><img src="${LOGO_SRC.get(x)}" alt="" loading="lazy" /><span>${esc(x)}</span></button>`).join('')}</div>${l.length > n ? `<button type="button" class="btn sm" data-action="career-logomore">Show more</button>` : ''}`;
+  }
+  const LOGO_SRC = new Map(Object.entries(global.RL_LOGOS || {}));
+  function openLogoStudio() {
+    const E2 = api.state.ui.logoEdit, X = E2.ext, tab = E2.tab, o = { name: X.name, tag: X.tag, color: E2.color };
+    const old = document.querySelector('.co-studio .modal-body'), y = old ? old.scrollTop : 0, ys = old ? [...old.querySelectorAll('.co-opts, .co-font')].map((e) => [e.scrollTop, e.scrollLeft]) : [];
+    const ok = tab === 'real' ? !!E2.ref : tab === 'up' ? !!E2.d.img : true, src = !ok ? '' : tab === 'real' ? LOGO_SRC.get(E2.ref) : genLogo(X.name, E2.color, X.tag, false, 0, E2.d);
+    api.openModal(`${api.modalHead('Club logo', 'Choose the logo of ' + esc(X.name) + ' yourself.')}
+      <div class="co-edprev co-stick"><div class="co-edimg"><span>Now</span>${X.now}</div><span class="co-arrow" aria-hidden="true">→</span><div class="co-edimg"><span>New</span>${src ? `<img src="${src}" alt="New logo preview" />` : '<i class="co-none">Nothing chosen yet</i>'}</div></div>
+      <div class="modal-body co-edit">
+        <div class="seg co-ways" role="tablist" aria-label="Way to choose">${[['make', 'Design it'], ['up', 'Upload a picture'], ['real', 'Existing logos']].map(([k, n]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'active' : ''}" data-action="career-logotab" data-v="${k}">${n}</button>`).join('')}</div>
+        ${tab === 'make' ? `<div class="co-lrow"><small>Main colour</small><div class="co-cols co-c2" role="radiogroup" aria-label="Main colour">${OWN_COLS.map((c) => `<button type="button" role="radio" aria-checked="${c === E2.color}" class="${c === E2.color ? 'on' : ''}" style="--sw:${c}" data-action="career-logoedcol" data-v="${c}" aria-label="Colour ${c}"></button>`).join('')}<label class="co-pick-col" title="Any colour"><input type="color" id="edCol" value="${/^#[0-9a-f]{6}$/i.test(E2.color) ? E2.color : '#3b82f6'}" aria-label="Any colour" /></label></div>
+          <label class="co-same"><input type="checkbox" id="edSame" ${E2.same ? 'checked' : ''} /> Make this the club colour too</label></div>${logoDesigner(o, 'make')}` : tab === 'up' ? logoDesigner(o, 'up') : `<input class="input" id="edQ" placeholder="Search a club" value="${esc(E2.q || '')}" aria-label="Search a club" autocomplete="off" /><div id="edGrid">${logoGrid(E2)}</div>`}
+      </div>
+      <div class="modal-foot">${X.real ? '<button class="btn" data-action="career-logoown" style="margin-right:auto">Original logo</button>' : ''}<button class="btn" data-action="career-logoback">Back</button><button class="btn primary" data-action="career-logosave" ${ok ? '' : 'disabled'}>Use this logo</button></div>`, { size: 'lg', cls: 'co-edmodal co-studio', focus: false, onClose: () => { api.state.ui.logoEdit = null; } });
+    const root = document.querySelector('.co-studio'), body = root.querySelector('.modal-body'); body.scrollTop = y; [...body.querySelectorAll('.co-opts, .co-font')].forEach((e, i) => { if (ys[i]) { e.scrollTop = ys[i][0]; e.scrollLeft = ys[i][1]; } });
+    bindLogoInputs(root, () => api.state.ui.logoEdit.d, openLogoStudio);
+    const sm = root.querySelector('#edSame'); if (sm) sm.addEventListener('change', () => { E2.same = sm.checked; });
+    const qi = root.querySelector('#edQ'); if (qi) qi.addEventListener('input', () => { E2.q = qi.value; E2.more = 60; root.querySelector('#edGrid').innerHTML = logoGrid(E2); });
+  }
+  function startLogoStudio(X) {
+    const L = X.logo || {}, d = Object.assign({}, LOGO_DEFAULT, L.d || (L.ref ? {} : { arch: 'badge' }));
+    if (!d.nm) d.nm = X.name;
+    api.state.ui.logoEdit = { ext: X, d, color: L.color || X.color || '#3b82f6', same: !L.d, ref: L.ref || (X.real && !L.d ? X.real : null), tab: L.d ? (L.d.img ? 'up' : 'make') : L.ref ? 'real' : 'make', img: L.d && L.d.img };
+    openLogoStudio();
+  }
+  /** a random design for the designer's fields (also "Surprise me") */
+  function randomLogo(d) { const keys = Object.keys(GEN_GLYPHS); Object.assign(d, { shape: pick(Object.keys(GEN_SHAPES)), style: ri(0, GEN_STYLES - 1), emblem: Math.random() < 0.45 ? pick(['tag', 'letter']) : pick(keys), c2: pick(LOGO_C2), font: ri(0, GEN_FONTS.length - 1), italic: Math.random() < 0.6, inner: Math.random() < 0.3, bar: Math.random() < 0.3, deco: Math.random() < 0.6 ? 0 : ri(1, GEN_DECOS - 1), withTag: Math.random() < 0.3, arch: Math.random() < 0.5 ? 'badge' : pick(GEN_ARCHES), v: ri(0, 7), vseed: ri(1, 99999) });  return d; }
   /** Rename your club: a new name and tag; the logo stays, results and history keep the old name. */
   function renameCheck() {
     const R = api.state.ui.renameEd || {}, t = userTeam();
@@ -3672,7 +3712,7 @@
   function saveClubLogo() {
     const E2 = api.state.ui.logoEdit; if (!E2 || !C) return;
     const t = userTeam();
-    if (!t.logoCustom) { t.logoOrig = { key: t.logoKey || null, color: t.color }; }
+    if (!t.logoCustom || (t.logoWorld && !t.logoOrig)) { t.logoOrig = { key: t.logoKey || null, color: t.color }; }
     t.logoCustom = Object.assign({}, E2.d); t.color = E2.color; delete t.logoColor; t.logoKey = 'custom:' + t.id;
     applyCustomLogo(t); bump();
     news('career', `<b>${esc(t.name)}</b> unveil a new club logo.`);
@@ -3683,7 +3723,7 @@
     const t = userTeam(), o = t.logoOrig || {};
     if (o.key) t.logoKey = o.key; else delete t.logoKey;
     if (o.color) t.color = o.color;
-    delete t.logoCustom; delete t.logoOrig; bump();
+    delete t.logoCustom; delete t.logoOrig; if (t.logoWorld) { t.logoCustom = t.logoWorld.d; t.logoColor = t.logoWorld.color; t.logoKey = 'custom:' + t.id; applyCustomLogo(t); } bump();
     save(); api.closeModal(); api.toast('Original logo restored.'); api.render();
   }
   function bindOrgQ(app) {
@@ -5154,14 +5194,18 @@
       case 'career-orglvl': api.state.ui.corgLvl = v; api.render(); return true;
       case 'career-logo': { const d = logoTarget(), k = el.dataset.k;
         if (k === 'noimg') delete d.img;
-        else if (k === 'random') { const keys = Object.keys(GEN_GLYPHS); Object.assign(d, { shape: pick(Object.keys(GEN_SHAPES)), style: ri(0, GEN_STYLES - 1), emblem: Math.random() < 0.45 ? pick(['tag', 'letter']) : pick(keys), c2: pick(LOGO_C2), font: ri(0, GEN_FONTS.length - 1), italic: Math.random() < 0.6, inner: Math.random() < 0.3, bar: Math.random() < 0.3, deco: Math.random() < 0.6 ? 0 : ri(1, GEN_DECOS - 1), withTag: Math.random() < 0.3, arch: Math.random() < 0.5 ? 'badge' : pick(GEN_ARCHES), v: ri(0, 7), vseed: ri(1, 99999) }); }
+        else if (k === 'random') randomLogo(d);
         else if (k === 'style' || k === 'font' || k === 'deco') d[k] = +v;
         else if (k === 'arch') d.arch = v;
         else if (k === 'variant') { d.v = (+d.v || 0) + 1; d.vseed = ri(1, 99999); } else if (k === 'shape' || k === 'emblem' || k === 'c2') d[k] = v;
-        if (api.state.ui.logoEdit && C) openLogoEditor(); else api.render(); return true; }
+        if (api.state.ui.logoEdit && (C || api.state.ui.logoEdit.ext)) openLogoEditor(); else api.render(); return true; }
       case 'career-editlogo': { const t = userTeam(); api.state.ui.logoEdit = { d: Object.assign({}, LOGO_DEFAULT, t.logoCustom || t.logoOpt || {}), color: t.color || '#3b82f6' }; openLogoEditor(); return true; }
       case 'career-logoedcol': if (api.state.ui.logoEdit) { api.state.ui.logoEdit.color = v; openLogoEditor(); } return true;
-      case 'career-logosave': saveClubLogo(); return true;
+      case 'career-logotab': { const E2 = api.state.ui.logoEdit; if (E2 && E2.ext) { if (E2.d.img) E2.img = E2.d.img; if (v === 'up') { if (E2.img) E2.d.img = E2.img; } else delete E2.d.img; E2.tab = v; openLogoStudio(); } return true; }
+      case 'career-logoref': { const E2 = api.state.ui.logoEdit; if (E2 && E2.ext && LOGO_SRC.has(v)) { E2.ref = v; const g = document.querySelector('.co-studio #edGrid'), im = document.querySelector('.co-studio .co-stick .co-edimg:last-child'); g.querySelectorAll('.co-logos button').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); im.innerHTML = `<span>New</span><img src="${LOGO_SRC.get(v)}" alt="New logo preview" />`; document.querySelector('.co-studio [data-action="career-logosave"]').disabled = false; } return true; }
+      case 'career-logomore': { const E2 = api.state.ui.logoEdit; if (E2 && E2.ext) { E2.more = (E2.more || 60) + 120; document.querySelector('.co-studio #edGrid').innerHTML = logoGrid(E2); } return true; }
+      case 'career-logoback': case 'career-logoown': { const E2 = api.state.ui.logoEdit; if (E2 && E2.ext) { const X = E2.ext; api.state.ui.logoEdit = null; if (a === 'career-logoown') X.save(null); X.back(); } return true; }
+      case 'career-logosave': { const E2 = api.state.ui.logoEdit; if (E2 && E2.ext) { const X = E2.ext, d = Object.assign({}, E2.d); if (E2.tab !== 'up') delete d.img; if (E2.tab === 'real' ? !E2.ref : E2.tab === 'up' && !d.img) return true; api.state.ui.logoEdit = null; X.save(E2.tab === 'real' ? { ref: E2.ref } : { d: E2.tab === 'up' ? { img: d.img } : d, color: E2.color }, E2.tab === 'make' && E2.same ? E2.color : null); X.back(); return true; } saveClubLogo(); return true; }
       case 'career-details': { const d = userTeam().details || {}; api.state.ui.detEd = { nick: d.nick || '', motto: d.motto || '', arena: d.arena || '' }; openDetails(); return true; }
       case 'career-detsave': saveDetails(); return true;
       case 'career-rival': if (id && C.teams[id] && id !== C.user) { C.rival = id; news('career', `<b>${esc(userTeam().name)}</b> name <b>${esc(C.teams[id].name)}</b> as their rivals.`); clubEvent('⚔️', `Named <b>${esc(C.teams[id].name)}</b> as rivals`); } else delete C.rival; save(); api.closeModal(); api.render(); return true;
@@ -5315,7 +5359,15 @@
 
   /** generators shared with the tournament builder (js/builder.js) */
   global.RLGen = {
-    logo: (name, color, tag, seed) => genLogo(name, color, tag, false, seed || 0),
+    logo: (name, color, tag, seed, opt) => genLogo(name, color, tag, false, seed || 0, opt),
+    studio: startLogoStudio, randomLogo: () => randomLogo(Object.assign({}, LOGO_DEFAULT)), realLogo: (n) => LOGO_SRC.get(n) || null,
+    /** A logo choice from a file, checked: only known fields. */
+    cleanLogo(x) {
+      if (!x || typeof x !== 'object') return null; if (typeof x.ref === 'string') return LOGO_SRC.has(x.ref) ? { ref: x.ref } : null; const d = x.d; if (!d || typeof d !== 'object') return null; const hex = (v, f) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : f), color = hex(x.color, '#3b82f6');
+      if (d.img != null) return typeof d.img === 'string' && d.img.length < 90000 && /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(d.img) ? { d: { img: d.img }, color } : null;
+      const word = (v, f) => (typeof v === 'string' && /^[a-z0-9_-]{1,24}$/i.test(v) ? v : f), num = (v, m) => Math.max(0, Math.min(m, Math.floor(+v) || 0)), D = LOGO_DEFAULT, o = { shape: word(d.shape, D.shape), style: num(d.style, GEN_STYLES - 1), emblem: word(d.emblem, D.emblem), c2: hex(d.c2, D.c2), font: num(d.font, GEN_FONTS.length - 1), deco: num(d.deco, GEN_DECOS - 1), arch: word(d.arch, D.arch), v: num(d.v, 1e6), vseed: num(d.vseed, 1e6) };
+      ['italic', 'inner', 'bar', 'withTag'].forEach((k) => { o[k] = !!d[k]; }); if (typeof d.text === 'string') { const t = d.text.replace(/[^\p{L}\p{N}]/gu, '').toUpperCase().slice(0, 4); if (t) o.text = t; } if (typeof d.nm === 'string') o.nm = d.nm.replace(/[<>&"'\u0000-\u001f]/g, '').slice(0, 32); return { d: o, color };
+    },
     logoSpace: () => logoSpace(),
     name: (country, region, avoid) => previewName(country, region, avoid || new Set()),
     countries: ROOKIE_COUNTRIES,

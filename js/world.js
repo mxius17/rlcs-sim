@@ -260,14 +260,16 @@
     RK.forEach((r) => (w.regions[r] || []).forEach((t) => {
       const players = t.players.map((p) => ({ name: p.name, country: p.country, flag: flagOf(p.country), rating: clamp(+p.rating || 70, 40, 99), age: p.age || undefined, pot: p.pot || undefined }));
       const ovr = Math.round(players.slice(0, 3).reduce((s, p) => s + p.rating, 0) / Math.max(1, Math.min(3, players.length)));
-      out.push({ id: tid(w, t), name: t.name, tag: t.tag, region: r, color: t.color, logoGen: !t.realLogo, logoSeed: t.seed, players, ovr, season: 'world' });
+      out.push({ id: tid(w, t), name: t.name, tag: t.tag, region: r, color: t.color, logoGen: !t.realLogo && !t.logo, logoSeed: t.seed, logoRef: (t.logo && t.logo.ref) || undefined, logoOwn: t.logo && t.logo.d ? { d: t.logo.d, color: t.logo.color } : undefined, logoKey: t.logo ? 'world:' + tid(w, t) : undefined, players, ovr, season: 'world' });
     }));
     return out;
   }
   function registerLogos(w) {
     const L = (global.RL_LOGOS = global.RL_LOGOS || {});
     if (!global.RLGen) return;
-    RK.forEach((r) => (w.regions[r] || []).forEach((t) => { if (t.realLogo && L[t.name]) { L['world:' + tid(w, t)] = L[t.name]; return; } L['world:' + tid(w, t)] = L[t.name] = global.RLGen.logo(t.name, t.color, t.tag, t.seed); }));
+    RK.forEach((r) => (w.regions[r] || []).forEach((t) => { if (t.logo) { // chosen by hand: under this team's own key, so a real club's logo is never replaced
+      const src = t.logo.ref ? global.RLGen.realLogo(t.logo.ref) : global.RLGen.logo(t.name, t.logo.color || t.color, t.tag, 0, t.logo.d); if (src) { L['world:' + tid(w, t)] = src; if (!global.RLGen.realLogo(t.name)) L[t.name] = src; return; } }
+      if (t.realLogo && L[t.name]) { L['world:' + tid(w, t)] = L[t.name]; return; } L['world:' + tid(w, t)] = L[t.name] = global.RLGen.logo(t.name, t.color, t.tag, t.seed); }));
   }
   const ready = (w) => RK.every((r) => (w.regions[r] || []).length >= MIN);
   const ovrOf = (t) => Math.round(t.players.slice(0, 3).reduce((s, p) => s + (+p.rating || 0), 0) / 3);
@@ -574,7 +576,7 @@
         if (players.length < 3) return null;
         teams++;
         const name = str(t.name, 32, 'Team');
-        return { id: Math.random().toString(36).slice(2, 9), name, tag: str(t.tag, 4, name.slice(0, 3)).toUpperCase(), color: okHex(t.color) ? t.color : hsl(ri(0, 359), 70, 48), seed: num(t.seed, 1, 9999, ri(1, 9999)), players };
+        return { id: Math.random().toString(36).slice(2, 9), name, tag: str(t.tag, 4, name.slice(0, 3)).toUpperCase(), color: okHex(t.color) ? t.color : hsl(ri(0, 359), 70, 48), seed: num(t.seed, 1, 9999, ri(1, 9999)), players, logo: (global.RLGen && global.RLGen.cleanLogo(t.logo)) || undefined, realLogo: !!t.realLogo && hasLogo(name) || undefined };
       }).filter(Boolean);
     });
     if (x.rules && typeof x.rules === 'object') { const rr = {}; const sp = cleanSplits(x.rules.splits); if (sp) rr.splits = sp; const od = cleanOrder(x.rules.order); if (od) rr.order = od; Object.keys(RULE_OPTS).forEach((k) => { const v = x.rules[k]; if (optsOf(k, rr.splits ? rr : RULE_DEF).some(([o]) => o === v)) rr[k] = v; }); w.rules = rr; }
@@ -677,11 +679,11 @@
     const opts = (c) => all.map((x) => `<option value="${esc(x)}" ${x === c ? 'selected' : ''}>${esc(x)}</option>`).join('');
     K.openModal(`${K.modalHead('Edit team', esc(REGIONS[reg]) + ' · everything is yours to change. The first three players start.')}
       <form class="modal-body bt-tform" id="wdTeamForm">
-        <div class="bt-thead"><span class="bt-tlogo">${K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: 'world:' + tid(w, t) }, 'lg')}</span><div class="bt-row3">
+        <div class="bt-thead"><button type="button" class="bt-tlogo wd-logobtn" data-action="wd-tlogopick" data-v="${i}" aria-label="Choose the logo" title="Choose the logo">${K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: 'world:' + tid(w, t) }, 'lg')}</button><div class="bt-row3">
           <label>Team name<input class="input" name="name" maxlength="32" value="${esc(t.name)}" required /></label>
           <label>Tag<input class="input" name="tag" maxlength="4" value="${esc(t.tag)}" /></label>
           <label>Colour<input type="color" class="input" name="color" value="${t.color}" style="height:40px;padding:3px" /></label></div></div>
-        <div class="bt-acts"><button type="button" class="btn sm" data-action="wd-tlogo" data-v="${i}">${ic('replay')} New logo</button><button type="button" class="btn sm" data-action="wd-tplayers" data-v="${i}">${ic('replay')} New players</button>
+        <div class="bt-acts"><button type="button" class="btn sm" data-action="wd-tlogopick" data-v="${i}">${ic('edit')} Choose logo</button><button type="button" class="btn sm" data-action="wd-tlogo" data-v="${i}">${ic('replay')} Random logo</button><button type="button" class="btn sm" data-action="wd-tplayers" data-v="${i}">${ic('replay')} New players</button>
           <label class="bt-inline">Region<select class="select" name="region">${RK.map((k) => `<option value="${k}" ${k === reg ? 'selected' : ''}>${REGIONS[k]}</option>`).join('')}</select></label></div>
         <div class="wd-phead" aria-hidden="true"><span></span><span>Name</span><span>Nation</span><span>Rating</span><span>Age</span><span>Potential</span></div>
         <div class="bt-players">${t.players.map((p, k) => `<div class="bt-prow wd-prow"><small>${k < 3 ? 'Starter ' + (k + 1) : 'Substitute'}${p.real ? ' · <b class="wd-real">Real</b>' : ''}</small><input class="input" name="pn${k}" maxlength="16" value="${esc(p.name)}" aria-label="Player ${k + 1} name" required /><select class="select" name="pc${k}" aria-label="Nation">${opts(p.country)}</select><label class="wd-n"><small>Rating</small><input class="input bt-rate" type="number" name="pr${k}" min="40" max="99" value="${p.rating}" aria-label="Rating" /></label><label class="wd-n"><small>Age</small><input class="input bt-rate" type="number" name="pa${k}" min="15" max="40" value="${p.age || ''}" placeholder="${p.real ? 'real' : '21'}" aria-label="Age" /></label><label class="wd-n"><small>Potential</small><input class="input bt-rate" type="number" name="pp${k}" min="40" max="99" value="${p.pot || ''}" placeholder="auto" aria-label="Potential" /></label></div>`).join('')}</div>
@@ -785,7 +787,10 @@
       }
       case 'wd-redeal': K.confirm('Re-deal the real players?', 'Every region’s real players are shuffled onto its teams again, the best to the strongest teams. Your edits to real players are reset; generated players on full teams may be replaced.', 'Re-deal', () => { const left = dealAll(w); K.closeModal(); done(); K.toast('Real players re-dealt' + (left ? ': ' + left + ' have no team.' : '.')); }); return true;
       case 'wd-team': openTeam(+v); return true;
-      case 'wd-tlogo': { const t = w.regions[reg][+v]; if (readTeam(t) === false) return true; t.seed = ri(1, 9999); persist(); registerLogos(w); openTeam(+v); K.render(); return true; }
+      case 'wd-tlogo': { const t = w.regions[reg][+v]; if (readTeam(t) === false) return true; if (global.RLGen.realLogo(t.name)) t.logo = { d: Object.assign(global.RLGen.randomLogo(), { nm: t.name }), color: t.color }; else { delete t.logo; t.realLogo = false; t.seed = ri(1, 9999); } persist(); registerLogos(w); openTeam(+v); K.render(); return true; }
+      case 'wd-tlogopick': { const t = w.regions[reg][+v]; if (!t || readTeam(t) === false) return true; persist(); registerLogos(w);
+        global.RLGen.studio({ name: t.name, tag: t.tag, color: t.color, logo: t.logo, real: global.RLGen.realLogo(t.name) ? t.name : null, now: K.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: 'world:' + tid(w, t) }, 'xl'),
+          save(l, col) { const was = t.logo; if (l) t.logo = l; else { delete t.logo; t.realLogo = true; } if (col) t.color = col; if (!persist()) { if (was) t.logo = was; else delete t.logo; } registerLogos(w); }, back() { K.render(); openTeam(+v); } }); return true; }
       case 'wd-tplayers': { const t = w.regions[reg][+v]; if (readTeam(t) === false) return true; const { p } = allNames(w); t.players.forEach((x) => p.delete(String(x.name).toLowerCase())); const lv = ovrOf(t); t.players = [0, 1, 2, 3].map((k) => genPlayer(reg, lv + rnd(-3, 3) - (k === 3 ? 4 : 0), p)); persist(); openTeam(+v); K.render(); return true; }
       case 'wd-tsave': {
         const list = w.regions[reg], t = list[+v], to = readTeam(t); if (to === false) return true;
