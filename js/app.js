@@ -4200,7 +4200,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26f', items: [
+  const WHATS_NEW = { v: '2026-12-26g', items: [
+    ['✨', 'Even more detail on every decal', 'Racing strips, vents, pinstripe scrolls, stencils and more on top of each design, stripes around the wheel arches, bevelled patterns, and paint that catches the light.'],
     ['🎨', 'Fixed-colour decals and a decal gallery', 'Fifty new decals with colours of their own, from Andromeda to Palm Beach: the same at every event, and no club needed. The gallery now shows team decals, colour-changing and fixed-colour decals.'],
     ['🔍', 'More detailed decals', 'All 200 decals and every team decal got finer materials, shading, edges, panel lines and markings. Personal decals carry the player’s name and number, team decals a big faint logo and the club’s name.'],
     ['🚗', 'Team decals', 'Every club has its own car decal: its logo over a pattern nobody else has, in colours that never change. Some players drive it in matches, and there is a gallery with all of them.'],
@@ -4328,7 +4329,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 50 fixed-colour decals and a decal gallery.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: even more detail on every car decal.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
