@@ -2475,7 +2475,7 @@
     $('#dcN').textContent = D.LIST.length + ' decals'; const me = DC, cv = $('#dcCar');
     if (V3 && V3.supported()) {
       try {
-        me.big = new V3.Garage(cv, { w: 420, h: 250 }); const st = document.createElement('canvas'); me.small = new V3.Garage(st, { w: 168, h: 104, still: true, px: 512 });
+        me.big = new V3.Garage(cv, { w: 420, h: 250 }); const st = document.createElement('canvas'); me.small = new V3.Garage(st, { w: 168, h: 104, still: true, px: D.thumb });
         const fit = () => { if (DC === me && me.big) { const w = cv.parentNode.clientWidth; if (w > 40) me.big.size(w, Math.round(w * (window.innerWidth <= 760 ? 0.46 : 0.58))); } }; me.fit = fit; window.addEventListener('resize', fit); fit();
         Promise.all([me.big.ready, me.small.ready]).then(() => { setTimeout(() => { if (DC !== me) return; dcPaint(); dcThumbs(); }, 60); setTimeout(() => { if (DC === me) dcPaint(); }, 900); });
         let drag = null; cv.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } }); cv.addEventListener('pointermove', (e) => { if (!drag || !me.big) return; me.big.angle += (e.clientX - drag[0]) * 0.011; me.big.tilt = Math.max(0.08, Math.min(1.35, me.big.tilt + (e.clientY - drag[1]) * 0.007)); drag = [e.clientX, e.clientY]; me.big.draw(); }); ['pointerup', 'pointercancel'].forEach((k) => cv.addEventListener(k, () => { drag = null; }));
@@ -2556,7 +2556,7 @@
       <div class="tdc-bar"><p class="muted gal-count">${list.length} team decal${list.length === 1 ? '' : 's'}</p>${kind === 'new' ? '<button class="btn sm" data-action="tdc-more">Create 12 more clubs</button>' : ''}</div>
       <div class="tdc-grid">${list.map((x, i) => `<button class="tdc-card" data-action="tdc-open" data-v="${i}"><canvas width="8" height="5" aria-hidden="true"></canvas><span class="tdc-n">${badge(x.t, 'sm')}<span><b>${esc(x.t.name)}</b><small>${esc(x.sub)}</small></span></span></button>`).join('') || '<p class="muted">No club matches.</p>'}</div></div>`;
     const me = TDC = { list, todo: [], raf: 0, g: null, io: null }, qi = $('#tdcQ'); qi.addEventListener('input', () => { ui.tdcQ = qi.value; clearTimeout(ui.tdcT); ui.tdcT = setTimeout(() => { if (state.view !== 'teamdecals') return; const pos = qi.selectionStart; renderTeamDecals(); const n = $('#tdcQ'); n.focus(); n.setSelectionRange(pos, pos); }, 180); });
-    try { if (window.RLPitch3D && window.RLPitch3D.supported()) { me.g = new window.RLPitch3D.Garage(document.createElement('canvas'), { w: 236, h: 150, still: true, px: 512 }); me.g.tilt = 0.6; me.g.ready.then(() => setTimeout(() => { if (TDC === me) { me.ok = true; tdcStep(); } }, 80)); } else me.ok = true; } catch (e) { me.g = null; me.ok = true; }
+    try { if (window.RLPitch3D && window.RLPitch3D.supported()) { me.g = new window.RLPitch3D.Garage(document.createElement('canvas'), { w: 236, h: 150, still: true, px: D.thumb }); me.g.tilt = 0.6; me.g.ready.then(() => setTimeout(() => { if (TDC === me) { me.ok = true; tdcStep(); } }, 80)); } else me.ok = true; } catch (e) { me.g = null; me.ok = true; }
     me.io = new IntersectionObserver((es) => es.forEach((e) => { const c = e.target; c._seen = e.isIntersecting; if (e.isIntersecting) { if (!c._k && !me.todo.includes(c)) { me.todo.push(c); if (!me.raf) me.raf = requestAnimationFrame(tdcStep); } } else if (c._k) { c._k = 0; const cv = c.firstElementChild; cv.width = 8; cv.height = 5; } }), { rootMargin: '300px' }); // (pictures far out of sight are let go: there are hundreds)
     document.querySelectorAll('.tdc-card').forEach((c) => me.io.observe(c)); void D;
   }
@@ -4168,7 +4168,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26d', items: [
+  const WHATS_NEW = { v: '2026-12-26e', items: [
+    ['🔍', 'More detailed decals', 'All 200 decals and every team decal got finer materials, shading, edges, panel lines and markings. Personal decals carry the player’s name and number, team decals a big faint logo and the club’s name.'],
     ['🚗', 'Team decals', 'Every club has its own car decal: its logo over a pattern nobody else has, in colours that never change. Some players drive it in matches, and there is a gallery with all of them.'],
     ['🎭', 'Playstyles you can see', 'Every playstyle now plays much more its own game, has its own sign next to the name, and the match calls out signature moves over the car: flip reset, big save, flick, demo and more.'],
     ['📈', 'Every player has stats and a playstyle', '27 stats in six groups, from finishing and flip resets to saves and rotation. The overall is calculated from them, and in live matches finishers, anchors, dribblers or freestylers really play differently. Open a team page, the transfer hub or your squad to see and edit them.'],
@@ -4294,7 +4295,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: every club has its own team decal.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: all car decals are more detailed.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
