@@ -1655,6 +1655,9 @@
   /** A new game or kickoff: forget the replay buffer. */
   View3D.prototype.reset = function () { this.snaps = []; this.replay = null; this.goalInfo = null; this.trail = []; this.focus = null; this.intro = { start: null }; };
 
+  /** The match jumps to another moment: nothing of before is kept, and no fly-in. */
+  View3D.prototype.cut = function () { this.snaps = []; this.replay = null; this.goalInfo = null; this.trail = []; this.focus = null; this.shake = 0; };
+
   View3D.prototype.snapshot = function () {
     const P = this.pitch, b = P.ball;
     return {

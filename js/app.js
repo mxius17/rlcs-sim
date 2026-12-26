@@ -1110,15 +1110,15 @@
       ${isLive ? `
         <div class="live-bar"><span class="clock" id="clock">5:00</span><span class="mono muted" id="gameScore" style="font-size:13px"></span></div>
         <div class="commentary" id="commentary">Kick-off!</div>
-        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''} ${live.full ? 'fs-fill' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: Object.assign({ tag: bugTag(A), badge: badge(A), players: A.players.slice(0, 3).map((p) => p.name) }, styleTags(A)), B: Object.assign({ tag: bugTag(B), badge: badge(B), players: B.players.slice(0, 3).map((p) => p.name) }, styleTags(B)), tile: bugTile(T) }) : ''}${fsControls()}</div>
-        ${mode === 'commentary' ? '' : viewBar()}
+        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''} ${live.full ? 'fs-fill' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: Object.assign({ tag: bugTag(A), badge: badge(A), players: A.players.slice(0, 3).map((p) => p.name) }, styleTags(A)), B: Object.assign({ tag: bugTag(B), badge: badge(B), players: B.players.slice(0, 3).map((p) => p.name) }, styleTags(B)), tile: bugTile(T) }) : ''}${fsControls()}${rw ? rwTimeline(true) : ''}</div>
+        ${rw ? rwTimeline() : ''}${mode === 'commentary' ? '' : viewBar()}
         <div class="live-bar">
           <button class="btn sm" data-action="live-pause">${live.playing ? 'Pause' : 'Resume'}</button>
           <div class="seg" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="${live.speed === s ? 'active' : ''}" data-action="live-speed" data-v="${s}">${s}×</button>`).join('')}</div>
           ${rw ? `<div class="seg" aria-label="Game">${live.res.games.map((g, i) => `<button class="${i === live.gi ? 'active' : ''}" data-action="rw-game" data-v="${i}">G${i + 1}</button>`).join('')}</div><button class="btn sm" data-action="live-reveal">Stop rewatching</button>` : `<button class="btn sm" data-action="live-skip-game">Skip game</button>
           <button class="btn sm orange" data-action="live-reveal">Reveal result <svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg></button>`}
         </div>
-        <p class="live-keys" aria-hidden="true"><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>${SPEEDS.length}</kbd> speed · <kbd>N</kbd> skip game · <kbd>R</kbd> reveal · <kbd>?</kbd> all shortcuts</p>
+        <p class="live-keys" aria-hidden="true">${rw ? '<kbd>←</kbd> <kbd>→</kbd> 10 seconds · <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> goals · ' : ''}<kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>${SPEEDS.length}</kbd> speed · <kbd>N</kbd> skip game · <kbd>R</kbd> reveal · <kbd>?</kbd> all shortcuts</p>
         <div class="feed" id="feed"></div>`
       : res ? `
         <div class="result-line">${esc(getTeam(res.winner).name)} win ${Math.max(res.sa, res.sb)}-${Math.min(res.sa, res.sb)}${res.upset ? ' · <b style="color:var(--orange)">UPSET</b>' : ''}</div>
@@ -1274,6 +1274,58 @@
   const rwNote = (res) => { const k = window.RLRewatch.kind(res); return k === 'live' ? 'Recorded: the rewatch is the match exactly as you saw it.' : k === 'made' ? 'Simulated, and played out on the pitch before: the rewatch shows that same match.' : res.games.some((g) => g.phys) ? 'Watched live, but there is no recording of it here: the bots play it out to the same result.' : 'Simulated, so there are no pictures yet: the bots play out this exact match (score, scorers, assists, saves and demos), and from then on it stays that way.'; };
   /** Scenes made for a simulated series are kept, so that the match is the same from now on. */
   function keepMade() { const P = live && live.rewatch && live.pitch; if (!P || !P.made || !P.fresh) return; const T = state.T, key = recKey(T, live.mid), res = T.matches[live.mid].result, script = live.script; P.made(res, script).then((r) => { if (r) window.RLRewatch.store(key, r); }).catch(() => {}); }
+  /* ---------------- the timeline of a rewatch: any moment of the series, with every goal marked ---------------- */
+  const RW_LEAD = 7; // a goal is shown from its build-up on
+  const gameEnd = (g) => (g.ot ? 300 + g.otTime : 300), clockAt = (t) => (t > 300 ? fmtClock(t - 300, true) : fmtClock(300 - t));
+  const goalsOf = (g) => g.events.filter((e) => e.type === 'goal');
+  /** where to start watching a goal: its build-up, but not before the kickoff that came before it */
+  function goalLead(g, k) { const l = goalsOf(g), e = l[k], from = Math.max(k ? l[k - 1].t + 0.1 : 0, e.t > 300 ? 300 : 0); return Math.max(from, e.t - RW_LEAD); }
+  /** To clock time t of game gi. o.scrub: the handle is being dragged (only the picture moves). */
+  function rwSeek(gi, t, o) {
+    if (!live || !live.rewatch || live.playingOut) return; const g = live.res.games[gi]; if (!g) return; const at = performance.now(), same = gi === live.gi, m = state.T.matches[live.mid], A = getTeam(m.a), B = getTeam(m.b), P = live.pitch;
+    t = Math.max(0, Math.min(gameEnd(g) - 1, t)); if (t < 0.5 && !(o && o.scrub) && !same) { rewatchGame(gi); return; }
+    const before = live.res.games.slice(0, gi), past = g.events.filter((e) => e.t <= t);
+    Object.assign(live, { gi, t, ei: past.length, sa: before.filter((x) => x.ga > x.gb).length, sb: before.filter((x) => x.gb > x.ga).length, otAnnounced: !!g.ot && t >= 300, needKick: false, flashSide: null, goalFlash: 0, kickAt: 0, pauseUntil: at + 250, cdStart: 0, cdEnd: 0, comm: null, waitAt: 0 });
+    if (P) { if (P.seek) P.seek(gi, t); else if (same) P.kickoff(); else P.newGame(); } if (live.view) live.view.cut();
+    const ov = $('#pitchOverlay'); if (ov) ov.innerHTML = '';
+    if (o && o.scrub && same) { tickTimeline(true); return; }
+    rwFeed(past, A, B); if (same) { renderFeed(); statsThrottle = 0; refreshLiveStats(); tickTimeline(true); } else render();
+    const c = $('#commentary'); if (c) c.textContent = past.length ? live.feed[0].txt : `Game ${gi + 1}, ${clockAt(t)} on the clock`;
+  }
+  /** the list of what has happened, as it would stand at this moment */
+  function rwFeed(past, A, B) { live.feed = [{ t: 0, txt: `Rewatch · Game ${live.gi + 1}` }]; if (live.otAnnounced) past = past.concat([{ ot: true, t: 300 }]).sort((x, y) => x.t - y.t); past.forEach((e) => live.feed.unshift(e.ot && !e.type ? { t: 300, txt: 'OVERTIME! Next goal wins.' } : { t: e.t, txt: liveLine(e, A, B), goal: e.type === 'goal', side: e.side })); }
+  /** back or on by s seconds, over the end of a game into the next one */
+  function rwSkip(s) { if (!live || !live.rewatch) return; const G = live.res.games, end = gameEnd(G[live.gi]); let t = live.t + s, i = live.gi; if (t < 0 && i > 0 && live.t < 2) { i--; t = gameEnd(G[i]) + s; } else if (t >= end - 1 && i < G.length - 1) { i++; t = 0; } rwSeek(i, t); }
+  /** to the goal before (-1) or after (1) */
+  function rwGoal(d) {
+    if (!live || !live.rewatch) return; const G = live.res.games, all = G.flatMap((g, i) => goalsOf(g).map((e, k) => [i, goalLead(g, k)])), now = (x) => (x[0] - live.gi) * 1e4 + x[1] - live.t;
+    const x = d > 0 ? all.find((q) => now(q) > 0.5) : all.filter((q) => now(q) < -2).pop(); if (x) rwSeek(x[0], x[1]); else toast(d > 0 ? 'That was the last goal of the series.' : 'This is before the first goal of the series.');
+  }
+  function rwTimeline(fs) {
+    const g = live.res.games[live.gi], end = gameEnd(g), l = goalsOf(g), pct = (t) => (t / end * 100).toFixed(2) + '%', ic = (n, f) => (window.RLIcon ? window.RLIcon(n) : f);
+    const mark = (e, k) => `<button type="button" class="rwt-goal ${e.side === 'A' ? 'a' : 'b'}" style="left:${pct(e.t)}" data-action="rw-goal" data-v="${k}" aria-label="Goal ${k + 1}: ${esc(e.scorer)}, ${e.score[0]} to ${e.score[1]}, ${clockAt(e.t)} on the clock"><i></i><span><b>${esc(e.scorer)}</b> ${e.score[0]}-${e.score[1]} · ${clockAt(e.t)}</span></button>`;
+    return `<div class="rwt${fs ? ' rwt-fs' : ''}" data-rwt role="group" aria-label="Timeline of game ${live.gi + 1}" style="--ta:${(window.RLTeamColors && window.RLTeamColors.A) || '#1f8bff'};--tb:${(window.RLTeamColors && window.RLTeamColors.B) || '#ff7a1a'}">
+      <div class="rwt-top"><button type="button" class="btn sm" data-action="rw-prev" title="Previous goal (Shift + ←)">${ic('left', '‹')} Goal</button><button type="button" class="btn sm" data-action="rw-skip" data-v="-10" aria-label="Back 10 seconds" title="Back 10 seconds (←)">−10 s</button><b class="rwt-now" aria-live="off"></b><button type="button" class="btn sm" data-action="rw-skip" data-v="10" aria-label="On 10 seconds" title="On 10 seconds (→)">+10 s</button><button type="button" class="btn sm" data-action="rw-next" title="Next goal (Shift + →)">Goal ${ic('right', '›')}</button></div>
+      <div class="rwt-track" role="slider" tabindex="0" aria-label="Moment of the game" aria-valuemin="0" aria-valuemax="${Math.round(end)}"><div class="rwt-bar"><span class="rwt-todo"></span><i class="rwt-fill"></i>${g.ot ? `<em class="rwt-ot" style="left:${pct(300)}" title="Overtime"></em>` : ''}</div>${l.map(mark).join('')}<i class="rwt-knob"></i><span class="rwt-tip" hidden></span></div>
+      ${fs ? '' : `<div class="rwt-list">${l.map((e, k) => `<button type="button" class="${e.side === 'A' ? 'a' : 'b'}" data-action="rw-goal" data-v="${k}"><i></i>${clockAt(e.t)} <b>${esc(e.scorer)}</b> ${e.score[0]}-${e.score[1]}</button>`).join('') || '<span class="muted">No goals in this game.</span>'}</div>`}</div>`;
+  }
+  /** the handle, the clock and (for a simulated series) which parts are ready */
+  function tickTimeline(force) {
+    if (!live || !live.rewatch) return; const l = document.querySelectorAll('[data-rwt]'); if (!l.length) return; const g = live.res.games[live.gi]; if (!g) return; const end = gameEnd(g), x = (live.t / end * 100).toFixed(2) + '%', p = partialGame(g, live.t), txt = `${clockAt(live.t)} · ${p.ga}-${p.gb}`;
+    const parts = live.made && live.pitch && live.pitch.parts ? live.pitch.parts(live.gi) : [], sig = parts.map((q) => +q[2]).join('');
+    l.forEach((el) => {
+      const tr = el.querySelector('.rwt-track'); el.querySelector('.rwt-fill').style.width = x; el.querySelector('.rwt-knob').style.left = x; const n = el.querySelector('.rwt-now'); if (n.textContent !== txt) { n.textContent = txt; tr.setAttribute('aria-valuenow', Math.round(live.t)); tr.setAttribute('aria-valuetext', txt); }
+      if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.querySelector('.rwt-todo').innerHTML = parts.filter((q) => !q[2]).map((q) => `<i style="left:${(q[0] / end * 100).toFixed(2)}%;width:${((Math.min(end, q[1]) - q[0]) / end * 100).toFixed(2)}%" title="Not prepared yet"></i>`).join(''); }
+      if (force || el.dataset.t !== String(live.t | 0)) { el.dataset.t = live.t | 0; const all = goalsOf(g); el.querySelectorAll('.rwt-goal, .rwt-list button').forEach((b) => b.classList.toggle('past', all[+b.dataset.v].t <= live.t)); }
+    });
+  }
+  { // dragging along the track (in a match turned on its side for a phone held upright, the track runs down the page)
+    let drag = null; const at = (tr, e) => { const r = tr.getBoundingClientRect(), up = r.height > r.width; return Math.max(0, Math.min(1, up ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width)); };
+    const tip = (tr, f) => { const s = tr.querySelector('.rwt-tip'), g = live && live.res.games[live.gi]; if (!s || !g) return; const t = f * gameEnd(g), p = partialGame(g, t); s.hidden = false; s.style.left = `clamp(44px, ${(f * 100).toFixed(2)}%, calc(100% - 44px))`; s.textContent = `${clockAt(t)} · ${p.ga}-${p.gb}`; };
+    document.addEventListener('pointerdown', (e) => { const tr = e.target.closest && e.target.closest('.rwt-track'); if (!tr || !live || !live.rewatch || e.target.closest('.rwt-goal') || e.button) return; e.preventDefault(); drag = { tr, id: e.pointerId }; try { tr.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } live.scrub = true; const f = at(tr, e); tip(tr, f); rwSeek(live.gi, f * gameEnd(live.res.games[live.gi]), { scrub: true }); });
+    document.addEventListener('pointermove', (e) => { if (drag && live && live.rewatch) { if (e.pointerId !== drag.id) return; const f = at(drag.tr, e); tip(drag.tr, f); rwSeek(live.gi, f * gameEnd(live.res.games[live.gi]), { scrub: true }); return; } const tr = e.pointerType === 'mouse' && e.target.closest && e.target.closest('.rwt-track'); document.querySelectorAll('.rwt-tip').forEach((s) => { if (!tr || !tr.contains(s) || e.target.closest('.rwt-goal')) s.hidden = true; }); if (tr && !e.target.closest('.rwt-goal')) tip(tr, at(tr, e)); }, { passive: true });
+    ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, (e) => { if (!drag || e.pointerId !== drag.id) return; drag.tr.querySelector('.rwt-tip').hidden = true; drag = null; if (!live) return; live.scrub = false; rwSeek(live.gi, live.t); }));
+  }
   /** On to game i of the series being rewatched. */
   function rewatchGame(i) {
     if (!live || !live.rewatch || !live.res.games[i]) return; const at = performance.now(), before = live.res.games.slice(0, i);
@@ -1461,7 +1513,8 @@
     // a goal still being played out (the shot is on its way in): the kickoff waits for the ball to go in
     if (live.needKick && live.pitch && live.pitch.pendingGoal && now + 60 >= live.kickAt) { const cd = Math.max(900, live.pauseUntil - live.kickAt); live.kickAt = now + 60; live.pauseUntil = live.kickAt + cd; }
     if (live.needKick && now >= live.kickAt) { live.needKick = false; if (live.pitch) live.pitch.kickoff(); live.cdStart = now; live.cdEnd = live.pauseUntil; const cm = liveComm(A, B), c = $('#commentary'); if (cm && c) c.textContent = scripted('kick', live.sa + live.sb + g.events.filter((e) => e.type === 'goal' && e.t <= live.t).length + (live.otAnnounced ? 0.5 : 0), () => window.RLComm.kickoff(cm, live.t)); }
-    if (live.playing && now > live.pauseUntil) {
+    if (live.rewatch) while (live.ei < g.events.length && g.events[live.ei].t <= t0) live.ei++; // (saves of a scene made after a jump into it: already over)
+    if (live.playing && now > live.pauseUntil && !live.scrub) {
       let rate = live.speed; // 1x = real time (a game lasts 5:00)
       if (state.settings.mode === 'highlights') {
         const next = g.events.find((e) => e.t > live.t && e.type !== 'demo');
@@ -1507,7 +1560,7 @@
       if (live.t >= endT && now > live.pauseUntil) { endLiveGame(); return; }
     }
     if (live.pitch) {
-      const frozen = !live.playing || now < live.pauseUntil;
+      const frozen = !live.playing || now < live.pauseUntil || !!live.scrub;
       const gdt = live.t - t0;
       const simDt = frozen ? (live.playing ? dt * (live.pitch.pendingGoal ? Math.min(4, live.speed) : 0.6) : 0) : Math.max(0, gdt);
       if (frozen) live.pitch.update(live.t, live.playing ? dt * (live.pitch.pendingGoal ? Math.min(4, live.speed) : 0.6) : 0, g, true); // a goal still being played out runs at match speed
@@ -1524,7 +1577,7 @@
         else live.pitch.render(live.playing ? dt : 0, cd);
       }
     }
-    tickBug(g);
+    tickBug(g); tickTimeline();
     // clock
     const ck = $('#clock');
     if (ck) {
@@ -2611,7 +2664,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   const SHORTCUTS = [
     ['Anywhere', [['Ctrl + K', 'Jump to a team, event or page'], ['?', 'Show this help'], ['/', 'Search this page'], ['M', 'Sound effects on / off'], ['Alt + H', 'Main menu'], ['Esc', 'Close a pop-up']]],
     ['Main menu', [['← →', 'Move between sections and tiles'], ['⏎', 'Open'], ['Esc', 'Back a level'], ['/', 'Search competitions']]],
-    ['Live series', [['F', 'Fullscreen'], ['Space', 'Pause / resume'], ['1 – ' + SPEEDS.length, 'Playback speed'], ['[ ]', 'Slower / faster'], ['N', 'Skip this game'], ['R', 'Reveal the result'], ['V', '2D / 3D view'], ['C', 'Next camera (3D)']]],
+    ['Live series', [['F', 'Fullscreen'], ['Space', 'Pause / resume'], ['1 – ' + SPEEDS.length, 'Playback speed'], ['[ ]', 'Slower / faster'], ['← →', 'Rewatch: 10 seconds back / on'], ['Shift + ← →', 'Rewatch: goal before / after'], ['N', 'Skip this game'], ['R', 'Reveal the result'], ['V', '2D / 3D view'], ['C', 'Next camera (3D)']]],
     ['Intros & ceremonies', [['Space / → / ⏎', 'Next'], ['Esc', 'Skip'], ['F', 'Fullscreen']]],
     ['Tournaments', [['S', 'Simulate the round / matchday'], ['Shift + S', 'Simulate everything'], ['U', 'Undo the last simulation (30 s)'], ['/', 'Find a team: its run and next match']]],
     ['Career', [['N', 'Next step (simulate / close window)'], ['Q E', 'Previous / next tab'], ['1 – 6', 'Hub tiles']]],
@@ -3930,6 +3983,10 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       case 'fs-tap': { const b = document.querySelector(`#matchCentre .live-bar [data-action="${v}"]${el.dataset.to ? `[data-v="${el.dataset.to}"]` : ''}`); if (b) b.click(); wakeCtl(); break; }
       case 'rewatch': startRewatch(id); break;
       case 'rw-game': rewatchGame(+v); break;
+      case 'rw-skip': rwSkip(+v); break;
+      case 'rw-prev': rwGoal(-1); break;
+      case 'rw-next': rwGoal(1); break;
+      case 'rw-goal': if (live && live.rewatch && goalsOf(live.res.games[live.gi])[+v]) rwSeek(live.gi, goalLead(live.res.games[live.gi], +v)); break;
       case 'arch-open': openArchived(v); break;
       case 'arch-list': openArchiveList(id, v); break;
       case 'live-skip-game': if (live && live.rewatch) { endLiveGame(); break; } if (live) { const g = live.res.games[live.gi]; if (!live.playingOut && live.ei >= g.events.length && live.t >= (g.ot ? 300 + g.otTime : 300) - 0.02 && (g.ot || g.ga !== g.gb)) { live.pauseUntil = 0; live.needKick = false; live.playing = true; break; } /* already decided: only its celebration is left */ if (live.phys && g.phys) { if (!live.playingOut) physPlayOut(false); break; } live.t = g.ot ? 300 + g.otTime : 300; live.pauseUntil = 0; live.playing = true; } break;
@@ -4137,6 +4194,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
           let b = null;
           if (ev.key === ' ' && !tg.closest('button, a, [role=button]')) b = q('live-pause');
           else if (/^[1-9]$/.test(ev.key) && SPEEDS[+ev.key - 1]) b = q('live-speed', SPEEDS[+ev.key - 1]);
+          else if (live.rewatch && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { const d = ev.key === 'ArrowRight' ? 1 : -1; ev.preventDefault(); if (ev.shiftKey) rwGoal(d); else rwSkip(d * 10); return; }
           else if (ev.key === '[' || ev.key === ']') { const i = SPEEDS.indexOf(live.speed), j = Math.max(0, Math.min(SPEEDS.length - 1, i + (ev.key === ']' ? 1 : -1))); if (j !== i) b = q('live-speed', SPEEDS[j]); }
           else if (ev.key === 'n' || ev.key === 'N') b = q('live-skip-game');
           else if (ev.key === 'r' || ev.key === 'R') b = q('live-reveal');
@@ -4202,7 +4260,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26m', items: [
+  const WHATS_NEW = { v: '2026-12-26n', items: [
+    ['⏩', 'Jump anywhere in a rewatch', 'Rewatched matches have a timeline with every goal on it. Drag to any moment, skip 10 seconds, or go from goal to goal.'],
     ['🛡️', 'Choose any club’s logo in custom worlds', 'Open a team in the world editor and tap its logo: design it piece by piece, upload your own picture, or take one of over 400 existing logos.'],
     ['🖌️', '100 more colour-changing decals', 'Art deco fans, race liveries, spray fades, constellations, feathers, quilted paint, chrome, dice and more, all in the colours of the match or the host city.'],
     ['🎲', 'Who drives which decal', '60% of players now drive a colour-changing decal, 20% one with fixed colours and 20% their team’s.'],
@@ -4337,7 +4396,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: choose club logos yourself in custom worlds.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: a timeline with goals when you rewatch.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

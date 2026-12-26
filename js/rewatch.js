@@ -348,7 +348,7 @@ wants(g).forEach((e) => { // (a scene takes one for every 14 seconds it lasts, t
   const RP = RewatchPitch.prototype;
   RP.scene = function () { const p = this.plan[this.gi]; return p && p[Math.min(this.si, p.length - 1)]; };
   /** Unpacks the recorded scenes of the game on now and the next (and lets go of the others). */
-  RP.load = function () { if (!Array.isArray(this.plan)) return; this.plan.forEach((p, i) => p.forEach((s) => { const b = s.box; if (!b) return; if (i !== this.gi && i !== this.gi + 1) { s.seg = null; return; } if (s.seg || s.opening) return; s.opening = true; unsqueeze(b.data, b.w).then((d) => { s.opening = false; s.seg = { w: b.w, n: b.n, d, pads: b.pads }; if (s === this.scene() && this.simT <= s.t0) this.show(s.t0); }); })); };
+  RP.load = function () { if (!Array.isArray(this.plan)) return; this.plan.forEach((p, i) => p.forEach((s) => { const b = s.box; if (!b) return; if (i !== this.gi && i !== this.gi + 1) { s.seg = null; return; } if (s.seg || s.opening) return; s.opening = true; unsqueeze(b.data, b.w).then((d) => { s.opening = false; s.seg = { w: b.w, n: b.n, d, pads: b.pads }; if (s === this.scene()) this.show(Math.max(this.simT, s.t0)); }); })); };
   RP.close = function () { this.shut = true; if (this.crew) this.crew.close(); this.crew = this.maker = null; };
   /** The scenes made so far, to be kept: the same ones are shown the next time. */
   RP.made = async function (res, script) {
@@ -406,6 +406,13 @@ wants(g).forEach((e) => { // (a scene takes one for every 14 seconds it lasts, t
   RP.update = function (t, dt, game, frozen) { this.simT = t; if (!frozen && !this.hidden) this.show(t); else if (!this.hidden) this.show(Math.max(t, (this.scene() || { t0: 0 }).t0)); };
   RP.kickoff = function () { const s = this.scene(), p = this.plan[this.gi]; if (s && this.simT >= s.t1 - 0.2 && this.si < p.length - 1) this.si++; this.hidden = false; this.show((this.scene() || { t0: 0 }).t0); };
   RP.toGame = function (i) { this.gi = i; this.si = 0; this.simT = 0; this.hidden = false; this.load(); this.show(0); };
+  /** To any moment: game i at clock time t. The scene that holds it is on next (when it is still to be made, the clock waits for it there). */
+  RP.seek = function (i, t) {
+    const p = this.plan[i]; if (!p || !p.length) return; const other = i !== this.gi; this.gi = i; this.si = 0; while (this.si < p.length - 1 && t >= p[this.si + 1].t0 - 1e-6 && t >= p[this.si].t1 - 0.05) this.si++;
+    this.simT = t; this.hidden = false; this.inGoal = 0; this.pendingGoal = null; this.fx = []; this.shake = 0; if (other || !(this.scene() || {}).seg) this.load(); this.show(t);
+  };
+  /** Which parts of the game on now are there already: [from, to, ready]. */
+  RP.parts = function (i) { return (this.plan[i] || []).map((s) => [s.t0, s.t1, !!(s.seg || s.box)]); };
   RP.newGame = function () { this.toGame(Math.min(this.gi + 1, this.plan.length - 1)); };
   RP.coast = function () {};
   RP.goal = function (side) { const s = this.scene(); if (s && s.seg) this.show(s.t1); /* (at high speed the picture may be a moment behind: the ball is in now) */ return Phys().prototype.goal.call(this, side); };
