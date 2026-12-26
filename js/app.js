@@ -3088,7 +3088,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     items.push({ k: 'gallery', t: 'Theme gallery', wm: 'Themes', c: '#f472b6', a: 'nav', v: 'gallery', s: '1,066 themes, intros and music',
       prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Host cities and events</span><h2>Theme <em>gallery</em></h2><p>Every host city and event has its own colours, pattern, intro and music. Watch any intro or listen to its theme.</p></div>${galStrip()}` });
     if (window.RLDecals) items.push({ k: 'teamdecals', t: 'Decal gallery', wm: 'Decals', c: '#22d3ee', a: 'nav', v: 'teamdecals', s: 'Team, colour-changing and fixed-colour decals',
-      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Cars</span><h2>Decal <em>gallery</em></h2><p>Every club’s own team decal, 200 decals that take the colours of the match, and 50 that always look the same.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="teamdecals">Open the gallery</button></div>` });
+      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Cars</span><h2>Decal <em>gallery</em></h2><p>Every club’s own team decal, 200 decals that take the colours of the match, and 100 that always look the same.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="teamdecals">Open the gallery</button></div>` });
     items.push({ k: 'settings', t: 'Settings', c: TABS.settings.c, a: 'hub-path', v: 'settings', s: 'Speed, sound, music, help', prev: tabPrev('settings') });
     gmItems = items; gmKey = '';
     let sel = state.ui.menuSel; if (!items.some((x) => x.k === sel)) sel = items[0].k;
@@ -4200,7 +4200,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26h', items: [
+  const WHATS_NEW = { v: '2026-12-26i', items: [
+    ['🍩', 'Fifty more fixed-colour decals', 'Now a hundred: ball pits, doughnuts, feathers, chrome, dice, quilted leather, jellyfish, a black hole and many more.'],
     ['🧊', 'Decals that look three-dimensional', 'Shapes with thickness and shadows, carved and rounded patterns, optical-illusion surfaces and logos that stand off the car. The cars themselves are as smooth as before.'],
     ['✨', 'Even more detail on every decal', 'Racing strips, vents, pinstripe scrolls, stencils and more on top of each design, stripes around the wheel arches, bevelled patterns, and paint that catches the light.'],
     ['🎨', 'Fixed-colour decals and a decal gallery', 'Fifty new decals with colours of their own, from Andromeda to Palm Beach: the same at every event, and no club needed. The gallery now shows team decals, colour-changing and fixed-colour decals.'],
@@ -4330,7 +4331,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: car decals that look three-dimensional.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 50 more fixed-colour decals.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
