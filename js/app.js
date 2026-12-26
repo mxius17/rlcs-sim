@@ -2602,7 +2602,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   const TDC_KITS = [[1, 'Home'], [2, 'Away'], [3, 'Third']];
   const TDC_TABS = [['team', 'Team decals', 'Home, away and third for every club'], ['own', 'All decals', 'Every design that is not a team’s'], ['fixed', 'Fixed-colour decals', 'Always look the same, no club needed'], ['city', 'Host city decals', 'One for every city, with its own feel']];
   const TDC_REGS = [['all', 'All'], ['EU', 'Europe'], ['NA', 'North America'], ['SAM', 'South America'], ['MENA', 'Middle East & North Africa'], ['APAC', 'Asia-Pacific'], ['OCE', 'Oceania'], ['SSA', 'Sub-Saharan Africa']];
-  const TDC_LEAD = { team: 'Every club has three decals of its own, like kits: home, away and third. Each has the logo over its own pattern, in the club’s colours at every event. The blue side drives home, the orange side away, and the third comes out when away looks too much like the opponent. About one player in five drives them.', own: 'Every design a player can have. Most take on the colours of the match: blue or orange, and the host city’s colours at its events. The others keep colours of their own.', fixed: 'Designs with colours of their own. They look the same on both sides and at every event, but belong to no club. Only the bumpers and sills show the side.', city: 'Every host city has a decal with colours of its own: one pattern with the feel of the place, like tracery for a cathedral city or tiles for a desert town, in the city’s colours. When an event is held there, some of the players drive it, and only then.' };
+  const TDC_LEAD = { team: 'Every club has three decals of its own, like kits: home, away and third. Each has the club’s logo once, on the bonnet, over a calm pattern of its own, in the club’s colours at every event. The blue side drives home, the orange side away, and the third comes out when away looks too much like the opponent. About one player in five drives them.', own: 'Every design a player can have. Most take on the colours of the match: blue or orange, and the host city’s colours at its events. The others keep colours of their own.', fixed: 'Designs with colours of their own. They look the same on both sides and at every event, but belong to no club. Only the bumpers and sills show the side.', city: 'Every host city has a decal with colours of its own: one pattern with the feel of the place, like tracery for a cathedral city or tiles for a desert town, in the city’s colours. When an event is held there, some of the players drive it, and only then.' };
   /** the colours the presets are shown in: blue, orange, or a host city's */
   function tdcCols() { const m = state.ui.tdcLook || 'A', th = m === 'host' ? themeOf(state.ui.tdcCity) : null; return { side: m === 'B' ? 'B' : 'A', host: th && th.a ? th : null, cols: window.RLPitch.teamColors(th && th.a ? th : null), m, city: th ? th.city || th.name : '' }; }
   function tdcRandomCity() { const l = galList().filter((x) => x.kind === 'host' && x.k !== state.ui.tdcCity); if (l.length) state.ui.tdcCity = l[Math.floor(Math.random() * l.length)].k; }
@@ -4274,7 +4274,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26r', items: [
+  const WHATS_NEW = { v: '2026-12-26s', items: [
+    ['✨', 'Cleaner team decals', 'Every team decal now has the logo just once, on the bonnet, over one calm pattern in the club’s colours. Home, away and third are still different for every club.'],
     ['🔄', 'New decals with every Major', 'Players now change their decal with every Major and every other big event. In a career that also goes for Kick-Off, the Esports World Cup and Worlds. The ones you picked by hand stay.'],
     ['🏙️', 'A decal for every host city', 'All 1,000 host cities have a decal of their own: one clean pattern with the feel of the place, in the city’s colours. Some players drive it when an event is held there. See them all in the decal gallery.'],
     ['🔍', 'More detail on the newest decals', 'The 500 newest decals got outlines, shading, small print, borders along the edges and corner ornaments.'],
@@ -4415,7 +4416,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: calmer host city decals with the feel of each place.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: cleaner team decals, with the logo on the bonnet.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
