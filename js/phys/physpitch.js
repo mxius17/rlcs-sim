@@ -23,6 +23,7 @@
     this.game = null;
     this.ratings = [teamA, teamB].map((t) => t.players.slice(0, 3).map((p) => p.rating || 80));
     this.made = [teamA, teamB].map((t) => t.players.slice(0, 3).map((p) => (global.RLStats ? global.RLStats.bot(p) : undefined))); // what each of them is good at
+    if (global.RLStats) { const at = { A: 0, B: 0 }; this.cars.forEach((k) => { const m = this.made[k.side === 'A' ? 0 : 1][at[k.side]++]; if (m) k.icon = global.RLStats.ICON[m.style]; }); } // (the sign beside the name, js/pitch3d.js)
     const self = this;
     global.RLPhys.load().then((phys) => {
       self.phys = phys;
@@ -66,6 +67,22 @@
     for (let n = 0; n < ticks; n++) { this.simT += TICK; if (this.tick()) break; } // (if it can't keep up, the app's clock waits for it)
     this.sync();
   };
+  /** A signature move (js/stats.js, RLStats.SIG): kept on the car for a moment, the views write it over his name. */
+  PhysPitch.prototype.sign = function (i, kind) {
+    const b = this.bots && this.bots[i], st = b && b.sk.style, T = st && global.RLStats && global.RLStats.SIG[st], k = this.cars[i]; if (!T || !T[kind]) return;
+    if (k.sig && this.simT - k.sig.t < 1.2 && this.simT >= k.sig.t && !/save|demo|goal|reset|flick/.test(kind)) return;
+    k.sig = { text: T[kind], t: this.simT, icon: global.RLStats.ICON[st] }; const N = this.sigN = this.sigN || {}; N[st + ':' + kind] = (N[st + ':' + kind] || 0) + 1;
+  };
+  /** What the bots have started since the last look. */
+  PhysPitch.prototype.signs = function (A) {
+    this.bots.forEach((b, i) => {
+      const w = b._w || (b._w = {}), c = A.cars[i], see = (key, v, kind) => { if (v && !w[key]) this.sign(i, kind); w[key] = v; }, up = (key, v, kind) => { if ((v || 0) > (w[key] || 0)) this.sign(i, kind); w[key] = v || 0; };
+      up('flicks', b.flicks, 'flick'); up('resets', b.resetShots, 'reset'); up('ceils', b.ceils, 'ceiling'); up('walls', b.wallAirs, 'wall');
+      see('carry', !!b.carry && !c.onGround && c.p[2] > 350, 'carry'); see('roof', !!(b.drib && b.drib.on), 'roof'); see('hunt', !!b.hunt, 'hunt'); see('dtap', b.tapT != null && A.tick / 120 - b.tapT < 0.3, 'dtap');
+      see('aerial', !!b.aer && !c.onGround && c.p[2] > 420, 'aerial'); see('rush', c.onGround && len(c.v) > 2230 && !this.kickoffPhase, 'rush');
+      see('pass', b.gaveT != null && A.tick / 120 - b.gaveT < 0.2, 'pass'); see('clear', !!b.defending && c.hitTick >= 0 && A.tick - c.hitTick < 6 && (b.sign * A.ball.v[1]) > 1500 && b.sign * A.ball.p[1] < -1800, 'clear');
+    });
+  };
   /** One physics tick: the bots decide, the world steps, then touches / shots / saves / demos / goals are read. */
   PhysPitch.prototype.tick = function () {
     const phys = this.phys, S = this.nextS || phys.read();
@@ -82,7 +99,7 @@
     phys.step(1);
     let A = this.nextS = phys.read();
     const help = global.RLBots.touchHelp && global.RLBots.touchHelp(phys, this.bots, A, this.kickoffPhase); if (help) { A = this.nextS = phys.read(); this.path = null; this.lastHelp = Object.assign(help, { t: this.simT }); } // (js/phys/bots.js: the finer touch)
-    this.kickT += TICK;
+    this.kickT += TICK; if (this.tickN % 4 === 0) this.signs(A);
     // touches (and the shot / save they make)
     A.cars.forEach((c, i) => {
       if (c.hitTick >= 0 && c.hitTick !== this.lastHit[i]) {
@@ -102,14 +119,14 @@
           if (si < 0) { for (let j = this.touches.length - 2; j >= 0; j--) if (this.touches[j].side !== k.side && this.simT - this.touches[j].t < 8) { si = this.touches[j].i; break; } }
           if (si >= 0) {
             if (!(ps && ps.i === si)) this.stat(si, 'sh', 1, 20);
-            this.event({ type: 'save', side: this.cars[si].side, shooter: this.cars[si].name, saver: k.name, epic: len(A.ball.v) > 2600 }); this.stat(i, 'sv', 1, 50);
+            this.sign(i, 'save'); this.event({ type: 'save', side: this.cars[si].side, shooter: this.cars[si].name, saver: k.name, epic: len(A.ball.v) > 2600 }); this.stat(i, 'sv', 1, 50);
           }
           this.pendingShot = null;
         }
         // on target? (the ball's path enters the other team's goal within ~5 s)
         const pr = phys.predict(150, 4);
         if (pr.some((q) => dir * q.p[1] > GOAL_Y + BR * 0.5 && Math.abs(q.p[0]) < 893 && q.p[2] < 643)) {
-          if (!(this.pendingShot && this.pendingShot.i === i)) this.stat(i, 'sh', 1, 20);
+          if (!(this.pendingShot && this.pendingShot.i === i)) { this.stat(i, 'sh', 1, 20); this.sign(i, this.touches.length > 1 && this.simT - this.touches[this.touches.length - 2].t < 1.6 && this.touches[this.touches.length - 2].side === k.side && this.touches[this.touches.length - 2].i !== i ? (c.onGround ? 'volley' : 'redirect') : 'shot'); }
           this.pendingShot = { i, side: k.side, t: this.simT };
         }
       }
@@ -117,7 +134,7 @@
       const k = this.cars[i];
       if (c.demoed && !k._wasDemoed) {
         const opp = A.cars.map((q, j) => [j, q]).filter(([j, q]) => this.cars[j].side !== k.side && !q.demoed).sort((x, y) => len([x[1].p[0] - c.p[0], x[1].p[1] - c.p[1], 0]) - len([y[1].p[0] - c.p[0], y[1].p[1] - c.p[1], 0]))[0];
-        if (opp) { this.event({ type: 'demo', side: this.cars[opp[0]].side, who: this.cars[opp[0]].name, victim: k.name }); this.stat(opp[0], 'dm', 1, 15); }
+        if (opp) { this.sign(opp[0], 'demo'); this.event({ type: 'demo', side: this.cars[opp[0]].side, who: this.cars[opp[0]].name, victim: k.name }); this.stat(opp[0], 'dm', 1, 15); }
       }
       k._wasDemoed = c.demoed;
     });

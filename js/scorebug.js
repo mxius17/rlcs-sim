@@ -34,14 +34,14 @@
    *  his boost dial. On a narrow pitch these sit under it instead of on it (css). */
   function html(o) {
     const e = o.esc, side = (k, t) => `<div class="bug-team ${k}" title="${e(t.tag)}"><div class="bug-logo">${t.badge}</div></div>`;
-    const list = (k, t) => `<ol class="ov-side ${k}">${(t.players || []).map((n, i) => `<li data-p="${k}${i}"><b>${e(n)}</b><span>33</span><i><u></u></i></li>`).join('')}</ol>`;
+    const list = (k, t) => `<ol class="ov-side ${k}">${(t.players || []).map((n, i) => `<li data-p="${k}${i}"><b>${t.icons && t.icons[i] ? `<em title="${e(t.styles[i])}">${t.icons[i]}</em>` : ''}${e(n)}</b><span>33</span><i><u></u></i></li>`).join('')}</ol>`;
     return `<div class="bug" id="scoreBug" role="group" aria-label="Scoreboard"><div class="bug-box">
       <div class="bug-line">${o.lines.map((x, i) => `<span class="l${i}">${e(x)}</span>`).join('')}</div>
       <div class="bug-main">${side('a', o.A)}<b class="bug-goals a" data-g="A">0</b><b class="bug-clock" data-clock>5:00</b><b class="bug-goals b" data-g="B">0</b>${side('b', o.B)}</div>
       <div class="bug-pips" data-pips>${Array.from({ length: Math.max(1, o.bo) }, () => '<i></i>').join('')}</div></div></div>
     <div class="ov" id="matchOv" aria-hidden="true">${list('a', o.A)}${list('b', o.B)}
       ${o.tile ? `<div class="ov-tile${!o.tile.logo && (o.tile.a + (o.tile.b || '')).length > 14 ? ' two' : ''}">${o.tile.logo ? `<img src="${e(o.tile.logo)}" alt="">` : `<b>${e(o.tile.a)}</b>${o.tile.b ? `<span>${e(o.tile.b)}</span>` : ''}`}</div>` : ''}
-      <div class="ov-card"><div class="ov-cam" data-cam></div><div class="ov-name"><b data-name></b><i><u data-cbar></u></i></div></div>
+      <div class="ov-card"><div class="ov-cam" data-cam></div><div class="ov-name"><b data-name></b><small data-style></small><i><u data-cbar></u></i></div></div>
       <div class="ov-stats">${[['score', 'Score'], ['g', 'Goals'], ['sh', 'Shots'], ['a', 'Assists'], ['sv', 'Saves']].map(([k, l]) => `<span><b data-st="${k}">0</b> ${l}</span>`).join('')}</div>
       <div class="ov-dial"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="49"/><path class="tick" d="M50 3v5M97 50h-5M50 97v-5M3 50h5"/><circle class="tr" cx="50" cy="50" r="40" pathLength="100"/><circle class="vl" cx="50" cy="50" r="40" pathLength="100" data-dial/></svg><b data-boost>33</b></div>
     </div>`;
@@ -110,7 +110,7 @@
     }));
     const on = s.on; if (!on) return;
     put('who', on.side + on.i + on.name, () => {
-      ov.classList.toggle('is-b', on.side === 'B'); q('[data-name]').textContent = on.name;
+      ov.classList.toggle('is-b', on.side === 'B'); q('[data-name]').textContent = on.name; q('[data-style]').textContent = on.style || '';
       const cam = q('[data-cam]'); cam.innerHTML = ''; cam.classList.toggle('no', !on.photo);
       const club = () => { cam.classList.add('no'); cam.innerHTML = on.badge || ''; };
       if (on.photo) { const im = new Image(); im.alt = ''; im.onerror = club; im.src = on.photo; cam.appendChild(im); } else club();

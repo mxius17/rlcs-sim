@@ -1110,7 +1110,7 @@
       ${isLive ? `
         <div class="live-bar"><span class="clock" id="clock">5:00</span><span class="mono muted" id="gameScore" style="font-size:13px"></span></div>
         <div class="commentary" id="commentary">Kick-off!</div>
-        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''} ${live.full ? 'fs-fill' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: { tag: bugTag(A), badge: badge(A), players: A.players.slice(0, 3).map((p) => p.name) }, B: { tag: bugTag(B), badge: badge(B), players: B.players.slice(0, 3).map((p) => p.name) }, tile: bugTile(T) }) : ''}${fsControls()}</div>
+        <div class="pitch-wrap ${mode === 'commentary' ? 'hidden' : ''} ${live.full ? 'fs-fill' : ''}" id="pitchWrap"><canvas id="pitch" width="1100" height="820" aria-label="Top-down live view of the pitch"></canvas><div class="pitch-overlay" id="pitchOverlay"></div>${window.RLScorebug ? window.RLScorebug.html({ esc, bo: m.bo, lines: window.RLScorebug.lines(T, m, E.FORMATS[T.format].name), A: Object.assign({ tag: bugTag(A), badge: badge(A), players: A.players.slice(0, 3).map((p) => p.name) }, styleTags(A)), B: Object.assign({ tag: bugTag(B), badge: badge(B), players: B.players.slice(0, 3).map((p) => p.name) }, styleTags(B)), tile: bugTile(T) }) : ''}${fsControls()}</div>
         ${mode === 'commentary' ? '' : viewBar()}
         <div class="live-bar">
           <button class="btn sm" data-action="live-pause">${live.playing ? 'Pause' : 'Resume'}</button>
@@ -1144,10 +1144,11 @@
     const ov = document.getElementById('matchOv'); if (!ov || !live.pitch || !live.pitch.cars) return;
     const m = state.T.matches[live.mid], of = (s) => live.pitch.cars.filter((k) => k.side === s), k = overlayFocus(); let on = null;
     if (k) { const tm = getTeam(k.side === 'A' ? m.a : m.b), i = of(k.side).indexOf(k), pl = tm.players.find((x) => x.name === k.name) || tm.players[i] || {}, P = window.RL_PHOTOS || {};
-      on = { side: k.side, i, name: k.name, photo: P[pl.name + '|' + (pl.country || '')] || (state.T.career && window.RLCareer.photoByName ? window.RLCareer.photoByName(pl.name, pl.country) : null), badge: badge(tm), stats: p.pstats.find((x) => x.side === k.side && x.name === k.name) }; }
+      on = { side: k.side, i, name: k.name, photo: P[pl.name + '|' + (pl.country || '')] || (state.T.career && window.RLCareer.photoByName ? window.RLCareer.photoByName(pl.name, pl.country) : null), badge: badge(tm), stats: p.pstats.find((x) => x.side === k.side && x.name === k.name), style: pl.name ? window.RLStats.styleName(pl) : '' }; }
     const b = (x) => ({ boost: x.boost, dead: x.dead > 0 });
     window.RLScorebug.players(ov, { A: of('A').map(b), B: of('B').map(b), on, hide });
   }
+  const styleTags = (t) => { const ps = t.players.slice(0, 3); return { icons: ps.map((p) => window.RLStats.ICON[window.RLStats.of(p).style]), styles: ps.map((p) => window.RLStats.STYLES[window.RLStats.of(p).style].n) }; };
   const bugTag = (t) => String(t.tag && t.tag.length > 1 && t.tag.length <= 5 && !t.nation ? t.tag : String(t.name || '').replace(/^Team /, '').split(' ')[0]).slice(0, 9);
   /** The scoreboard over the pitch (js/scorebug.js): a goal counts once the ball is in, and replays have the picture to themselves. */
   function tickBug(g) {
@@ -4110,7 +4111,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26b', items: [
+  const WHATS_NEW = { v: '2026-12-26c', items: [
+    ['🎭', 'Playstyles you can see', 'Every playstyle now plays much more its own game, has its own sign next to the name, and the match calls out signature moves over the car: flip reset, big save, flick, demo and more.'],
     ['📈', 'Every player has stats and a playstyle', '27 stats in six groups, from finishing and flip resets to saves and rotation. The overall is calculated from them, and in live matches finishers, anchors, dribblers or freestylers really play differently. Open a team page, the transfer hub or your squad to see and edit them.'],
     ['🌍', 'More rules for custom worlds', 'The world editor now also sets your starting budget, breakout talents, how busy the transfer market is, and whether clubs join and leave.'],
     ['🗓️', 'Format and settings after the club', 'With the real rosters, the season format and the advanced settings now have a page each after you choose your club. In a custom world you start right away, because the world already has them.'],
@@ -4233,7 +4235,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: every player has stats and a playstyle.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: playstyles you can see in every match.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

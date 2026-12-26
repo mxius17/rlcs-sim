@@ -1616,11 +1616,17 @@
       const name = cv.k.name.length > 14 ? cv.k.name.slice(0, 13) + '…' : cv.k.name;
       g.font = `700 ${Math.round(12 * K)}px Inter, system-ui, sans-serif`;
       const w = g.measureText(name).width + 14 * K, x = clamp(s[0], w / 2 + 4, VW - w / 2 - 4), y = clamp(s[1], 18 * K, VH - 70);
-      if (this.noScore) { // broadcast: a tag in the team's colour with a dot in front (the boost is in the overlay)
-        const col = cv.k.side === 'A' ? BLUE : ORANGE, W = w + 13 * K, x1 = clamp(s[0], W / 2 + 4, VW - W / 2 - 4) - W / 2, n = parseInt(col.slice(1), 16), dark = 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) > 165;
+      if (this.noScore) { // broadcast: a tag in the team's colour with the sign of his playstyle in front (the boost is in the overlay)
+        const RS = global.RLStats, icon = cv.k.icon || '', sg = S.live && cv.k.sig, now = this.pitch.simT, on = sg && now >= sg.t && now - sg.t < 1.5 ? 1 - Math.max(0, now - sg.t - 1.1) / 0.4 : 0;
+        const col = cv.k.side === 'A' ? BLUE : ORANGE, W = w + (icon ? 17 : 13) * K, x1 = clamp(s[0], W / 2 + 4, VW - W / 2 - 4) - W / 2, n = parseInt(col.slice(1), 16), dark = 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) > 165;
         g.globalAlpha = 0.92; g.fillStyle = col; rr(g, x1, y - 14 * K, W, 18 * K, 4 * K); g.fill(); g.globalAlpha = 1;
-        g.fillStyle = dark ? '#0c0e14' : '#fff'; g.beginPath(); g.arc(x1 + 9.5 * K, y - 5 * K, 4 * K, 0, 7); g.fill();
-        g.textAlign = 'left'; g.fillText(name, x1 + 17 * K, y - 0.8 * K); g.textAlign = 'center';
+        g.fillStyle = dark ? '#0c0e14' : '#fff';
+        if (icon) { g.save(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x1 + 11 * K, y - 5 * K, 7.6 * K, 0, 7); g.fill(); g.font = `${Math.round(10.5 * K)}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; g.fillStyle = '#10141f'; g.fillText(icon, x1 + 11 * K, y - 1.3 * K); g.restore(); } else { g.beginPath(); g.arc(x1 + 9.5 * K, y - 5 * K, 4 * K, 0, 7); g.fill(); }
+        g.textAlign = 'left'; g.fillText(name, x1 + (icon ? 21 : 17) * K, y - 0.8 * K); g.textAlign = 'center';
+        if (on > 0 && RS) { // his signature move, over the name
+          const tx = sg.text.toUpperCase(), up = 21 * K + 5 * K * Math.min(1, (now - sg.t) * 6); g.save(); g.globalAlpha = on; g.font = `italic 800 ${Math.round(15 * K)}px "Barlow Condensed", "Inter Tight", Inter, sans-serif`; const tw = g.measureText(tx).width + 16 * K, xc = clamp(x1 + W / 2, tw / 2 + 4, VW - tw / 2 - 4), yt = Math.max(20 * K, y - up);
+          g.fillStyle = '#fff'; rr(g, xc - tw / 2, yt - 15 * K, tw, 20 * K, 4 * K); g.fill(); g.fillStyle = '#10141f'; g.fillText(tx, xc, yt); g.fillStyle = col; g.fillRect(xc - tw / 2 + 4 * K, yt + 3.4 * K, tw - 8 * K, 2 * K); g.restore();
+        }
         return;
       }
       g.fillStyle = 'rgba(8,12,24,0.72)'; rr(g, x - w / 2, y - 15 * K, w, 19 * K, 6 * K); g.fill();

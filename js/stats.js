@@ -36,6 +36,13 @@
     complete: { n: 'All-rounder', d: 'No weakness: does whatever the play needs.', key: [], o: {} },
   };
   const SK = Object.keys(STYLES);
+  /** A sign for each playstyle, and its signature moves: what the match calls out when he does it (js/phys/physpitch.js tells). */
+  const ICON = { striker: '🎯', playmaker: '🧠', anchor: '⚓', keeper: '🧤', freestyler: '🤸', aerial: '🚀', dribbler: '🎩', speedster: '⚡', enforcer: '💥', complete: '⭐' };
+  const SIG = {
+    striker: { shot: 'Shot', goal: 'Finish', volley: 'First time' }, playmaker: { pass: 'Pass', assist: 'Assist' }, anchor: { save: 'Save', clear: 'Clear' }, keeper: { save: 'Big save' },
+    freestyler: { reset: 'Flip reset', carry: 'Air dribble', ceiling: 'Ceiling shot', wall: 'Off the wall' }, aerial: { aerial: 'Aerial', redirect: 'Redirect', dtap: 'Double tap' }, dribbler: { roof: 'Ball on the roof', flick: 'Flick' },
+    speedster: { rush: 'Full speed', kick: 'First to it' }, enforcer: { demo: 'Demo', hunt: 'On the hunt' }, complete: { shot: 'Shot', save: 'Save', assist: 'Assist' },
+  };
   /** How often each playstyle comes up among players nobody has set by hand. */
   const MIX = [['striker', 15], ['playmaker', 14], ['anchor', 13], ['keeper', 8], ['freestyler', 9], ['aerial', 10], ['dribbler', 9], ['speedster', 9], ['enforcer', 6], ['complete', 7]];
   /** Well-known pros: our own view of how they play. */
@@ -129,8 +136,8 @@
   /* ---- for the bots of the watched games ---- */
   /** v: the stats as skills 0-1 (70 -> 0, 99 -> 1, like the rating), q: how much he goes for something, 1 = like anyone. */
   function bot(p) {
-    const s = of(p), sk = {}, q = {}; KEYS.forEach((k) => { const d = s.v[k] - s.flat; sk[k] = clamp((s.ovr + d * 0.85 - 70) / 29, 0, 1); q[k] = clamp(1 + (s.own ? s.own[k] : d) / 12, 0.15, 2.2); }); // (what they like to do shows even where everything is near 99)
-    const c = s.cat; return { style: s.style, sk, q, up: clamp((s.own ? (g => g.sho * 0.45 + g.mec * 0.3 + g.spd * 0.25 - g.def * 0.6 - g.sen * 0.4)(catsOf(s.own)) : c.sho * 0.45 + c.mec * 0.3 + c.spd * 0.25 - c.def * 0.6 - c.sen * 0.4) / 12, -1, 1) };
+    const s = of(p), sk = {}, q = {}; KEYS.forEach((k) => { const d = s.v[k] - s.flat; sk[k] = clamp((s.ovr + d * 0.85 - 70) / 29, 0, 1); q[k] = clamp(1 + (s.own ? s.own[k] : d) / 8.5, 0.06, 2.6); }); // (what they like to do shows even where everything is near 99)
+    const c = s.cat; return { style: s.style, sk, q, up: clamp((s.own ? (g => g.sho * 0.45 + g.mec * 0.3 + g.spd * 0.25 + g.pas * 0.35 - g.def * 0.6 - g.sen * 0.4)(catsOf(s.own)) : c.sho * 0.45 + c.mec * 0.3 + c.spd * 0.25 - c.def * 0.6 - c.sen * 0.4) / 7.5 + Math.max(0, q.agg - 1.5) * 0.6, -1, 1) }; // (an enforcer hunts up the pitch)
   }
   /** How likely a goal of a kind is his, for goals of games nobody watched. */
   const GOAL_KEY = { airdribble: 'adr', flipreset: 'rst', reset: 'rst', doubletap: 'tap', redirect: 'red', aerialredirect: 'red', aerial: 'aer', flick: 'flk', musty: 'flk', dribble: 'drb', power: 'pow', longrange: 'pow', ceiling: 'wal', kuxir: 'wal', pinch: 'wal', backboard: 'tap', halfvolley: 'fin', solo: 'drb', kickoff: 'kic', airroll: 'aer' };
@@ -150,14 +157,14 @@
     const s = of(p), O = o || {}, bar = (n, v) => `<div class="pst-m"><span>${n}</span><u><i style="width:${v}%"></i></u><b>${v}</b></div>`;
     const top = KEYS.slice().sort((a, b) => s.v[b] - s.v[a]).slice(0, 3).map((k) => NAME[k]), low = KEYS.filter((k) => k !== 'agg').sort((a, b) => s.v[a] - s.v[b])[0];
     return `<div class="pst"><header>${O.badge || ''}<div class="pst-who"><b>${p.flag || ''} ${E0(p.name)}</b><small>${E0(O.sub || '')}</small></div><div class="pst-o"><b>${s.ovr}</b><small>Overall</small></div>
-        <div class="pst-style"><b>${s.S.n}</b><small>${s.S.d}</small></div><div class="pst-ms">${bar('3v3', s.ovr)}${bar('2v2', O.r2)}${bar('1v1', O.r1)}</div></header>
+        <div class="pst-style"><b>${ICON[s.style]} ${s.S.n}</b><small>${s.S.d}</small></div><div class="pst-ms">${bar('3v3', s.ovr)}${bar('2v2', O.r2)}${bar('1v1', O.r1)}</div></header>
       <p class="pst-sum">Best at <b>${top.join(', ')}</b>. Weakest: <b>${NAME[low]}</b>.</p>${dials(p)}</div>`;
   }
   /** Attributes for a button that opens the page for this player (data-action="pstats", handled in js/app.js). x: { sub, team, i, pid } */
   function attr(p, x) { const o = {}; ['name', 'flag', 'country', 'rating', 'age', 'ps', 'st', 'cat', 'r1', 'r2', 'r0'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return `data-action="pstats" data-p="${E0(JSON.stringify(Object.assign(o, x)))}"`; }
   /** The six groups as small figures. */
   const mini = (p) => { const s = of(p); return `<span class="pst-mini">${CATS.map((c) => { const v = Math.round(s.cat[c.k]); return `<span class="t-${tone(v)}" title="${c.n}"><i>${c.n === 'Game sense' ? 'Sense' : c.n}</i><b>${v}</b></span>`; }).join('')}</span>`; };
-  const styleName = (p) => STYLES[of(p).style].n;
+  const styleName = (p) => { const k = of(p).style; return ICON[k] + ' ' + STYLES[k].n; };
   /** Sliders for every stat. read(root) gives { ps, st, rating }. */
   function editor(p) {
     const s = of(p);
@@ -172,5 +179,5 @@
     root.querySelector('[data-pst-style]').addEventListener('change', (e) => { const n = of({ name: p.name, age: p.age, rating: read(root).rating, ps: e.target.value }); root.querySelectorAll('[data-pst]').forEach((i) => { i.value = n.v[i.dataset.pst]; }); paint(); });
   }
 
-  global.RLStats = { CATS, KEYS, NAME, STYLES, KNOWN, of, styleOf, overall, mode, team, share, bot, goalKind, card, dials, attr, mini, styleName, editor, read, bindEditor };
+  global.RLStats = { CATS, KEYS, NAME, STYLES, ICON, SIG, KNOWN, of, styleOf, overall, mode, team, share, bot, goalKind, card, dials, attr, mini, styleName, editor, read, bindEditor };
 })(typeof window !== 'undefined' ? window : globalThis);
