@@ -38,7 +38,7 @@
 
   /** Play-style parameters (tuned against replay statistics by physics/validate/tune.js). */
   const P = {
-    wallUp: 0.8, wuBoost: 18, wuX: 1900, wuOpp: 1000, wuTurn: 25, wuNear: 450, ceilNear: 300, wallTake: 1, wtOpp: 700, wuPush: 2000, wuFwd: 0.75, wuLead: 40, ceil: 1, ceilChance: 0.8, ceilBoost: 14, ceilHelp: 2, ceilOff: 200, ceilNeed: 900, ceilEarly: 1.5, ceilCone: 0.8, ceilMin: 0.3, ceilFlipT: 0.1, fallFlipT: 0.3, thCeil: 30, ceilVk: 0.85, ceilKeep: 22, wuSave: 100, ceilOpp: 1200, ceilFall: 1.1, ceilV: 1500, ceilZ: 1300, ceilX: 2000, ceilVy: 700, ceilBack: 1100, ceilHold: 0.75,
+    upBias: 0.16, upDeep: 700, wallUp: 0.8, wuBoost: 18, wuX: 1900, wuOpp: 1000, wuTurn: 25, wuNear: 450, ceilNear: 300, wallTake: 1, wtOpp: 700, wuPush: 2000, wuFwd: 0.75, wuLead: 40, ceil: 1, ceilChance: 0.8, ceilBoost: 14, ceilHelp: 2, ceilOff: 200, ceilNeed: 900, ceilEarly: 1.5, ceilCone: 0.8, ceilMin: 0.3, ceilFlipT: 0.1, fallFlipT: 0.3, thCeil: 30, ceilVk: 0.85, ceilKeep: 22, wuSave: 100, ceilOpp: 1200, ceilFall: 1.1, ceilV: 1500, ceilZ: 1300, ceilX: 2000, ceilVy: 700, ceilBack: 1100, ceilHold: 0.75,
     passLook: 0.85, passGain: 0.1, passFree: 600, thDeep: 0, passDirect: 0, passFrom: 2200, passHome: 1, passRun: 1, passSlow: 1100, passZ: 260, passWait: 0.6,
     homeBrake: 2600, rtBall: 1500, rtIn: 1800, rtBack: 1, svAcc: 1400, svReach: 160, svWide: 3, svBlock: 0.9, svFront: -10, guard: 3, gdDepth: 90, gdBackD: 700, gdSlack: 0.1, gdBrake: 2600, gdJumpZ: 125, gdFirst: 250, gdHold: 1,
     pm: 1, pmLane: 0.1, pmPlan: 0.05, pmVal: 1500, pmMin: 0.15, pmGoal: 0.9, pmDare: 0.45, pmOver: 0.9,
@@ -61,16 +61,22 @@
     atkSpeedFar: 1700, atkSpeedNear: 1300, wrongSide: 1.2, wrongInt: 1, wrongIntD: 200, bigPadNeed: 90, bigPadDetour: 6000, aerialAim: 150, aerialApproach: 60, passBend: 50, aerialZComp: 1.8, aerialSetup: 1, airCarry: 1, carryShare: 0.9, carryNotShot: 3300, carryBoost: 15, carryStart: 900, carrySkill: 0, carryBack: 70, carrySoft: 300, carryBackK: 0, carryBelow: 95, carryLose: 1500, carryMaxT: 7, carryKp: 6, carryKd: 3, carryBoostMin: 500, carryRLU: 1, carryDot: 0.4, wallAerial: 1, wallApproach: 100, wallAerialDist: 1500, wallJump: 1, wallCarX: 1800, wallV2: 1, wallAll: 1, wallPreferT: 0.2, wallPreferAll: 0, wallBallD: 496, wallCarD: 2296, wallEntryD: 446, wallEntryX: 3650, wallEntryBack: 400, wallEntryK: 1.5, wallBallX: 3600, wallMinSpeed: 1000, wallDodge: 0, wallJumpZ: 450, wallJumpDist: 1500, setupMinZ: 420, setupRatio: 0.8, setupNear: 500, airShootDist: 3800, airLift: 1.1, aerialMaxT: 4, aerialTBase: 0.45, aerialTPerZ: 1, aerialReplan: 0.1, aerialMinVz: -700, rotFullSpeedDist: 800, possessionMargin: 0.15, dangerDist: 3500, keeperDepth: 250, supportDeep: 1700, speedFlipAng: 0.18, speedFlipDist: 1300, posSmooth: 2.0, boostMinWant: 1000, boostMargin: 80, boostAng: 0.8, supportSpeed: 2300, padTurnSmall: 0.8, slideAng: 2.0, demoHunt: 1, demoRange: 3000, demoAng: 1.0, demoChance: 0.35, demoMaxT: 2, demoCooldown: 2, kickSpeedflip: 1, kickFlipSide: 2.5, kickReact: 0.12, kickJitter: 0.05, kickAimJit: 20, kickCheat: 1, kickCheatDist: 1300, sfSpeed: 900, sfSkill: 0.5, sfJump: 0.05, sfYaw: 1, sfCancel: 0.4, sfRoll: 1, hfCancel: 0.38, hfMaxFwd: 100, hfJump: 0.05, hfGap: 0.03, orbitK: 0.8, orbitSlideAng: 1.4, orbitBrake: 1400, directDist: 1000, directMinY: -0.45, directSafeY: 1000, shootRange: 5000, postMargin: 180, finalBack: 60, feasK: 1.3, flipAlign: 0.2, saveReflex: 1, guardGoal: 1, alwaysKeeper: 1, keeperV2: 1, kReachR: 110, kMinDepth: 250, kMaxZ: 560, kMargin: 0.15, kJumpT: 0.25, kReplan: 300, kStandBack: 110, kSetR: 130, kSetRHigh: 60, kPickFast: 1, kJumpFwd: 90, kBlockR: 90, kReverseDist: 900, skAim: 0.3, skPace: 0.06, skTouch: 80, skReachT: 0.25, skSaveT: 0.15, saveJumpMinZ: 180, diveMaxZ: 220, diveMaxT: 0.7, kReach: 120, kJumpAny: 1, kBlockDz: 110, kBlockMaxV: 500, kBlockLong: 110, kBlockWide: 100, kAirBoost: 15, kHigh: 1, kHighZ: 180, kHighDepth: 170, kHighSpare: 0.25, kHighStop: 90, kAirMaxT: 1.2, diveSpeed: 500, diveReach: 140, diveLate: 60, flipPredict: 1, flipErrTol: 10, flipHitBack: 60, flipSideGain: 1.5, bigPadBehind: 99999, padTurnBig: 1.3, padDetourSmall: 550, padBoostKeep: 25, backSpeed: 2000, parkDist: 350, parkSpeed: 1100,
   };
   /** Skill from a player rating (about 70-99): reaction, precision, mechanics. */
-  function skillOf(rating) {
+  function skillOf(rating, me) {
     const s = clamp(((rating || 85) - 70) / 29, 0, 1);
+    // me: what this player is good at and likes to do (js/stats.js, RLStats.bot): k = each stat as a skill 0-1, q = how much he
+    // goes for it (1 = like anyone). Without it every stat is at the level of the rating.
+    const k = me ? me.sk : new Proxy({}, { get: () => s }), q = me ? me.q : new Proxy({}, { get: () => 1 });
     // what a lower rating costs: aim (the shot line is off by a random angle each approach), pace (top speed held),
     // touch timing (the flip into the ball starts a random distance off), reactions, and the aerials it goes for
-    return { s, react: 0.22 - 0.14 * s, aimSd: P.skAim * (1 - s), pace: 1 - P.skPace * (1 - s), touchSd: P.skTouch * (1 - s), aerial: P.goAirBase + (1 - P.goAirBase) * s, maxAerialZ: P.maxAirBase + P.maxAirSkill * s, flipShots: P.flipShotsBase + (1 - P.flipShotsBase) * P.flipShotsSkill * s };
+    const air = P.goAirBase + (1 - P.goAirBase) * k.aer;
+    return { s, k, q, up: me ? me.up : 0, react: 0.22 - 0.14 * k.rea, aimSd: P.skAim * (1 - k.fin), pace: 1 - P.skPace * (1 - k.spe), touchSd: P.skTouch * (1 - k.tch), aerial: Math.min(1, air * (0.6 + 0.4 * Math.min(1.1, q.aer))), maxAerialZ: P.maxAirBase + P.maxAirSkill * k.aer, flipShots: Math.min(1, (P.flipShotsBase + (1 - P.flipShotsBase) * P.flipShotsSkill * k.pow) * (0.5 + 0.5 * q.pow)) };
   }
+  /** A chance that depends on the player: p for anyone, more for the one who likes it, much less for the one who does not. */
+  const odds = (p, q) => (q >= 1 ? p + (1 - p) * Math.min(1, (q - 1) * 0.6) : p * Math.pow(q, 1.4));
 
-  function Bot(index, team, rating) {
+  function Bot(index, team, rating, me) {
     this.i = index; this.team = team; this.sign = team === 0 ? 1 : -1; // attacking direction along y
-    this.sk = skillOf(rating);
+    this.sk = skillOf(rating, me);
     this.seq = null; // a running input sequence (jump / dodge / aerial take-off)
     this.mode = 'drive';
     this.aer = null;
@@ -400,7 +406,7 @@
   Bot.prototype.startCeil = function (S) {
     if (!P.ceil || this.ceil) return null; const c = S.cars[this.i], g = this.sign, b = S.ball.p, sx = Math.sign(c.p[0]);
     if (!c.onGround || Math.abs(c.u[0]) < 0.75 || c.p[2] < 220 || c.p[2] > 1300 || Math.abs(c.p[0]) < 3900 || c.boost < P.ceilBoost || c.f[2] < -0.3) return null;
-    const gd = GOAL_Y - g * b[1]; if (gd < 2100 || gd > 7600 || (!this.wall && Math.random() > P.ceilChance) || S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, b)) < (this.wall ? P.ceilNear : P.ceilOpp))) return null;
+    const gd = GOAL_Y - g * b[1]; if (gd < 2100 || gd > 7600 || (!this.wall && Math.random() > odds(P.ceilChance, this.sk.q.wal)) || S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, b)) < (this.wall ? P.ceilNear : P.ceilOpp))) return null;
     const T = (2044 - c.p[2]) / clamp(dot(c.v, c.f) * P.ceilVk + Math.max(0, c.boost - P.ceilKeep) * 12, 800, P.ceilV) + 0.4 + P.ceilFall, // (how long this car will need to get up there and fall)
       vy = clamp(g * c.v[1], P.ceilVy, 1400), y = clamp(g * b[1] + vy * T * 0.9, g * b[1] + 700, GOAL_Y - 1700), meet = [sx * P.ceilX, g * y, P.ceilZ], now = S.tick / 120;
     this.ceil = { at: now + T, meet, sx, t0: now, was: 0 }; this.ceils = (this.ceils || 0) + 1; this.aer = null; this.drib = null; this.carry = null; this.seq = null; this.wall = null;
@@ -435,13 +441,13 @@
     if (!hit) return false; const e = flat(sub(hit.q, c.p)), n = norm(e), gd = GOAL_Y - g * hit.q[1];
     if (hit.d < 350 || hit.d > 1700 || sx * n[0] < 0.5 || g * n[1] < -0.25 || dot(norm(flat(c.f)), n) < 0.55 || gd < 1800 || gd > P.pnMaxD || (len(c.v) < 900 && c.boost < 20)) return false;
     if (S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, hit.q)) < Math.min(700, hit.d))) return false;
-    this.pnAt = now; if (Math.random() > P.pinch * this.sk.s) return false; this.pin = { t0: now, sx, at: now + hit.t }; this.pinTries = (this.pinTries || 0) + 1; this.drib = this.aer = this.seq = null; return true;
+    this.pnAt = now; if (Math.random() > odds(P.pinch, this.sk.q.wal) * this.sk.k.wal) return false; this.pin = { t0: now, sx, at: now + hit.t }; this.pinTries = (this.pinTries || 0) + 1; this.drib = this.aer = this.seq = null; return true;
   };
   /** A ball on the floor right ahead with their goal behind it, closing fast: worth a ground pinch instead of a plain hit? */
   Bot.prototype.tryGround = function (S, pred, c) {
     if (!P.gpinch || !c.onGround || c.u[2] < 0.98 || this.seq || S.ball.p[2] > 125 || Math.abs(S.ball.v[2]) > 180) return false; const g = this.sign, b = S.ball.p, e = flat(sub(b, c.p)), d = len(e), n = norm(e), gd = GOAL_Y - g * b[1], cl = dot(sub(c.v, S.ball.v), n), t = (d - 150) / Math.max(1, cl);
     if (cl < P.gpClose || t > P.gpLead || t < P.gpLead - 0.14 || gd < 1500 || gd > 7500 || dot(n, norm(flat(c.v))) < 0.97 || dot(n, norm(sub([clamp(b[0] * 0.3, -500, 500), g * GOAL_Y, 0], [b[0], b[1], 0]))) < P.gpLine) return false;
-    const now = S.tick / 120; if (this.gpAt != null && now >= this.gpAt && now - this.gpAt < 1) return false; this.gpAt = now; if (Math.random() > P.gpinch * this.sk.s) return false;
+    const now = S.tick / 120; if (this.gpAt != null && now >= this.gpAt && now - this.gpAt < 1) return false; this.gpAt = now; if (Math.random() > odds(P.gpinch, this.sk.q.chl) * this.sk.k.chl) return false;
     this.seq = { kind: 'gpinch', t: 0, at: 9 }; this.gpTries = (this.gpTries || 0) + 1; return true;
   };
   Bot.prototype.pinchPlay = function (S, pred, c, out, dt) {
@@ -458,7 +464,7 @@
   Bot.prototype.canCeil = function (S, c, K) {
     const now = S.tick / 120, b = S.ball.p, gd = GOAL_Y - this.sign * K.p[1]; if (this.wtAt != null && now >= this.wtAt && now - this.wtAt < 1.5) return false;
     if (gd < 2300 || gd > 7600 || Math.abs(b[0]) < 3300 || len(sub(b, c.p)) > 1900 || this.sign * (K.p[1] - c.p[1]) < 100 || S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, K.p)) < P.wtOpp)) return false;
-    this.wtAt = now; return Math.random() < P.wallTake;
+    this.wtAt = now; return Math.random() < odds(P.wallTake, this.sk.q.wal);
   };
   Bot.prototype.upWall = function (S, pred, c, out) {
     const K = this.wall, now = S.tick / 120, b = S.ball.p, g = this.sign, e = sub(b, c.p); this.dbg = 'wall-up'; this.seq = null;
@@ -505,12 +511,13 @@
    */
   Bot.prototype.tryDribble = function (S, pred, c) {
     if (!P.drib || (this.passT != null && S.tick / 120 - this.passT < 1.5) || !c.onGround || c.u[2] < 0.95 || S.kickoffPhase || this.sk.s < 0.2) return false; const now = S.tick / 120; if (now < (this.dbCd || 0) || (this.dbN = (this.dbN || 0) + 1) % 4) return false;
-    const g = this.sign, d0 = len(flat(sub(S.ball.p, c.p))); if (d0 > 1900) { this.wantDrib = Math.random() < P.dbChance * (S.cars.length < 3 ? 0.6 : 1); return false; } if (this.wantDrib === false) return false;
+    const g = this.sign, d0 = len(flat(sub(S.ball.p, c.p))); if (d0 > 1900) { this.wantDrib = Math.random() < odds(P.dbChance, this.sk.q.drb) * (S.cars.length < 3 ? 0.6 : 1); return false; } if (this.wantDrib === false) return false;
+    const dq = this.sk.q.drb, lk = clamp(dq, 0.8, 1.9); // a dribbler finds a way to get the ball onto his roof where others would just hit it
     for (const q of pred) {
-      if (q.t < 0.12) continue; if (q.t > 1.4) break; if (q.p[2] < 115 || q.p[2] > 200 || q.v[2] > -30 || Math.abs(q.p[0]) > 3500 || GOAL_Y - g * q.p[1] < P.dbMinGoal || g * q.p[1] < -3600) continue;
-      const e = flat(sub(q.p, c.p)), need = mul(e, 1 / q.t), n = len(need), bv = flat(q.v); if (n > 2100 || len(bv) > 1700 || g * bv[1] < -350) continue;
-      if (n > 250 && dot(norm(need), norm(flat(c.f))) < 0.87) continue; if (len(sub(need, bv)) > 1200) continue; if (Math.abs(n - dot(c.v, c.f)) > 250 + 1000 * q.t) continue;
-      if (S.cars.some((o) => o.team !== c.team && !o.demoed && len(flat(sub(add(o.p, mul(o.v, q.t * 0.7)), q.p))) < P.dbOpp)) continue;
+      if (q.t < 0.12) continue; if (q.t > 1.4 * Math.sqrt(lk)) break; if (q.p[2] < 115 - 14 * (lk - 1) || q.p[2] > 200 + 50 * (lk - 1) || q.v[2] > -30 + 60 * Math.max(0, lk - 1) || Math.abs(q.p[0]) > 3500 || GOAL_Y - g * q.p[1] < P.dbMinGoal || g * q.p[1] < -3600) continue;
+      const e = flat(sub(q.p, c.p)), need = mul(e, 1 / q.t), n = len(need), bv = flat(q.v); if (n > 2100 || len(bv) > 1700 || g * bv[1] < -350 * lk) continue;
+      if (n > 250 && dot(norm(need), norm(flat(c.f))) < 0.87 - 0.12 * Math.max(0, lk - 1)) continue; if (len(sub(need, bv)) > 1200 * lk) continue; if (Math.abs(n - dot(c.v, c.f)) > 250 + 1000 * q.t) continue;
+      if (S.cars.some((o) => o.team !== c.team && !o.demoed && len(flat(sub(add(o.p, mul(o.v, q.t * 0.7)), q.p))) < P.dbOpp / lk)) continue;
       this.drib = { at: now + q.t, p: q.p, t: 0, on: 0 }; this.dribs = (this.dribs || 0) + 1; return true;
     }
     return false;
@@ -530,9 +537,9 @@
     const goal = [clamp(ball.p[0] * 0.25, -500, 500), g * GOAL_Y, 0], gd = len(flat(sub(goal, c.p))), dir = norm(flat(sub(goal, c.p))), sp = dot(c.v, c.f), on = now - D.on;
     const opp = S.cars.filter((o) => o.team !== c.team && !o.demoed).map((o) => { const e = flat(sub(o.p, c.p)), d = len(e); return { d, close: dot(sub(c.v, o.v), norm(e)), ahead: dot(norm(e), norm(flat(c.f))) }; }), foe = opp.some((o) => o.ahead > 0.2 && (o.d < P.dbFlickD || (o.close > 800 && o.d / o.close < 0.42))) || opp.some((o) => o.d < 420);
     const ang = Math.atan2(dot(dir, c.r), dot(dir, c.f));
-    if (D.pop == null && on > 0.35) D.pop = Math.random() < P.dbPop;
+    if (D.pop == null && on > 0.35) D.pop = Math.random() < odds(P.dbPop, this.sk.q.adr) * (this.sk.q.flk > 1.25 ? 0.3 : 1); // up for an air dribble - or he keeps it on the roof for the flick
     D.lead = D.pop && gd < 6000 && gd > 2300 ? P.hpFwd : 14; if (D.pop && on > 0.35 && dot(rel, c.f) > P.hpFwd - 18 && side < 85 && rel[2] < 160 && gd > 2300 && gd < 5600 && c.boost > P.popBoost && Math.abs(ang) < 0.45 && !opp.some((o) => o.d < P.popOpp)) { this.drib = null; this.dbCd = now + 2; this.pops = (this.pops || 0) + 1; this.seq = { kind: 'hoodpop', t: 0 }; return this.runSeq(c, dt, out); }
-    if (on > 0.25 && side < 75 && rel[2] < 165 && (foe || gd < P.dbRange && Math.abs(ang) < 0.5 || on > P.dbMaxT)) {
+    if (on > 0.25 && side < 75 && rel[2] < 165 && (foe || gd < P.dbRange * clamp(this.sk.q.flk, 0.9, 1.45) && Math.abs(ang) < 0.5 || on > P.dbMaxT)) {
       if (gd < 5200 && Math.abs(ang) < 1.1) { this.drib = null; this.dbCd = now + 1.5; this.flicks = (this.flicks || 0) + 1; const a = clamp(ang, -0.9, 0.9), musty = Math.random() < 0.3; this.seq = { kind: 'flick', t: 0, fx: musty ? -1 : 0.75, rx: musty ? 0 : (Math.abs(a) > 0.15 ? Math.sign(a) : Math.random() < 0.5 ? 1 : -1) * 0.75, musty }; return this.runSeq(c, dt, out); }
       if (foe) return quit();
     }
@@ -672,7 +679,7 @@
         if (this.sign * (q.p[1] - ownY) < 0) break;
         if (q.t > P.diveMaxT) break;
         if (q.t < 0.12 || q.p[2] > P.diveMaxZ) continue;
-        const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1 - P.skSaveT * (1 - this.sk.s)) + P.diveReach - dd;
+        const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1 - P.skSaveT * (1 - this.sk.k.sav)) + P.diveReach - dd;
         if (!dv || margin > dv.margin) dv = { q, rel, dd, margin };
       }
       if (dv && dv.margin >= -20 && dv.margin < P.diveLate) {
@@ -773,7 +780,7 @@
       for (const q of path) {
         if (q.t > P.diveMaxT) break;
         if (q.t < 0.12 || q.p[2] > P.diveMaxZ) continue;
-        const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1 - P.skSaveT * (1 - this.sk.s)) + P.diveReach - dd;
+        const rel = flat(sub(q.p, add(c.p, mul(flat(c.v), q.t)))), dd = len(rel), margin = P.diveSpeed * (q.t - 0.1 - P.skSaveT * (1 - this.sk.k.sav)) + P.diveReach - dd;
         if (!dv || margin > dv.margin) dv = { q, rel, dd, margin };
       }
       // (only when not already standing on its line: a ball coming straight at a set keeper is blocked, not dived at)
@@ -916,7 +923,7 @@
    * who can. Off well before a strike (left: seconds to it), so the hit itself is not a gamble.
    */
   Bot.prototype.rollUp = function (K, c, dir, up, left, dt) {
-    if (K.spin == null) { const on = P.airRoll > 0 && Math.random() < P.airRoll * this.sk.s; K.spin = on ? (Math.random() < 0.5 ? -1 : 1) * P.rollRate : 0; K.phi = 0; }
+    if (K.spin == null) { const on = P.airRoll > 0 && Math.random() < P.airRoll * this.sk.k.aer; K.spin = on ? (Math.random() < 0.5 ? -1 : 1) * P.rollRate : 0; K.phi = 0; }
     if (!K.spin || left < P.rollOff || c.onGround) return up;
     if (dot(c.f, dir) > 0.75) { K.phi += K.spin * dt; this.rolled = (this.rollAt != null && this.S.tick / 120 - this.rollAt < 1 ? this.rolled || 0 : 0) + Math.abs(dot(c.w, c.f)) * dt; if (this.rolled > 6.28 && !K.full) { K.full = true; this.spins = (this.spins || 0) + 1; } this.rollAt = this.S.tick / 120; }
     const u = norm(sub(up, mul(dir, dot(up, dir)))), sd = [dir[1] * u[2] - dir[2] * u[1], dir[2] * u[0] - dir[0] * u[2], dir[0] * u[1] - dir[1] * u[0]]; return add(mul(u, Math.cos(K.phi)), mul(sd, Math.sin(K.phi)));
@@ -947,6 +954,7 @@
     if (c.onBall) { K.rs = null; return false; }
     const d = len(rel);
     if (!K.rs) {
+      if (K.rsOk == null) K.rsOk = Math.random() < odds(0.97, this.sk.q.rst); if (!K.rsOk) return false; // (some always look for the reset, some never)
       const zEnd = S.ball.p[2] + S.ball.v[2] - 325; // (it takes about a second)
       if (hasFlip(c) && this.gotReset || (K.rsN || 0) >= P.rsTries || K.t < 0.15 || gD < P.rsMinD || gD > P.rsMaxD || zEnd < P.rsMinZ || c.p[2] < P.rsMinZ - 180 || d > 360 || len(w) > P.rsRel || rel[2] < 0 || c.boost < 5 || dot(S.ball.v, toGoal) < P.rsPace || Math.hypot(S.ball.v[0], S.ball.v[1], Math.min(0, S.ball.v[2] - 500)) > P.rsKeep) return false; // (too fast: the car could not keep up)
       if (S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, S.ball.p)) < P.rsOpp)) return false;
@@ -1033,7 +1041,7 @@
       const q = S.cars[H.j], sp = len(c.v), d = len(flat(sub(q.p, c.p)));
       const tInt = d / Math.max(1600, sp), aimP = add(flat(q.p), mul(flat(q.v), tInt * 0.9));
       const ang = Math.abs(Math.atan2(dot(sub(aimP, c.p), c.r), dot(sub(aimP, c.p), c.f)));
-      if (q.demoed || c.demoed || q.p[2] > 80 || !c.onGround || ang > 1.0 || now - H.at > P.demoMaxT || (c.boost < 1 && sp < 2150)) { this.hunt = null; this.huntCd = now + P.demoCooldown; return false; }
+      if (q.demoed || c.demoed || q.p[2] > 80 || !c.onGround || ang > 1.0 || now - H.at > P.demoMaxT || (c.boost < 1 && sp < 2150)) { this.hunt = null; this.huntCd = now + P.demoCooldown / clamp(this.sk.q.agg, 0.5, 2.2); return false; }
       this.dbg = 'demo';
       this.driveTo(c, aimP, MAXV, out, false); out.boost = c.boost > 0 && sp < 2290;
       return true;
@@ -1045,12 +1053,12 @@
     S.cars.forEach((q, j) => {
       if (q.team === this.team || q.demoed || q.p[2] > 60) return;
       const to = flat(sub(q.p, c.p)), d = len(to), ang = Math.abs(Math.atan2(dot(to, c.r), dot(to, c.f)));
-      if (d < 400 || d > P.demoRange || ang > P.demoAng) return;
+      if (d < 400 || d > P.demoRange * clamp(Math.sqrt(this.sk.q.agg), 0.6, 1.4) || ang > P.demoAng) return;
       if (!best || d < best.d) best = { j, d };
     });
     if (!best) return false;
     this.huntCd = now + 0.5; // one roll per half second per opportunity
-    if (Math.random() > P.demoChance * (0.5 + this.sk.s)) return false;
+    if (Math.random() > P.demoChance * (0.5 + this.sk.s) * Math.pow(this.sk.q.agg, 2.2)) return false;
     this.hunt = { j: best.j, at: now };
     return this.demoHunt(S, c, role, out);
   };
@@ -1065,7 +1073,7 @@
   Bot.prototype.kickoff = function (S, c, out, dt) {
     const ball = S.ball.p, d = len(flat(sub(ball, c.p)));
     // this kickoff's own touch: how quick off the mark (rating), where on the ball (a little either side)
-    if (!this.kick) this.kick = { t: 0, wait: P.kickReact * (1 - this.sk.s) + Math.random() * P.kickJitter, off: (Math.random() * 2 - 1) * P.kickAimJit };
+    if (!this.kick) this.kick = { t: 0, wait: P.kickReact * (1 - this.sk.k.kic) + Math.random() * P.kickJitter, off: (Math.random() * 2 - 1) * P.kickAimJit };
     this.kick.t += dt || 1 / 120;
     if (this.kick.t < this.kick.wait) { out.throttle = 0; return out; }
     // aim a little off centre so the nose meets the ball on its near side, boost all the way, flip in at ~650
@@ -1073,7 +1081,7 @@
     this.driveTo(c, aimP, MAXV, out); out.boost = c.boost > 0;
     // a speed flip once it is up to speed and lined up (the skilled players)
     const fs = dot(c.v, c.f), ang = Math.atan2(dot(sub(aimP, c.p), c.r), dot(sub(aimP, c.p), c.f));
-    if (P.kickSpeedflip && !this.kickSF && c.onGround && fs > P.sfSpeed && d > 1600 && Math.abs(ang) < 0.12 && this.sk.s >= P.sfSkill) {
+    if (P.kickSpeedflip && !this.kickSF && c.onGround && fs > P.sfSpeed && d > 1600 && Math.abs(ang) < 0.12 && this.sk.k.kic >= P.sfSkill) {
       this.kickSF = true; this.startSeq('speedflip', { dir: Math.sign(ang) || (Math.random() < 0.5 ? 1 : -1), f0: norm(flat(c.f)) }); return out;
     }
     if (d < 680 && c.onGround) { const l = norm(flat(sub(ball, c.p))); this.startSeq('dodge', { fx: 1, rx: clamp(dot(l, c.r) * P.kickFlipSide, -1, 1) }); }
@@ -1082,7 +1090,7 @@
 
   Bot.prototype.attack = function (S, pred, c, out, saving) {
     const ballNow = S.ball.p;
-    if (len(flat(sub(ballNow, c.p))) > 900) { this.wantPop = Math.random() < P.popChance * (this.sk.s >= P.popSkill ? 1 : 0.3); this.wantPass = Math.random() < P.passLook; this.noDodge = Math.random() > this.sk.flipShots; this.aimOff = gauss() * this.sk.aimSd; this.touchOff = gauss() * this.sk.touchSd; } // decided once per approach
+    if (len(flat(sub(ballNow, c.p))) > 900) { this.wantPop = Math.random() < odds(P.popChance, this.sk.q.aer) * (this.sk.s >= P.popSkill ? 1 : 0.3); this.wantPass = Math.random() < odds(P.passLook, this.sk.q.vis); this.noDodge = Math.random() > this.sk.flipShots; this.aimOff = gauss() * this.sk.aimSd; this.touchOff = gauss() * this.sk.touchSd; } // decided once per approach
     // the pop into an air dribble: the ball rolling close ahead, boost to carry it, room before their goal and no
     // one near - drive onto it and scoop it up (decided once per approach)
     if (P.airPop && this.wantPop && !saving && c.onGround && c.u[2] > 0.9 && c.boost >= P.popBoost && ballNow[2] < P.popMaxZ) {
@@ -1213,7 +1221,7 @@
     const toB = norm(flat(sub(bp, c.p))), lined = dot(toB, shot) > 0.6 && dot(toB, flat(c.f)) > 0.85;
     const speed = passing && P.passDirect && bp[2] < 200 ? MAXV : bp[2] > 180 && r.t > 0.05 ? clamp((dist - 60) / r.t + 100, 400, MAXV) : lined ? MAXV : clamp(Math.max((dist - 80) / Math.max(0.05, r.t) + 150, dist > 700 ? P.atkSpeedFar : P.atkSpeedNear), 300, MAXV);
     const homeBall = P.defNoPad && this.sign * bp[1] + GOAL_Y < P.defNoPad && this.oppT != null && this.oppT < r.t + 0.5; // (no detour for boost with the ball in front of our goal and one of theirs on it)
-    const pad = r.t > 1.0 && c.boost < P.padNeedAtk && !homeBall ? this.padOnWay(c, S, ap, P.padNeedAtk) : null;
+    const pad = r.t > 1.0 && c.boost < P.padNeedAtk * (0.75 + 0.25 * this.sk.q.bst) && !homeBall ? this.padOnWay(c, S, ap, P.padNeedAtk * (0.75 + 0.25 * this.sk.q.bst)) : null;
     this.dbg = pad ? 'atk-pad' : speed < dot(c.v, c.f) - 150 ? 'atk-brake' : speed > dot(c.v, c.f) + 60 ? 'atk-accel' : 'atk-hold';
     this.driveTo(c, pad ? pad.p : dist < 450 ? sub(bp, mul(shot, P.finalBack)) : ap, pad ? MAXV : speed, out, r.t > 2.5 && c.boost < 40);
     if (dist > 2000) this.speedFlip(c, pad ? pad.p : ap, out);
@@ -1410,7 +1418,7 @@
       const n = X.length; if (n < 6) return false;
       const f0 = norm(flat(c.f)), hr = f0[1] * c.r[0] - f0[0] * c.r[1] < 0 ? -1 : 1, v0 = dot(c.v, c.f); let best = null;
       // one way of moving from (x, y), heading (fx, fy), from step i0: the deepest the ball's path cuts into the car
-      const reach = P.svReach * (0.5 + 0.5 * this.sk.s);
+      const reach = P.svReach * (0.5 + 0.5 * this.sk.k.sav);
       const judge = (kind, mx, my, i0, x, y, fx, fy, v, st, th) => {
         const H = kind ? SV_Z[kind] : null, pu = kind === 'dive' ? flipPush(mx, my, Math.abs(v)) : [0, 0], dx = fx * pu[0] + fy * hr * pu[1], dy = fy * pu[0] - fx * hr * pu[1], lim = 175 + (H ? reach : 0); let deep = 0, at = -1, nx = 0, ny = 0;
         for (let i = i0; i < n && i - i0 < 78; i++) {
@@ -1569,7 +1577,7 @@
   Bot.prototype.rehearse = function (c, hp, T, dbl) {
     // The flight run through in the head before going: jump(s), the nose turning toward the push needed at the rate a
     // car turns, thrust along it while the boost lasts (with the air control help). Returns how far off the car would be.
-    const dt = 1 / 30, help = P.assistAcc * (1 - P.assistSkill * (1 - this.sk.s)) * P.rehHelp;
+    const dt = 1 / 30, help = P.assistAcc * (1 - P.assistSkill * (1 - this.sk.k.aer)) * P.rehHelp;
     let p = c.p, v = c.v, f = c.f, boost = c.boost, w = 0;
     if (c.onGround) v = add(v, mul(c.u, 292));
     for (let t = 0; t < T - 1e-6; t += dt) {
@@ -1795,7 +1803,7 @@
     const s = P.exactBall ? ballAt(S, pred, T) : pred.reduce((b, q) => (q.t <= T + 1e-3 ? q : b), pred[0]);
     // just touched it, still up with boost and the ball close: carry it (an air dribble) instead of a new aerial
     const toGoalD = len(flat(sub([0, this.sign * GOAL_Y, 0], S.ball.p)));
-    if (A.dribble == null) A.dribble = !A.save && this.sign * S.ball.p[1] > -P.ownThird && !(P.carryCross && this.sign * S.ball.p[1] > GOAL_Y - P.crossFrom && Math.abs(S.ball.p[0]) > P.crossWide) && Math.random() < P.carryShare && this.sk.s > P.carrySkill; // (never mid-save)
+    if (A.dribble == null) A.dribble = !A.save && this.sign * S.ball.p[1] > -P.ownThird && !(P.carryCross && this.sign * S.ball.p[1] > GOAL_Y - P.crossFrom && Math.abs(S.ball.p[0]) > P.crossWide) && Math.random() < odds(P.carryShare, this.sk.q.adr) && this.sk.s > P.carrySkill; // (never mid-save)
     if (A.st == null) A.st = S.tick;
     // meeting it much too fast to catch: the first touch sets the dribble up instead - sends the ball on ahead, at a speed
     // and height the car can follow (airPlan picks the contact for that)
@@ -1967,7 +1975,7 @@
       b.myT = t;
       const dry = r && r.s.p[2] > 300 && c.boost < 25 ? P.dryPen * (1 - c.boost / 25) : 0; // a high ball is for the player who has the boost to go up for it
       const now = S.tick / 120, gave = P.touch && b.gaveT != null && now - b.gaveT < P.thGive ? 1.6 : 0, got = P.touch && b.passT != null && now - b.passT < P.thGive + 0.6 ? 0.8 : 0; // give and go: the pass is his teammate's
-      return t + wrongSide + dry + gave - got;
+      return t + wrongSide + dry + gave - got - P.upBias * b.sk.up; // the finisher steps up to it, the anchor leaves it to him when it is close
     };
     // a shot on our goal: the defender who can get onto its path first goes for the save (before anything else)
     const s0 = mine[0] && mine[0].sign, inIdx = pred.findIndex((q) => -s0 * q.p[1] > 5050 && Math.abs(q.p[0]) < 950 && q.p[2] < 700);
@@ -2012,7 +2020,7 @@
       f.held = up && !go; if (f.held) { sorted.shift(); sorted.splice(1, 0, f); if (deep(sorted[2]) < deep(f)) sorted.push(sorted.splice(1, 1)[0]); }
     }
     if (P.lastMan && sorted.length > 2) {
-      const depth = (b) => b.sign * S.cars[b.i].p[1] - (b.wasBack ? P.lastManKeep : 0);
+      const depth = (b) => b.sign * S.cars[b.i].p[1] - (b.wasBack ? P.lastManKeep : 0) + P.upDeep * b.sk.up;
       if (depth(sorted[1]) < depth(sorted[2])) sorted.push(sorted.splice(1, 1)[0]);
     }
     sorted.forEach((b, k) => { b.wasBack = k === 2; roles.set(b, k === 0 ? 'attack' : k === 1 && sorted.length > 2 ? 'support' : 'back'); });
@@ -2056,13 +2064,13 @@
       // onto it and it comes off him, out and to the side, instead of trickling on over him
       if (!kickoff && P.svBlock > 0 && b.svRole && g * v[1] < -60 && g * p[1] < -3000 && Math.abs(p[0]) < 1500) {
         const w = (b.past || []).reduce((m, q) => (q.k < c.hitTick && (!m || q.k > m.k) ? q : m), null), fr = w ? g * (w.bp[1] - w.cp[1]) : -999, n = w ? norm(sub(w.bp, w.cp)) : null;
-        if (w && fr > P.svFront && g * n[1] > 0.1 && Math.random() < P.svBlock * (0.55 + 0.45 * b.sk.s)) {
+        if (w && fr > P.svFront && g * n[1] > 0.1 && Math.random() < P.svBlock * (0.55 + 0.45 * b.sk.k.sav)) {
           const sx = Math.sign(v[0] * 0.4 + p[0] || 1), out = clamp(-g * w.bv[1] * 0.35, 350, 1100), q = [sx * Math.max(500, Math.abs(v[0]) * 0.7), g * out, clamp(v[2], 60, 550)]; phys.setBall(p, q, A.ball.w); b.blocks = (b.blocks || 0) + 1; did = { i: b.i, kind: 'save' }; bots.forEach((o) => { o.pred = null; }); continue;
         }
       }
       // a save goes out to the side, not back in front of the goal
       if (!kickoff && P.thSave > 0 && (b.saving || (b.aer && b.aer.save) || (b.seq && g * p[1] < -3800)) && g * p[1] < -2600 && sp > 300) {
-        const sx = Math.sign(p[0] + v[0] * 0.25 || 1), n = norm([sx * 1, g * 0.55, 0]), h = norm(flat(v)), an = Math.acos(clamp(dot(n, h), -1, 1)) * 57.3, k = Math.min(1, P.thSave * b.sk.s / Math.max(1, an)), d = norm(add(mul(h, 1 - k), mul(n, k))), fl = len(flat(v)) * (1 + 0.15 * k), q = [d[0] * fl, d[1] * fl, v[2]];
+        const sx = Math.sign(p[0] + v[0] * 0.25 || 1), n = norm([sx * 1, g * 0.55, 0]), h = norm(flat(v)), an = Math.acos(clamp(dot(n, h), -1, 1)) * 57.3, k = Math.min(1, P.thSave * b.sk.k.clr / Math.max(1, an)), d = norm(add(mul(h, 1 - k), mul(n, k))), fl = len(flat(v)) * (1 + 0.15 * k), q = [d[0] * fl, d[1] * fl, v[2]];
         if (g * q[1] > g * v[1] - 50) { phys.setBall(p, q, A.ball.w); did = { i: b.i, kind: 'save' }; bots.forEach((o) => { o.pred = null; }); } continue;
       }
       // a pinch: the ball squeezed between a fast car and the side wall. The physics lets it slip out at 90-130 km/h; in the game it is
@@ -2084,13 +2092,13 @@
           }
         }
       }
-      if (!kickoff && !b.saving && c.onGround && Math.abs(c.u[0]) > 0.75) { const u = (b.sk.s > 0.3 && Math.random() < P.wallAir && b.startWallAir(A)) || b.startCeil(A) || b.startWallAir(A); if (u) { phys.setBall(p, u, A.ball.w); did = { i: b.i, kind: 'ceiling' }; bots.forEach((o) => { o.pred = null; }); continue; } }
+      if (!kickoff && !b.saving && c.onGround && Math.abs(c.u[0]) > 0.75) { const u = (b.sk.s > 0.3 && Math.random() < odds(P.wallAir, b.sk.q.adr) && b.startWallAir(A)) || b.startCeil(A) || b.startWallAir(A); if (u) { phys.setBall(p, u, A.ball.w); did = { i: b.i, kind: 'ceiling' }; bots.forEach((o) => { o.pred = null; }); continue; } }
       if (!kickoff && b.wall && c.onGround) { // the push up the wall: a few degrees toward the line it was meant to take
         if (c.u[2] > 0.95) { const d = norm([b.wall.sx, g * P.wuFwd, 0]), h = norm(flat(v)), an = Math.acos(clamp(dot(d, h), -1, 1)) * 57.3, k = Math.min(1, P.wuTurn / Math.max(1, an)), n = norm(add(mul(h, 1 - k), mul(d, k))), f = clamp(len(flat(v)), P.wuPush, 2300); phys.setBall(p, [n[0] * f, n[1] * f, Math.min(v[2], 40)], A.ball.w); b.wall.hit = A.tick / 120; did = { i: b.i, kind: 'wall' }; bots.forEach((q) => { q.pred = null; }); } continue;
       }
       if (b.hoodT != null && A.tick / 120 - b.hoodT < 0.12) continue; // (popping it off the roof)
       if (kickoff || b.saving || (b.aer && b.aer.save) || b.carry || sp < 700) continue; // (saves, dribbles and clearances are as they are)
-      const ceilHit = !c.onGround && ((b.ceilT != null && A.tick / 120 - b.ceilT < 2.4) || (b.tapT != null && A.tick / 120 - b.tapT < 2.4)); const aimed = b.passAim != null && A.tick / 120 - b.passAim < 0.8, lim = b.sk.s, flick = b.flickT != null && A.tick / 120 - b.flickT < 0.35, won = ceilHit || (b.resetFlipT != null && A.tick / 120 - b.resetFlipT < 0.45), deep = g * p[1] < -1200, special = !deep && !aimed && (air || flick || mate), across = !special && (aimed ? true : deep ? P.thDeep > 0 && g * v[1] > 300 : g * p[1] > -1200 && (Math.abs(p[0]) > 1500 || gd > P.thAcross)); 
+      const ceilHit = !c.onGround && ((b.ceilT != null && A.tick / 120 - b.ceilT < 2.4) || (b.tapT != null && A.tick / 120 - b.tapT < 2.4)); const aimed = b.passAim != null && A.tick / 120 - b.passAim < 0.8, sk1 = b.sk.k, lim = aimed ? sk1.pac : b.flickT != null && A.tick / 120 - b.flickT < 0.35 ? sk1.flk : !c.onGround ? (sk1.fin + sk1.aer) / 2 : sk1.fin, flick = b.flickT != null && A.tick / 120 - b.flickT < 0.35, won = ceilHit || (b.resetFlipT != null && A.tick / 120 - b.resetFlipT < 0.45), deep = g * p[1] < -1200, special = !deep && !aimed && (air || flick || mate), across = !special && (aimed ? true : deep ? P.thDeep > 0 && g * v[1] > 300 : g * p[1] > -1200 && (Math.abs(p[0]) > 1500 || gd > P.thAcross)); 
       // a plain shot along the ground, nothing set up: pros miss those too, and a set defence deals with them
       if (!special && !deep && !aimed && P.thPlain > 0 && g * v[1] > 500 && gd < 6500 && b.plainAt !== c.hitTick) {
         const t = gd / (g * v[1]), x = p[0] + v[0] * t; if (Math.abs(x) < 1000 && t < 3) { b.plainAt = c.hitTick; const a = gauss() * P.thPlain / 57.3, ca = Math.cos(a), sa = Math.sin(a), n = [v[0] * ca - v[1] * sa, v[0] * sa + v[1] * ca, v[2] + Math.abs(gauss()) * 40]; phys.setBall(p, n, A.ball.w); did = { i: b.i, kind: 'plain' }; bots.forEach((q) => { q.pred = null; }); }
@@ -2102,7 +2110,7 @@
       let w = null, kind = null, cover = 900; const opp = A.cars.filter((q) => q.team !== c.team && !q.demoed);
       // up by the side wall with room: a soft touch at his own speed, and he carries it on through the air
       if (air && P.wallCarry > 0 && !ceilHit && !won && !flick && !aimed && Math.abs(p[0]) > P.wcX && p[2] > 330 && gd > P.wcNear && gd < 7400 && c.boost > P.wcBoost && g * c.v[1] > P.wcFwd && !b.ceil && !b.carry && opp.every((q) => len(sub(q.p, p)) > P.wcOpp)) {
-        const tgl = norm([-p[0], g * gd, 0]), rl = sub(p, c.p); if (dot(flat(rl), tgl) > -20 && rl[2] > -40 && Math.random() < P.wallCarry * lim) {
+        const tgl = norm([-p[0], g * gd, 0]), rl = sub(p, c.p); if (dot(flat(rl), tgl) > -20 && rl[2] > -40 && Math.random() < Math.min(1, P.wallCarry * lim) * Math.min(1.2, odds(1, b.sk.q.adr))) {
           const q = [c.v[0] * 0.85 + tgl[0] * P.wcLead, c.v[1] * 0.95 + tgl[1] * P.wcLead, clamp(c.v[2] + P.wcUp, 150, Math.sqrt(1300 * Math.max(200, 1700 - p[2])))]; phys.setBall(p, q, A.ball.w); b.aer = b.seq = b.wall = null; b.carry = { t: 0 }; b.wallAirT = A.tick / 120; b.wallCarries = (b.wallCarries || 0) + 1; did = { i: b.i, kind: 'carry' }; bots.forEach((q) => { q.pred = null; }); continue;
         }
       }
@@ -2113,7 +2121,7 @@
         if (best) { w = turn(best, max); kind = 'shot'; cover = best.near; }
       }
       // on purpose off their backboard, to finish it himself: only with the shot itself closed, high enough, boost left to stay up for it
-      if ((!w || cover < P.dtCover) && special && air && !ceilHit && !won && !flick && P.dtap > 0 && gd > 900 && gd < P.dtD && p[2] > 420 && c.boost > 18 && g * v[1] > 400 && Math.random() < P.dtap * lim) {
+      if ((!w || cover < P.dtCover) && special && air && !ceilHit && !won && !flick && P.dtap > 0 && gd > 900 && gd < P.dtD && p[2] > 420 && c.boost > 18 && g * v[1] > 400 && Math.random() < odds(P.dtap, b.sk.q.tap) * lim) {
         const H = hit([clamp(p[0] * 0.3, -700, 700), g * 5025, P.dtZ + 200 * Math.random()], clamp(sp, P.dtV, 2700)); if (H.dev < P.dtTurn) { const T0 = A.tick / 120; phys.setBall(p, turn(H, P.dtTurn), A.ball.w); b.tapT = T0; b.taps = (b.taps || 0) + 1; b.ceil = { tap: 1, was: 1, fall: T0, t0: T0, at: T0 + 1, meet: p }; b.aer = b.carry = b.seq = null; did = { i: b.i, kind: 'board' }; bots.forEach((q) => { q.pred = null; }); continue; }
       }
       // no shot in it, or somebody has it covered: to a teammate who is free - in front of their goal, or ahead up the field
@@ -2157,9 +2165,9 @@
       // the keeper off the ground: he steers his jump or dive onto the ball's path, as far as a good player could
       if (P.svAcc > 0 && b.svRole && !b.aer && !b.carry && !b.ceil) {
         let best = null; for (let t = 0.03; t <= 0.7; t += 0.03) { const e = sub(add(S.ball.p, add(mul(S.ball.v, t), [0, 0, -0.5 * G * t * t])), add(c.p, add(mul(c.v, t), [0, 0, -0.5 * G * t * t]))), d = len(e); if (!best || d < best.d - 1) best = { d, e, t }; }
-        const reach = P.svReach * (0.5 + 0.5 * b.sk.s); if (best && best.d > 95 && best.d < 140 + reach * P.svWide) { const n = mul(best.e, 1 / best.d), a = Math.min((best.d - 80) / Math.max(0.05, best.t), P.svAcc * dt), v = add(c.v, mul(n, a)); if (v.every(Number.isFinite) && len(v) < 2300) phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost }); return; }
+        const reach = P.svReach * (0.5 + 0.5 * b.sk.k.sav); if (best && best.d > 95 && best.d < 140 + reach * P.svWide) { const n = mul(best.e, 1 / best.d), a = Math.min((best.d - 80) / Math.max(0.05, best.t), P.svAcc * dt), v = add(c.v, mul(n, a)); if (v.every(Number.isFinite) && len(v) < 2300) phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost }); return; }
       }
-      const k = P.assistAcc * (1 - P.assistSkill * (1 - b.sk.s)) * dt * (b.ceil ? P.ceilHelp : 1); let dv = null;
+      const k = P.assistAcc * (1 - P.assistSkill * (1 - b.sk.k.aer)) * dt * (b.ceil ? P.ceilHelp : 1); let dv = null;
       if (b.aer && b.aer.rdv) dv = mul(b.aer.rdv, 0.12);
       else if (b.ceil ? b.ceil.fall && b.ceil.hp : b.aer && b.aer.hp && b.aer.tRem > -0.15 && b.aer.tRem < P.assistMaxT) {
         // where the car would be at the touch if it coasted, and the miss across its nose (boost handles the rest)

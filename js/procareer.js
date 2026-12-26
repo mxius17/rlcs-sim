@@ -14,7 +14,8 @@
   const PR = () => (C() && C().pro && !C().pro.retired ? C().pro : null);
   const me = () => C().players[C().pro.pid];
 
-  const ATTRS = [['shooting', 'Shooting'], ['passing', 'Passing'], ['defending', 'Defending'], ['mechanics', 'Mechanics'], ['sense', 'Game sense'], ['boost', 'Boost control']];
+  const ATTRS = [['shooting', 'Shooting'], ['passing', 'Passing'], ['defending', 'Defending'], ['mechanics', 'Mechanics'], ['sense', 'Game sense'], ['boost', 'Speed & boost']];
+  const TO_CAT = { shooting: 'sho', passing: 'pas', defending: 'def', mechanics: 'mec', sense: 'sen', boost: 'spd' }; // the groups of js/stats.js
   const POS = {
     striker: { name: 'Striker', blurb: 'First man in, finishes the chances. Strong shooting and mechanics.', plus: ['shooting', 'mechanics'] },
     playmaker: { name: 'Playmaker', blurb: 'Reads the play and sets up goals. Strong passing and game sense.', plus: ['passing', 'sense'] },
@@ -31,7 +32,7 @@
     let m = mean(pr.attrs);
     if (m > p.pot) { const d = m - p.pot; ATTRS.forEach(([k]) => (pr.attrs[k] -= d)); m = p.pot; }
     ATTRS.forEach(([k]) => (pr.attrs[k] = clamp(pr.attrs[k], 40, 99.4)));
-    p.rating = Math.round(mean(pr.attrs));
+    p.rating = Math.round(mean(pr.attrs)); p.ps = pr.pos; p.cat = {}; ATTRS.forEach(([k]) => (p.cat[TO_CAT[k]] = Math.round(pr.attrs[k] * 10) / 10));
   }
   const social = () => (K.X() && K.X().social ? K.X().social : null);
   const teamName = (cid) => (C().teams[cid] ? C().teams[cid].name : 'Free agent');
@@ -514,7 +515,7 @@
     const sum = (k) => L.reduce((s, x) => s + (x[k] || 0), 0);
     const avg = played.length ? played.reduce((s, x) => s + x.grade, 0) / played.length : 0;
     const head = `<section class="fc-panel pro-card">
-        <div class="pro-id">${K.avatar(p, 'xl')}<div><span class="pro-pos">${esc(POS[pr.pos].name)}</span><h2>${p.flag || ''} ${esc(p.name)}</h2><small>Age ${p.age} · ${esc(p.country)} · ${pr.retired ? 'Retired ' + pr.retired.season : t ? esc(t.name) + ' · ' + (pr.role === 'sub' ? 'Substitute' : 'Starter') : 'Free agent'}</small></div></div>
+        <div class="pro-id">${K.avatar(p, 'xl')}<div><span class="pro-pos">${esc(POS[pr.pos].name)}</span><h2>${p.flag || ''} ${esc(p.name)}</h2><small>Age ${p.age} · ${esc(p.country)} · ${pr.retired ? 'Retired ' + pr.retired.season : t ? esc(t.name) + ' · ' + (pr.role === 'sub' ? 'Substitute' : 'Starter') : 'Free agent'}</small><button type="button" class="btn xs" ${global.RLStats.attr(p, { sub: t ? t.name : 'Free agent' })}>All stats</button></div></div>
         <div class="pro-nums"><div class="pro-ovr"><b>${p.rating}</b><small>OVR</small></div><div><b>${esc(potLabel(p))}</b><small>Potential</small></div><div><b>${followers(pr.fame)}</b><small>Followers · ${esc(fameLabel(pr.fame))}</small></div><div><b>${K.money(pr.earnings)}</b><small>Career earnings</small></div><div><b>${pr.morale}</b><small>Morale${pr.tired ? ' · tired' : ''}</small></div></div>
         ${t && !pr.retired ? `<div class="pro-contract">${K.api().badge(t, 'sm')}<span>Contract: <b>${p.contract > 0 ? p.contract + ' season' + (p.contract === 1 ? '' : 's') + ' left' : 'expiring'}</b> · ${K.money(p.salary)}/yr</span><button class="btn xs ${pr.listed ? 'primary' : ''}" data-action="pro-list">${pr.listed ? 'Transfer requested' : 'Request a transfer'}</button></div>` : ''}
       </section>`;

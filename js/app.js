@@ -721,6 +721,29 @@
     invalidateTeams(); save(); toast('Players saved for ' + t.name + '.');
   }
 
+  /* ---------------- A player's stats (js/stats.js) ---------------- */
+  let statsAt = null; // the player the window is about: { name, rating ..., team + i (a roster) or pid (the career) }
+  function openStats(p) {
+    statsAt = p; const RS = window.RLStats, can = p.team || p.pid;
+    openModal(`${modalHead('Player stats', 'The overall is calculated from the stats; the groups that matter for the playstyle count most.')}<div class="modal-body">${RS.card(p, { sub: [p.sub, p.country].filter(Boolean).join(' · '), r2: E.modeRating(p, 2), r1: E.modeRating(p, 1) })}
+      <p class="help">Nobody publishes numbers like these, so they are our own estimate of each player, set to their rating. In matches played out live they decide how well a player does something and how often they try it.</p></div>
+      <div class="modal-foot">${can ? '<button class="btn" data-action="pstats-edit">Edit stats</button>' : ''}<button class="btn primary" data-action="close-modal">Done</button></div>`, { size: 'xl', cls: 'pst-modal' });
+  }
+  function openStatsEditor(p) {
+    openModal(`${modalHead('Edit ' + esc(p.name), 'Move the stats: the overall is worked out as you go.')}<div class="modal-body">${window.RLStats.editor(p)}</div>
+      <div class="modal-foot"><button class="btn" data-action="pstats-back">Back</button>${p.st || p.ps ? '<button class="btn" data-action="pstats-reset">Back to our estimate</button>' : ''}<button class="btn primary" data-action="pstats-save">Save stats</button></div>`, { size: 'xl', cls: 'pst-modal' });
+    window.RLStats.bindEditor(document.querySelector('[data-pst-edit]'), p);
+  }
+  function saveStats(reset) {
+    const p = statsAt, o = reset ? { ps: undefined, st: undefined, r0: undefined, rating: p.r0 || p.rating } : Object.assign(window.RLStats.read(document.querySelector('[data-pst-edit]')), { r0: p.r0 || p.rating }); // (r0: the rating before the first edit)
+    if (p.pid) { if (!window.RLCareer.setStats(p.pid, o)) return; }
+    else {
+      const t = getTeam(p.team); if (!t) return; const players = t.players.map((x, i) => (i === p.i ? Object.assign({}, x, o) : x)), ct = state.customTeams.find((x) => x.id === p.team);
+      if (ct) ct.players = players; else state.teamEdits[p.team] = Object.assign({}, state.teamEdits[p.team] || {}, { players }); invalidateTeams(); save();
+    }
+    render(); openStats(Object.assign({}, p, o)); toast(reset ? `${p.name} is back to our estimate.` : `${p.name} saved: ${o.rating} overall.`);
+  }
+
   /* ---------------- Draw modal ---------------- */
   function openDraw() {
     const T = previewTournament();
@@ -1713,8 +1736,8 @@
   };
   /** A style for a goal that was simulated without being watched: drawn from what physics games really produce in
       that mode (assisted goals from the assisted mix), so the made-up styles are as common as the real ones. */
-  function goalStyleFor(e, mode) {
-    const pick = (w) => { const tot = w.reduce((a, x) => a + x[1], 0); let r = Math.random() * tot; for (const [k, p] of w) { if ((r -= p) <= 0) return k; } return w[0][0]; };
+  function goalStyleFor(e, mode, who) {
+    const RS = window.RLStats, pick = (w0) => { const w = RS && who ? w0.map(([k, q]) => [k, q * RS.goalKind(who, k)]) : w0; const tot = w.reduce((a, x) => a + x[1], 0); let r = Math.random() * tot; for (const [k, p] of w) { if ((r -= p) <= 0) return k; } return w[0][0]; };
     const M = PHYS_STYLES[mode] || PHYS_STYLES[3];
     return pick(e.assist && (M.assist || PHYS_STYLES[3].assist) || M.solo);
   }
@@ -1800,7 +1823,7 @@
       m.result.games.forEach((g, gi) => {
         const goals = g.events.filter((e) => e.type === 'goal');
         goals.forEach((e, k) => {
-          if (!e.style) e.style = goalStyleFor(e, mode); // goals not watched get the style they will be replayed with
+          if (!e.style) e.style = goalStyleFor(e, mode, (getTeam(e.side === 'A' ? m.a : m.b) || { players: [] }).players.find((p) => p.name === e.scorer)); // goals not watched get the style they will be replayed with
           // a goal played out in the physics engine carries what really happened (e.facts, its real style); a goal only
           // simulated has a style made up for its replay, so that counts for less
           let v = e.speed + (e.ot ? 45 : 0) + (m === finalM ? 30 : ko ? 10 : 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (STYLE_RARITY[e.style] || 0) * (e.facts ? 1 : 0.5) + (e.reelId && T.reels && T.reels[e.reelId] ? 6 : 0) + Math.random() * 10;
@@ -3578,6 +3601,7 @@
               <div class="tp-pinfo"><b>${esc(p.name)}</b><small>${p.flag || ''} ${esc(p.country || 'Unknown')}</small>
                 <small>${i >= 3 ? 'Substitute' : 'Starter'}${age ? ' · ' + (age.approx ? '~' : '') + age.age + ' years old' : ''}</small>
                 ${modeChips(p)}
+                <button type="button" class="pst-open" ${window.RLStats.attr(p, { sub: t.name + ' · ' + seasonLabel(se), team: t.id, i, age: age ? age.age : undefined })}><b>${window.RLStats.styleName(p)}</b><span>All stats ${window.RLIcon('right')}</span></button>
                 ${page ? `<a class="tp-lp" href="https://liquipedia.net/rocketleague/${encodeURIComponent(page.replace(/ /g, '_'))}" target="_blank" rel="noopener">Liquipedia ↗</a>` : ''}</div>
               <div class="tp-bar"><i style="width:${Math.max(4, Math.min(100, (p.rating - 50) * 2))}%"></i></div>
             </article>`).join('')}</div>
@@ -3784,6 +3808,11 @@
       case 'reset-ratings': { const ids = state.view === 'tournament' && state.T ? state.T.teams : s.teams; ids.forEach((x) => { if (state.teamEdits[x]) delete state.teamEdits[x].players; }); invalidateTeams(); save(); openRatings(); break; }
       case 'edit-players': openPlayers(); break;
       case 'save-players': savePlayers(id); break;
+      case 'pstats': openStats(JSON.parse(el.dataset.p)); break;
+      case 'pstats-edit': openStatsEditor(statsAt); break;
+      case 'pstats-back': openStats(statsAt); break;
+      case 'pstats-save': saveStats(); break;
+      case 'pstats-reset': saveStats(true); break;
       case 'open-draw': state.ui.swapSel = null; openDraw(); break;
       case 'draw-tab': state.ui.drawTab = v; openDraw(); break;
       case 'draw-shuffle': s.teams = E.shuffle(s.teams); s.overrides = {}; save(); openDraw(); break;
@@ -4081,7 +4110,8 @@
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26a', items: [
+  const WHATS_NEW = { v: '2026-12-26b', items: [
+    ['📈', 'Every player has stats and a playstyle', '27 stats in six groups, from finishing and flip resets to saves and rotation. The overall is calculated from them, and in live matches finishers, anchors, dribblers or freestylers really play differently. Open a team page, the transfer hub or your squad to see and edit them.'],
     ['🌍', 'More rules for custom worlds', 'The world editor now also sets your starting budget, breakout talents, how busy the transfer market is, and whether clubs join and leave.'],
     ['🗓️', 'Format and settings after the club', 'With the real rosters, the season format and the advanced settings now have a page each after you choose your club. In a custom world you start right away, because the world already has them.'],
     ['📋', 'New club picker for careers', 'All clubs in a list on the left, the chosen one with squad, budget, expectations and the Start button right beside it. Other ways to start a career are tabs at the top; on phones, tap a club to open it.'],
@@ -4203,7 +4233,7 @@
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: four more rules for custom worlds.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: every player has stats and a playstyle.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

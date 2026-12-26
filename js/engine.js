@@ -669,7 +669,10 @@
     const sA = teamStrength(A) + psA.str, sB = teamStrength(B) + psB.str;
     // 1v1 and 2v2: fewer goals than 3v3 (more space, but one or two attackers)
     const n = Math.min(3, (A.players || []).length || 3, (B.players || []).length || 3);
-    return { style, goals: goals * (MODE_GOALS[n] || 1), demos: MODE_DEMOS[n] || 1, saves: MODE_SAVES[n] || 1, psA, psB, sA, sB };
+    // what the teams are made of (js/stats.js): one built to attack scores and concedes more, one built to defend less
+    const ST = global.RLStats, ta = ST ? ST.team(A) : null, tb = ST ? ST.team(B) : null, K = 0.028;
+    const fA = ST ? Math.exp(K * (ta.atk - tb.def)) : 1, fB = ST ? Math.exp(K * (tb.atk - ta.def)) : 1;
+    return { fA, fB, style, goals: goals * (MODE_GOALS[n] || 1), demos: MODE_DEMOS[n] || 1, saves: MODE_SAVES[n] || 1, psA, psB, sA, sB };
   }
 
   /** Career mode's tactics (T.tactic: { atk, def, str, demo, counters: { oppStyle: bonus } }) layered on the series playstyle.
@@ -709,15 +712,16 @@
     let pA = 1 / (1 + Math.exp(-style.k * d));
     if (style.chaos) pA = clamp(pA + (rnd() - 0.5) * style.chaos * 2, 0.08, 0.92);
     const gl = goals * (1 + GOAL_SHAPE.gapBoost * Math.abs(pA - 0.5));
-    const lamA = gl * pA * psA.atk * psB.def * (0.85 + rnd() * 0.3);
-    const lamB = gl * (1 - pA) * psB.atk * psA.def * (0.85 + rnd() * 0.3);
+    const lamA = gl * pA * (params.fA || 1) * psA.atk * psB.def * (0.85 + rnd() * 0.3);
+    const lamB = gl * (1 - pA) * (params.fB || 1) * psB.atk * psA.def * (0.85 + rnd() * 0.3);
     const events = [];
     const pst = {};
     const P = (team, side) => team.players.slice(0, 3).map((p) => { const k = side + ':' + p.name; pst[k] = pst[k] || { name: p.name, team: team.id, side, g: 0, a: 0, sv: 0, sh: 0, dm: 0, score: 0 }; return pst[k]; });
     const pa = P(A, 'A'), pb = P(B, 'B');
-    const weighted = (team, list, pow) => {
+    // who does it: by the stats that make the difference for it (finishing for a goal, vision for an assist ...)
+    const ST = global.RLStats, weighted = (team, list, pow, what, not) => {
       const ps = team.players.slice(0, 3);
-      const w = ps.map((p) => Math.pow(Math.max(30, p.rating) / 80, pow || 3) * (0.6 + rnd() * 0.8));
+      const w = ps.map((p, i) => (not && list[i] === not ? 0 : 1) * (ST && what ? ST.share(p, what) * (0.6 + rnd() * 0.8) : Math.pow(Math.max(30, p.rating) / 80, pow || 3) * (0.6 + rnd() * 0.8)));
       let s = w.reduce((x, y) => x + y, 0), r = rnd() * s;
       for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return list[i]; }
       return list[list.length - 1];
@@ -725,9 +729,9 @@
     let ga = 0, gb = 0;
     const addGoal = (side, time, ot) => {
       const team = side === 'A' ? A : B, list = side === 'A' ? pa : pb;
-      const scorer = weighted(team, list, 3);
+      const scorer = weighted(team, list, 3, 'goal');
       let assist = null;
-      if (rnd() < RLCS.assist) { const others = list.filter((x) => x !== scorer); assist = others[Math.floor(rnd() * others.length)]; }
+      if (rnd() < RLCS.assist) { const others = list.filter((x) => x !== scorer); assist = !others.length ? undefined : ST ? weighted(team, list, 1, 'assist', scorer) : others[Math.floor(rnd() * others.length)]; }
       scorer.g++; scorer.sh++; scorer.score += 100 + 20; if (assist) { assist.a++; assist.score += 50; }
       if (side === 'A') ga++; else gb++;
       events.push({ t: time, type: 'goal', side, scorer: scorer.name, assist: assist && assist.name, ot: !!ot, score: [ga, gb], speed: Math.round(clamp(RLCS.goalKmh + RLCS.goalKmhSd * gauss(), 42, 165)) });
@@ -744,11 +748,11 @@
       sides.forEach(([side, lam, list, olist, team, oteam]) => {
         const n = poisson(lam * RLCS.onTargetPerGoal + RLCS.onTarget);
         for (let i = 0; i < n; i++) {
-          const shooter = weighted(team, list, 2);
+          const shooter = weighted(team, list, 2, 'shot');
           shooter.sh++; shooter.score += 20;
           const t = rnd() * 299;
           if (rnd() < RLCS.saveShare * (params.saves || 1)) {
-            const saver = weighted(oteam, olist, 2);
+            const saver = weighted(oteam, olist, 2, 'save');
             saver.sv++; saver.score += 50;
             events.push({ t, type: 'save', side, shooter: shooter.name, saver: saver.name, epic: rnd() < 0.12 });
           } else events.push({ t, type: 'miss', side, shooter: shooter.name, blocked: true });
@@ -757,7 +761,7 @@
         for (let i = 0; i < wide; i++) events.push({ t: rnd() * 299, type: 'miss', side, shooter: weighted(team, list, 1).name });
         const ps = side === 'A' ? psA : psB, demos = poisson(RLCS.demos * (params.demos || 1) * (ps.demo || (ps === PLAYSTYLES.demo ? 2 : 1)));
         for (let i = 0; i < demos; i++) {
-          const who = list[Math.floor(rnd() * list.length)]; const vic = olist[Math.floor(rnd() * olist.length)];
+          const who = weighted(team, list, 1, 'demo'); const vic = olist[Math.floor(rnd() * olist.length)];
           who.dm++; who.score += 15;
           events.push({ t: rnd() * 299, type: 'demo', side, who: who.name, victim: vic.name });
         }
@@ -774,7 +778,7 @@
       for (let i = 0; i < n; i++) {
         const s = rnd() < 0.5 ? 'A' : 'B';
         const list = s === 'A' ? pa : pb, olist = s === 'A' ? pb : pa;
-        const shooter = list[Math.floor(rnd() * list.length)], saver = olist[Math.floor(rnd() * olist.length)];
+        const shooter = weighted(s === 'A' ? A : B, list, 2, 'shot'), saver = weighted(s === 'A' ? B : A, olist, 2, 'save');
         shooter.sh++; shooter.score += 20; saver.sv++; saver.score += 50;
         events.push({ t: 300 + rnd() * otTime, type: 'save', side: s, shooter: shooter.name, saver: saver.name, ot: true });
       }
@@ -847,7 +851,7 @@
       The offsets are fixed per player (from the name) and partly shared, since 1v1 and 2v2 both reward mechanics. */
   function modeHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
   function modeOffset(name, n) {
-    if (n === 3) return 0;
+    if (n === 3) return 0; // (only where js/stats.js is missing: modeRating works it out from the player's stats)
     const key = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const mech = modeHash(key + '|mech') * 2 - 1, own = modeHash(key + '|' + n) * 2 - 1;
     return Math.round((n === 1 ? 8 : 6) * (0.55 * mech + 0.45 * own)) - 1;
@@ -857,6 +861,7 @@
     const base = +p.rating || 0;
     if (n === 1 && p.r1 != null) return p.r1;
     if (n === 2 && p.r2 != null) return p.r2;
+    if (n !== 3 && global.RLStats) return global.RLStats.mode(p, n);
     return Math.max(35, Math.min(99, base + modeOffset(p.name, n)));
   }
 

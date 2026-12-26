@@ -22,12 +22,13 @@
     this.touches = []; this.pendingShot = null;
     this.game = null;
     this.ratings = [teamA, teamB].map((t) => t.players.slice(0, 3).map((p) => p.rating || 80));
+    this.made = [teamA, teamB].map((t) => t.players.slice(0, 3).map((p) => (global.RLStats ? global.RLStats.bot(p) : undefined))); // what each of them is good at
     const self = this;
     global.RLPhys.load().then((phys) => {
       self.phys = phys;
       const nA = self.cars.filter((k) => k.side === 'A').length, nB = self.cars.length - nA;
       phys.newMatch(nA, nB, (Math.random() * 1e9) | 0);
-      self.bots = phys.cars.map((c, i) => new global.RLBots.Bot(i, c.team, (c.team ? self.ratings[1][i - nA] : self.ratings[0][i]) || 80));
+      self.bots = phys.cars.map((c, i) => new global.RLBots.Bot(i, c.team, (c.team ? self.ratings[1][i - nA] : self.ratings[0][i]) || 80, c.team ? self.made[1][i - nA] : self.made[0][i]));
       self.lastHit = phys.read().cars.map((c) => c.hitTick);
       self.ready = true; self.sync();
     }, () => { self.failed = true; });

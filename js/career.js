@@ -650,7 +650,7 @@
     const clubs = sideClubs(id).map((cid) => C.teams[cid]).filter(Boolean), mixed = clubs.length > 1;
     const club = mixed ? null : clubs[0] || null;
     const obj = { id, side: +id[3], mixed, logoKey: club ? club.logoKey || club.name : undefined, name: ps.map((p) => p.name).join(' & '), tag: club ? club.tag : mixed ? ps.map((p) => p.name[0]).join('').toUpperCase() : ps[0].name.slice(0, 4).toUpperCase(), region: club ? club.region : mixed ? clubs[0].region : ps[0].region, color: club ? club.color : mixed ? clubs[0].color : '#556', club: club ? club.name : mixed ? clubs.map((t) => t.tag || t.name).join(' / ') : 'Free agent',
-      players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: clamp(Math.round(E.modeRating(p, +id[3]) + formBoost(p)), 45, 99), r3: p.rating, pid: p.id })), career: true };
+      players: ps.map((p) => Object.assign({ name: p.name, country: p.country, flag: p.flag, rating: clamp(Math.round(E.modeRating(p, +id[3]) + formBoost(p)), 45, 99), r3: p.rating, pid: p.id }, statBits(p))), career: true };
     obj.ovr = Math.round(E.teamStrength(obj));
     teamCache[id] = obj;
     return obj;
@@ -665,7 +665,7 @@
     if (!ps.length) return null;
     const flag = ps[0].flag || (global.RL_DATA.flagFor ? global.RL_DATA.flagFor(country) : '') || '';
     const obj = { id, nation: true, name: country, tag: flag || country.slice(0, 3).toUpperCase(), color: NATION_COL[country] || '#' + Math.floor(hash(country) * 0xffffff).toString(16).padStart(6, '0'), region: ps[0].region || C.teams[ps[0].team].region, club: ps.map((p) => p.name).join(' · '),
-      players: ps.map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: liveRating(p), base: p.rating, pid: p.id })), career: true };
+      players: ps.map((p) => Object.assign({ name: p.name, country: p.country, flag: p.flag, rating: liveRating(p), base: p.rating, pid: p.id }, statBits(p))), career: true };
     while (obj.players.length < 3) obj.players.push({ name: 'Stand-in ' + (obj.players.length + 1), rating: 60, flag });
     obj.ovr = Math.round(E.teamStrength(obj));
     teamCache[id] = obj;
@@ -677,7 +677,7 @@
     if (!C || !C.teams[cid]) return null;
     if (teamCache[cid]) return teamCache[cid];
     const t = C.teams[cid];
-    const players = t.roster.map((pid) => C.players[pid]).filter(Boolean).map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: liveRating(p), base: p.rating, pid: p.id }));
+    const players = t.roster.map((pid) => C.players[pid]).filter(Boolean).map((p) => Object.assign({ name: p.name, country: p.country, flag: p.flag, rating: liveRating(p), base: p.rating, pid: p.id }, statBits(p)));
     while (players.length < 3) players.push({ name: 'Stand-in ' + (players.length + 1), rating: 55, flag: '' });
     const obj = { id: cid, name: t.name, tag: t.tag, region: t.region, color: t.color, logoKey: t.logoKey, players, career: true };
     obj.ovr = Math.round(E.teamStrength(obj));
@@ -685,6 +685,9 @@
     return obj;
   }
   const ovr = (cid) => (teamObj(cid) ? teamObj(cid).ovr : 0);
+  /** What makes a player's stats (js/stats.js) besides name and rating. */
+  const statBits = (p) => { const o = { age: p.age }; if (p.ps) o.ps = p.ps; if (p.st) o.st = p.st; if (p.cat) { o.cat = p.cat; o.live = true; } return o; };
+  const statAttr = (p, sub) => global.RLStats.attr(p, { sub, pid: p.cat ? undefined : p.id });
   const userTeam = () => C.teams[C.user];
   /** Neutral viewer: a career with no club of your own. You follow one region for the Opens and standings. */
   const V = () => !!(C && C.viewer);
@@ -960,7 +963,7 @@
         const known = born ? ageFromBorn(born) : null;
         const age = p.age != null ? clamp(+p.age, 15, 40) : known != null ? known : 17 + Math.floor(hash(t.id + p.name) * 10);
         const pot = p.pot != null ? clamp(+p.pot, p.rating, 99) : clamp(p.rating + Math.max(0, 23 - age) * (1 + hash(p.name) * 1.4), p.rating, 97);
-        return addPlayer({ curve: pickCurve(), name: p.name, country: p.country, flag: p.flag, region: t.region, age, born: born || undefined, ageKnown: known != null || p.age != null, rating: p.rating, pot: Math.round(pot), team: cid, contract: 1 + Math.floor(hash(p.name + 'c') * 3), sub: i >= 3 });
+        return addPlayer({ curve: pickCurve(), name: p.name, country: p.country, flag: p.flag, region: t.region, age, born: born || undefined, ageKnown: known != null || p.age != null, rating: p.rating, pot: Math.round(pot), team: cid, contract: 1 + Math.floor(hash(p.name + 'c') * 3), sub: i >= 3, ps: p.ps, st: p.st });
       });
       const base = E.teamStrength(t);
       const tier = orgTier(t.name, !!t.partner, base);
@@ -3761,7 +3764,7 @@
           </dl>
           <p class="pkc-desc">${desc}</p>
           <div class="pkc-cols">
-            <div><h3>Squad</h3><ul class="pkc-squad">${lineup.map((p, k) => `<li><i>${p.rating}</i><b>${p.flag || ''} ${esc(p.name)}</b><small>${k < 3 ? 'Starter' : 'Sub'}</small></li>`).join('')}</ul>
+            <div><h3>Squad</h3><ul class="pkc-squad">${lineup.map((p, k) => `<li><button type="button" ${global.RLStats.attr(p, { sub: t.name })} title="Player stats"><i>${p.rating}</i><b>${p.flag || ''} ${esc(p.name)}</b><em>${global.RLStats.styleName(p)}</em><small>${k < 3 ? 'Starter' : 'Sub'}</small></button></li>`).join('')}</ul>
               <h3>Season objectives</h3><ul class="pkc-obj">${previewObjectives(rank, t.region).map((o) => `<li>${esc(o)}</li>`).join('')}</ul></div>
             <div><h3>Board expectations</h3><ul class="pkc-exp">${exp.map(([l, n]) => { const k = Math.min(6, n); return `<li class="${LV[k - 1]}"><b>${l}</b><span>${LEVELS[k][0]}</span><i aria-hidden="true"><u style="width:${Math.round(((7 - k) / 6) * 100)}%"></u></i></li>`; }).join('')}</ul></div>
           </div>
@@ -4043,7 +4046,7 @@
           <span class="sq-photo" style="--tc:${t.color || 'var(--azure)'}${(C.teams[C.user] || {}).color2 ? ';--tc2:' + C.teams[C.user].color2 : ''}">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sq-ini">${esc(initialsOf(p.name))}</span><span class="sq-ovr">${p.rating}</span><span class="sq-role">${i < 3 ? 'Starter' : 'Sub'}</span></span>
           <span class="sq-info"><b>${esc(p.name)}</b><small>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}</small>
           ${global.RLModeChips ? global.RLModeChips(p) : ''}
-          <span class="sq-form">${formChip(p)}${seasonTrend(p)}</span>
+          <span class="sq-form">${formChip(p)}${seasonTrend(p)}</span><span class="pst-tag">${global.RLStats.styleName(p)}</span>
           <span class="sq-line"><span><i>GP</i>${p.stats.gp}</span><span><i>G</i>${p.stats.g}</span><span><i>A</i>${p.stats.a}</span><span><i>Sv</i>${p.stats.sv}</span></span>
           <span class="sq-contract">${p.contract}y · ${money(p.salary)}/yr · pot. ~${p.pot}</span></span></button>`; }).join('');
       const slots = Array.from({ length: Math.max(0, 4 - roster.length) }, (_, k) => `<button class="sq-card sq-empty" data-action="th-tab" data-v="${C.fa.length ? 'fa' : 'scout'}"><span class="sq-plus" aria-hidden="true">+</span><b>${roster.length + k < 3 ? 'Starter needed' : 'Open sub slot'}</b><small>Find a player in the transfer hub</small></button>`).join('');
@@ -4521,6 +4524,7 @@
           <div class="th-dphoto">${ph ? `<img src="${esc(ph)}" alt="${esc(p.name)}" onerror="this.remove()">` : ''}<span>${esc(initialsOf(p.name))}</span></div>
         </div>
         <div class="th-dbody">
+          <button type="button" class="pst-strip" ${statAttr(p, club ? club.name : 'Free agent')}><span class="pst-sh"><b>${global.RLStats.styleName(p)}</b><span>All stats ${global.RLIcon ? global.RLIcon('right') : ''}</span></span>${global.RLStats.mini(p)}</button>
           <div class="th-grid">
             <div><small>Market value</small><b>${money(valueFor(p))}</b></div>
             <div><small>${p.solo ? '1v1 salary' : mine ? 'Salary' : 'Asking salary'}</small><b>${money(p.solo ? (mine ? p.salary : soloSalary(p)) : mine ? p.salary : askingSalary(p, C.user))}</b></div>
@@ -5316,6 +5320,8 @@
     countries: ROOKIE_COUNTRIES,
   };
   global.RLCareer = {
+    /** Stats set by hand (js/app.js, the stats editor): { ps, st, rating }. */
+    setStats(pid, o) { const p = C && C.players[pid]; if (!p) return false; if (o.st) { p.st = o.st; p.ps = o.ps; if (p.r0 == null) p.r0 = p.rating; p.rating = o.rating; p.pot = Math.max(p.pot, p.rating); if (p.rs == null) p.rs = p.rating; } else { p.rating = clamp(o.rating || p.rating, 40, 99); delete p.st; delete p.ps; delete p.r0; } bump(); save(); return true; },
     /** Play any intro, host draw or ceremony that is due (called from the event page during a career event). */
     autoShows() { try { if (C && api) autoShows(); } catch (e) { /* never block the page */ } },
     theme() { try { return C && api && api.state.view === 'career' ? hostTheme(step()) : null; } catch (e) { return null; } },
