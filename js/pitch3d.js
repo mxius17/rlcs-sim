@@ -1240,6 +1240,7 @@ Kite Festival;g;0284c7 38bdf8 0284c7;a855f7;clouds n=12 r=12 c=ffffff,e0f2fe;put
     if (fine && !nu) { g.save(); g.globalAlpha = 0.34; put(m, LX * 1.3, LY * 1.3); g.restore(); put(c, 0, 0); return; }
     const [e, x] = sheet(2, w, h); x.fillStyle = '#05070c'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-out'; x.drawImage(m, 0, 0); // (everything that is not the shape)
     const inner = (col, dx, dy, blur, times) => { q.save(); q.globalCompositeOperation = 'source-atop'; q.shadowColor = col; q.shadowBlur = blur * k; q.shadowOffsetX = w * 2 + dx * k; q.shadowOffsetY = dy * k; for (let i = 0; i < (times || 1); i++) q.drawImage(e, -w * 2, 0); q.restore(); };
+    if (v.calm) { inner('rgba(255,255,255,.34)', LX * 0.4, LY * 0.4, 0.3); g.save(); g.globalAlpha = 0.3; put(m, LX * 0.9, LY * 0.9); g.restore(); put(c, 0, 0); return; }
     // (the newest: every tile of a fine pattern has an edge that catches the light ...)
     if (fine) { inner('rgba(255,255,255,.62)', LX * 0.5, LY * 0.5, 0.28); inner('rgba(5,7,12,.5)', -LX * 0.6, -LY * 0.6, 0.4); g.save(); g.globalAlpha = 0.45; put(m, LX * 1.1, LY * 1.1); g.restore(); put(c, 0, 0); return; }
     if (mode === 'carved') { // the edge towards the light throws its shadow into the hole, the far edge catches the light
@@ -1489,50 +1490,176 @@ Kite Festival;g;0284c7 38bdf8 0284c7;a855f7;clouds n=12 r=12 c=ffffff,e0f2fe;put
     if (v.top) { band(1.6, L, E); g.save(); g.translate(0, HT); g.scale(1, -1); band(1.6, L, E); g.restore(); at(196, 12, -1, 1); at(196, HT - 12, -1, -1); at(6, 12, 1, 1); at(6, HT - 12, 1, -1); } else { if (A.low) { band(57.6, L, 66); band(57.6, 128, E); } else band(57.6, L, E); at(194, 6, -1, 1); at(3, 6, 1, 1); }
   }
   /* ================= the host cities: a decal with colours of its own for every one of them =================
-     Put together from what the game knows about a city: the silhouette of its landmark, its three colours, its weather, and things from
-     its country. The name decides which of the many parts go together, so each keeps its decal for good. They stand behind all others in LIST. */
-  const TOWN = new Map(); let ABOUT = null;
-  const LAND = (s) => { const m = {}; s.split(';').forEach((x) => { const [a, b] = x.split('='); a.split(',').forEach((k) => { m[k] = b.split(','); }); }); return m; };
-  const FROM = LAND('France=balloon,rose,coffee,palette;Germany=pretzel,castle,racecar,bear;Brazil=football,parrot,pineapple,sun;China=lantern,fan,panda,kite;Australia=sun,sneaker,shell,parrot;United Kingdom=umbrella,bus,football,rose;Spain=sun,guitar,bull,fan;Italy=icecream,coffee,racecar,mask;Canada=maple,bear,axe,snowman;United States=burger,basketball,boot,popcorn;Mexico=cactus,chili,taco,guitar;India=kite,parrot,sunflower,lantern;Japan=maki,mask,fan,lantern;New Zealand=shell,fish,ram,boot;Saudi Arabia,Oman,Qatar,Kuwait,Bahrain,United Arab Emirates=lantern,moon,coffee,sun;Poland=sunflower,horseshoe,apple,castle;South Africa=sun,football,penguin,sunflower;Netherlands=tulip,sailboat,wheel,football;Egypt=pyramid,sun,cobra,moon;South Korea=fan,pad,lantern,maple;Colombia=coffee,parrot,sunflower,starfish;Morocco,Tunisia,Algeria=lantern,cactus,sun,cobra;Argentina=football,sun,horseshoe,ram;Sweden,Norway,Finland,Denmark=axe,sailboat,fish,shield;Iceland=whale,campfire,axe,fish;Chile=fish,ram,cherry,penguin;Peru,Bolivia,Ecuador=ram,corn,sun,totem;Turkey,Türkiye=tulip,coffee,balloon,moon;Belgium=fries,cookie,sock,football;Portugal=fish,sailboat,sun,guitar;Switzerland=bell,cookie,stopwatch,tent;Austria=guitar,bell,tent,cookie;Greece,Cyprus=shell,sailboat,octopus,sun;Ireland=clover,horseshoe,ram,guitar;Indonesia,Philippines,Fiji,Samoa,Tonga,Vanuatu,Maldives,Kiribati,Tuvalu,Cook Islands,Solomon Islands=shell,turtle,pineapple,starfish;Thailand,Cambodia,Laos,Myanmar=lantern,chili,parrot,fan;Vietnam=lantern,coffee,fan,chili;Kenya,Tanzania,Uganda,Rwanda,Zambia,Botswana,Namibia,Zimbabwe=sun,turtle,coffee,shield;Nigeria,Ghana,Senegal,Ivory Coast,Cameroon=football,mask,sun,shield;Jamaica,Dominican Republic,Puerto Rico,Bahamas,Barbados,Aruba,Curaçao=pineapple,shell,crab,boombox;Czechia,Hungary,Slovakia,Romania,Bulgaria,Serbia,Croatia=castle,rose,chili,bell;Singapore,Malaysia,Hong Kong,Taiwan=lantern,soda,sailboat,fan;Mongolia,Kazakhstan=horseshoe,tent,ram,sun;Monaco=racecar,sailboat,trophy,sun');
-  const BYMOOD = LAND('tropic=shell,starfish,pineapple,sailboat;fog=umbrella,coffee,lantern,sailboat;golden=sun,balloon,trophy,sunflower;snow=snowman,tent,xmas,boot;storm=umbrella,lighthouse,kite,sailboat;desert=cactus,sun,cobra,lantern;neon=headphones,pad,boombox,cassette;starry=moon,rocketb,satellite,tent;fireworks=trophy,medal,balloon,popcorn;blossom=rose,bee,tulip,fan;lantern=lantern,moon,fan,kite;aurora=moon,snowman,campfire,fish');
-  // what lies underneath, by weather and by region: the same short form as above
-  const FLOOR = { any: 'terrazzo n=60 r=8 c=light,deep;bauhaus r=18 c=light,deep;cells n=60 min=14 gap=1.6 round=1 c=deep,light;hex r=11 line=1 c=light,deep;lowpoly r=20 k=0.4 c=light,deep;flow n=90 l=28 w=1.7 c=light,deep;truchet r=17 w=5 c=light,deep;streets r=17 w=1.1 c=light,deep,deep,acc;topo n=6 c=light,deep;argyle r=17 c=deep,light,acc;sine r=4.5 c=deep;weave r=12 c=deep,light;warpdots r=7 c=light,acc;pixels r=6 front=1 c=light,deep,acc;halftone s=7 c=light;tape n=3 r=9 c=deep,light,light,deep;steps r=13 c=light,deep,base;mondrian r=26 n=6 k=0.5 w=2 c=deep,light,acc;speed n=70 w=2.4 c=light,deep;shards n=16 front=1 c=light,deep;patches r=17 w=1.3 c=deep,light;kerb r=12 w=8 c=acc,white;metro n=5 w=2.4 c=light,acc,deep;nest n=4 k=4 a=0.3 z=0.66 grid=1 r=18 c=deep,light,base', tropic: 'waves c=deep,light,base;leaves n=18 r=30 palm=1 c=deep,light;ripple n=11 r=26 w=1.7 c=light,deep;bubbles n=44 r=9 line=1 c=light,white;waves fish=1 r=13 c=light,deep;vines n=3 r=16 w=1.8 c=deep,light', fog: 'clouds n=18 r=15 c=light,deep;rain n=130 r=12 k=0.4 w=0.9 c=light,deep;bricks r=9 k=0.4 c=deep,light;ladder r=11 w=2.4 c=light,deep;gears n=12 r=16 c=deep,light', golden: 'burst n=26 c=light,none;chevrons n=9 step=26 w=11 k=0.8 c=light,deep;girih r=24 c=light,deep,acc;damask r=24 c=light,deep;quatre r=15 c=light,base;parquet r=17 c=light,deep,base', snow: 'icons i=snow r=8 c=white,light;peaks r=24 s=4 c=light,deep;knit r=6 p=snow c=light;knit r=6 p=fair c=light,white;crack n=8 w=2.6 c=light;trees n=6 r=14 w=3 c=deep', storm: 'bolt c=light,deep;zigzag r=11 a=11 gap=13 w=3 c=light,none,deep;waves c=light,deep,base;rain n=170 r=16 k=0.6 w=1.2 c=light,white;flock n=50 r=7 c=light', desert: 'aztec r=9 c=light,deep,base;ziggurat r=22 c=light,deep,acc;girih r=20 n=6 k=0.58 c=light,deep,acc;cubes r=14 c=light,deep,base;sine r=6 a=6 c=light,deep', neon: 'circuit n=20 w=1.8 open=1 c=light,acc;hilbert n=4 r=7 w=1.7 c=light;qr r=4 c=deep,light;waveform r=5 s=4 c=light,deep;bars r=6 s=3 c=light,deep;equal r=7 s=3 led=1 c=light,acc', starry: 'constel n=36 r=38 c=white,light;stars c=light,white;atoms n=16 r=15 w=0.9 c=light,acc,white;comet n=10 r=4 c=light,white', fireworks: 'fireworks n=14 r=20 c=light,acc,white;confetti n=90 r=5 c=light,white,acc;crosses r=8 skip=1 c=light,deep;warpdots r=8 k=0.2 c=light,white', blossom: 'petals n=26 r=9 p=5 branch=1 mid=acc c=white,light;trellis r=21 n=26 w=1.6 c=light,deep,white;trees n=5 r=14 w=3 leaf=2.8 c=deep,white,light;asanoha r=17 w=1.1 c=light', lantern: 'asanoha r=20 w=1.3 fill=1 c=light,deep;clouds n=12 r=14 swirl=1 c=deep,light;sashiko r=16 w=1.4 c=light,acc;meander r=3 c=light,deep', aurora: 'flow n=120 l=34 w=2 f=0.5 c=light,acc;peaks r=22 s=7 c=deep,light;icons i=snow r=7 c=light;knit r=6.4 p=tree c=light', MENA: 'girih r=26 c=light,deep,acc;girih r=18 n=12 k=0.8 c=light,acc,deep;quatre r=17 c=light,base;studs r=15 k=0.5 c=deep', APAC: 'asanoha r=16 w=1.1 c=light;waves fish=1 r=14 c=light,deep;meander r=2.8 c=light,acc;scales r=12 c=light', SSA: 'aztec r=8 c=light,acc,deep;weave r=15 c=light,acc;leopard r=13 c=deep,light;zigzag r=9 a=9 gap=10 w=4 c=light,acc,none', SAM: 'ziggurat r=24 c=light,acc,deep;aztec r=10 c=light,deep,acc;vines n=4 r=13 w=1.6 c=deep,light;tribal c=deep,light', OCE: 'waves c=deep,light,base;ripple n=14 r=22 w=1.6 c=light,white;tribal c=light,deep;fence r=14 w=1.6 c=light,light' };
-  const shapes = new Map(); /** a landmark's outline and where it is in its 1600 x 600 picture */
-  const shapeOf = (d) => { let s = shapes.get(d); if (!s) { const c = document.createElement('canvas'); c.width = 400; c.height = 150; const g = c.getContext('2d', { willReadFrequently: true }), p = new global.Path2D(d); g.scale(0.25, 0.25); g.fill(p, 'evenodd'); const q = g.getImageData(0, 0, 400, 150).data; let x0 = 400, x1 = 0, y0 = 150, y1 = 0; for (let y = 0; y < 150; y++) for (let x = 0; x < 400; x++) if (q[(y * 400 + x) * 4 + 3] > 90) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } s = { p, x0: x0 * 4, x1: x1 * 4 + 4, y0: y0 * 4, y1: y1 * 4 + 4 }; shapes.set(d, s); } return s; };
-  const TX = new Set(['M', 'W']); const wide = (s) => [...s].reduce((n, ch) => n + (ch === ' ' ? 0.4 : TX.has(ch) ? 1.05 : /[IJ1.,'’-]/.test(ch) ? 0.5 : 0.84), 0);
-  const fitH = (s, w, h) => Math.min(h, w / wide(s));
-  /** the places on the car: [x, y, room across, room up, turned]. The door, then the bonnet and the roof */
-  const spots = (v, up) => (v.top ? [[133, v.mid, 84, 46, Math.PI / 2], [46, v.mid, 84, 42, Math.PI / 2]] : [[97, up || 50, 74, 45, 0]]);
+     Simple on purpose: one pattern with the feel of the place, in the city's own colours, laid over the car in one of a few ways, and one plain
+     accent. No landmark, no lettering. The best known cities have a pattern picked for them, the others take it from what they are known for
+     (js/introdata.js: a cathedral town gets tracery, a harbour town cables or containers, a desert town tiles or dunes). They stand behind all others in LIST. */
+  const TOWN = new Map(), PAINTED = {};
   Object.assign(K, {
-    /** behind the landmark */
-    cityback(g, v, C, o) { const a = C[o.c[0]], b = C[o.c[1]], k = o.k; spots(v).forEach(([x, y, w, h, t], n) => { g.save(); g.translate(x, y); g.rotate(t); const Y = -h * 0.52, r = h * 0.5; /* now: up is -y, the ground at 0 */
-      if (k === 0) { g.save(); g.beginPath(); g.arc(0, Y, r * 1.05, 0, TAU); g.clip(); for (let i = 0; i < 9; i++) box(g, -r * 1.1, Y - r * 1.05 + i * r * 0.235, r * 2.2, r * 0.235 * (1 - i * 0.075), i % 3 === 2 ? b : a); g.restore(); }
-      else if (k === 1) { for (let i = 0; i < 24; i++) { const q = i * TAU / 24; if (i % 2) continue; poly(g, [[0, Y], [Math.cos(q) * r * 1.9, Y + Math.sin(q) * r * 1.9], [Math.cos(q + 0.262) * r * 1.9, Y + Math.sin(q + 0.262) * r * 1.9]], i % 4 ? a : b); } disc(g, 0, Y, r * 0.86, a); ring(g, 0, Y, r * 0.98, b, 0.9); }
-      else if (k === 2) { const T = rng(o.s + n); for (let X = -w * 0.62; X < w * 0.62;) { const W1 = 4 + T() * 7, H1 = h * (0.16 + T() * 0.4) * (1 - Math.abs(X) / w * 0.5); box(g, X, -H1, W1, H1 + 1, T() < 0.5 ? a : b); for (let p = X + 1.1; p < X + W1 - 1.2; p += 2) for (let q = -H1 + 1.4; q < -1; q += 2.6) if (T() < 0.5) box(g, p, q, 0.9, 1.2, C.acc); if (T() < 0.25) box(g, X + W1 / 2 - 0.3, -H1 - 4, 0.6, 4, a); X += W1 + 0.4; } }
-      else if (k === 3) { disc(g, 0, Y, r * 1.12, b); ring(g, 0, Y, r * 1.06, a, 1.8); ring(g, 0, Y, r * 0.9, a, 0.7); for (let i = 0; i < 40; i++) { const q = i * TAU / 40; line(g, [[Math.cos(q) * r * 0.93, Y + Math.sin(q) * r * 0.93], [Math.cos(q) * r * (i % 5 ? 0.98 : 1.02), Y + Math.sin(q) * r * (i % 5 ? 0.98 : 1.02)]], a, 0.6); } }
-      else if (k === 4) { const W1 = w * 0.36, z = 3; g.save(); g.rotate(-0.06); box(g, -W1, -h * 1.02, W1 * 2, h * 1.05, a); for (let X = -W1; X <= W1; X += z) { disc(g, X, -h * 1.02, 0.95, C.base); disc(g, X, h * 0.03, 0.95, C.base); } for (let q = -h * 1.02; q <= h * 0.03; q += z) { disc(g, -W1, q, 0.95, C.base); disc(g, W1, q, 0.95, C.base); } box(g, -W1 + 2.6, -h * 0.98, W1 * 2 - 5.2, h * 0.96, b); g.restore(); }
-      else if (k === 5) { [[a, 0.62, 0], [b, 0.42, 3]].forEach(([c, q, s]) => { const T = rng(o.s + s + n), p = [[-w * 0.66, 1]]; for (let i = 0; i <= 8; i++) p.push([-w * 0.66 + i * w * 0.165, -h * q * (i % 2 ? 0.6 + T() * 0.5 : 0.25 + T() * 0.2)]); p.push([w * 0.66, 1]); poly(g, p, c); }); }
-      else if (k === 6) { for (let i = 0; i < 3; i++) { const p = [[-w * 0.68, 8]]; for (let X = -w * 0.68; X <= w * 0.68; X += 2) p.push([X, -h * (0.24 - i * 0.09) + Math.sin(X * 0.34 + i * 1.8) * 1.5]); p.push([w * 0.68, 8]); poly(g, p, i % 2 ? b : a); } disc(g, w * 0.26, -h * 0.72, h * 0.15, a); ring(g, w * 0.26, -h * 0.72, h * 0.2, a, 0.6); }
-      else if (k === 7) { const W1 = w * 0.3; [[1, a], [0.86, b], [0.76, a], [0.68, b]].forEach(([q, c]) => { g.beginPath(); g.moveTo(-W1 * q, 1); g.lineTo(-W1 * q, -h * 0.6); g.arc(0, -h * 0.6, W1 * q, Math.PI, 0); g.lineTo(W1 * q, 1); g.closePath(); g.fillStyle = c; g.fill(); }); }
-      else if (k === 8) { [[1.25, a], [1.1, b], [1.02, a], [0.94, b]].forEach(([q, c]) => poly(g, [[0, Y - r * q], [r * q * 1.25, Y], [0, Y + r * q], [-r * q * 1.25, Y]], c)); }
-      else if (k === 9) { for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) { const X = i * 3 + (j % 2) * 1.5, q = Y + j * 2.6, d = Math.hypot(X, q - Y) / (r * 1.25); if (d < 1) disc(g, X, q, 1.75 * (1 - d * 0.75), d < 0.55 ? b : a); } }
-      else if (k === 10) { box(g, -w * 0.6, -h * 0.66, w * 1.2, h * 0.5, a); box(g, -w * 0.6, -h * 0.7, w * 1.2, 1, b); box(g, -w * 0.6, -h * 0.14, w * 1.2, 1, b); const T = rng(o.s); for (let X = w * 0.34; X < w * 0.58;) { const q = 0.4 + T() * 1.5; box(g, X, -h * 0.6, q, h * 0.38, b); X += q + 0.5 + T(); } for (let q = -h * 0.62; q < -h * 0.18; q += 2.2) disc(g, w * 0.29, q, 0.5, C.base); }
-      else if (k === 11) { const s = shapeOf(o.d), z = h / (s.y1 - s.y0); for (let i = 4; i > 0; i--) { g.save(); g.scale(z, z); g.translate(-(s.x0 + s.x1) / 2, -s.y1); g.lineJoin = 'round'; g.lineWidth = i * 4.4 / z; g.strokeStyle = i % 2 ? a : b; g.stroke(s.p); g.restore(); } }
-      else if (k === 12) { disc(g, -w * 0.2, -h * 0.68, h * 0.22, a); disc(g, -w * 0.13, -h * 0.74, h * 0.2, C.base); const T = rng(o.s + n); for (let i = 0; i < 16; i++) star(g, (T() - 0.5) * w * 1.1, -h * (0.35 + T() * 0.7), 0.9 + T() * 1.7, i % 3 ? a : C.acc, 4, 0.3, 0); g.beginPath(); g.ellipse(0, 3, w * 0.6, h * 0.24, 0, Math.PI, 0); g.fillStyle = b; g.fill(); }
-      else if (k === 13) { [-h * 0.86, -h * 0.55].forEach((q, j) => { const f = (X) => q + Math.pow(X / (w * 0.6), 2) * -4 + 4; const p = []; for (let X = -w * 0.6; X <= w * 0.6; X += 3) p.push([X, f(X)]); line(g, p, a, 0.6); for (let X = -w * 0.57, i = j; X < w * 0.57; X += 5.4, i++) poly(g, [[X, f(X)], [X + 4.4, f(X + 4.4)], [X + 2.2, f(X + 2.2) + 6]], [a, b, C.acc][i % 3]); }); }
-      else if (k === 14) { const T = rng(o.s + n); for (let i = 0; i < 34; i++) { const q = -h * 0.12 - i / 34 * h * 0.72; line(g, [[-w * (0.44 + T() * 0.2), q + 2], [0, q - 1], [w * (0.44 + T() * 0.2), q - 2.4]], i % 9 > 6 ? b : a, 0.7 + T() * 1.3); } }
-      else { for (let i = 0; i < 16; i++) { const q = i * TAU / 16, l = r * (i % 4 === 0 ? 1.35 : i % 2 ? 0.7 : 1), m = r * 0.22; poly(g, [[0, Y], [Math.cos(q + 0.4) * m, Y + Math.sin(q + 0.4) * m], [Math.cos(q) * l, Y + Math.sin(q) * l]], a); poly(g, [[0, Y], [Math.cos(q - 0.4) * m, Y + Math.sin(q - 0.4) * m], [Math.cos(q) * l, Y + Math.sin(q) * l]], b); } ring(g, 0, Y, r * 0.78, a, 0.9); }
-      g.restore(); }); },
-    /** the landmark itself, with its courses, windows and shaded side */
-    citymark(g, v, C, o) { const s = shapeOf(o.d), one = (x, y, w, h, t, q) => { const z = Math.min(h / (s.y1 - s.y0), w / (s.x1 - s.x0)), c = C[o.c[0]], b = C[o.c[1]]; g.save(); g.translate(x, y); g.rotate(t); g.scale(z, z); g.translate(-(s.x0 + s.x1) / 2, -s.y1); if (o.st === 2) { g.lineJoin = 'round'; g.lineWidth = 2.6 / z; g.strokeStyle = b; g.stroke(s.p); } g.fillStyle = c; g.fill(s.p, 'evenodd'); g.save(); g.clip(s.p, 'evenodd'); const X0 = s.x0, X1 = s.x1, Y0 = s.y0, Y1 = s.y1, u = 1 / z;
-        if (!q) { if (o.st === 0) for (let y1 = Y1, i = 0; y1 > Y0; y1 -= 2.1 * u, i++) { box(g, X0, y1, X1 - X0, 0.4 * u, alpha(b, 0.75)); for (let x1 = X0 + (i % 2) * 1.6 * u; x1 < X1; x1 += 3.2 * u) box(g, x1, y1, 0.35 * u, 2.1 * u, alpha(b, 0.6)); } else if (o.st === 1) for (let y1 = Y1 - 2.4 * u, i = 0; y1 > Y0; y1 -= 2.7 * u, i++) for (let x1 = X0 + u; x1 < X1; x1 += 2.2 * u) box(g, x1, y1, 0.95 * u, 1.4 * u, (i * 5 + Math.round(x1 / u)) % 4 ? alpha(b, 0.85) : C.acc); else if (o.st === 2) for (let q1 = -(Y1 - Y0); q1 < X1 - X0; q1 += 1.7 * u) { g.beginPath(); g.moveTo(X0 + q1, Y1); g.lineTo(X0 + q1 + (Y1 - Y0), Y0); g.strokeStyle = alpha(b, 0.6); g.lineWidth = 0.45 * u; g.stroke(); } else if (o.st === 3) for (let y1 = Y1 - 3 * u, i = 0; y1 > Y0 - 3 * u; y1 -= 3 * u, i++) { if (i % 2) box(g, X0, y1, X1 - X0, 3 * u, b); } else { box(g, (X0 + X1) / 2, Y0, X1, Y1 - Y0, b); for (let y1 = Y1; y1 > Y0; y1 -= 3.4 * u) box(g, X0, y1, X1 - X0, 0.4 * u, alpha(C.acc, 0.8)); } }
-        const f = g.createLinearGradient(X0, 0, X1, 0); f.addColorStop(0, 'rgba(4,6,12,.42)'); f.addColorStop(0.55, 'rgba(4,6,12,0)'); f.addColorStop(1, 'rgba(255,255,255,.28)'); g.fillStyle = f; g.fillRect(X0, Y0, X1 - X0, Y1 - Y0); box(g, X0, Y1 - 1.5 * u, X1 - X0, 1.6 * u, b); g.restore(); g.restore(); };
-      if (o.all) { const r = 13; for (let i = 0, x = L + 6; x < E; i++, x += r * 1.9) rows(v, r * 1.7, (y) => one(x, y + (i % 2) * r * 0.85 + (v.top ? 0 : 6), r * 1.5, r * 1.3, v.top ? Math.PI / 2 : 0, 0)); return; }
-      spots(v).forEach(([x, y, w, h, t]) => one(x, y, w * (o.w || 0.78), h, t)); if (!v.top && o.small) [[22, 26], [176, 27]].forEach(([x, y]) => one(x, y, 17, 20, 0, 1)); },
-    /** its name, on the sill and across the nose and tail */
-    cityname(g, v, C, o) { const a = C[o.c[0]], b = C[o.c[1]], n = o.n, put = (s, x, y, h) => text(g, v, s, x, y, h, a, b); if (v.top) { const h = fitH(n, 76, 13); if (o.k === 1) { box(g, 184 - h * 0.75, 6, h * 1.5, HT - 12, C[o.c[2]]); box(g, 36 - h * 0.75, 6, h * 1.5, HT - 12, C[o.c[2]]); } put(n, 184, v.mid, h); put(n, 36, v.mid, h * (o.k === 2 ? 0.7 : 1)); if (o.k === 2) put(o.code, 22, v.mid, 15); return; }
-      if (o.k === 0) { const h = fitH(n, 66, 12); put(n, 97, 56, h); } else if (o.k === 1) { const h = fitH(n, 62, 9.5), w = wide(n) * h + 9; poly(g, [[97 - w / 2 - 3, 51.5], [97 + w / 2 + 3, 51.5], [97 + w / 2 - 1, 62], [97 - w / 2 + 1, 62]], C[o.c[2]]); put(n, 97, 57, h); } else if (o.k === 2) { put(o.code, 25, 21, 15); put(o.code, 172, 23, 13); put(n, 97, 56, fitH(n, 64, 9)); } else { const h = fitH(n, 178, 30); g.save(); g.globalAlpha *= 0.92; put(n, 98, 19, h); g.restore(); } },
+    arcade(g, v, C, o) { const w = o.r, h = w * (o.h || 1.5), t = w * 0.12; rows(v, h, (y, j) => { for (let x = L + (o.off ? (j % 2) * w / 2 : 0), i = 0; x < E; x += w, i++) { [[0, 0], [t, 1]].slice(0, o.c[1] ? 2 : 1).forEach(([d, k]) => { const a = x + 1 + d, b = x + w - 1 - d, m = (a + b) / 2, s = y + h * 0.42; g.beginPath(); g.moveTo(a, y + h - 1.4); g.lineTo(a, s); if (o.point) { g.quadraticCurveTo(a, y + h * 0.2, m, y + 1.4 + d); g.quadraticCurveTo(b, y + h * 0.2, b, s); } else g.arc(m, s, (b - a) / 2, Math.PI, 0); g.lineTo(b, y + h - 1.4); g.closePath(); g.fillStyle = cl(C, o, k); g.fill(); }); } }); },
+    tracery(g, v, C, o) { const w = o.r, c = cl(C, o, 0), l = o.w || 1.4; rows(v, w * 1.6, (y, j) => { for (let x = L + (j % 2) * w / 2; x < E + w; x += w) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(x, y + w * 1.6); g.lineTo(x, y + w * 0.8); g.quadraticCurveTo(x, y + w * 0.25, x + w / 2, y); g.quadraticCurveTo(x + w, y + w * 0.25, x + w, y + w * 0.8); g.stroke(); [0, 1, 2].forEach((q) => { const a = q * TAU / 3 - 1.57; ring(g, x + w / 2 + Math.cos(a) * w * 0.12, y + w * 0.55 + Math.sin(a) * w * 0.12, w * 0.12, c, l * 0.7); }); line(g, [[x + w / 2, y + w * 0.82], [x + w / 2, y + w * 1.6]], c, l * 0.7); } }); },
+    cables(g, v, C, o) { const n = o.n || 13, f = (x, y0, y1, s) => { for (let i = 0; i < n; i++) { const t = (i + 1) / n; [-1, 1].forEach((k) => line(g, [[x, y0 + (y1 - y0) * i / n * 0.6], [x + k * s * t, y1]], cl(C, o, 0), o.w)); } box(g, x - 1.6, Math.min(y0, y1), 3.2, Math.abs(y1 - y0), cl(C, o, 1)); }; const s = o.r; if (v.top) [40, 150].forEach((x) => { f(x, v.mid, -3, s); f(x, v.mid, HT + 3, s); }); else { [40, 150].forEach((x) => f(x, 2, 54, s)); box(g, L, 54, W + 60, 2.4, cl(C, o, 1)); } },
+    facade(g, v, C, o, R) { const s = o.r, w = s * (o.k || 0.62), h = s * (o.h || 0.62); for (let x = L; x < E; x += s) rows(v, s, (y) => { const q = R(); if (q < (o.few || 0)) return; box(g, x + (s - w) / 2, y + (s - h) / 2, w, h, cl(C, o, q > 0.86 && o.c[1] ? 1 : 0)); }); },
+    merlon(g, v, C, o) { const s = o.r, h = s * 1.25; rows(v, h * 1.5, (y, j) => { const c = cl(C, o, j); box(g, L, y + h * 0.5, W + 60, h * 0.62, c); for (let x = L + (j % 2) * s; x < E; x += s * 2) box(g, x, y, s, h * 0.55, c); }); },
+    columns(g, v, C, o) { const s = o.r; for (let x = L, i = 0; x < E; x += s, i++) { const w = s * 0.62; box(g, x, -3, w, v.H + 6, cl(C, o, 0)); [0.2, 0.42, 0.64].forEach((q) => box(g, x + w * q, -3, w * 0.1, v.H + 6, cl(C, o, 1))); } },
+    stacks(g, v, C, o, R) { const h = o.r; rows(v, h, (y) => { for (let x = L - R() * 20; x < E;) { const w = h * (R() < 0.6 ? 2.3 : 1.15), c = cl(C, o, Math.floor(R() * 9)); if (R() > (o.few || 0.15)) { box(g, x, y + 0.5, w - 1, h - 1, c); for (let q = x + 1.6; q < x + w - 2; q += 1.9) box(g, q, y + 1.6, 0.5, h - 3.2, mix(c, '#05070c', 0.22)); } x += w; } }); },
+    terraces(g, v, C, o, R) { const p = R() * 6; twin(g, v, (q, H) => { for (let i = 0; i < o.n; i++) { const P = [[L, H + 3]], y0 = H * (0.08 + i / o.n * 0.9); for (let x = L; x <= E; x += 3) P.push([x, y0 + Math.sin(x * 0.028 + p + i * 0.45) * (o.a || 6) + Math.sin(x * 0.071 + i) * 1.8]); P.push([E, H + 3]); poly(q, P, cl(C, o, i)); } }); },
+    /** the city's pattern, shown on part of the car only */
+    vibe(g, v, C, o, R) {
+      K[o.kind](g, v, C, REAL.has(o.kind) ? inTones(o.o, C) : o.o, R); if (!o.mask) return; g.save(); g.shadowColor = 'transparent'; g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; const G = (l, x0, y0, x1, y1) => { const f = g.createLinearGradient(x0, y0, x1, y1); l.forEach(([p, a]) => f.addColorStop(p, `rgba(0,0,0,${a || 0.2})`)); g.fillStyle = f; g.fillRect(L - 2, -6, W + 64, v.H + 12); }, m = o.mask;
+      if (m === 1) G([[0, 1], [0.35, 1], [0.75, 0]], 0, 0, 200, 0); else if (m === 2) G([[0.25, 0], [0.65, 1], [1, 1]], 0, 0, 200, 0); else if (m === 3) { if (v.top) G([[0, 1], [0.32, 0], [0.68, 0], [1, 1]], 0, 0, 0, HT); else G([[0.3, 0], [0.62, 1], [1, 1]], 0, 0, 0, HS); } else if (m === 4) { if (v.top) G([[0, 0], [0.3, 1], [0.7, 1], [1, 0]], 0, 0, 0, HT); else G([[0, 1], [0.35, 1], [0.8, 0]], 0, 0, 0, HS); }
+      else if (m === 5) G([[0.05, 1], [0.3, 0], [0.62, 0], [0.9, 1]], 0, 0, 200, 0); else if (m === 6) G([[0.12, 0], [0.38, 1], [0.6, 1], [0.86, 0]], 0, 0, 200, 0); else { g.beginPath(); if (v.top) { g.moveTo(L - 2, -6); g.lineTo(118, -6); g.lineTo(88, HT / 2); g.lineTo(118, HT + 6); g.lineTo(L - 2, HT + 6); } else { g.moveTo(L - 2, -6); g.lineTo(118, -6); g.lineTo(84, HS + 6); g.lineTo(L - 2, HS + 6); } g.closePath(); g.fillStyle = '#000'; g.fill(); } g.restore();
+    },
+    /** one plain accent */
+    sweep(g, v, C, o) {
+      const a = C[o.c[0]], b = C[o.c[1]], k = o.k, sl = (x, w, c, d) => K.slabs(g, v, C, { b: [[x, w, c, d == null ? 26 : d]] }), A = o.c[0], B = o.c[1], both = (f) => { f(1); if (v.top) { g.save(); g.translate(0, HT); g.scale(1, -1); f(-1); g.restore(); } };
+      if (k === 1) sl(o.x, 13, A); else if (k === 2) { sl(o.x, 9, A); sl(o.x + 14, 3, B); } else if (k === 3) { sl(o.x, 3, A); sl(o.x + 7, 3, A); sl(o.x + 14, 3, A); } else if (k === 4) { if (v.top) { box(g, L, v.mid - 11, W + 60, 8, a); box(g, L, v.mid + 3, W + 60, 8, a); } else box(g, L, 57, W + 60, 3, a); } else if (k === 5) { if (v.top) { box(g, L, v.mid - 7, W + 60, 14, a); box(g, L, v.mid - 10, W + 60, 1.2, b); box(g, L, v.mid + 8.8, W + 60, 1.2, b); } else { box(g, L, 56, W + 60, 6, a); box(g, L, 53.4, W + 60, 1.2, b); } }
+      else if (k === 6) K.livery(g, v, C, { b: [[0.9, 0.3, 0.14, 0.05, A]] }); else if (k === 7) K.livery(g, v, C, { b: [[0.2, 0.85, 0.16, 0.07, A], [0.36, 0.96, 0.03, 0.02, B]] }); else if (k === 8) both(() => { const y = v.top ? 9 : 30; line(g, [[L, y], [58, y], [70, y - 6], [E, y - 6]], a, 2.6); }); else if (k === 9) { if (v.top) poly(g, [[E, -4], [170, -4], [146, v.mid], [170, HT + 4], [E, HT + 4]], a); else poly(g, [[E, -4], [170, -4], [152, HS + 4], [E, HS + 4]], a); }
+      else if (k === 10) { if (v.top) poly(g, [[L, -4], [26, -4], [44, v.mid], [26, HT + 4], [L, HT + 4]], a); else poly(g, [[L, -4], [30, -4], [10, HS + 4], [L, HS + 4]], a); } else if (k === 11) both(() => { const H = v.top ? HT / 2 : HS; poly(g, v.top ? [[L, -4], [E, -4], [E, 7], [120, 10], [L, 17]] : [[L, H + 4], [L, 40], [110, 52], [E, 48], [E, H + 4]], a); }); else if (k === 12) { const p = []; for (let x = L; x <= E; x += 4) p.push(x); [0, 6, 12].forEach((d) => both(() => line(g, p.map((x) => [x, (v.top ? 13 : 44) + d * 0.8 + Math.sin(x * 0.035) * 5]), d === 6 ? b : a, 2.2))); }
+    },
   });
+  const byKey = (s) => { const m = {}; s.trim().split('\n').forEach((x) => { const i = x.indexOf(':'), v = x.slice(i + 1).trim().split(' ; '); x.slice(0, i).split(',').forEach((k) => { m[k.trim()] = v; }); }); return m; };
+  // colours by role: light (towards the city's other colour), pale, deep, dark, acc (its highlight)
+  const FEEL = byKey(`
+mountain: peaks r=26 s=4 c=light,deep ; terraces n=6 a=7 c=light,deep,base ; topo n=6 c=light,deep ; lowpoly r=22 k=0.5 c=light,deep
+castle: merlon r=11 c=light,deep ; bricks r=10 k=0.35 c=light,deep ; argyle r=18 c=light,deep,pale ; patches r=16 w=1.4 c=deep,light
+spire: tracery r=17 w=1.5 c=light ; arcade r=14 point=1 c=light,deep ; lowpoly r=17 k=0.6 c=light,deep,pale ; tracery r=26 w=2 c=light
+palace: damask r=26 c=light,deep ; quatre r=17 c=light,base ; parquet r=19 c=light,deep,base ; arcade r=15 h=1.7 c=light,deep
+bridge: cables r=60 w=1.1 c=light,pale ; waves c=deep,light,base ; cables r=44 n=9 w=1.6 c=light,light ; ripple n=9 r=30 w=1.6 c=light,deep
+skyline: facade r=9 c=light,acc few=0.25 ; facade r=7 k=0.7 h=0.4 c=light,pale few=0.35 ; streets r=19 w=1.3 c=light,deep,deep,light ; mondrian r=24 n=6 k=0.4 w=1.4 c=light,deep,light
+palms: leaves n=14 r=36 palm=1 c=light,deep ; waves c=light,deep,base ; sine r=6 a=5 c=light ; leaves n=22 r=24 palm=1 c=deep,light
+dome: waves fish=1 r=16 c=light,deep ; arcade r=18 h=1.1 off=1 c=light,deep ; quatre r=19 c=light,base ; girih r=30 c=light,deep,pale
+lighthouse: chevrons n=8 step=28 w=12 k=0.5 c=light,deep ; waves c=light,deep,base ; ripple n=5 r=56 k=7 w=2 c=light,light ; stripes n=7 w=8 gap=7 c=light
+needle: ripple n=3 r=90 k=11 w=2.2 c=light,light ; rays n=22 c=light ; facade r=8 k=0.5 h=0.8 c=light,acc few=0.4 ; metro n=5 w=2.4 dot=pale c=light,deep
+clock: gears n=9 r=20 c=light,deep ; plaid r=22 c=light,pale ; tracery r=20 w=1.6 c=light ; bricks r=9 k=0.4 c=light,deep
+volcano: lava n=42 w=5 c=light,deep ; topo n=7 c=light,deep ; terraces n=7 a=9 c=deep,light,base ; cells n=48 min=16 gap=1.6 c=light,deep
+cranes: stacks r=10 c=light,deep,pale ; plates r=24 k=0.4 c=light,deep ; stacks r=14 few=0.35 c=light,deep ; ladder r=12 w=2 c=light,deep
+stadium: patches r=20 w=1.6 c=light,pale ; stripes n=9 w=7 gap=5 c=light,deep ; hex r=13 c=light,deep ; chevrons n=10 step=22 w=10 k=0.7 c=light,deep
+statue: columns r=15 c=light,deep ; meander r=3.4 c=light,deep ; rays n=26 c=light ; arcade r=15 c=light,deep
+kasbah: ziggurat r=26 c=light,deep,base ; girih r=24 n=8 c=light,deep,pale ; merlon r=9 c=light,deep ; arcade r=16 point=1 c=deep,light
+savanna: cells n=54 min=15 gap=2 round=1 c=light,deep ; tiger n=12 w=8 bend=9 s=5 c=light ; aztec r=10 c=light,deep,base ; flock n=34 r=9 c=light
+wave: sine r=5 a=6 c=light ; ribbon b=0.2/0.18/16/light/1,0.6/0.2/12/deep/3 ; flow n=70 l=44 w=3 f=0.5 c=light,deep ; waves c=light,deep,base
+gate: columns r=17 c=light,deep ; blocks k=0.5 vee=1 b=20/14/light,60/14/deep,100/14/light,140/14/deep ; arcade r=20 h=1.3 c=light,deep ; bauhaus r=22 c=light,deep
+minaret: girih r=26 n=12 k=0.8 c=light,deep,pale ; girih r=20 n=6 k=0.58 c=light,deep,base ; arcade r=14 point=1 off=1 c=light,deep ; quatre r=15 c=light,base
+tiered: asanoha r=22 w=1.5 c=light ; waves fish=1 r=13 c=light,deep ; meander r=3 c=light,deep ; bamboo n=13 c=light,deep,pale
+gables: skyrows r=18 win=pale c=light,deep ; bricks r=9 k=0.5 c=light,deep ; skyrows r=26 win=base c=deep,light ; ripple n=12 r=24 w=1.5 c=light,deep
+temple: meander r=3.6 c=light,deep ; columns r=13 c=light,deep ; asanoha r=18 w=1.2 c=light ; mandala n=16 c=light,deep
+mosque: girih r=28 c=light,deep,pale ; girih r=18 n=12 k=0.8 c=light,deep,base ; arcade r=17 point=1 c=light,deep ; asanoha r=26 w=1.7 c=light
+stupa: mandala n=12 c=light,deep ; phyllo n=430 s=6 r=4 petal=1 c=light,deep,base ; zigzag r=11 a=11 gap=12 w=4 c=light,none,deep ; quatre r=16 c=light,base
+arch: arcade r=20 h=1.4 c=light,deep ; sashiko r=22 w=2 c=light ; waves fish=1 r=18 c=light,deep ; columns r=18 c=light,deep
+waterfall: rain n=150 r=26 k=0.1 w=2 c=light,deep ; drip d=0.55 c=light ; flow n=80 l=40 w=2.6 c=light,deep ; ripple n=12 r=24 w=1.7 c=light,deep
+spike: chevrons n=12 step=17 w=7 k=1 c=light,deep ; facade r=6.5 k=0.5 h=0.75 c=light,acc few=0.3 ; girih r=22 n=6 k=0.58 c=light,deep,base ; lowpoly r=16 k=0.6 c=light,deep,pale
+obelisk: columns r=16 c=light,deep ; rays n=20 c=light ; parquet r=16 c=light,deep ; steps r=14 c=light,deep,base
+dunes: terraces n=8 a=8 c=light,deep,base ; sine r=7 a=7 c=light ; marble w=8 f=0.7 c=base,light,base,deep ; topo n=5 c=light,deep
+colosseum: arcade r=13 h=1.35 c=light,deep ; terrazzo n=60 r=9 c=light,deep ; meander r=3.2 c=light,deep ; bricks r=11 k=0.4 c=light,deep
+arcbridge,aqueduct: arcade r=24 h=1.15 c=light,deep ; cables r=56 w=1.3 c=light,light ; ripple n=9 r=30 w=1.7 c=light,deep
+ball: warpdots r=9 c=light,pale ; ripple n=3 r=80 k=9 w=2.4 c=light,light ; facade r=8 c=light,acc few=0.3
+onion: candy r=16 k=0.55 bend=14 c=light,base ; damask r=30 c=light,deep ; argyle r=17 c=light,deep,pale
+pyramid: steps r=15 c=light,deep,base ; cubes r=17 c=light,deep,base ; ziggurat r=28 c=light,deep,base
+opera: waves fish=1 r=20 c=light,deep ; ribbon b=0.15/0.14/20/light/2,0.55/0.16/18/deep/2.6 ; terraces n=5 a=10 c=light,deep,base
+wheel: rays n=30 c=light ; metro n=6 w=3 dot=pale c=light,deep ; plaid r=24 c=light,pale
+cactus: zigzag r=13 a=13 gap=14 w=5 c=light,none,deep ; aztec r=11 c=light,deep,base ; terraces n=7 a=7 c=light,deep,base
+twin: girih r=24 n=8 c=light,deep,pale ; facade r=8 k=0.7 h=0.35 c=light,pale few=0.2 ; chevrons n=10 step=20 w=9 k=0.8 c=light,deep
+gopuram: ziggurat r=20 c=light,deep,pale ; mandala n=18 c=light,deep ; steps r=11 c=light,deep,base
+catenary: sashiko r=26 w=2.2 c=light ; sine r=7 a=8 c=light ; arcade r=22 point=1 c=light,deep
+torii,pagoda: asanoha r=20 w=1.4 c=light ; waves fish=1 r=15 c=light,deep ; petals n=16 r=10 p=5 mid=deep c=light,pale
+windmill: candy r=20 k=0.5 bend=0 c=light,base ; petals n=18 r=10 p=6 mid=deep c=light,pale ; quatre r=17 c=light,base
+ring,eiffel: tracery r=18 w=1.4 c=light ; fence r=16 w=1.8 c=light,light ; girih r=22 c=light,deep,pale
+ship: stacks r=13 c=light,deep ; terraces n=5 a=9 c=light,deep,base
+kiln: bricks r=11 k=0.5 c=light,deep ; quilt r=14 c=base,light`);
+  // the best known: what they really look like
+  const OWNWAY = byKey(`
+Paris: fence r=17 w=1.6 c=light,light
+Tokyo: facade r=7 k=0.75 h=0.45 c=light,acc few=0.45
+London: metro n=6 w=3 dot=pale c=light,acc,deep
+New York: streets r=15 w=1.4 a=0.08 c=light,deep,deep,light
+Los Angeles: sine r=8 a=9 c=light
+Miami: deco r=20 c=base,light,deep
+Las Vegas: rays n=28 c=light
+San Francisco: cables r=62 w=1.3 c=light,light
+Chicago: facade r=9 k=0.55 h=0.75 c=light,pale few=0.2
+Boston: bricks r=9 k=0.5 c=light,deep
+Seattle: rain n=140 r=22 k=0.35 w=1.3 c=light,deep
+New Orleans: curls n=24 r=15 w=2 c=light
+Dallas: stars c=light,deep
+Austin: waveform r=5 s=4 round=1 run=99 c=light,light
+Nashville: stripes n=6 w=1.4 gap=9 c=light
+Detroit: gears n=9 r=21 c=light,deep
+Honolulu: leaves n=16 r=30 palm=1 c=light,deep
+Toronto: facade r=8 k=0.45 h=0.8 c=light,acc few=0.35
+Montréal: steps r=13 c=light,deep,base
+Vancouver: peaks r=24 s=6 c=light,deep
+Mexico City: aztec r=10 c=light,deep,base
+Rio de Janeiro: sine r=7 a=10 c=light
+São Paulo: mondrian r=20 n=7 k=0.5 w=1.2 c=light,deep,light
+Buenos Aires: curls n=20 r=17 w=2.2 c=light
+Bogotá: terraces n=7 a=7 c=light,deep,base
+Santiago: lowpoly r=22 k=0.55 c=light,deep
+Lima: ziggurat r=24 c=light,deep,base
+Barcelona: cells n=80 min=11 gap=1.3 c=light,pale,deep
+Madrid: parquet r=18 c=light,deep
+Seville: quatre r=17 c=light,base
+Granada: girih r=26 c=light,deep,pale
+Bilbao: ribbon b=0.12/0.16/18/light/1.4,0.5/0.18/16/deep/2.2,0.8/0.1/9/pale/0.6
+Lisbon: quatre r=20 c=light,base
+Porto: arcade r=22 h=1.1 c=light,deep
+Rome: arcade r=16 h=1.35 c=light,deep
+Milan: tracery r=16 w=1.5 c=light
+Venice: ripple n=11 r=30 w=1.8 c=light,deep
+Florence: argyle r=19 c=light,deep,pale
+Naples: checker r=8 c=light
+Berlin: bauhaus r=24 c=light,deep
+Hamburg: stacks r=12 c=light,deep
+Munich: argyle r=15 c=light,deep,light
+Cologne: tracery r=20 w=1.8 c=light
+Amsterdam: skyrows r=20 win=pale c=light,deep
+Rotterdam: cubes r=20 c=light,deep,base
+Copenhagen: skyrows r=24 win=base c=light,deep
+Stockholm: camo n=9 r=20 c=light,deep
+Oslo: lowpoly r=26 k=0.5 c=light,pale
+Helsinki: petals n=12 r=17 p=6 mid=deep c=light,deep
+Reykjavík: columns r=9 c=light,deep
+Edinburgh: plaid r=24 c=light,pale
+Glasgow: bauhaus r=17 c=light,deep
+Manchester: hex r=14 line=1 c=light,deep
+Liverpool: waveform r=6 s=2 c=light,deep
+Birmingham: truchet r=20 w=6 c=light,deep
+Dublin: plait w=6 a=9 f=0.07 c=light,deep,light
+Brussels: deco r=17 c=light,base,deep
+Zurich: peaks r=28 s=9 c=light,deep
+Vienna: curls n=22 r=15 w=1.8 c=light
+Prague: patches r=18 w=1.6 c=light,light
+Budapest: waves fish=1 r=14 c=light,deep
+Warsaw: zigzag r=14 a=12 gap=15 w=5 c=light,none,deep
+Kraków: dragon r=14 line=deep c=base,light,base
+Athens: meander r=4 c=light,deep
+Istanbul: girih r=30 n=8 c=light,deep,pale
+Marrakech: girih r=22 n=12 k=0.8 c=light,deep,base
+Cairo: steps r=17 c=light,deep,base
+Dubai: girih r=24 n=6 k=0.58 c=light,deep,base
+Riyadh: ziggurat r=22 c=light,deep,base
+Doha: waves c=light,deep,base
+Cape Town: terraces n=6 a=8 c=light,deep,base
+Johannesburg: aztec r=9 c=light,deep,base
+Nairobi: cells n=50 min=16 gap=2 round=1 c=light,deep
+Lagos: warpdots r=9 k=0.3 c=light,pale
+Mumbai: paisley n=20 r=16 c=light,deep,pale
+New Delhi: mandala n=20 c=light,deep
+Bangkok: scales r=15 c=light
+Singapore: leaves n=20 r=26 c=light,deep
+Kuala Lumpur: girih r=20 n=8 c=light,deep,base
+Jakarta: damask r=24 c=light,deep
+Bali: terraces n=9 a=6 c=light,deep,base
+Hong Kong: facade r=6 k=0.6 h=0.6 c=light,acc few=0.25
+Shanghai: ripple n=3 r=90 k=10 w=2.4 c=light,light
+Beijing: meander r=3.2 c=light,deep
+Seoul: maze r=10 w=2 square=1 c=light
+Kyoto: petals n=18 r=11 p=5 mid=deep c=light,pale
+Osaka: waves fish=1 r=17 c=light,deep
+Sapporo: icons i=snow r=11 c=light
+Sydney: waves fish=1 r=22 c=light,deep
+Melbourne: bauhaus r=19 c=light,deep
+Auckland: ripple n=10 r=28 w=1.8 c=light,deep
+Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
   /** makes sure every host city there is now (your own from the Theme studio included) has its decal */
   function towns() {
     const T = global.RL_EVENT_THEMES, A = global.RLCutscene && global.RLCutscene.about; if (!T || !A) return; const used = new Set();
@@ -1540,25 +1667,26 @@ Kite Festival;g;0284c7 38bdf8 0284c7;a855f7;clouds n=12 r=12 c=ffffff,e0f2fe;put
     for (const k of [...TOWN.keys()]) if (!used.has(k)) TOWN.delete(k); // (a city of your own that is gone again)
   }
   function town(t, I) {
-    const n = t.city, h = hash('host city:' + n), h2 = hash('its decal:' + n), pick1 = (l, q) => l[(q >>> 0) % l.length], m = I.mood || 'golden', a = t.a, b = t.b, c = t.c, dark = [a, b, c].slice().sort((x, y) => lumi(x) - lumi(y)), far = (z, l) => l.slice().sort((x, y) => dist(y, z) - dist(x, z))[0];
-    // the body: from tail to nose, two of its colours; the landmark in whatever stands out from the middle
-    const mid = dist(a, b) < 60 ? b : h % 3 === 0 ? b : a, oth = mid === a ? b : a, bg = [[oth, mid, mid], [mix(mid, '#05070c', 0.35), mid, mix(mid, oth, 0.45)], [mix(mid, oth, 0.7), mid, mix(mid, oth, 0.7)], [mid, mid, oth]][(h >>> 4) % 4];
-    const main = far(mid, [c, oth, '#f8fafc', '#0b0e15'].filter((z) => dist(z, mid) > 150)) || far(mid, ['#f8fafc', '#0b0e15']), hue = dist(c, mid) > 150 ? c : main, back = [c, oth, mix(mid, '#ffffff', 0.45), mix(mid, '#05070c', 0.5)].filter((z) => dist(z, mid) > 70 && dist(z, hue) > 90), B1 = pick1(back.length ? back : [mix(mid, lumi(mid) > 0.3 ? '#05070c' : '#ffffff', 0.4)], h2 >>> 6), B2 = back.find((z) => z !== B1 && dist(z, B1) > 60) || mix(B1, lumi(B1) > 0.4 ? '#05070c' : '#ffffff', 0.35), det = far(hue, [mid, oth, '#0b0e15', '#f8fafc', B1]);
-    const lines = (k) => (FLOOR[k] || '').split(';').filter(Boolean), pool = lines(m).concat(lines(m), lines(t.region), lines(t.region), lines('any')), things = (FROM[t.country] || []).filter((x) => THINGS[x]).concat(BYMOOD[m] || BYMOOD.golden).slice(0, 5), i0 = h2 % things.length, two = [things[i0], things[(i0 + 1 + (h2 >>> 8) % (things.length - 1)) % things.length]], all = (h >>> 9) % 11 === 0, nk = pick1([0, 1, 2, 3, 0, 1], h2 >>> 11), d = I.path;
-    const calm = /^(Japan|South Korea|China|Taiwan|Hong Kong|Philippines|Singapore|Malaysia|Vietnam|Indonesia|Myanmar)$/.test(t.country), floor = calm ? pool.filter((x) => !/^burst/.test(x)) : pool, back0 = (h2 >>> 14) % 16, layers = [readLayer(pick1(floor, h >>> 5), true)]; /* (no rays round the sun in East Asia: that picture means something else there) */ if (d) { if (!all) layers.push(['cityback', { k: calm && (back0 === 1 || back0 === 15) ? 3 : back0, s: h % 997, d, c: [B1, B2] }]); layers.push(['put', { fx: 1, nu: 1, two: 1, m: two, r: 9.5, c: null }]); if (nk === 3) layers.push(['cityname', { k: 3, n: n.toUpperCase(), code: '', c: [mix(hue, mid, 0.25), det, B1] }]); layers.push(['citymark', { d, all, st: (h >>> 13) % 5, w: 0.8, small: 0, c: [hue, det] }]); }
-    if (nk !== 3 || !d) layers.push(['cityname', { k: nk === 3 ? 0 : nk, n: n.toUpperCase(), code: (/[ -]/.test(n) ? n.split(/[ -]+/).map((z) => z[0]).join('') : n.normalize('NFD').replace(/[^A-Za-z]/g, '')).slice(0, 3).toUpperCase(), c: [lumi(det) > lumi(hue) ? det : hue, lumi(det) > lumi(hue) ? hue : det, B1].map((z, q) => (q === 0 && dist(z, mid) < 90 ? far(mid, ['#f8fafc', '#0b0e15']) : z)) }]);
-    void dark; const x = fixedEntry([n + ' Edition', layers, pick1(['g', 'c', 'p', 'm'], h >>> 17), bg, c]); x[4].city = n; x[4].things = two; return x;
+    const n = t.city, h = hash('host city:' + n), h2 = hash('its decal:' + n), at = (l, q) => l[(q >>> 0) % l.length], { a, b, c } = t, calm = /^(Japan|South Korea|China|Taiwan|Hong Kong|Philippines|Singapore|Malaysia|Vietnam|Indonesia|Myanmar)$/.test(t.country);
+    // the body in one of its two main colours, running gently into the other; the pattern in between them; the highlight for the accent only
+    const mid = h % 3 === 0 && dist(b, '#000000') > 60 ? b : a, oth = mid === a ? b : a, bg = [[mix(mid, oth, 0.55), mid, mid], [mid, mid, mix(mid, oth, 0.55)], [mix(mid, '#05070c', 0.22), mid, mix(mid, '#ffffff', 0.1)], [mix(mid, oth, 0.3), mid, mix(mid, oth, 0.3)]][(h >>> 4) % 4];
+    const step = (to, d) => { for (let k = 0.3; k <= 1; k += 0.08) { const q = mix(mid, to, k); if (dist(q, mid) >= d) return q; } return null; }, up = lumi(mid) < 0.5, light = step(oth, 92) || step(up ? '#ffffff' : '#05070c', 92), deep = step(lumi(mid) > 0.12 ? '#05070c' : '#ffffff', 60) || mix(mid, '#ffffff', 0.2), pale = step(up ? '#ffffff' : '#05070c', 120) || '#ffffff', hue = dist(c, mid) > 95 ? c : pale;
+    let l = (OWNWAY[n] || FEEL[I.kind] || FEEL.skyline).filter((x) => K[x.split(' ')[0]] && !(calm && /^(rays|burst)/.test(x))); if (!l.length) l = FEEL.dome; const [kind, o] = readLayer(at(l, h >>> 7), true), z = OWNWAY[n] ? 1 : [0.82, 0.92, 1, 1.12, 1.26, 1.4][(h2 >>> 3) % 6];
+    if (typeof o.r === 'number' && !/^(cables|meander)$/.test(kind)) o.r *= z; if (/^(peaks|tiger|waveform)$/.test(kind)) o.s = 1 + (h2 >>> 9) % 90; if (kind === 'candy') o.c = ['light', 'base'];
+    const solo = /^(mandala|cables|rays|phyllo|terraces|marble|waves|peaks|flock|argyle|ribbon|leaves|stacks|tiger|merlon)$/.test(kind), mask = solo ? 0 : at(OWNWAY[n] ? [0, 0, 1, 2, 7] : [0, 0, 1, 2, 3, 4, 5, 6, 7], h2 >>> 12), xs = [22, 62, 128], c1 = rgb(mid), c2 = rgb(hue), near = (p, q, d) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < d; let k = 0, xi = 0; // (two cities in much the same colours never get the same accent, nor the same pattern laid on the same way)
+    for (let i = 0; i < 39; i++) { const q = ((h2 >>> 16) + i) % 19; k = q < 13 ? q : 1 + (q - 13) % 3; xi = ((h >>> 14) + (q < 13 ? 0 : q < 16 ? 1 : 2)) % 3; const key = k > 0 && k < 4 ? k + ':' + xi : k; if (!(PAINTED[key] || (PAINTED[key] = [])).some((z) => z.n !== n && near(z.c1, c1, 100) && (near(z.c2, c2, 170) || z.kind === kind))) { PAINTED[key].push({ n, c1, c2, kind }); break; } }
+    const x = fixedEntry([n + ' Edition', [['vibe', { kind, o, mask }], ['sweep', { k, x: xs[xi], c: ['acc', 'pale'] }]], at(['g', 'c', 'p', 'm'], h >>> 17), bg, hue]); Object.assign(x[4], { city: n, nu: false, things: null }); Object.assign(x[4].C, { light, deep, pale, dark: mix(mid, '#05070c', 0.5) }); return x;
   }
   /** the decal of the city an event is in (host: its look), or -1 */
   const cityDecal = (host) => { if (!host) return -1; towns(); if (host.city) { const q = TOWN.get(host.city); return q ? q.i : -1; } const n = cityOf(host); for (const [k, q] of TOWN) if (k.toUpperCase() === n) return q.i; return -1; };
   /** a decal with colours of its own: the picture in layers, over a body that changes colour from tail to nose */
   function drawFixed(i, num, px, name) {
     const key = ['F', i, num, name || ''].join('|'); if (!px && cache.has(key)) return cache.get(key);
-    const F = LIST[i][4], C = F.C, cv = px ? scratch || (scratch = document.createElement('canvas')) : document.createElement('canvas'), Z = px || SIZE, k = Z / (W + PAD * 2), H0 = hash('detail:' + LIST[i][0]), o2 = build(H0), who = [F.city ? '' : name ? `${num} ${String(name).toUpperCase()}` : `NO. ${num}`, F.city ? '' : `FX-${String(i - OWN + 1).padStart(2, '0')}`]; cv.width = cv.height = Z; const g = cv.getContext('2d'); g.fillStyle = C.base; g.fillRect(0, 0, Z, Z);
+    const F = LIST[i][4], C = F.C, cv = px ? scratch || (scratch = document.createElement('canvas')) : document.createElement('canvas'), Z = px || SIZE, k = Z / (W + PAD * 2), H0 = hash('detail:' + LIST[i][0]), o2 = build(H0), who = [name ? `${num} ${String(name).toUpperCase()}` : `NO. ${num}`, `FX-${String(i - OWN + 1).padStart(2, '0')}`]; cv.width = cv.height = Z; const g = cv.getContext('2d'); g.fillStyle = C.base; g.fillRect(0, 0, Z, Z);
     [[0, true, false], [HT + 6, false, false], [HT + HS + 12, false, true]].forEach(([y, top, mir]) => {
-      const H = top ? HT : HS, v = { top, mir, H, mid: HT / 2, num, city: 'RLCS', k, nu: F.nu }, low = F.layers.some(([kind, o]) => BIG.has(kind) || /^(sunset|spiral|record|cityname)$/.test(kind) || o.one), A = { m: F.things, low, fx: true }; g.save(); g.scale(k, k); g.translate(PAD, y + 3); g.beginPath(); g.rect(L, -2.5, W + PAD * 2, H + 5); g.clip(); const f = g.createLinearGradient(-5, 0, 205, 0); F.bg.forEach((c, j) => f.addColorStop(j / (F.bg.length - 1), c)); g.fillStyle = f; g.fillRect(L, -3, W + 60, H + 6); material(g, v, o2.grain, lumi(C.base) > 0.12 ? '#05070c' : '#ffffff', 0.1, k); if (!SOFT.has(F.layers[0][0]) && !F.layers.some((x) => /sunset|ranges|marble|gems|dragon|mosaic/.test(x[0]))) illusion(g, v, C, o2.ill, 0.3); if (F.nu) gaps(g, v, C, H0, A);
+      const H = top ? HT : HS, v = { top, mir, H, mid: HT / 2, num, city: 'RLCS', k, nu: F.nu, calm: !!F.city }, low = F.layers.some(([kind, o]) => BIG.has(kind) || /^(sunset|spiral|record|cityname)$/.test(kind) || o.one), A = { m: F.things, low, fx: true }; g.save(); g.scale(k, k); g.translate(PAD, y + 3); g.beginPath(); g.rect(L, -2.5, W + PAD * 2, H + 5); g.clip(); const f = g.createLinearGradient(-5, 0, 205, 0); F.bg.forEach((c, j) => f.addColorStop(j / (F.bg.length - 1), c)); g.fillStyle = f; g.fillRect(L, -3, W + 60, H + 6); if (!F.city) material(g, v, o2.grain, lumi(C.base) > 0.12 ? '#05070c' : '#ffffff', 0.1, k); if (!F.city && !SOFT.has(F.layers[0][0]) && !F.layers.some((x) => /sunset|ranges|marble|gems|dragon|mosaic/.test(x[0]))) illusion(g, v, C, o2.ill, 0.3); if (F.nu) gaps(g, v, C, H0, A);
       F.layers.forEach(([kind, o], n) => { const j = F.city || i - OWN + 200, R = rng(hash(kind + j + n) + (top ? 1 : 2)); if (SOFT.has(kind)) { g.save(); K[kind](g, v, C, o, R); g.restore(); } else lay(g, v, C, k, kind, (q, C) => K[kind](q, v, C, o, rng(hash(kind + j + n) + (top ? 1 : 2))), Object.assign({ stack: o }, o2)); });
-      if (F.nu) edging(g, v, C, H0, A); finishing(g, v, C, H0, who, false, low); g.restore();
+      if (F.nu) edging(g, v, C, H0, A); if (F.city) { if (!top) label(g, v, who[0], 97, 53.5, 3.4, C.pale, 54, false, mix(C.base, '#05070c', 0.6)); } else finishing(g, v, C, H0, who, false, low); g.restore();
     });
     if (px) return cv; if (cache.size > 12) cache.delete(cache.keys().next().value); cache.set(key, cv); return cv;
   }
