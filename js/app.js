@@ -2976,7 +2976,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
         art: `<div class="hub-art-modes"><span>Speed</span><span>Sound</span><span>Music</span><span>Theme</span></div>`, head: 'Options, help and credits',
         tiles: () => [
           { t: 'Settings', s: 'Speed, simulation style, sound, music and theme.', m: 'OPT', c: '#64748b', a: 'open-settings', v: '', big: true },
-          { t: 'Car decals', s: '200 looks for the cars. Automatic, or pick your own.', m: 'CAR', c: '#ec4899', a: 'decals', v: '' },
+          { t: 'Car decals', s: '900 looks for the cars. Automatic, or pick your own.', m: 'CAR', c: '#ec4899', a: 'decals', v: '' },
           { t: 'Sound effects', s: window.RLSfx && window.RLSfx.on ? 'On · click to mute' : 'Off · click to turn on', m: window.RLSfx && window.RLSfx.on ? 'ON' : 'OFF', c: '#0ea5e9', a: 'sfx-toggle', v: '' },
           { t: 'How it works', s: 'Ratings, formats and how series are simulated.', m: '?', c: '#6366f1', a: 'open-guide', v: '' },
           { t: 'Data: Liquipedia', s: 'Rosters and event data (CC-BY-SA 3.0).', m: 'LP', c: '#475569', href: 'https://liquipedia.net/rocketleague/Main_Page' },
@@ -3144,7 +3144,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     items.push({ k: 'gallery', t: 'Theme gallery', wm: 'Themes', c: '#f472b6', a: 'nav', v: 'gallery', s: '1,066 themes, intros and music',
       prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Host cities and events</span><h2>Theme <em>gallery</em></h2><p>Every host city and event has its own colours, pattern, intro and music. Watch any intro or listen to its theme.</p></div>${galStrip()}` });
     if (window.RLDecals) items.push({ k: 'teamdecals', t: 'Decal gallery', wm: 'Decals', c: '#22d3ee', a: 'nav', v: 'teamdecals', s: 'Team, colour-changing and fixed-colour decals',
-      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Cars</span><h2>Decal <em>gallery</em></h2><p>Three team decals for every club, 300 decals that take the colours of the match, and 100 that always look the same.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="teamdecals">Open the gallery</button></div>` });
+      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Cars</span><h2>Decal <em>gallery</em></h2><p>Three team decals for every club, 550 decals that take the colours of the match, and 350 that always look the same.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="teamdecals">Open the gallery</button></div>` });
     items.push({ k: 'settings', t: 'Settings', c: TABS.settings.c, a: 'hub-path', v: 'settings', s: 'Speed, sound, music, help', prev: tabPrev('settings') });
     gmItems = items; gmKey = '';
     let sel = state.ui.menuSel; if (!items.some((x) => x.k === sel)) sel = items[0].k;
@@ -4262,7 +4262,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26o', items: [
+  const WHATS_NEW = { v: '2026-12-26p', items: [
+    ['🦆', '500 new decals', '250 that change colour with the match and 250 with colours of their own: rubber ducks, sushi, dinosaurs, cassettes, pinstripes, tie-dye, race tracks, knitwear, fireworks and many more. There are 900 now, all in the decal gallery.'],
     ['⚡', 'Skipping loads much faster', 'Jumping around in the rewatch of a simulated match now takes about half as long to load, with the same goals, saves and demos.'],
     ['⏩', 'Jump anywhere in a rewatch', 'Rewatched matches have a timeline with every goal on it. Drag to any moment, skip 10 seconds, or go from goal to goal.'],
     ['🛡️', 'Choose any club’s logo in custom worlds', 'Open a team in the world editor and tap its logo: design it piece by piece, upload your own picture, or take one of over 400 existing logos.'],
@@ -4399,7 +4400,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: skipping in rewatched matches loads faster.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 500 more car decals.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
