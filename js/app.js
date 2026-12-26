@@ -4274,8 +4274,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-26t', items: [
-    ['🧼', 'Cleaner colour-changing decals', 'All 550 decals that take the colours of the match are simpler now: one calm pattern in quiet tones, at most one accent, and nothing else.'],
+  const WHATS_NEW = { v: '2026-12-26u', items: [
+    ['🧼', 'Cleaner decals everywhere', 'The 550 colour-changing and the 350 fixed-colour decals are simpler now too: a clear pattern or a few larger things, and none of the small print around them.'],
     ['✨', 'Cleaner team decals', 'Every team decal now has the logo just once, on the bonnet, over one calm pattern in the club’s colours. Home, away and third are still different for every club.'],
     ['🔄', 'New decals with every Major', 'Players now change their decal with every Major and every other big event. In a career that also goes for Kick-Off, the Esports World Cup and Worlds. The ones you picked by hand stay.'],
     ['🏙️', 'A decal for every host city', 'All 1,000 host cities have a decal of their own: one clean pattern with the feel of the place, in the city’s colours. Some players drive it when an event is held there. See them all in the decal gallery.'],
@@ -4417,7 +4417,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: cleaner colour-changing decals.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: cleaner decals everywhere.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
