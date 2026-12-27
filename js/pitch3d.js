@@ -12,7 +12,7 @@
  *   - a 2D layer on top for player names, boost meters, the kickoff countdown and the replay banner
  * Coordinates: the simulation uses unreal units with z up; three.js uses y up. 1 uu = 0.01 three.js units.
  */
-/* ================= the decals: 1,100 looks for the one car model =================
+/* ================= the decals: 1,300 looks for the one car model =================
    Drawn on a canvas: the car from above and from both sides, unrolled (200 units long, 104 wide, 66 high), then laid onto the
    paint. The body keeps its side's colour; the pattern uses lighter and darker shades of it, white, black
    and the team's own colour (acc). At a host city's event the whole pattern is in the city's colours: its third colour is the
@@ -491,6 +491,46 @@
     wizardhat: '4c1d95 facc15 7c3aed|Fa M2 -12Q0 -6 6 6L-6 6Q-3 -4 2 -12Z|Ed 0 7 10.6 2.6|Fb M-5.6 3L5.2 3L6 6L-6 6Z|Cb 0 -2 .9|Cb 2 1 .7|Cb 1.4 -6 .7',
     piratehat: '1c1917 f8fafc facc15|Fa M-11 5Q-9 -3 -6 -4Q-3 -10 0 -10Q3 -10 6 -4Q9 -3 11 5Q0 0 -11 5Z|Cb 0 -4.6 2.4|Fb M-1.4 -3L1.4 -3L1.4 -1L-1.4 -1Z|Sb1 M-4 1L4 -1M4 1L-4 -1|Sd.9 M-11 5Q0 0 11 5',
     mapt: 'e7d3a8 dc2626 a16207|Fa M-10 -8L-3 -6L3 -8L10 -6L10 8L3 6L-3 8L-10 6Z|Sd.6 M-3 -6L-3 8M3 -8L3 6|Sd1 M-7 3L-5 1M-4 -1L-1 -2M1 -1L3 1|Sb1.5 M5 0L8 3M8 0L5 3',
+    gramoph: '1c1917 facc15 78350f|Fd M-9 6L7 6L8 11L-10 11Z|Fa M-7 4L5 4L5 6L-7 6Z|Sb1.6 M4 5Q9 2 5 -1Q3 -3 1 -4|Fb M3 -2L0 -5Q-4 -4 -11 -8Q-7 -12 -2 -13Q2 -9 3 -2Z|Ed -6.6 -10.4 5 2 -.5',
+    cocktail: 'cffafe f43f5e 16a34a|Fa M-8 -7L8 -7L0 2Z|Fb M-5.6 -4.4L5.6 -4.4L0 1.6Z|Sa1 M0 1L0 9|Fa M-4.6 8.6L4.6 8.6L4.6 10L-4.6 10Z|Sd.8 M-3 -9L5 -3|Cd 2 -5.4 1.6',
+    fedora: '44403c dc2626 292524|Fa M-6 2Q-6 -8 -2 -8Q0 -6 2 -8Q6 -8 6 2Z|Fb M-6.2 -1L6.2 -1L6.2 2L-6.2 2Z|Ea 0 3 11 2.6',
+    milkshake: 'fbcfe8 ef4444 f8fafc|Sb1.3 M2 -6L5 -13|Fa M-6 -3L6 -3L4 10L-4 10Z|Cd -3 -4.4 3|Cd 3 -4.4 3|Cd 0 -6.6 3|Cb 0 -10 1.5|Fd M-5 0L5 0L4.7 2L-4.7 2Z',
+    jukebox: 'dc2626 facc15 7f1d1d|Fa M-8 10L-8 -3A8 8 0 0 1 8 -3L8 10Z|Fb M-6 -1L-6 -3A6 6 0 0 1 6 -3L6 -1Z|Fd M-6 1L6 1L6 8L-6 8Z|Sb1 M-4 1L-4 8M-1.4 1L-1.4 8M1.4 1L1.4 8M4 1L4 8',
+    rotary: 'ef4444 f8fafc 7f1d1d|Fa M-10 -7Q0 -12 10 -7L10 -3L6 -3L5 -6L-5 -6L-6 -3L-10 -3Z|Fa M-7 -4L7 -4L9 8L-9 8Z|Cb 0 2 4.4|Cd 0 2 1.4|Cd 0 -.8 .6|Cd 2.4 .6 .6|Cd 2.4 3.4 .6|Cd 0 4.8 .6|Cd -2.4 3.4 .6|Cd -2.4 .6 .6',
+    lavalamp: 'f43f5e 6b7280 fde047|Fd M-3.4 -9L3.4 -9L6 5L-6 5Z|Ca -1 -5.6 1.5|Ca 1.4 -1.8 1.9|Ea -1 2.6 3.4 2|Fb M-3 -12L3 -12L3.6 -9L-3.6 -9Z|Fb M-6 5L6 5L3 8L6 12L-6 12L-3 8Z',
+    discoball: 'cbd5e1 f0abfc 67e8f9|Sk.6 M0 -8L0 -13|Ca 0 0 8.6|Fb M-6 -3L-2.4 -3L-2.4 .6L-6 .6ZM1.4 1.6L5 1.6L5 5L1.4 5ZM1.4 -6.4L4.6 -6.4L4.6 -3.6L1.4 -3.6Z|Fd M-2 -3L1 -3L1 .6L-2 .6ZM-5.6 1.6L-2.4 1.6L-2.4 5L-5.6 5ZM5.4 -3L8 -3L8 .6L5.4 .6Z|Sw.4 M-8 -3L8 -3M-8.6 1L8.6 1M-7 5L7 5M-2.2 -8.4L-2.2 8.4M1.2 -8.4L1.2 8.4M5.2 -7L5.2 7M-6 -6L-6 6',
+    vhs: '1c1917 f8fafc ef4444|Fa M-11 -6.6L11 -6.6L11 6.6L-11 6.6Z|Fb M-8.6 -4.4L8.6 -4.4L8.6 1L-8.6 1Z|Ck -4.6 -1.6 2|Ck 4.6 -1.6 2|Cw -4.6 -1.6 .8|Cw 4.6 -1.6 .8|Fd M-8.6 2.4L8.6 2.4L8.6 4L-8.6 4Z',
+    handheld: 'c4b5a0 7f9c3a 7f1d5b|Fa M-6.6 -11L6.6 -11L6.6 8Q6.6 11 3.6 11L-6.6 11Z|Fk M-5.2 -9.4L5.2 -9.4L5.2 -1.6L-5.2 -1.6Z|Fb M-3.4 -8L3.4 -8L3.4 -3L-3.4 -3Z|Fk M-4.6 2.4L-3 2.4L-3 .8L-1.4 .8L-1.4 2.4L.2 2.4L.2 4L-1.4 4L-1.4 5.6L-3 5.6L-3 4L-4.6 4Z|Cd 2.6 4 1.1|Cd 5 2.6 1.1',
+    disc2: 'cbd5e1 67e8f9 f0abfc|Ca 0 0 10|Fb M0 0L9 -4A10 10 0 0 1 9.8 2Z|Fd M0 0L-9 4A10 10 0 0 1 -9.8 -2Z|Fw M0 0L3 9.4A10 10 0 0 1 -1 9.9Z|Cw 0 0 3.4|Ck 0 0 1.4',
+    flipphone: 'ec4899 1e293b f8fafc|Fa M-4.6 -11L4.6 -11L4.6 -1L-4.6 -1Z|Fb M-3.2 -9.4L3.2 -9.4L3.2 -3L-3.2 -3Z|Fa M-5 -.4L5 -.4L4.6 10.4L-4.6 10.4Z|Fd M-3 1.4L-1 1.4L-1 3L-3 3ZM1 1.4L3 1.4L3 3L1 3ZM-3 4.2L-1 4.2L-1 5.8L-3 5.8ZM1 4.2L3 4.2L3 5.8L1 5.8ZM-3 7L-1 7L-1 8.6L-3 8.6ZM1 7L3 7L3 8.6L1 8.6Z',
+    dialup: 'd6d3d1 38bdf8 57534e|Fa M-9 -9L9 -9L9 5L-9 5Z|Fb M-7 -7L7 -7L7 3L-7 3Z|Fd M-3 5L3 5L4 8L-4 8Z|Fa M-10 8L10 8L11 11L-11 11Z|Sw.9 M-4 -4L0 -4M-4 -2L3 -2M-4 0L1 0',
+    drone: '334155 22d3ee f43f5e|Sa1.6 M-7 -5L7 5M7 -5L-7 5|Eb -7 -6 4.4 1.2|Eb 7 -6 4.4 1.2|Eb -7 4.6 4.4 1.2|Eb 7 4.6 4.4 1.2|Ea 0 0 4.4 3.4|Cd 0 1 1.4',
+    raygun: 'f43f5e facc15 1e1b4b|Fa M-8 -5Q0 -9 4 -4L4 1Q-2 3 -8 0Z|Fa M-6 0L-2 1L-4 10L-8 9Z|Sb1.4 M5 -6L5 3M7.6 -5L7.6 2M10 -4L10 1|Fd M4 -2.6L12 -2.2L12 -.6L4 -.4Z|Cb -3 -3 1.4',
+    jetpack: 'cbd5e1 ef4444 f97316|Fa M-8 -7Q-5 -12 -2 -7L-2 5L-8 5ZM8 -7Q5 -12 2 -7L2 5L8 5Z|Fb M-2 -4L2 -4L2 2L-2 2Z|Fd M-7 5L-3 5L-5 12ZM7 5L3 5L5 12Z',
+    hovercar: '22d3ee cffafe a855f7|Fb M-4 -2Q-2 -8 3 -7Q6 -6 7 -2Z|Fa M-11 -1Q-6 -4 0 -3L8 -2Q12 0 10 3L-9 3Q-12 2 -11 -1Z|Sd1.4 M-8 6L-3 6M3 6L8 6',
+    capsule: 'f1f5f9 0ea5e9 f97316|Fa M-3 -10L3 -10L8 5L-8 5Z|Cb 0 -2 2.6|Fd M-9 5L9 5L7 8L-7 8Z|Sd1 M-4 8L-5 12M0 8L0 12M4 8L5 12',
+    garlic: 'fafaf9 d6d3d1 a8a29e|Fa M-1 -11L1 -11Q1 -6 5 -3Q10 1 7 7Q3 11 0 9Q-3 11 -7 7Q-10 1 -5 -3Q-1 -6 -1 -11Z|Sb.9 M0 -6Q-4 1 -1 8.6M0 -6Q4 1 1 8.6',
+    radish: 'f43f5e 16a34a fecdd3|Fb M0 -4Q-8 -7 -5 -12Q-1 -9 0 -5Q1 -9 5 -12Q8 -7 0 -4Z|Fa M0 -5C7 -5 8 3 2 6L0 12L-2 6C-8 3 -7 -5 0 -5Z|Ed -3 -1 1.1 2.2 .3',
+    peas: '22c55e 86efac 15803d|Fa M-11 -5Q-2 -7 5 0Q10 5 10 9Q0 9 -5 4Q-10 0 -11 -5Z|Cb -5.6 -1.6 2|Cb -1.4 1 2.2|Cb 3 4 2.2|Sd.8 M-11 -5L-13 -8',
+    onigiri: 'f8fafc 1c1917 fb7185|Fa M0 -10Q3 -10 5 -6L10 5Q11 9 7 9L-7 9Q-11 9 -10 5L-5 -6Q-3 -10 0 -10Z|Fb M-4 1L4 1L4 9L-4 9Z|Cd 0 -3 1.3',
+    ramen: 'dc2626 fde68a f8fafc|Fa M-10 -1L10 -1Q9 9 3 9L-3 9Q-9 9 -10 -1Z|Eb 0 -1.4 9.4 2.8|Cd -4 -2 2.2|Sw1 M3 -3L10 -11M5 -2.4L12 -9.6|Fw M-9 2L9 2L8.6 3.6L-8.6 3.6Z',
+    dumpling: 'fef3c7 d6b98a 92400e|Fa M-10 5Q-10 -6 0 -7Q10 -6 10 5Q0 9 -10 5Z|Sb1 M-7 -1Q-6 -4 -4 -4M-3 -4.6Q-2 -6 0 -5.4M2 -5Q4 -5 5 -3M6 -2.4Q8 -1 8 1|Cd -3 2 .8|Cd 3 2 .8|Sd.8 M-1.4 3.6Q0 5 1.4 3.6',
+    stingray: '475569 94a3b8 f8fafc|Fa M0 -9Q4 -5 12 -1Q6 3 2 5L0 12L-2 5Q-6 3 -12 -1Q-4 -5 0 -9Z|Cb -3 -1 1|Cb 3 -1 1|Cb 0 2 1|Cd -2 -5.4 .8|Cd 2 -5.4 .8',
+    seahorse: 'fb923c fde68a 9a3412|Sa3.6 M-1 -7Q4 -3 1 1Q-4 5 0 9Q4 11 4 8Q3.6 6.4 2 7|Ca -1 -8 3.4|Sa2 M-3 -7.4L-8.6 -6|Fb M3 -4L7 -2L4 1Z|Sb1 M-1 -12L0 -10M2.4 -11L1.6 -9.6|Cd -1.8 -8.6 .8',
+    raccoon: '78716c 292524 e7e5e4|Ca -6 -7 2.8|Ca 6 -7 2.8|Ea 0 0 9 7.6|Eb -4 -.6 3.6 2.4 .3|Eb 4 -.6 3.6 2.4 -.3|Cw -3.4 -1 .9|Cw 3.4 -1 .9|Ed 0 4 3.4 2.4|Cb 0 3 1.2',
+    moose: '78350f d6a06a 1c1917|Fb M-4 -5L-12 -10L-11 -5L-13 -4L-8 -2L-4 -3ZM4 -5L12 -10L11 -5L13 -4L8 -2L4 -3Z|Fa M-4 -7L4 -7L5 2Q6 10 0 10Q-6 10 -5 2Z|Cd -2 -2 .8|Cd 2 -2 .8|Cd -1.6 7 .8|Cd 1.6 7 .8',
+    beetle: '0ea5e9 0c4a6e fde047|Sb1 M-6 -2L-11 -5M-7 2L-12 2M-6 6L-10 9M6 -2L11 -5M7 2L12 2M6 6L10 9|Cb 0 -7 3|Ea 0 2 7 8|Sb.9 M0 -5L0 10|Cd -3 0 1|Cd 3 0 1|Cd -3 5 1|Cd 3 5 1',
+    antb: '7f1d1d 450a0a fca5a5|Sb.9 M-1 0L-5 -4L-9 -3M-1 1L-6 3L-9 7M1 0L5 -4L9 -3M1 1L6 3L9 7M-1 -8L-4 -12M1 -8L4 -12|Ca 0 -6 3|Ca 0 0 2.4|Ea 0 7 3.6 4.6|Cd -1 -7 .6|Cd 1 -7 .6',
+    golf: 'f8fafc cbd5e1 ef4444|Ca -1 2 7|Cb -3 0 .9|Cb 0 -1 .9|Cb 2 1.6 .9|Cb -3 4 .9|Cb 0 5 .9|Cb -1 2 .9|Sb.9 M7 9L7 -11|Fd M7 -11L12 -8L7 -5Z',
+    paddle: 'dc2626 b45309 f8fafc|Fb M2 3L5 0L11 8L8 11Z|Ca -2 -3 7.4|Sb.9 M1.6 3L4.4 .2|Cd 8 -7 2',
+    shuttle: 'f8fafc 94a3b8 ef4444|Fa M-7 -10L7 -10L3 4L-3 4Z|Sb.7 M-3.4 -10L-1.4 4M0 -10L0 4M3.4 -10L1.4 4M-5.8 -5L5.8 -5M-4.4 0L4.4 0|Fd M-3.4 4L3.4 4Q3.4 9 0 9Q-3.4 9 -3.4 4Z',
+    bow: '92400e facc15 ef4444|Sa1.6 M-3 -11Q8 0 -3 11|Sw.6 M-3 -11L-6 0L-3 11|Sb1 M-6 0L10 0|Fd M10 -2L13 0L10 2ZM-6 -1.6L-9 -1.6L-7 0L-9 1.6L-6 1.6Z',
+    pushpin: 'ef4444 b91c1c cbd5e1|Sd1.2 M0 4L0 12|Fa M-4 -11L4 -11L3 -8L3 -2L6 3L-6 3L-3 -2L-3 -8Z|Fb M-6 3L6 3L6 4.6L-6 4.6Z',
+    clip: '38bdf8 0ea5e9 0369a1|Sa1.7 M-3 6L-3 -6Q-3 -10 1 -10Q5 -10 5 -6L5 5Q5 10 0 10Q-6 10 -6 5L-6 -4',
+    forkspoon: 'cbd5e1 94a3b8 64748b|Sa1.8 M-5 0L-5 11M5 0L5 11|Fa M-8 -11L-7 -11L-6.6 -5L-5.6 -5L-5.4 -11L-4.6 -11L-4.4 -5L-3.4 -5L-3 -11L-2 -11L-2.4 -2Q-5 2 -7.6 -2Z|Ea 5 -6 3 5',
+    teacup: 'f8fafc 3b82f6 78350f|Sa1.6 M7 -2Q12 -2 11 2Q10 5 6 4|Fa M-8 -4L8 -4Q8 5 2 6L-2 6Q-8 5 -8 -4Z|Ed 0 -4 7 1.6|Eb 0 8 9 1.8|Cb -3 1 1.1|Cb 0 2 1.1|Cb 3 1 1.1',
+    snowglobe: 'e0f2fe 78350f 16a34a|Ca 0 -2 8.6|Fw M-7.4 2A8.6 8.6 0 0 0 7.4 2Z|Fd M0 -8L4 0L2 0L5 4L-5 4L-2 0L-4 0Z|Fb M-7 6L7 6L8 10.6L-8 10.6Z|Cw -5 -4 .7|Cw 5 -5 .7|Cw -3 -7 .7|Cw 6 0 .7',
+    matches: 'fde8c8 dc2626 1e3a8a|Sa1.6 M-4 9L-4 -7M0 9L0 -9M4 9L4 -7|Eb -4 -8 1.4 2|Eb 0 -10 1.4 2|Eb 4 -8 1.4 2|Fd M-8 2L8 2L8 11L-8 11Z|Fw M-6 5L6 5L6 8L-6 8Z',
   };
   const parts = new Map(); /** one of them, at x, y, r in size, turned by a. p: its colours by role (null: its own), alt: another main colour */
   const sprites = [], sprite = (n, z) => { const c = sprites[n] || (sprites[n] = document.createElement('canvas')); if (c.width !== z) c.width = c.height = z; const q = c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.clearRect(0, 0, z, z); return [c, q]; };
@@ -788,6 +828,36 @@
     slats(g, v, C, o) { let x = o.x || -30; for (let i = 0; i < o.n; i++) { const w = o.w * (1 - i / o.n * 0.9); K.slabs(g, v, C, { b: [[x, w, o.c[i % o.c.length], o.d == null ? 30 : o.d]] }); x += o.w * 1.25; } },
     targets(g, v, C, o) { const s = o.r * 2.25; for (let i = 0, x = L; x < E + s; i++, x += s * 0.88) rows(v, s, (y) => { const n = o.c.length; for (let k = 0; k < n; k++) disc(g, x, y + (i % 2) * s / 2, o.r * (1 - k / n), cl(C, o, k)); }); },
     pennants(g, v, C, o) { const s = o.r, f = (y0) => { const q = (x) => y0 + 4 * Math.cos((x % 66) / 66 * TAU); for (let i = 0, x = L; x < E; i++, x += s * 1.12) poly(g, [[x, q(x)], [x + s, q(x + s)], [x + s / 2, q(x + s / 2) + s * 1.2]], cl(C, o, i)); const p = []; for (let x = L; x < E; x += 3) p.push([x, q(x)]); line(g, p, cl(C, o, 0), 0.8); }; if (v.top) [14, 44, 74].forEach(f); else [10, 34].forEach(f); },
+  });
+  /* ---- Time Travel (a look for every era, from the 1920s to the future), and ten more plain patterns ---- */
+  Object.assign(K, {
+    setback(g, v, C, o) { twin(g, v, (q, H) => { const s = o.r; for (let i = 0, x = L; x < E + s; i++, x += s * 1.15) { const T = [1, 0.62, 0.84][i % 3]; for (let k = 0; k < 4; k++) { const w = s * (1 - k * 0.24), h = H * T * (0.34 + k * 0.17); box(q, x + (s - w) / 2, H - h, w, h + 3, cl(C, o, k)); } line(q, [[x + s / 2, H - H * T * 0.85], [x + s / 2, H - H * T * 0.99]], cl(C, o, 0), 1); } }); },
+    fanburst(g, v, C, o) { twin(g, v, (q, H) => { const n = o.n; [[o.x == null ? 100 : o.x, H + 2]].concat(o.two ? [[-10, H + 2], [210, H + 2]] : []).forEach(([x, y]) => { for (let i = 0; i < n; i++) { const a = Math.PI + (i + 0.12) / n * Math.PI, b = Math.PI + (i + 0.88) / n * Math.PI, r = H * (o.r || 0.95) * (i % 2 ? 1 : 0.82); poly(q, [[x, y], [x + Math.cos(a) * r * 1.5, y + Math.sin(a) * r], [x + Math.cos(b) * r * 1.5, y + Math.sin(b) * r]], cl(C, o, i)); } q.beginPath(); q.ellipse(x, y, H * 0.3, H * 0.2, 0, Math.PI, 0); q.fillStyle = cl(C, o, o.c.length - 1); q.fill(); }); }); },
+    boomerang(g, v, C, o, R) { places(v, R, o.n, o.r, 1).forEach(([x, y, r], i) => { g.save(); g.translate(x, y); g.rotate(R() * TAU); g.beginPath(); g.moveTo(-r * 0.95, -r * 0.6); g.quadraticCurveTo(0, r * 1.05, r * 0.95, -r * 0.6); g.strokeStyle = cl(C, o, i); g.lineWidth = r * 0.46; g.lineCap = 'round'; g.stroke(); g.restore(); }); },
+    sputnik(g, v, C, o, R) { places(v, R, o.n, o.r, 1.5).forEach(([x, y, r], i) => { const a0 = R() * TAU; for (let q = 0; q < 8; q++) { const a = a0 + q * TAU / 8, l = r * (q % 2 ? 0.68 : 1); line(g, [[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], cl(C, o, i), r * 0.09, 'round'); disc(g, x + Math.cos(a) * l, y + Math.sin(a) * l, r * 0.14, cl(C, o, i + 1)); } disc(g, x, y, r * 0.2, cl(C, o, i)); }); },
+    tailfin(g, v, C, o) { twin(g, v, (q, H) => { const y = v.top ? H * 0.42 : H * 0.5; poly(q, [[L, y - H * 0.3], [20, y - H * 0.16], [170, y + H * 0.02], [20, y + H * 0.14], [L, y + H * 0.22]], cl(C, o, 0)); if (o.c[1]) poly(q, [[L, y - H * 0.16], [18, y - H * 0.08], [120, y + H * 0.01], [18, y + H * 0.06], [L, y + H * 0.1]], cl(C, o, 1)); line(q, [[170, y + H * 0.02], [E, y + H * 0.04]], cl(C, o, 0), 1.2); }); },
+    daisies(g, v, C, o, R) { const f = (x, y, r, i) => { const n = o.p || 8, a0 = R(); for (let q = 0; q < n; q++) { g.save(); g.translate(x, y); g.rotate(a0 + q * TAU / n); g.beginPath(); g.ellipse(r * 0.6, 0, r * 0.42, r * 0.24, 0, 0, TAU); g.fillStyle = cl(C, o, 1 + i % (o.c.length - 1)); g.fill(); g.restore(); } disc(g, x, y, r * 0.3, cl(C, o, 0)); }; if (o.one) hubs(v).forEach(([x, y, r], i) => f(x, y, r * 1.15, i)); else places(v, R, o.n, o.r, 0.5).forEach(([x, y, r], i) => f(x, y, r, i)); },
+    supergraphic(g, v, C, o) { twin(g, v, (q, H) => { const n = o.c.length, w = o.w; for (let i = 0; i < n; i++) { const d = i * w, y0 = H * 0.92 - d, x1 = 92 + d, r = 16 + d, y2 = H * 0.18 - (n * w) / 2 + d + w; q.beginPath(); q.moveTo(L, y0); q.lineTo(x1 - r, y0); q.quadraticCurveTo(x1, y0, x1 + 4, Math.max(y2 + 8, y0 - r)); q.quadraticCurveTo(x1 + 8, y2, x1 + r + 8, y2); q.lineTo(E, y2); q.strokeStyle = cl(C, o, i); q.lineWidth = w + 0.3; q.lineJoin = 'round'; q.stroke(); } }); },
+    capsules(g, v, C, o) { const w = o.r * 1.9, h = o.r; for (let i = 0, x = L; x < E + w; i++, x += w * 1.12) rows(v, h * 1.14, (y0, j) => { const y = y0 + (i % 2) * h * 0.57, f = (k, c) => { g.beginPath(); const a = x + (1 - k) * w / 2, b = y + (1 - k) * h / 2 * 1.2, W1 = w - (1 - k) * w, H1 = h - (1 - k) * h * 1.2, r = H1 / 2; g.moveTo(a + r, b); g.lineTo(a + W1 - r, b); g.arc(a + W1 - r, b + r, r, -Math.PI / 2, Math.PI / 2); g.lineTo(a + r, b + H1); g.arc(a + r, b + r, r, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fillStyle = c; g.fill(); }; f(1, cl(C, o, 0)); f(0.72, cl(C, o, 1)); if (o.c[2]) f(0.4, cl(C, o, 2)); }); },
+    gridland(g, v, C, o) { twin(g, v, (q, H) => { const y0 = H * (o.y || 0.42); for (let i = 0; i < 9; i++) { const y = y0 + Math.pow(i / 8, 1.8) * (H - y0 + 4); line(q, [[L, y], [E, y]], cl(C, o, 0), o.w); } for (let i = -16; i <= 16; i++) line(q, [[100 + i * 9, y0], [100 + i * 30, H + 4]], cl(C, o, 0), o.w); if (o.c[1]) { q.beginPath(); q.arc(100, y0, H * 0.34, Math.PI, 0); q.closePath(); q.fillStyle = cl(C, o, 1); q.fill(); } }); },
+    tapes(g, v, C, o) { const n = o.c.length, f = (y, d) => o.c.forEach((_, i) => { const h = o.w; poly(g, [[L, y + d * i * h], [150 - i * 9, y + d * i * h], [150 - i * 9 - h * 1.1, y + d * (i + 1) * h], [L, y + d * (i + 1) * h]], cl(C, o, i)); }); if (v.top) { f(v.mid - n * o.w - 3, 1); f(v.mid + n * o.w + 3, -1); } else f(24, 1); },
+    shell(g, v, C, o) { const T = rng(o.s || 1), x = [L, 34 + T() * 10, 92 + T() * 14, 150 + T() * 12, E], d = v.top ? 0 : 1; x.slice(0, -1).forEach((a, i) => { const b = x[i + 1], s = 14 * (i % 2 ? 1 : -1), H = v.H, m = H * (0.42 + T() * 0.2); if (v.top) { box(g, a, -4, b - a + 0.3, H + 8, cl(C, o, i)); poly(g, [[a, v.mid - m * 0.5], [b, v.mid - m * 0.5 - s], [b, v.mid + m * 0.5 + s], [a, v.mid + m * 0.5]], cl(C, o, i + 1)); } else { box(g, a, -4, b - a + 0.3, H + 8, cl(C, o, i)); poly(g, [[a, m], [b, m - s], [b, H + 4], [a, H + 4]], cl(C, o, i + 1)); } void d; }); },
+    squiggle(g, v, C, o, R) { places(v, R, o.n, o.r, 2).forEach(([x, y, r], i) => { g.save(); g.translate(x, y); g.rotate((R() - 0.5) * 1.6); const p = []; for (let q = -3; q <= 3; q++) p.push([q * r * 0.36, q % 2 ? -r * 0.34 : r * 0.34]); line(g, p, cl(C, o, i), r * 0.22, 'round'); g.restore(); }); },
+    orbs(g, v, C, o, R) { places(v, R, o.n, o.r, 1).forEach(([x, y, r], i) => { const c = cl(C, o, i); disc(g, x, y, r, c); g.beginPath(); g.ellipse(x, y - r * 0.42, r * 0.68, r * 0.42, 0, 0, TAU); g.fillStyle = mix(c, '#ffffff', 0.5); g.fill(); g.beginPath(); g.arc(x, y, r * 0.8, 0.5, Math.PI - 0.5); g.strokeStyle = mix(c, '#ffffff', 0.32); g.lineWidth = r * 0.1; g.stroke(); }); },
+    twinkle(g, v, C, o, R) { places(v, R, o.n, o.r, 1).forEach(([x, y, r], i) => { const c = cl(C, o, i); g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x + r * 0.12, y - r * 0.12, x + r * (o.w || 0.8), y); g.quadraticCurveTo(x + r * 0.12, y + r * 0.12, x, y + r); g.quadraticCurveTo(x - r * 0.12, y + r * 0.12, x - r * (o.w || 0.8), y); g.quadraticCurveTo(x - r * 0.12, y - r * 0.12, x, y - r); g.fillStyle = c; g.fill(); if (o.ring && i % 2 === 0) { g.save(); g.translate(x, y); g.rotate(-0.5); g.beginPath(); g.ellipse(0, 0, r * 0.95, r * 0.3, 0, 0, TAU); g.strokeStyle = cl(C, o, i + 1); g.lineWidth = r * 0.08; g.stroke(); g.restore(); } }); },
+    hyperlane(g, v, C, o, R) { for (let i = 0; i < o.n; i++) { const y = (i + 0.5) * v.H / o.n + (R() - 0.5) * 3, x = R() * 240 - 60, l = 30 + R() * R() * 150, w = o.w * (0.5 + R()); line(g, [[x, y], [x + l, y]], cl(C, o, Math.floor(R() * 9)), w, 'round'); if (R() < 0.6) disc(g, x + l + w * 2.4, y, w * 0.8, cl(C, o, Math.floor(R() * 9))); } },
+    forcefield(g, v, C, o) { hubs(v).forEach(([x, y, r0]) => { const r = r0 * 1.2, s = r / 4.4; for (let i = -7; i <= 7; i++) for (let j = -8; j <= 8; j++) { const X = i * s * 1.5, Y = (j + (i & 1) / 2) * s * 1.732, d = Math.hypot(X, Y) / r; if (d > 1) continue; const p = ngon(x + X, y + Y, s * 0.92 * (1.05 - d * 0.35), 6, 0); if (d > 0.7) poly(g, p, cl(C, o, 0)); else line(g, p.concat([p[0], p[1]]), cl(C, o, d > 0.4 ? 0 : 1), 1); } }); },
+    // the ten plain ones
+    tilt(g, v, C, o) { const s = o.r * 1.9; for (let i = 0, x = L; x < E + s; i++, x += s) rows(v, s, (y, j) => { const a = (i + j) * (o.a || 0.35), h = o.r * 0.62; poly(g, ngon(x + s / 2, y + s / 2, h * 1.414, 4, a + 0.785), cl(C, o, i + j)); }); },
+    halfmoons(g, v, C, o) { const s = o.r * 2.15; for (let i = 0, x = L; x < E + s; i++, x += s) rows(v, s, (y, j) => { const a = ((i * (o.k || 1) + j) % 4) * Math.PI / 2; g.beginPath(); g.arc(x + s / 2, y + s / 2, o.r, a, a + Math.PI); g.closePath(); g.fillStyle = cl(C, o, i + j); g.fill(); }); },
+    leaftile(g, v, C, o) { const s = o.r; for (let i = 0, x = L; x < E + s; i++, x += s) rows(v, s, (y, j) => { const u = (i + j) % 2, a = u ? [x, y + s] : [x, y], b = u ? [x + s, y] : [x + s, y + s], c1 = u ? [x, y] : [x + s, y], c2 = u ? [x + s, y + s] : [x, y + s]; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(c1[0], c1[1], b[0], b[1]); g.quadraticCurveTo(c2[0], c2[1], a[0], a[1]); g.fillStyle = cl(C, o, i + (o.c.length > 2 ? j : 0)); g.fill(); }); },
+    ovals(g, v, C, o) { const f = (y) => { for (let i = 0, x = L; x < E + o.r; i++, x += o.r * 1.25) { g.beginPath(); g.ellipse(x, y, o.r * 0.95, o.r * (o.h || 1.4), 0, 0, TAU); g.fillStyle = alpha(cl(C, o, i), 0.72); g.fill(); } }; if (v.top) [v.mid - 28, v.mid + 28].forEach(f); else f(35); },
+    ticks(g, v, C, o, R) { const s = o.r * 1.5; for (let i = 0, x = L; x < E; i++, x += s) rows(v, s, (y, j) => { const a = o.turn ? (x + y) * 0.03 : (i + j) % 2 ? 0.785 : -0.785, h = o.r * 0.5; line(g, [[x - Math.cos(a) * h, y - Math.sin(a) * h], [x + Math.cos(a) * h, y + Math.sin(a) * h]], cl(C, o, i + j), o.w, 'round'); }); },
+    corners(g, v, C, o) { twin(g, v, (q, H) => { [[o.front ? E - 24 : L + 24, H]].concat(o.two ? [[o.front ? L + 24 : E - 24, 0]] : []).forEach(([x, y]) => { for (let i = 0; i < o.n; i++) ring(q, x, y, o.r * (i + 1), cl(C, o, i), o.w); }); }); },
+    battle(g, v, C, o) { const s = o.r, f = (y, d, k) => { const p = []; for (let i = 0, x = L; x < E + s; i++, x += s) { const h = i % 2 ? 0 : d; p.push([x, y + h], [x + s, y + h]); } line(g, p, cl(C, o, k), o.w); }; const n = o.n; for (let i = 0; i < n; i++) f((i + 0.35) * v.H / n, v.H / n * 0.5, i); },
+    beads(g, v, C, o) { const n = o.n; for (let j = 0; j < n; j++) { const y0 = (j + 0.5) * v.H / n, f = (x) => y0 + Math.sin(x * 0.035 + j * 1.7) * (o.a == null ? 5 : o.a), p = []; for (let x = L; x <= E; x += 4) p.push([x, f(x)]); line(g, p, cl(C, o, 0), 0.9); for (let i = 0, x = L; x < E; i++, x += o.r * 2.1) disc(g, x, f(x), o.r * (i % 3 ? 0.62 : 1), cl(C, o, i + 1)); } },
+    frames(g, v, C, o) { hubs(v).forEach(([x, y, r]) => { for (let i = 0; i < o.n; i++) { const w = r * (1.35 - i * 1.2 / o.n), h = r * (1.02 - i * 0.9 / o.n); g.save(); g.translate(x, y); g.rotate(o.a ? i * o.a : 0); g.strokeStyle = cl(C, o, i); g.lineWidth = o.w; g.lineJoin = 'miter'; g.strokeRect(-w, -h, w * 2, h * 2); g.restore(); } }); },
+    wedge(g, v, C, o) { twin(g, v, (q, H) => { const n = o.n; for (let i = 0; i < n; i++) poly(q, [[L, H * (i + 0.12) / n], [o.x || 180, H * (o.y || 0.5) + (i - n / 2) * 0.6], [L, H * (i + 0.8) / n]], cl(C, o, i)); }); },
   });
   /* ---- the next 250 that follow the match and the next 250 with colours of their own. One to a line: name;finish;[body colours;accent;]pattern options;pattern options
      Options: a number, a word, or a list (a,b,c; x/y/z for lists of lists). Colours: roles, or in the fixed ones also hex without the #. ---- */
@@ -1143,6 +1213,106 @@ Paper Boats;p;put m=paperboat row=1 r=12 t=0.2 c=white,light,dark
 Thousand Cranes;p;put m=crane n=20 r=14 t=1 c=white,light,dark
 Walk The Dog;g;put m=yoyo n=18 r=12 t=0.4 c=acc,white,dark
 Save File;m;put m=floppy n=20 r=12 t=0.5 c=dark,white,acc`.split('\n').forEach((t) => { const [n, fin, ...l] = t.split(';'); THIRD.push([n, l.map((x) => readLayer(x)), fin]); }); // (the next hundred)
+  `Speakeasy;c;fanburst n=9 r=0.95 c=dark,acc,white
+Skyscraper;m;setback r=26 c=dark,deep,black,acc
+Grand Ballroom;c;fanburst n=7 r=0.7 two=1 c=white,light,acc
+Gatsby Lines;c;frames n=6 w=2 c=white,acc
+Jazz Age;g;put m=gramoph n=16 r=14 t=0.3 c=dark,acc,white
+Private Eye;m;put m=fedora row=1 r=12 t=0.1 c=dark,acc,black
+Atomic Diner;g;sputnik n=14 r=16 c=white,acc
+Boomerang Bar;p;boomerang n=18 r=13 c=white,acc,dark
+Tailfins;c;tailfin c=white,acc
+Drive-In;g;put m=milkshake n=18 r=13 t=0.3 c=light,acc,white
+Jukebox Hero;c;put m=jukebox row=1 r=13 t=0 c=dark,acc,white
+Cocktail Hour;p;put m=cocktail n=18 r=13 t=0.4 c=light,acc,white
+Flower Child;g;daisies n=16 r=17 c=acc,white
+One Big Daisy;g;daisies one=1 p=12 c=acc,white
+Mod Capsules;m;capsules r=21 c=white,dark,acc
+Party Line;m;put m=rotary n=16 r=14 t=0.4 c=white,acc,dark
+Go-Go Boots;g;halfmoons r=15 k=2 c=white,dark
+Shift Dress;m;corners n=4 r=17 w=8 two=1 c=white,dark
+Roller Boogie;g;supergraphic w=6 c=white,acc,dark
+Brown Van;m;supergraphic w=9 c=dark,light
+Wallpaper ’74;m;capsules r=15 c=dark,light
+Saturday Night;c;put m=discoball n=15 r=15 t=0.2 c=light,white,acc
+Hot Wax;p;put m=lavalamp row=1 r=13 t=0.1 c=dark,acc,white
+Shag Pile;m;ovals r=17 h=1.5 c=dark,light,white
+Conversation Pit;m;frames n=5 w=5 c=dark,light
+Neon Grid;c;gridland w=1.1 c=white
+Chrome Sunset;c;gridland w=1 y=0.5 c=light,acc
+Mixtape Edge;g;tapes w=5 c=white,acc,dark
+Aerobics;g;squiggle n=20 r=13 c=white,acc,dark
+Boombox Zigzag;m;battle r=9 n=4 w=3 c=white,acc
+Be Kind Rewind;m;put m=vhs n=18 r=14 t=0.5 c=dark,white,acc
+Dial Tone;g;ticks r=9 w=3 c=white,acc
+Shell Suit;m;shell s=3 c=white,dark,acc,light
+Windbreaker;m;shell s=8 c=dark,light,white
+Pocket Game;m;put m=handheld n=16 r=14 t=0.5 c=white,light,dark
+Roller Blind;g;tilt r=13 a=0.5 c=white,dark,acc
+Slap Bracelet;g;squiggle n=9 r=26 c=acc,white
+Loading Page;m;put m=dialup row=1 r=13 t=0 c=light,white,dark
+Bubblegum Web;p;orbs n=16 r=15 c=light,acc,dark
+Butterfly Clip;p;twinkle n=20 r=15 c=white,light
+Orbit Chat;p;twinkle n=13 r=20 ring=1 c=white,acc
+Ringtone;g;put m=flipphone n=17 r=14 t=0.5 c=light,dark,white
+Burned Copy;c;put m=disc2 n=15 r=15 t=1 c=white,light,acc
+Screensaver;p;orbs n=7 r=26 c=dark,light
+Hyperlane;c;hyperlane n=16 w=2 c=white,acc,light
+Force Field;c;forcefield c=white,acc
+Airlock;m;corners n=3 r=22 w=11 front=1 c=dark,light
+Flying Commute;p;put m=hovercar line=1 r=17 t=0 c=light,white,acc
+Drone Show;m;put m=drone n=16 r=14 t=0.4 c=dark,acc,white
+Splashdown;g;put m=capsule n=15 r=15 t=0.8 c=white,dark,acc
+Wonky Tiles;m;tilt r=16 a=0.8 c=dark
+Loose Bricks;g;tilt r=10 a=0.26 c=white,light
+Split Circles;c;halfmoons r=12 c=white,acc
+Sliced Moons;m;halfmoons r=19 k=3 c=dark,light
+Leaf Tile;p;leaftile r=17 c=light,white
+Olive Press;m;leaftile r=25 c=dark
+Chain Of Ovals;p;ovals r=24 h=0.9 c=white,light
+Overlap;c;ovals r=11 h=2.6 c=white,dark
+Grain;m;ticks r=7 w=1.6 turn=1 c=white
+Iron Filings;m;ticks r=10 w=2.4 turn=1 c=dark,light
+Ripple Corner;p;corners n=8 r=9 w=3 c=white
+Radar Corner;c;corners n=6 r=13 w=2 front=1 two=1 c=white,acc
+Castle Top;m;battle r=14 n=2 w=5 c=dark
+Circuit Steps;c;battle r=6 n=6 w=1.6 c=white,light
+Pearl Strings;p;beads n=5 r=3.4 c=light,white,acc
+Abacus;m;beads n=4 r=5 a=0 c=dark,white,acc
+Tunnel View;c;frames n=7 w=2.6 a=0.12 c=white,light
+Twisted Frame;m;frames n=4 w=5 a=0.3 c=dark,acc
+Tail Wedge;g;wedge n=3 x=190 c=white,acc,dark
+Speed Fan;c;wedge n=7 x=150 y=0.2 c=white,light
+Vampire's Bane;m;put m=garlic n=20 r=13 t=0.6 c=white,light,dark
+Radish Patch;g;put m=radish n=20 r=13 t=0.6 c=acc,dark,white
+Pea Pod;g;put m=peas n=20 r=14 t=1.4 c=light,white,dark
+Rice Triangle;m;put m=onigiri row=1 r=11 t=0.1 c=white,dark,acc
+Noodle Shop;g;put m=ramen row=1 r=13 t=0 c=dark,acc,white
+Dumpling Day;m;put m=dumpling n=18 r=13 t=0.3 c=white,light,dark
+Stingray Bay;p;put m=stingray n=15 r=15 t=1 c=dark,light,white
+Seahorse Reef;p;put m=seahorse row=1 r=13 t=0.1 c=white,light,dark
+Trash Panda;m;put m=raccoon one=1 c=light,dark,white
+Moose Crossing;m;put m=moose n=15 r=15 t=0.1 c=dark,light,white
+Beetle Drive;c;put m=beetle row=1 r=12 t=0 c=light,dark,white
+Ant Line;m;put m=antb line=1 r=13 t=0 gx=1.8 c=dark,black,white
+Hole In One;g;put m=golf n=17 r=14 t=0.2 c=white,light,acc
+Table Tennis;g;put m=paddle n=18 r=14 t=1 c=dark,acc,white
+Drop Shot;g;put m=shuttle n=19 r=13 t=0.9 c=white,light,acc
+Archer's Line;m;put m=bow line=1 r=16 t=0 c=white,light,acc
+Notice Board;m;put m=pushpin n=20 r=13 t=0.6 c=acc,dark,white
+Paper Clips;m;put m=clip n=26 r=12 t=2 c=white,light,acc
+Table For Two;m;put m=forkspoon row=1 r=13 t=0 c=white,light,dark
+Afternoon Tea;p;put m=teacup n=17 r=14 t=0.3 c=white,acc,dark
+Shaken Globe;p;put m=snowglobe n=15 r=14 t=0.3 c=white,dark,acc
+Matchbox;m;put m=matches n=18 r=13 t=0.6 c=white,acc,dark
+Blast Pack;c;put m=jetpack one=1 c=light,dark,acc
+Pew Pew;g;put m=raygun n=17 r=14 t=0.4 c=dark,acc,white
+Sugar Rush;g;orbs n=26 r=9 c=white,acc,light
+Night Shift;m;twinkle n=9 r=26 w=0.5 c=dark,light
+Slipstream Lines;p;hyperlane n=9 w=4 c=light,white
+Honeycomb Shield;m;forcefield c=dark,light
+Starburst Stack;c;sputnik n=8 r=24 c=light,white
+Skyline Steps;p;setback r=38 c=light,dark,light,white`.split('\n').forEach((t) => { const [n, fin, ...l] = t.split(';'); THIRD.push([n, l.map((x) => readLayer(x)), fin]); }); // (Time Travel, and fifty plain ones)
   `Moorish Court;c;0c4a6e 0e7490 0c4a6e;fbbf24;girih r=30 c=f8fafc,0ea5e9,fbbf24
 Ruby Mosaic;c;4c0519 881337 4c0519;fcd34d;girih r=19 n=12 k=0.8 c=e11d48,fcd34d,ffffff
 Indigo Dye;m;172554 1e3a8a 172554;f8fafc;asanoha r=15 w=1.1 fill=1 c=f8fafc,3b5bb5
@@ -1493,6 +1663,106 @@ Abracadabra;c;312e81 3730a3 312e81;facc15;put m=wizardhat n=17 r=14 t=0.4
 Buccaneers;m;7f1d1d 991b1b 7f1d1d;1c1917;put m=piratehat,mapt n=17 r=14 t=0.3
 Weather Forecast;g;e0f2fe f0f9ff e0f2fe;38bdf8;put m=raincloud,rainbowt,bolt3 n=20 r=13 t=0.2
 Desktop;m;0f766e 0d9488 0f766e;ffffff;put m=cursor,floppy,battery n=22 r=12 t=0.2`.split('\n').forEach((t) => { const [n, fin, bg, acc, ...l] = t.split(';'); FIXED.push([n, l.map((x) => readLayer(x, true)), fin, bg.split(' ').map((c) => '#' + c), '#' + acc]); }); // (the next hundred)
+  `Midnight Hotel;c;0d1b2a 16293d 0d1b2a;d4af37;setback r=26 c=d4af37,1f3a55,d4af37,f4e4a6
+Emerald Lounge;c;022c22 064e3b 022c22;d4af37;fanburst n=9 r=0.95 c=d4af37,0f766e,f4e4a6
+Flapper;g;1a1a1f 26262e 1a1a1f;f4e4a6;fanburst n=7 r=0.7 two=1 c=f4e4a6,c08497,d4af37
+Elevator Doors;c;3b0a1e 5b1230 3b0a1e;e0b36a;frames n=6 w=2 c=e0b36a,f6d9a8
+Phonograph;m;f0e2c8 f7ecd6 f0e2c8;7c2d12;put m=gramoph n=16 r=14 t=0.3
+Gumshoe;m;8a7a63 a08f76 8a7a63;1c1917;put m=fedora n=17 r=14 t=0.4
+Googie Sign;g;7fd8d0 a5e6e0 7fd8d0;f26d5b;sputnik n=14 r=16 c=f26d5b,fdf6e3,ffc94d
+Kidney Table;m;fdf6e3 fffaf0 fdf6e3;2a9d8f;boomerang n=18 r=13 c=2a9d8f,f4a261,264653
+Pink Convertible;c;f7a8b8 fbc4cf f7a8b8;ffffff;tailfin c=ffffff,9ca3af
+Milk Bar;g;8fd3e8 b4e3f1 8fd3e8;ef4444;put m=milkshake row=1 r=13 t=0
+Tiki Hour;p;0f766e 128a80 0f766e;f43f5e;put m=cocktail n=18 r=13 t=0.4
+Rock Around;c;fde68a fef0b0 fde68a;dc2626;put m=jukebox n=15 r=14 t=0.2
+Peace Van;g;f59e0b fbbf24 f59e0b;ffffff;daisies n=15 r=18 c=facc15,ffffff,f472b6,fb7185
+Daisy Dress;g;ec4899 f472b6 ec4899;facc15;daisies one=1 p=12 c=facc15,ffffff
+Space Lounge;m;f5f5f4 ffffff f5f5f4;ea580c;capsules r=21 c=ea580c,fdba74,f5f5f4
+Hotline;m;facc15 fde047 facc15;ef4444;put m=rotary n=16 r=14 t=0.4
+Checkmate Mini;g;fafafa ffffff fafafa;0b0e15;halfmoons r=15 k=2 c=0b0e15
+Swinging City;g;f8fafc ffffff f8fafc;2563eb;corners n=4 r=17 w=8 two=1 c=2563eb,dc2626
+Camper Van;m;f3e3c3 f9eed8 f3e3c3;c2410c;supergraphic w=6 c=7c2d12,c2410c,f59e0b
+Rainbow Rink;g;312e81 4338ca 312e81;f472b6;supergraphic w=5 c=ef4444,f59e0b,22c55e,38bdf8
+Grandma's Kitchen;m;b45309 c8641a b45309;fde68a;capsules r=15 c=fde68a,7c2d12
+Mirror Ball;c;1e1033 2d1a4d 1e1033;f0abfc;put m=discoball n=15 r=15 t=0.2
+Blobby;p;1e1b4b 312e81 1e1b4b;f43f5e;put m=lavalamp n=16 r=14 t=0.2 v=f43f5e,22c55e,f59e0b
+Avocado Suite;m;6b7a2a 7f9135 6b7a2a;f3e3c3;ovals r=17 h=1.5 c=f3e3c3,c2410c,f59e0b
+Sunken Lounge;m;7c2d12 9a3a18 7c2d12;f59e0b;frames n=5 w=5 c=f59e0b,ea580c,fde68a
+Night Highway;c;12062b 2a0f57 12062b;f472b6;gridland w=1.1 c=f472b6,fb923c
+Digital Desert;c;031a2b 06304d 031a2b;22d3ee;gridland w=1 y=0.55 c=22d3ee
+Hi-Fi;g;f1ede4 f8f5ee f1ede4;dc2626;tapes w=5 c=dc2626,f59e0b,1d4ed8
+Jazzercise;g;a7f3d0 cffafe a7f3d0;ec4899;squiggle n=20 r=13 c=ec4899,7c3aed,facc15
+Power Suit;m;1d4ed8 3b6df0 1d4ed8;facc15;battle r=9 n=4 w=3 c=facc15,f472b6
+Video Night;m;7c3aed 8f55f0 7c3aed;ef4444;put m=vhs n=18 r=14 t=0.5
+Arcade Rug;m;171033 21184a 171033;22d3ee;ticks r=10 w=3.4 c=22d3ee,f472b6,facc15
+Tracksuit Turquoise;m;14b8a6 2cc9b8 14b8a6;7c3aed;shell s=3 c=14b8a6,7c3aed,f8fafc,f472b6
+Ski Jacket;m;1e293b 2b3a52 1e293b;facc15;shell s=8 c=1e293b,ef4444,facc15,0ea5e9
+Link Cable;m;7c3aed 9462f5 7c3aed;c4b5a0;put m=handheld n=16 r=14 t=0.5 v=c4b5a0,ef4444,facc15,22c55e
+Kids Channel;g;f97316 fb8b3c f97316;ffffff;tilt r=13 a=0.5 c=22c55e,ffffff,7c3aed
+Curly Straw;g;fef9c3 fffbe0 fef9c3;22c55e;squiggle n=9 r=26 c=22c55e,ec4899,0ea5e9
+You Are Online;m;0e7490 1189a8 0e7490;d6d3d1;put m=dialup n=17 r=14 t=0.1
+Aqua Buttons;p;e0f2fe f0f9ff e0f2fe;0ea5e9;orbs n=16 r=15 c=0ea5e9,22c55e,f97316
+Lip Gloss;p;f9a8d4 fbcfe8 f9a8d4;ffffff;twinkle n=20 r=15 c=ffffff,ec4899
+Planet Chat;c;1e1b4b 2f2a78 1e1b4b;a5b4fc;twinkle n=13 r=20 ring=1 c=e0e7ff,f0abfc
+Text Me Back;g;bae6fd dbf1fe bae6fd;ec4899;put m=flipphone n=17 r=14 t=0.5 v=ec4899,cbd5e1,22c55e
+Mix CD;c;a855f7 bb78fa a855f7;67e8f9;put m=disc2 n=15 r=15 t=1
+Jelly Case;p;a3e635 bef264 a3e635;0ea5e9;orbs n=7 r=26 c=0ea5e9,f472b6
+Warp Lane;c;050816 0b1230 050816;22d3ee;hyperlane n=16 w=2 c=22d3ee,a855f7,f8fafc
+Shield Generator;c;0b1f2a 123344 0b1f2a;34d399;forcefield c=34d399,a7f3d0
+Docking Bay;m;d6dae2 e6e9ef d6dae2;f97316;corners n=3 r=22 w=11 front=1 c=f97316,334155
+Rush Hour 2090;p;4c1d95 7c3aed db2777;67e8f9;put m=hovercar n=15 r=16 t=0.1 v=22d3ee,fde047,fb7185
+Delivery Drones;m;f1f5f9 ffffff f1f5f9;334155;put m=drone n=16 r=14 t=0.4 v=334155,0ea5e9
+Re-Entry;g;0c4a6e 0a6394 0c4a6e;f97316;put m=capsule n=15 r=15 t=0.8
+Loose Tiles;m;1f2937 2b3a4f 1f2937;fbbf24;tilt r=16 a=0.8 c=fbbf24
+Pastel Drop;g;fff1f2 fff8f8 fff1f2;a78bfa;tilt r=10 a=0.26 c=a78bfa,fda4af,7dd3fc
+Orange Slices;g;fff7ed ffffff fff7ed;f97316;halfmoons r=12 c=f97316,fdba74
+Night And Day;m;1e293b 27364d 1e293b;fde68a;halfmoons r=19 k=3 c=fde68a,64748b
+Lemon Leaf;p;ecfccb f5fde0 ecfccb;65a30d;leaftile r=17 c=65a30d,bef264,facc15
+Coffee Beans;m;d6b98a e2cba4 d6b98a;5b3416;leaftile r=24 c=5b3416
+Two Of A Kind;p;fef3c7 fffbeb fef3c7;0891b2;ovals r=24 h=0.9 c=0891b2,f472b6
+Cello Wrap;c;f8fafc ffffff f8fafc;6366f1;ovals r=11 h=2.6 c=6366f1,14b8a6,f59e0b
+Wind Map;m;0f2a3d 173c56 0f2a3d;7dd3fc;ticks r=7 w=1.6 turn=1 c=7dd3fc,e0f2fe
+Magnet;m;f1f5f9 ffffff f1f5f9;dc2626;ticks r=10 w=2.6 turn=1 c=dc2626,334155
+Pond Ripple;p;0e7490 1189a8 0e7490;cffafe;corners n=8 r=9 w=3 c=cffafe
+Transmitter;c;111827 1b2536 111827;a3e635;corners n=6 r=13 w=2 front=1 two=1 c=a3e635,22d3ee
+Drawbridge;m;a8a29e bab4b0 a8a29e;44403c;battle r=14 n=2 w=6 c=44403c
+Green Board;c;14532d 1a6a3a 14532d;fcd34d;battle r=6 n=6 w=1.6 c=fcd34d
+Friendship Beads;p;fdf2f8 fff8fc fdf2f8;ec4899;beads n=5 r=3.4 c=d4d4d8,ec4899,22c55e,facc15,3b82f6
+Counting Frame;m;d9a566 e4b67c d9a566;dc2626;beads n=4 r=5 a=0 c=78350f,dc2626,1d4ed8,16a34a
+Rabbit Hole;c;fae8ff fdf4ff fae8ff;86198f;frames n=7 w=2.6 a=0.12 c=86198f,d946ef
+Picture Frames;m;7f1d1d 951f1f 7f1d1d;fbbf24;frames n=4 w=5 a=0.3 c=fbbf24,fef3c7
+Rally Tail;g;f8fafc ffffff f8fafc;dc2626;wedge n=3 x=190 c=dc2626,1e3a8a,facc15
+Peacock Tail;c;042f2e 0b4a48 042f2e;2dd4bf;wedge n=7 x=150 y=0.2 c=2dd4bf,3b82f6,a3e635
+Garlic Bread;m;b45309 c8641a b45309;fafaf9;put m=garlic n=20 r=13 t=0.6
+Root Vegetables;g;d9f99d e6fcc0 d9f99d;f43f5e;put m=radish,garlic,peas n=22 r=13 t=0.8
+Pea Soup;m;fef9c3 fffbe0 fef9c3;22c55e;put m=peas n=20 r=14 t=1.4
+Bento Box;g;fb7185 fc93a2 fb7185;f8fafc;put m=onigiri n=18 r=13 t=0.4
+Noodle Bar;m;1c1917 2b2624 1c1917;dc2626;put m=ramen n=16 r=14 t=0.1
+Steamer Basket;m;0f766e 128a80 0f766e;fef3c7;put m=dumpling row=1 r=12 t=0.1
+Manta Glide;p;38bdf8 7dd3fc 38bdf8;475569;put m=stingray n=15 r=15 t=1
+Aquarium Shop;p;1e40af 2753d4 1e40af;fb923c;put m=seahorse,stingray n=17 r=14 t=0.3 v=fb923c,facc15,f472b6
+Bin Night;m;4d7c0f 5f9614 4d7c0f;78716c;put m=raccoon n=16 r=14 t=0.2
+Northern Woods;m;c7d2c4 dbe3d9 c7d2c4;78350f;put m=moose one=1
+Bug Collection;c;fef3c7 fffbeb fef3c7;0ea5e9;put m=beetle row=1 r=12 t=0 v=0ea5e9,16a34a,dc2626,7c3aed
+Picnic Thieves;m;fecaca fee2e2 fecaca;7f1d1d;put m=antb n=20 r=12 t=2
+Country Club;g;15803d 1a964a 15803d;ffffff;put m=golf n=17 r=14 t=0.2
+Ping Pong;g;1d4ed8 2f62ea 1d4ed8;dc2626;put m=paddle n=18 r=14 t=1 v=dc2626,1c1917
+Feather Shot;g;f0abfc f5c8fd f0abfc;f8fafc;put m=shuttle row=1 r=13 t=0.1
+Sherwood;m;166534 1b7a40 166534;facc15;put m=bow n=15 r=15 t=0.3
+Cork Board;m;c99a62 d6ac79 c99a62;ef4444;put m=pushpin n=21 r=13 t=0.6 v=ef4444,3b82f6,facc15,22c55e
+Office Hours;m;f8fafc ffffff f8fafc;38bdf8;put m=clip,pushpin n=24 r=12 t=1.6 v=38bdf8,f472b6,facc15
+Cutlery Drawer;m;be123c d11a48 be123c;e2e8f0;put m=forkspoon n=20 r=14 t=1
+Tea For Three;p;fbcfe8 fde2f0 fbcfe8;3b82f6;put m=teacup row=1 r=13 t=0
+Souvenir Shop;p;1e3a8a 2747a8 1e3a8a;e0f2fe;put m=snowglobe row=1 r=13 t=0
+Strike A Match;m;1c1917 2b2624 1c1917;dc2626;put m=matches row=1 r=12 t=0.1
+Rocket Belt;c;f97316 fb8b3c f97316;cbd5e1;put m=jetpack n=15 r=15 t=0.4
+B-Movie;g;65a30d 7cbd14 65a30d;f43f5e;put m=raygun n=17 r=14 t=0.4
+Gumball;g;fef2f2 ffffff fef2f2;ef4444;orbs n=26 r=9 c=ef4444,3b82f6,facc15,22c55e
+Polar Star;m;0c2340 12335c 0c2340;e2e8f0;twinkle n=9 r=26 w=0.5 c=e2e8f0,7dd3fc
+Sunset Express;p;f97316 fb7185 a855f7;fff7ed;hyperlane n=9 w=4 c=fff7ed,fde68a
+Beehive Shield;m;fbbf24 fcd34d fbbf24;78350f;forcefield c=78350f,b45309
+Dandelion;p;4ade80 7ee7a4 4ade80;ffffff;sputnik n=8 r=24 c=ffffff,f0fdf4
+Paper City;p;fecdd3 ffe0e4 fecdd3;be123c;setback r=38 c=fda4af,fb7185,f43f5e,be123c`.split('\n').forEach((t) => { const [n, fin, bg, acc, ...l] = t.split(';'); FIXED.push([n, l.map((x) => readLayer(x, true)), fin, bg.split(' ').map((c) => '#' + c), '#' + acc]); }); // (Time Travel, and fifty plain ones)
   const thingsIn = (l) => { const m = [].concat(...l.filter((x) => x[0] === 'put').map((x) => x[1].m)); return m.length ? m : null; };
   THIRD.forEach(([n, layers, fin], i) => LIST.push([n, layers[layers.length - 1][0], layers[layers.length - 1][1], fin, { own: 1, layers, nu: i > 99, things: thingsIn(layers) }]));
   const OWN = LIST.length, fixedEntry = ([n, layers, fin, bg, acc], i) => { const mid = bg[1], up = lumi(mid) < 0.3 ? '#ffffff' : '#0b0e15'; return [n, layers[layers.length - 1][0], layers[layers.length - 1][1], fin, { layers, bg, nu: !(i < 100), things: thingsIn(layers), C: new Proxy({ base: mid, acc, white: lumi(mid) < 0.5 ? '#f8fafc' : mix(mid, '#0b0e15', 0.8), black: lumi(mid) < 0.5 && !layers.some((x) => x[0] === 'number') ? mix(mid, '#ffffff', 0.55) : '#0b0e15', light: mix(mid, up, 0.22), pale: mix(mid, up, 0.4), dark: mix(mid, '#0b0e15', 0.4), deep: mix(mid, '#0b0e15', 0.6) }, { get: (t, k) => t[k] || (typeof k === 'string' && k[0] === '#' ? k : undefined) }) }]; }; FIXED.forEach((x, i) => LIST.push(fixedEntry(x, i)));
@@ -1685,12 +1955,23 @@ Desktop;m;0f766e 0d9488 0f766e;ffffff;put m=cursor,floppy,battery n=22 r=12 t=0.
     const near = want && l.filter((x) => dist(x.c, want) < 95).sort((a, b) => b.n - a.n)[0], main = near || l.slice().sort((a, b) => b.n * (0.06 + chroma(b.c)) - a.n * (0.06 + chroma(a.c)))[0]; if (!main) return null;
     const two = l.filter((x) => dist(x.c, main.c) > 105).sort((a, b) => b.n * (0.35 + chroma(b.c)) - a.n * (0.35 + chroma(a.c)))[0]; return { main: main.c, two: two && two.c, lum: lum / sum, flat: l.filter((x) => dist(x.c, main.c) > 75).reduce((n, x) => n + x.n, 0) < 0.1 };
   }
+  /** a club without a logo: its short name instead */
+  function letters(E) {
+    const N = 512, m = 42, cv = document.createElement('canvas'), s = String(E.name && E.name.length < 5 ? E.name : E.tag || E.name || '?').slice(0, 5).toUpperCase(); cv.width = cv.height = N; const a = cv.getContext('2d'); a.font = '900 italic 240px "Barlow Condensed", Impact, sans-serif'; const q = Math.min(1.6, (N - m * 2.6) / a.measureText(s).width); a.translate(N / 2, N / 2); a.scale(q, q); a.textAlign = 'center'; a.textBaseline = 'middle'; a.fillStyle = E.own || E.main; a.fillText(s, 0, 6); return cv;
+  }
+  /** A club for the picture thread (see RLDecalPics below): what was found out about it, and its logo. There, unpack makes the same club of it. */
+  async function pack(id) {
+    const E = TEAM.get(id), H = E.home ? TEAM.get(E.home) : E; await H.wait; const q = { id: H.id, key: H.key, name: H.name, tag: H.tag, main: H.main, two: H.two, lum: H.lum, flat: H.flat, own: H.own, way: H.way };
+    if (H.img) { const w = H.img.naturalWidth || 256, h = H.img.naturalHeight || 256, k = Math.min(1, 512 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(H.img, 0, 0, c.width, c.height); q.img = await createImageBitmap(c); } else q.art = await createImageBitmap(letters(H));
+    return { team: q, kit: E.kit || 1 };
+  }
+  function unpack(q, kit) { if (TEAM.size > 60) TEAM.clear(); TEAM.set(q.id, Object.assign({ img: null }, q, { d: design(q.key), done: true, wait: Promise.resolve() })); return kit > 1 ? kitId(q.id, kit) : q.id; }
   /** The logo as a sticker: with an edge around it, so it stands out on any pattern. */
   function sticker(E) {
     if (!E.own) E.own = E.main;
     const N = 512, m = 42, cv = document.createElement('canvas'), art = document.createElement('canvas'); cv.width = cv.height = art.width = art.height = N; const a = art.getContext('2d'), g = cv.getContext('2d'); let lum = E.lum;
-    if (E.img) { const w = E.img.naturalWidth || 1, h = E.img.naturalHeight || 1, k = (N - m * 2) / Math.max(w, h); a.imageSmoothingQuality = 'high'; a.drawImage(E.img, N / 2 - w * k / 2, N / 2 - h * k / 2, w * k, h * k); }
-    else { const s = String(E.name && E.name.length < 5 ? E.name : E.tag || E.name || '?').slice(0, 5).toUpperCase(); E.flat = true; a.font = '900 italic 240px "Barlow Condensed", Impact, sans-serif'; const q = Math.min(1.6, (N - m * 2.6) / a.measureText(s).width); a.translate(N / 2, N / 2); a.scale(q, q); a.textAlign = 'center'; a.textBaseline = 'middle'; a.fillStyle = E.own; a.fillText(s, 0, 6); lum = lumi(E.own); }
+    if (E.img) { const w = E.img.naturalWidth || E.img.width || 1, h = E.img.naturalHeight || E.img.height || 1, k = (N - m * 2) / Math.max(w, h); a.imageSmoothingQuality = 'high'; a.drawImage(E.img, N / 2 - w * k / 2, N / 2 - h * k / 2, w * k, h * k); }
+    else { E.flat = true; a.drawImage(E.art || letters(E), 0, 0); lum = lumi(E.own); }
     const under = teamColours(E).base; if (E.flat && dist(E.own, under) < 90) { a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'source-in'; a.fillStyle = lumi(under) > 0.42 ? INK : SNOW; a.fillRect(0, 0, N, N); lum = lumi(under) > 0.42 ? 0 : 1; } // a one-colour logo on a car of that colour: in black or white
     const sil = document.createElement('canvas'); sil.width = sil.height = N; const q = sil.getContext('2d'); q.drawImage(art, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = lum > 0.42 ? INK : SNOW; q.fillRect(0, 0, N, N);
     for (let i = 0; i < 24; i++) g.drawImage(sil, Math.cos(i / 24 * TAU) * 14, Math.sin(i / 24 * TAU) * 14);
@@ -1704,12 +1985,12 @@ Desktop;m;0f766e 0d9488 0f766e;ffffff;put m=cursor,floppy,battery n=22 r=12 t=0.
      colours, so the three are easy to tell apart. They are worked out once the logo is there. */
   function kitId(id, n) {
     const kid = id + '@' + n; if (TEAM.has(kid)) return kid; const H = TEAM.get(id), not = [H.d.kind]; if (n === 3) not.push(TEAM.get(kitId(id, 2)).d.kind);
-    TEAM.set(kid, { id: kid, home: id, kit: n, key: H.key, name: H.name, tag: H.tag, src: H.src, d: design(H.key + '|kit ' + n, not), main: H.main, two: null, lum: 0.5, img: null, done: H.done && !H.src, wait: H.wait }); return kid;
+    TEAM.set(kid, { id: kid, home: id, kit: n, key: H.key, name: H.name, tag: H.tag, src: H.src, d: design(H.key + '|kit ' + n, not), main: H.main, two: null, lum: 0.5, img: null, done: H.done && !H.src && !H.art, wait: H.wait }); return kid;
   }
   /** the home decal's final colourway (a pattern that leaves too little of the club's colour goes on a car in that colour) */
   function settle(E) { if (E.done && !E.way) { E.way = E.d.way; if (E.way !== 'main' && lumi(E.main) > 0.035 && (lumi(E.main) < 0.86 || chroma(E.main) >= 0.3) && colourShare(E.id) < 0.4) { E.way = 'main'; E.sticker = null; } } }
   function dress(E) {
-    const H = TEAM.get(E.home); if (E.set || !H.done) return; E.set = true; settle(H); Object.assign(E, { img: H.img, lum: H.lum, flat: H.flat, own: H.own || H.main, done: true, main: H.main, two: H.two });
+    const H = TEAM.get(E.home); if (E.set || !H.done) return; E.set = true; settle(H); Object.assign(E, { img: H.img, art: H.art, lum: H.lum, flat: H.flat, own: H.own || H.main, done: true, main: H.main, two: H.two });
     const m = H.main, t = H.two && chroma(H.two) > 0.25 ? H.two : null, grey = chroma(m) < 0.14, used = [teamColours(H).base]; if (E.kit === 3) { const A = TEAM.get(kitId(E.home, 2)); dress(A); used.push(teamColours(A).base); }
     const opts = [['light', m, H.two], ['dark', m, H.two], t && ['main', t, m], ['main', m, H.two], ['main', mix(m, grey ? '#8a94a6' : SNOW, 0.5), m], ['main', mix(m, INK, 0.5), H.two || m]].filter(Boolean), order = E.kit === 2 ? (E.d.seed % 3 ? [0, 1] : [1, 0]) : [], rank = opts.map((o, i) => { const base = teamColours({ d: E.d, main: o[1], two: o[2], way: o[0] }).base, gap = Math.min(...used.map((u) => dist(u, base))); return { o, gap, w: (gap > 105 ? 1000 : gap) + (E.kit === 2 ? (order[0] === i ? 40 : order[1] === i ? 30 : 10 - i) : o[1] === t ? 60 : 20 - i) }; }).sort((a, b) => b.w - a.w)[0].o;
     E.way = rank[0]; E.main = rank[1]; E.two = rank[2]; if (E.way !== 'main' && E.d.cut > 1 && colourShare(E.id) < 0.3) E.d.cut = 0;
@@ -2055,13 +2336,15 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
   /** a player's own decal; a quarter of those not in the team decal have one with fixed colours, 20 % of all players (the first 50 keep their drivers) */
   /** a player's decal in an era; town: the decal of the city the event is in, which half of those on a fixed one then drive */
   const auto = (n, era, town) => {
-    const q = String(n || '').toLowerCase(), e = era | 0, fix = (x) => turn(q, x) === 1, raw = (x) => { const h = hash('decal:' + q + ':' + x + (fix(x) ? ' fixed' : '')) >>> 5, z = hash('newest:' + q + ':' + x) >>> 6, nf = CITY - OWN - 350, na = OWN - 550; // (the newest get their share, and whoever has one of the others keeps it)
-      return fix(x) ? (z % (350 + nf) < nf ? OWN + 350 + h % nf : OWN + h % 350) : z % (550 + na) < na ? 550 + h % na : h % 550; };
+    const q = String(n || '').toLowerCase(), e = era | 0, fix = (x) => turn(q, x) === 1, raw = (x) => { const h = hash('decal:' + q + ':' + x + (fix(x) ? ' fixed' : '')) >>> 5, z = hash('newest:' + q + ':' + x) >>> 6, z2 = hash('era:' + q + ':' + x) >>> 6; // (each new hundred gets its share, and whoever has one of the others keeps it)
+      const at = (lo, n0, n2) => (z2 % (n0 + 100 + n2) < n2 ? lo + n0 + 100 + h % n2 : z % (n0 + 100) < 100 ? lo + n0 + h % 100 : lo + h % n0); return fix(x) ? at(OWN, 350, CITY - OWN - 450) : at(0, 550, OWN - 650); };
     if (town >= CITY && fix(e) && hash('at home:' + q + ':' + e) >>> 9 & 1) return town;
     const i = raw(e), last = raw(e - 1); return i === last ? (i + 1) % OWN : i;
   };
   const FINISH = { g: [0.2, 0.32], m: [0.05, 0.72], c: [0.62, 0.2], p: [0.38, 0.24] }, RIMS = ['#ffffff', '#ffffff', '#3a3f4a', '#ffd98a', null, '#9fb4cc'];
-  const api = global.RLDecals = { ready, matchKit, loaded: (id) => { const E = TEAM.get(id); return !!(E.home ? TEAM.get(E.home) : E).done; }, OWN, isFixed, team, uses, wait, isTeam, brands: null, teamInfo: (id) => { const E = TEAM.get(id); if (E.home) dress(E); else settle(E); const C = teamColours(E); return { kit: E.kit || 1, base: C.base, name: E.name, key: E.key, pattern: E.d.name, design: E.d, cols: [C.base, C.white, C.acc, C.black], main: E.main }; }, bare: (id, px) => drawTeam(id, px, true), colourShare, clubKey, LIST, draw, uv, pick, auto, choice: null, index: (name) => { if (/ Edition$/.test(name)) towns(); return LIST.findIndex((x) => x[0] === name); }, CITY, towns: () => { towns(); return TOWN; }, cityDecal, number: (n) => 1 + hash('no:' + n) % 99, finish: (i) => FINISH[isTeam(i) ? TEAM.get(i).d.fin : LIST[i][3] || 'g'], trim: (i, base, team, other, host) => { if (isTeam(i) || isFixed(i)) return base; /* (the bumpers and sills keep the side's colour) */ const C = palette(base, team, other, host); return C[['black', 'white', 'dark', 'acc', 'light', 'black'][hash('trim:' + LIST[i][0]) % 6]]; }, accent: (base, team, other, host) => palette(base, team, other, host).acc, rim: (n, acc) => { const r = RIMS[hash('rim:' + n) % RIMS.length]; return r || acc; }, UNFOLD: HS / W, thumb: SIZE > 1024 ? 640 : 512 };
+  // the Time Travel theme: which decals belong to which era
+  const ERAS = {'1920s': 'Speakeasy|Skyscraper|Grand Ballroom|Gatsby Lines|Jazz Age|Private Eye|Midnight Hotel|Emerald Lounge|Flapper|Elevator Doors|Phonograph|Gumshoe', '1950s': 'Atomic Diner|Boomerang Bar|Tailfins|Drive-In|Jukebox Hero|Cocktail Hour|Googie Sign|Kidney Table|Pink Convertible|Milk Bar|Tiki Hour|Rock Around', '1960s': 'Flower Child|One Big Daisy|Mod Capsules|Party Line|Go-Go Boots|Shift Dress|Peace Van|Daisy Dress|Space Lounge|Hotline|Checkmate Mini|Swinging City', '1970s': "Roller Boogie|Brown Van|Wallpaper ’74|Saturday Night|Hot Wax|Shag Pile|Conversation Pit|Camper Van|Rainbow Rink|Grandma's Kitchen|Mirror Ball|Blobby|Avocado Suite|Sunken Lounge", '1980s': 'Neon Grid|Chrome Sunset|Mixtape Edge|Aerobics|Boombox Zigzag|Be Kind Rewind|Dial Tone|Night Highway|Digital Desert|Hi-Fi|Jazzercise|Power Suit|Video Night|Arcade Rug', '1990s': 'Shell Suit|Windbreaker|Pocket Game|Roller Blind|Slap Bracelet|Loading Page|Tracksuit Turquoise|Ski Jacket|Link Cable|Kids Channel|Curly Straw|You Are Online', '2000s': 'Bubblegum Web|Butterfly Clip|Orbit Chat|Ringtone|Burned Copy|Screensaver|Aqua Buttons|Lip Gloss|Planet Chat|Text Me Back|Mix CD|Jelly Case', 'Future': 'Hyperlane|Force Field|Airlock|Flying Commute|Drone Show|Splashdown|Warp Lane|Shield Generator|Docking Bay|Rush Hour 2090|Delivery Drones|Re-Entry'}, eraOf = new Map(); Object.keys(ERAS).forEach((e) => ERAS[e].split('|').forEach((n) => eraOf.set(n, e)));
+  const api = global.RLDecals = { pack, unpack, eras: Object.keys(ERAS), eraOf: (i) => (LIST[i] && eraOf.get(LIST[i][0])) || '', ready, matchKit, loaded: (id) => { const E = TEAM.get(id); return !!(E.home ? TEAM.get(E.home) : E).done; }, OWN, isFixed, team, uses, wait, isTeam, brands: null, teamInfo: (id) => { const E = TEAM.get(id); if (E.home) dress(E); else settle(E); const C = teamColours(E); return { kit: E.kit || 1, base: C.base, name: E.name, key: E.key, pattern: E.d.name, design: E.d, cols: [C.base, C.white, C.acc, C.black], main: E.main }; }, bare: (id, px) => drawTeam(id, px, true), colourShare, clubKey, LIST, draw, uv, pick, auto, choice: null, index: (name) => { if (/ Edition$/.test(name)) towns(); return LIST.findIndex((x) => x[0] === name); }, CITY, towns: () => { towns(); return TOWN; }, cityDecal, number: (n) => 1 + hash('no:' + n) % 99, finish: (i) => FINISH[isTeam(i) ? TEAM.get(i).d.fin : LIST[i][3] || 'g'], trim: (i, base, team, other, host) => { if (isTeam(i) || isFixed(i)) return base; /* (the bumpers and sills keep the side's colour) */ const C = palette(base, team, other, host); return C[['black', 'white', 'dark', 'acc', 'light', 'black'][hash('trim:' + LIST[i][0]) % 6]]; }, accent: (base, team, other, host) => palette(base, team, other, host).acc, rim: (n, acc) => { const r = RIMS[hash('rim:' + n) % RIMS.length]; return r || acc; }, UNFOLD: HS / W, thumb: SIZE > 1024 ? 640 : 512 };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -2379,7 +2662,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
       new T.GLTFLoader().parse(glb, url.replace(/[^/]*$/, ''), onLoad, fail);
     }).catch(fail);
   }
-  const FENNEC = { base: 'models/fennec/', state: 'idle', scene: null, waiters: [], mats: {}, tex: null, fit: null };
+  const FENNEC = { base: (global.RLBase || '') + 'models/fennec/', late: [], state: 'idle', scene: null, waiters: [], mats: {}, tex: null, fit: null };
   function loadFennec(T, done) {
     if (FENNEC.state === 'ready') { Promise.resolve().then(done); return; } // already loaded (a later game or series): still answer after the view is built
     FENNEC.waiters.push(done);
@@ -2393,7 +2676,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
           const box = new T.Box3().setFromObject(sc), size = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
           const s = 118 / size.x; // the Fennec is an Octane-hitbox car: ~118 uu long
           FENNEC.fit = { s, x: 13.88 - ctr.x * s, y: -box.min.y * s, z: -ctr.z * s, len: size.x * s, hgt: size.y * s, wid: size.z * s };
-          const tl = new T.TextureLoader(), tx = (f, srgb) => { const t = tl.load(FENNEC.base + f); t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; };
+          const tl = new T.TextureLoader(), tx = (f, srgb) => { let t; if (global.RLBase) { /* (in a thread there are no images, only bitmaps) */ t = new T.Texture(); FENNEC.late.push(fetch(FENNEC.base + f).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => { t.image = b; t.needsUpdate = true; }).catch(() => {})); } else t = tl.load(FENNEC.base + f); t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; };
           FENNEC.tex = { rim: tx('rim_d.webp', true), rimN: tx('rim_n.webp'), chassis: tx('chassis_d.webp', true), chassisN: tx('chassis_n.webp'), treadN: tx('tread_n.webp'), shadow: tx('shadow.webp') };
           FENNEC.tex.shadow.flipY = true;
           unrollPaint(T, sc); FENNEC.scene = sc; FENNEC.state = 'ready';
@@ -2869,7 +3152,14 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
   Garage.prototype.size = function (w, h) { this.r.setPixelRatio(Math.min(2, global.devicePixelRatio || 1)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.draw(); };
   Garage.prototype.draw = function () { if (this.gone || !this.body) return; const a = this.angle, t = this.tilt, R = 218 * Math.max(1, 1.5 / this.cam.aspect); this.cam.position.set(14 + Math.cos(a) * Math.cos(t) * R, 16 + Math.sin(t) * R, Math.sin(a) * Math.cos(t) * R); this.cam.lookAt(14, 16, 0); this.r.render(this.sc, this.cam); };
   /** look: { decal, side, name, team (colour), host (theme), cols: [A, B] } */
-  Garage.prototype.show = function (L) { if (!this.body) return; setLook(this.body, carLook(this.T, { decal: L.decal, k: { side: L.side, name: L.name } }, { color: L.team }, L.host || null, L.cols, this.px)); this.draw(); };
+  Garage.prototype.show = function (L) {
+    if (!this.body) return; const out = carLook(this.T, { decal: L.decal, k: { side: L.side, name: L.name } }, { color: L.team }, L.host || null, L.cols, this.px), M = this.mats; if (!out) return;
+    if (!M) { this.mats = out; setLook(this.body, out); } else { /* the same paint, a new picture on it (new materials would mean new shaders, which takes far longer than the drawing) */
+      const a = M['Fennec - Body'], b = out['Fennec - Body'], old = a.map; a.map = a.emissiveMap = a.roughnessMap = a.bumpMap = b.map; a.metalness = b.metalness; a.roughness = b.roughness; if (old) old.dispose();
+      M.Paint.color.copy(out.Paint.color); M.Paint.emissive.copy(out.Paint.emissive); M['Alpha Rim'].color.copy(out['Alpha Rim'].color); }
+    this.draw();
+  };
+  Garage.prototype.size2 = function (w, h) { if (this.w2 !== w + 'x' + h) { this.w2 = w + 'x' + h; this.size(w, h); } };
   Garage.prototype.dispose = function () { this.gone = true; try { this.r.dispose(); this.r.forceContextLoss(); } catch (e) { /* ignore */ } };
 
   /* ---------- mounting into the page ---------- */
@@ -3490,8 +3780,71 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
   };
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
-  View3D.fennec = { load: loadFennec, make: makeFennec, look: carLook, sync: syncTeamColors }; // (the decal sheet)
+  View3D.fennec = { load: loadFennec, make: makeFennec, look: carLook, sync: syncTeamColors, wait: () => FENNEC.late, failed: () => FENNEC.state === 'failed' }; // (the decal sheet)
   View3D.buildCar = buildCar; View3D.DESIGNS = DESIGNS; // for the car preview
   View3D.CAMS = [['auto', 'Auto'], ['broadcast', 'Broadcast'], ['ballcam', 'Ball cam'], ['overhead', 'Overhead']];
   global.RLPitch3D = View3D;
 })(window);
+
+/* ================= small pictures of cars (window.RLDecalPics) =================
+   The galleries, the picker and the tournament page show hundreds of cars. They are drawn in a background thread (js/rewatch.js starts
+   it, this file runs in it), so the page itself stays smooth; finished ones are kept there, so they are back at once. Where a browser
+   cannot do that, they are drawn in the page, one per frame. want(canvas, look): draw it there; drop(canvas): it is out of sight. */
+(function (global) {
+  'use strict';
+  const slim = (t) => (t ? { kind: t.kind, name: t.name, a: t.a, b: t.b, c: t.c, city: t.city, country: t.country } : null);
+  if (typeof WorkerGlobalScope !== 'undefined' && global instanceof WorkerGlobalScope) { // in the thread
+    const D = global.RLDecals, V3 = global.RLPitch3D, kept = new Map(); let G = null, size = '', line = Promise.resolve(); const say = (q, l) => global.postMessage(q, l || []);
+    const make = async (q) => {
+      if (q.themes) { const A = q.about; global.RL_EVENT_THEMES = q.themes; global.RLCutscene = { about: (c) => ({ kind: A[c] }) }; }
+      const old = kept.get(q.key); if (old) { const b = await createImageBitmap(old); say({ id: q.id, b }, [b]); return; } if (!q.look) { say({ id: q.id, again: true }); return; }
+      const L = q.look, z = L.w + 'x' + L.h, i = q.team ? D.unpack(q.team, q.kit) : q.town ? D.index(q.town) : q.i; if (z !== size) { size = z; G.size(L.w, L.h); } G.px = q.px; G.tilt = L.tilt || 0.42; G.show(Object.assign({}, L, { decal: i }));
+      const store = G.canvas.convertToBlob({ type: 'image/webp', quality: 0.92 }), b = G.canvas.transferToImageBitmap(); say({ id: q.id, b }, [b]);
+      try { if (kept.size > 3000) { kept.clear(); say({ forget: true }); } kept.set(q.key, await store); say({ keep: q.key }); } catch (e) { /* then it is drawn again next time */ }
+    };
+    global.RLDecalShop = { open: () => { G = new V3.Garage(new OffscreenCanvas(236, 150), { w: 236, h: 150, still: true, px: 512 }); const w = setInterval(() => { if (V3.fennec.failed()) { clearInterval(w); say({ failed: 'model' }); } }, 250); G.ready.then(() => { clearInterval(w); return Promise.all(V3.fennec.wait()); }).then(() => { say({ ready: true }); }, (e) => say({ failed: String(e) })); global.onmessage = ({ data: q }) => { line = line.then(() => make(q)).catch((e) => say({ id: q.id, error: String(e) })); }; } };
+    return;
+  }
+  let W = null, st = 0, busy = 0, nid = 1, sent = '', L = null, raf = 0, rest = 0, slips = 0; const Q = [], seen = { t: 0, y: 0, v: 0 }, out = new Map(), known = new Set(); // st: 0 not started, 1 starting, 2 there, 3 has to be done in the page
+  const paint = (cv, s) => { cv.width = s.width; cv.height = s.height; cv.getContext('2d').drawImage(s, 0, 0); };
+  function off(why) { if (W) { W.terminate(); W = null; } st = why; busy = 0; known.clear(); sent = ''; out.forEach((x) => { if (x.cv._key === x.key && !Q.includes(x.cv)) Q.push(x.cv); }); out.clear(); if (why === 3) go(); }
+  function start() {
+    st = 1; const src = (global.document.querySelector('script[src*="rewatch.js"]') || {}).src; try { if (!src || typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || !OffscreenCanvas.prototype.transferToImageBitmap || !new OffscreenCanvas(8, 8).getContext('webgl2')) throw 0; W = new Worker(src); } catch (e) { off(3); return; }
+    const me = W, late = setTimeout(() => { if (W === me && st === 1) off(3); }, 20000); W.onerror = () => { if (W === me) off(3); };
+    W.onmessage = ({ data: q }) => {
+      if (W !== me) return; if (q.failed) { off(3); return; } if (q.ready) { clearTimeout(late); st = 2; go(); return; } if (q.keep) { known.add(q.keep); return; } if (q.forget) { known.clear(); return; }
+      const x = out.get(q.id); if (!x) return; out.delete(q.id); busy--; const on = x.cv._key === x.key && x.cv.isConnected; if (q.b) { if (on) paint(x.cv, q.b); q.b.close(); } else { known.delete(x.key); if (on && !Q.includes(x.cv)) Q.push(x.cv); if (q.error && ++slips > 3) { off(3); return; } } go();
+    };
+    W.postMessage({ hello: true, decals: { base: new URL('.', global.document.baseURI).href, dpr: Math.min(2, global.devicePixelRatio || 1) } });
+  }
+  const themes = () => { const T = global.RL_EVENT_THEMES || {}, l = Object.keys(T).filter((k) => T[k].kind === 'host' && T[k].city), sig = l.length + '|' + l.slice(-40).map((k) => T[k].city + T[k].a + T[k].b + T[k].c).join(); return { T, l, sig }; };
+  async function order(cv) {
+    const key = cv._key, s = cv._look, D = global.RLDecals, id = nid++, x = { cv, key }, m = { id, key }; busy++; out.set(id, x);
+    try {
+      if (!known.has(key)) { const d = s.decal; m.px = D.thumb; m.look = Object.assign({}, s, { host: slim(s.host), decal: 0 });
+        if (D.isTeam(d)) { const p = await D.pack(d); m.team = p.team; m.kit = p.kit; } else if (d >= D.CITY) { const { T, l, sig } = themes(); m.town = D.LIST[d][0]; if (sig !== sent) { sent = sig; m.themes = {}; m.about = {}; l.forEach((k) => { m.themes[k] = slim(T[k]); m.about[T[k].city] = (global.RLCutscene.about(T[k].city) || {}).kind; }); } } else m.i = d; }
+      if (!out.has(id)) return; W.postMessage(m, m.team ? [m.team.img, m.team.art].filter(Boolean) : []);
+    } catch (e) { if (out.delete(id)) { busy--; if (++slips > 3) off(3); else go(); } }
+  }
+  /** the next one: whatever is nearest to the middle of the screen */
+  function next() {
+    for (let i = Q.length - 1; i >= 0; i--) if (!Q[i]._key || !Q[i].isConnected) Q.splice(i, 1); if (Q.length < 2) return Q.shift(); const H = global.innerHeight, t = performance.now(), y = global.scrollY || 0; let b = 0, bd = 1e9;
+    if (t - seen.t > 60) { seen.v = t - seen.t < 900 ? (y - seen.y) / (t - seen.t) : 0; seen.y = y; seen.t = t; } const ahead = seen.v * 450; // (while scrolling: what will be in the middle by the time it is drawn)
+    for (let i = 0; i < Q.length; i++) { const r = Q[i].getBoundingClientRect(), m = (r.top + r.bottom) / 2 - ahead, d = Math.max(0, Math.abs(m - H / 2) - H / 2) * 4 + (seen.v ? Math.abs(m - H / 2) : r.top) * 0.5 + r.left * 0.05; if (d < bd) { bd = d; b = i; } } return Q.splice(b, 1)[0];
+  }
+  function go() {
+    clearTimeout(rest); rest = setTimeout(() => { if (!Q.length && !busy) { if (W) off(0); if (L) { L.dispose(); L = null; } } }, 120000); if (!Q.length) return; if (st === 0) start();
+    if (st === 2) { while (busy < 2 && Q.length) { const cv = next(); if (cv) order(cv); } } else if (st === 3 && !raf) raf = global.requestAnimationFrame(step);
+  }
+  function step() { // in the page itself
+    raf = 0; const V3 = global.RLPitch3D, D = global.RLDecals; const cv = next(); if (!cv) return; const s = cv._look, key = cv._key;
+    const draw = () => { if (cv._key !== key) return; if (L && L.body) { L.size2(s.w, s.h); L.tilt = s.tilt || 0.42; L.show(s); paint(cv, L.canvas); } else { const c = s.cols || ['#1f8bff', '#ff7a1a'], a = s.side === 'B' ? 1 : 0, pic = D.draw(s.decal, c[a], s.team || '#ffffff', D.number(s.name), c[1 - a], s.host, 512), k = 512 / 260; cv.width = 400; cv.height = 208; cv.getContext('2d').drawImage(pic, 30 * k, 3 * k, 200 * k, 104 * k, 0, 0, 400, 208); } };
+    if (V3 && V3.supported() && !L) { try { L = new V3.Garage(global.document.createElement('canvas'), { w: s.w, h: s.h, still: true, px: D.thumb }); } catch (e) { L = null; } } const ok = L && !L.body ? new Promise((r) => { /* (without the model: the flat picture) */ const w = setInterval(() => { if (V3.fennec.failed()) { clearInterval(w); r(); } }, 150); L.ready.then(() => { clearInterval(w); setTimeout(r, 120); }); }) : null;
+    Promise.all([ok, D.wait([s.decal])]).then(() => { draw(); if (Q.length && !raf) raf = global.requestAnimationFrame(step); });
+  }
+  global.RLDecalPics = {
+    want(cv, s) { const D = global.RLDecals, h = s.host, key = [D.isTeam(s.decal) ? s.decal : D.LIST[s.decal][0], s.side, s.name || '', s.team || '', h ? h.name + h.a + h.b + h.c : '', (s.cols || []).join(), s.w + 'x' + s.h].join('|'); if (cv._key === key) return; cv._key = key; cv._look = s; if (!Q.includes(cv)) Q.push(cv); go(); },
+    drop(cv) { const i = Q.indexOf(cv); if (i >= 0) Q.splice(i, 1); if (cv._key) { cv._key = null; cv.width = 8; cv.height = 5; } },
+    mode: () => ['idle', 'starting', 'thread', 'page'][st], here: () => off(3),
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
