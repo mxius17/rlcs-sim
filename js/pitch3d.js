@@ -12,7 +12,7 @@
  *   - a 2D layer on top for player names, boost meters, the kickoff countdown and the replay banner
  * Coordinates: the simulation uses unreal units with z up; three.js uses y up. 1 uu = 0.01 three.js units.
  */
-/* ================= the decals: 900 looks for the one car model =================
+/* ================= the decals: 1,100 looks for the one car model =================
    Drawn on a canvas: the car from above and from both sides, unrolled (200 units long, 104 wide, 66 high), then laid onto the
    paint. The body keeps its side's colour; the pattern uses lighter and darker shades of it, white, black
    and the team's own colour (acc). At a host city's event the whole pattern is in the city's colours: its third colour is the
@@ -429,6 +429,68 @@
     axe: 'cbd5e1 92400e 64748b|Sb2 M-6 10L3 -7|Fa M1 -10Q8 -11 11 -3Q6 -4 4 -1L-1 -4Z|Sd.8 M9 -5Q7 -9 3 -9',
     horseshoe: '94a3b8 1e293b cbd5e1|Sa4 M-6 9C-12 -4 -6 -9 0 -9C6 -9 12 -4 6 9|Cb -7.6 2 .8|Cb 7.6 2 .8|Cb -6.6 -4 .8|Cb 6.6 -4 .8|Cb 0 -8.6 .8',
     boot: '92400e facc15 57270a|Fa M-5 -10L3 -10L3 2Q10 3 10 7L-6 7Q-4 0 -5 -10Z|Fd M-6 7L10 7L10 9L0 9L-1 10L-6 10Z|Sb1 M-3 -6Q-1 -8 1 -6Q0 -2 -1 -1Q-3 -2 -3 -6',
+    melonslice: 'ef4460 22c55e 1c1917|Fb M-10 -3A10.4 10.4 0 0 0 10 -3Z|Fw M-8.8 -3A9 9 0 0 0 8.8 -3Z|Fa M-7.8 -3A8 8 0 0 0 7.8 -3Z|Cd -3 -1 .7|Cd 3 -1 .7|Cd 0 1.6 .7|Cd -4 1.4 .6|Cd 4 1.4 .6',
+    lemon: 'facc15 fef9c3 16a34a|Fa M-11 1Q-8 -1 -7 -4Q0 -10 7 -4Q8 -1 11 1Q8 3 7 5Q0 11 -7 5Q-8 3 -11 1Z|Fd M7 -5Q9 -10 3 -10Q3 -6 7 -5Z|Eb -3 -2 1.4 2.6 .7',
+    grapes: '7c3aed 16a34a c4b5fd|Fb M0 -7L-6 -11L0 -10L6 -11Z|Ca -6 -4 3|Ca 0 -4 3|Ca 6 -4 3|Ca -3 1 3|Ca 3 1 3|Ca 0 6 3|Cd -7 -5 .8|Cd -1 -5 .8|Cd 5 -5 .8|Cd -4 0 .8|Cd 2 0 .8|Cd -1 5 .8',
+    pear: 'a3c644 78350f 65a30d|Sb1.4 M0 -8L1 -11|Fa M0 -9C4 -9 3 -3 5 0C9 5 6 10 0 10C-6 10 -9 5 -5 0C-3 -3 -4 -9 0 -9Z|Fd M1 -9Q6 -12 7 -8Q3 -7 1 -9Z|Ew -3 4 1.2 2.4 .3',
+    kiwi: '65a30d 7c4a21 fef9c3|Cb 0 0 9.4|Ca 0 0 8|Cd 0 0 2.6|Ck 0 -4.6 .7|Ck 4.4 -1.4 .7|Ck 2.7 3.8 .7|Ck -2.7 3.8 .7|Ck -4.4 -1.4 .7',
+    eggplant: '6d28d9 16a34a c4b5fd|Fa M2 -6C8 -4 9 5 3 9C-3 12 -9 8 -8 3C-7 -1 -2 -1 0 -5Z|Fb M-2 -4L1 -9L3 -8L6 -5L3 -5L2 -2L1 -5Z|Ed -4 4 1 2.6 .5',
+    broccoli: '16a34a a3e635 15803d|Fb M-2.6 0L2.6 0L2 10L-2 10Z|Ca -5 -2 4|Ca 5 -2 4|Ca 0 -6 4.8|Ca 0 0 4|Cd -5 -3 1|Cd 1 -7 1|Cd 5 -3 1',
+    cheese: 'fbbf24 f59e0b fde68a|Fa M-10 2L8 -8Q11 -4 10 2Z|Fb M-10 2L10 2L10 9L-10 9Z|Cd 3 -2 1.5|Cd -5 5.6 1.4|Cd 2 6 1.8|Cd 7 5 1',
+    pancakes: 'd9a05b a16207 fde047|Eb 0 7 9.6 3|Ea 0 5.6 9.4 3|Eb 0 3 9 3|Ea 0 1.6 8.8 3|Eb 0 -1 8.6 3|Ea 0 -2.4 8.4 3|Fd M-3 -5L3 -5L3 -2L-3 -2Z|Fb M4 -2Q7 0 6 5Q4.6 6 4.4 3Q4 0 2 -1Z',
+    bubbletea: 'e7c9a5 f472b6 3f2412|Sb1.4 M1 -5L4 -12|Fa M-6 -5L6 -5L4 10L-4 10Z|Fb M-7 -7L7 -7L7 -4.6L-7 -4.6Z|Cd -2 7.6 1.2|Cd 1 8 1.2|Cd 2.6 5.4 1.2|Cd -.6 5 1.2|Cd -3 4.6 1.1',
+    croissant: 'd98e3a a4571a f3c27a|Fa M-10 6C-12 -4 -5 -8 0 -8C5 -8 12 -4 10 6C8 7 6 4 5 2C3 -1 -3 -1 -5 2C-6 4 -8 7 -10 6Z|Sb.9 M-4 -7L-3 0M4 -7L3 0M-9 -2L-5 2M9 -2L5 2|Sd.8 M-1 -6L1 -6',
+    chocbar: '5b2e12 dc2626 7c4a21|Fa M-6 -10L6 -10L6 2L-6 2Z|Fd M-5 -9L-.6 -9L-.6 -5L-5 -5ZM.6 -9L5 -9L5 -5L.6 -5ZM-5 -4L-.6 -4L-.6 0L-5 0ZM.6 -4L5 -4L5 0L.6 0Z|Fb M-7 1L7 1L7 10L-7 10Z|Sw1 M-4 5.6L4 5.6',
+    gingerbread: 'b4692a ffffff ef4444|Ca 0 -6 4.2|Sa4 M-7 -1L7 -1M0 0L-4 9M0 0L4 9|Fa M-3.4 -3L3.4 -3L3.4 5L-3.4 5Z|Cb -1.4 -6.6 .6|Cb 1.4 -6.6 .6|Sb.7 M-1.6 -4.6Q0 -3.4 1.6 -4.6|Cd 0 -.6 .8|Cd 0 2 .8',
+    rabbit: 'e7e5e4 fda4af 1c1917|Ea -3.4 -8 2 5 -.1|Ea 3.4 -8 2 5 .1|Eb -3.4 -8 .9 3.6 -.1|Eb 3.4 -8 .9 3.6 .1|Ea 0 2 7 6.6|Cd -2.6 1 .9|Cd 2.6 1 .9|Fb M-1 3L1 3L0 4.4Z|Fw M-1.2 6L1.2 6L1.2 9L-1.2 9Z',
+    pig: 'f9a8d4 f472b6 831843|Fa M-8 -9L-3 -7L-7 -3ZM8 -9L3 -7L7 -3Z|Ca 0 0 8.6|Eb 0 2.4 4 3|Cd -1.4 2.4 .8|Cd 1.4 2.4 .8|Cd -3.4 -2 .9|Cd 3.4 -2 .9',
+    sheep: 'f5f5f4 44403c fef3c7|Ca -5 0 4|Ca 5 0 4|Ca -3 -5 4|Ca 3 -5 4|Ca -3 4 4|Ca 3 4 4|Ca 0 0 5|Eb 0 1 3.6 4.8|Eb -4.6 -1 2 1 .4|Eb 4.6 -1 2 1 -.4|Cd -1.3 0 .7|Cd 1.3 0 .7',
+    koala: '94a3b8 e2e8f0 1e293b|Ca -7 -4 4|Ca 7 -4 4|Cb -7 -4 2|Cb 7 -4 2|Ea 0 1 7.4 7.6|Ed 0 2 1.8 2.8|Cd -3 -1 .9|Cd 3 -1 .9',
+    elephant: '7c8ba1 cbd5e1 1e293b|Ea -7 -2 4.6 6|Ea 7 -2 4.6 6|Eb -7 -2 2.6 4|Eb 7 -2 2.6 4|Ea 0 -2 5.6 6.6|Sa3.4 M0 2Q0 9 4 9|Cd -2.4 -3 .9|Cd 2.4 -3 .9',
+    lion: 'd97706 fbbf24 451a03|Fa M0 -11L3 -8L7 -9L8 -5L11 -2L9 2L10 6L6 7L3 10L0 9L-3 10L-6 7L-10 6L-9 2L-11 -2L-8 -5L-7 -9L-3 -8Z|Cb 0 0 6.4|Cd -2.4 -1.4 .9|Cd 2.4 -1.4 .9|Fd M-1.4 1.4L1.4 1.4L0 3Z|Sd.7 M0 3Q-1.4 5 -3 4M0 3Q1.4 5 3 4',
+    sharkfin: '475569 cbd5e1 1e293b|Fa M-10 3C-6 -5 4 -6 10 0C7 5 -4 6 -10 3Z|Fa M-1 -4L2 -11L5 -3Z|Fa M-9 3L-13 -3L-11 3L-13 8Z|Fb M10 0C6 4 -2 5 -6 3.6Q2 3 10 0Z|Cd 6 -1 .7|Sd.6 M2 -2L2 1M3.4 -2L3.4 1',
+    swan: 'ffffff f97316 1c1917|Fa M-10 2Q-4 -2 1 1Q4 1 3 -4Q2 -10 6 -10Q9 -10 8 -6Q6 -8 6 -5Q8 3 4 7L-6 7Q-10 6 -10 2Z|Fb M8 -9L12 -6L8 -6Z|Cd 7 -8.4 .6|Sd.5 M-7 3Q-2 1 1 4',
+    flamingo: 'f472b6 fbcfe8 1c1917|Sa1.4 M1 -5Q-3 -11 3 -11Q6 -11 5 -7|Fd M5 -9L7 -5L4 -6Z|Ea -1 -1 6 4|Eb -3 -1 3.4 2|Sa.9 M0 3L0 11M-2 3L-1 7L3 7',
+    toucan: '1c1917 f97316 fde047|Ea -3 2 5 7.6|Cd -2 -4 3.6|Fb M0 -7Q9 -8 11 -1Q6 -3 0 -2Z|Cw -1.6 -5 1.2|Ck -1.6 -5 .6|Fa M-6 8L-4 13L0 8Z',
+    butterflyb: '3b82f6 1e1b4b fde047|Fa M0 -1C-3 -10 -11 -9 -10 -3C-9 1 -3 1 0 0C3 1 9 1 10 -3C11 -9 3 -10 0 -1ZM0 0C-4 0 -8 3 -6 7C-4 10 -1 5 0 1C1 5 4 10 6 7C8 3 4 0 0 0Z|Cd -6 -4 1.4|Cd 6 -4 1.4|Sb1.3 M0 -3L0 5|Sb.6 M0 -3L-2 -8M0 -3L2 -8',
+    dragonfly: '14b8a6 a5f3fc 0f766e|Eb -6 -3 5.6 1.8 .2|Eb 6 -3 5.6 1.8 -.2|Eb -5 1 5 1.6 -.2|Eb 5 1 5 1.6 .2|Sa1.8 M0 -4L0 10|Ca 0 -6 2.2|Cd -1 -6.6 .9|Cd 1 -6.6 .9',
+    hedgehog: '78350f fde8c8 1c1917|Fa M-10 5L-9 1L-10 -2L-7 -3L-7 -6L-4 -6L-2 -9L0 -6L3 -7L4 -4L6 5Z|Fb M2 -1Q8 -1 11 4Q9 6 2 5.6Z|Cd 11 3.8 .9|Cd 6 1.4 .8|Fb M-6 5L-4 5L-4 7L-6 7ZM2 5L4 5L4 7L2 7Z',
+    skateboard: 'ef4444 1c1917 facc15|Fa M-11 -3Q-9 0 -7 0L7 0Q9 0 11 -3L12 -1Q10 3 7 3L-7 3Q-10 3 -12 -1Z|Cb -6 5.4 2.2|Cb 6 5.4 2.2|Cd -6 5.4 .8|Cd 6 5.4 .8',
+    surfboard: 'fb923c ffffff 0ea5e9|Fa M0 -12C5 -6 5 6 2 11L-2 11C-5 6 -5 -6 0 -12Z|Sb.8 M0 -11L0 10|Fd M-4 0L4 0L4 2.4L-4 2.4Z|Fd M-3.8 4L3.8 4L3.6 5L-3.6 5Z',
+    rollerskate: 'ec4899 ffffff facc15|Fa M-6 -10L1 -10L1 -2Q9 -1 9 4L-6 4Z|Fb M-7 4L10 4L10 5.6L-7 5.6Z|Cd -4 8 2.2|Cd 6 8 2.2|Sb.9 M-2 -7L1 -7M-2 -4L1 -4|Fb M-6 -10L1 -10L1 -8.6L-6 -8.6Z',
+    dart: 'dc2626 f8fafc 1c1917|Cd 0 0 10|Cb 0 0 8.6|Fd M0 0L-3.3 -8L3.3 -8ZM0 0L-3.3 8L3.3 8ZM0 0L8 -3.3L8 3.3ZM0 0L-8 -3.3L-8 3.3Z|Sa.9 M-5 0A5 5 0 1 0 5 0A5 5 0 1 0 -5 0|Ca 0 0 1.8',
+    glove: 'dc2626 ffffff 7f1d1d|Fa M-5 4C-9 2 -9 -9 0 -10C8 -11 10 -5 8 0L5 4Z|Fa M-6 -1Q-11 -2 -9 -6Q-6 -7 -4 -4Z|Fb M-5 4L5 4L5 9L-5 9Z|Sd.9 M-5 -4Q-2 -2 0 -4|Sd1 M-5 6.4L5 6.4',
+    bike: '1c1917 ef4444 94a3b8|Sa1.4 M-10 4A4.4 4.4 0 1 0 -1.2 4A4.4 4.4 0 1 0 -10 4M1.2 4A4.4 4.4 0 1 0 10 4A4.4 4.4 0 1 0 1.2 4|Sb1.3 M-5.6 4L-3 -3L4 -3L0 4ZM4 -3L5.6 4M4 -3L3.4 -6L6 -7M-3 -3L-3.6 -5|Sd1.2 M-5.4 -5L-1.8 -5',
+    helicopter: 'f59e0b bae6fd 1c1917|Sd1.1 M-9 -8L11 -8M1 -8L1 -4|Fa M-6 1Q-6 -4 1 -4Q8 -4 8 2Q8 5 3 5L-2 5Q-6 5 -6 1Z|Fa M-6 -1L-12 -2L-12 -5L-10.6 -5L-10 -3L-6 -3Z|Fb M2 -3Q7 -3 7 1L2 1Z|Sd.9 M-3 8L6 8M-1 5L-1 8M4 5L4 8',
+    submarine: 'facc15 38bdf8 a16207|Fd M-1 -9L3 -9L3 -7L1 -7L1 -3L-1 -3Z|Fa M-4 -4L3 -4L4 -1L-5 -1Z|Ea 0 3 10 5|Fd M-10 0L-12 -2L-12 8L-10 6Z|Cb -4 3 1.7|Cb 0 3 1.7|Cb 4 3 1.7',
+    loco: '1e293b dc2626 facc15|Fa M-10 -8L-3 -8L-3 -2L6 -2L6 5L-10 5Z|Fb M3 -8L6 -8L6 -2L3 -2Z|Fd M-8 -6L-5 -6L-5 -3L-8 -3Z|Fb M6 5L11 5L7 1Z|Cb -7 6.4 2.6|Cb -1 7 2|Cb 4 7 2|Cd -7 6.4 .9',
+    tractor: '16a34a 1c1917 facc15|Fa M-7 -8L1 -8L2 -2L9 -2L9 4L-7 4Z|Fw M-5.6 -6.6L0 -6.6L.6 -2L-5.6 -2Z|Cb -5 5 5|Cb 7 7 3|Cd -5 5 2.2|Cd 7 7 1.2|Fb M5 -7L6.4 -7L6.4 -2L5 -2Z',
+    trafficlight: '1c1917 ef4444 22c55e|Fa M-5 -11L5 -11L5 11L-5 11Z|Cb 0 -6.6 2.8|Cw 0 0 2.8|Cd 0 6.6 2.8',
+    stopsign: 'dc2626 ffffff 94a3b8|Fd M-1 4L1 4L1 12L-1 12Z|Fb M-4.4 -11L4.4 -11L9.4 -6L9.4 2L4.4 7L-4.4 7L-9.4 2L-9.4 -6Z|Fa M-3.9 -9.8L3.9 -9.8L8.2 -5.5L8.2 1.5L3.9 5.8L-3.9 5.8L-8.2 1.5L-8.2 -5.5Z|Fb M-6 -3.4L6 -3.4L6 -.6L-6 -.6Z',
+    telescope: '1e3a8a facc15 94a3b8|Sd1.3 M0 2L-5 11M0 2L5 11M0 2L0 11|Fa M-9 2L-7 -2L8 -9L11 -3L-6 4Z|Fb M7 -10L9 -10.6L12.4 -3.6L10.6 -2.6Z|Cd 0 1.6 1.6',
+    compassb: 'facc15 f8fafc ef4444|Ca 0 0 10|Cb 0 0 8|Fd M0 -6.6L2 0L-2 0Z|Fk M0 6.6L2 0L-2 0Z|Ca 0 0 1',
+    crownb: 'facc15 dc2626 38bdf8|Fa M-10 6L-10 -6L-5 0L0 -9L5 0L10 -6L10 6Z|Fa M-10 7L10 7L10 9.6L-10 9.6Z|Cb 0 3 1.6|Cd -5.6 3 1.2|Cd 5.6 3 1.2|Cb -10 -7 1.3|Cb 10 -7 1.3|Cd 0 -9.6 1.3',
+    sofa: 'f97316 c2410c 451a03|Fa M-8 -5Q-8 -8 -5 -8L5 -8Q8 -8 8 -5L8 1L-8 1Z|Fa M-11 -1Q-11 -4 -8 -3L-7 2L7 2L8 -3Q11 -4 11 -1L10 6L-10 6Z|Fb M-7 1L-.3 1L-.3 4L-7 4ZM.3 1L7 1L7 4L.3 4Z|Fd M-8 6L-6 6L-7 9ZM8 6L6 6L7 9Z',
+    lamp: 'fbbf24 57534e fef3c7|Fa M-4 -10L4 -10L8 0L-8 0Z|Sb1.4 M0 0L0 8|Fb M-5 8L5 8L5 10L-5 10Z|Fd M-5 1L5 1L2 3L-2 3Z',
+    parachute: 'ef4444 ffffff 44403c|Fa M-11 -1C-10 -13 10 -13 11 -1Q8 -3 5.6 -1Q3 -3 0 -1Q-3 -3 -5.6 -1Q-8 -3 -11 -1Z|Fb M-5.6 -1Q-4 -9 0 -10Q4 -9 5.6 -1Q3 -3 0 -1Q-3 -3 -5.6 -1Z|Sd.6 M-11 -1L0 7M11 -1L0 7M-5.6 -1L0 7M5.6 -1L0 7|Fd M-2 6L2 6L2 10L-2 10Z',
+    paperboat: 'f8fafc cbd5e1 94a3b8|Fb M0 -8L6 2L-6 2Z|Fa M0 -8L0 2L-6 2Z|Fa M-11 1L11 1L6 8L-6 8Z|Fb M0 1L6 8L-6 8Z',
+    crane: 'ef4444 fca5a5 991b1b|Fa M-1 2L-11 -8L1 -2Z|Fb M0 0L9 -10L4 3Z|Fd M-2 3L4 3L1 8Z|Fa M2 2L11 -2L12 1L4 5Z|Fb M-1 3L-9 8L0 7Z',
+    yoyo: '8b5cf6 fde047 1c1917|Sd.7 M0 -4Q3 -8 0 -12|Ca 0 2 8|Cb 0 2 5|Ca 0 2 2.4|Sw.8 M-5.4 -1.6A6.4 6.4 0 0 1 -1 -4.3',
+    teddy: 'b4692a fde8c8 1c1917|Ca -5 -9 2.6|Ca 5 -9 2.6|Ca 0 -5 5.6|Ea 0 5 5.6 5.4|Ca -6.4 2 2.4|Ca 6.4 2 2.4|Ca -4 9.6 2.6|Ca 4 9.6 2.6|Eb 0 -3.6 2.4 1.9|Eb 0 5 3.2 3.2|Cd 0 -4.2 .8|Cd -2 -6.2 .7|Cd 2 -6.2 .7',
+    raincloud: 'cbd5e1 38bdf8 94a3b8|Ca -5 -2 4|Ca 0 -5 5|Ca 5 -2 4|Fa M-6 -2L6 -2L6 2L-6 2Z|Sb1.6 M-5 5L-6.4 9M0 5L-1.4 9M5 5L3.6 9',
+    rainbowt: 'ef4444 facc15 3b82f6|Sa3 M-9 6A9 9 0 0 1 9 6|Sb3 M-6 6A6 6 0 0 1 6 6|Sd3 M-3 6A3 3 0 0 1 3 6|Cw -8 7 2.6|Cw -5 7.6 2|Cw 8 7 2.6|Cw 5 7.6 2',
+    volcanob: '7c2d12 f97316 facc15|Fa M-3 -5L3 -5L11 9L-11 9Z|Fb M-3 -5L3 -5L4.6 -2L3 1L1.6 -1L0 4L-1.6 -1L-3 0L-4.6 -2Z|Sb1.6 M0 -6L0 -11M-2 -6L-5 -10M2 -6L5 -10|Cd -6 -11 .8|Cd 6 -11 .8',
+    island: 'fde68a 16a34a 78350f|Fa M-10 7Q0 0 10 7Z|Sd1.6 M0 5Q-1 0 2 -4|Fb M2 -4Q-4 -10 -7 -4Q-3 -6 2 -4Q0 -11 7 -10Q4 -7 2 -4Q9 -7 10 -1Q6 -5 2 -4Z|Cd 1 -3.4 .9|Cd 3 -3 .9',
+    bolt3: 'facc15 f97316 ffffff|Fb M3 -11L-6 2L0 2L-3 12L8 -2L2 -2L6 -11Z|Fa M2 -11L-7 1L-1 1L-4 11L7 -3L1 -3L5 -11Z',
+    floppy: '1e293b e2e8f0 38bdf8|Fa M-9 -9L6 -9L9 -6L9 9L-9 9Z|Fb M-5 -9L5 -9L5 -3L-5 -3Z|Fa M1.6 -8L3.6 -8L3.6 -4L1.6 -4Z|Fd M-6 1L6 1L6 9L-6 9Z|Sw.8 M-4 3.6L4 3.6M-4 6L4 6',
+    tv: '78350f 67e8f9 facc15|Sd1 M0 -7L-4 -12M0 -7L4 -12|Fa M-10 -7L10 -7L10 7L-10 7Z|Fb M-8 -5L4 -5L4 5L-8 5Z|Cd 7 -3 1.2|Cd 7 1 1.2|Fa M-7 7L-5 7L-6 10ZM7 7L5 7L6 10Z',
+    battery: '22c55e 1c1917 bbf7d0|Fb M-9 -5L8 -5L8 5L-9 5Z|Fb M8 -2L10.6 -2L10.6 2L8 2Z|Fa M-7.6 -3.6L-3.4 -3.6L-3.4 3.6L-7.6 3.6ZM-2.6 -3.6L1.6 -3.6L1.6 3.6L-2.6 3.6Z|Fd M2.4 -3.6L6.6 -3.6L6.6 3.6L2.4 3.6Z',
+    cursor: 'ffffff 1c1917 38bdf8|Fb M-6 -11L9 3L2 3.6L6 11L2 12.6L-1.6 5L-6 9.4Z|Fa M-4.6 -7.6L5.4 1.8L-.2 2.2L3.6 10L2.4 10.4L-1.4 2.8L-4.6 6Z',
+    foot: 'a16207 ca8a04 78350f|Ea 0 3 3.4 6|Ea 0 -3 4.4 4.4|Ca -4 -8 1.4|Ca -1.4 -9.4 1.5|Ca 1.4 -9.4 1.4|Ca 3.8 -8.2 1.2',
+    pawprint: '78350f a16207 451a03|Ea 0 4 5 4.2|Ea -6 -2 1.9 2.8 -.4|Ea -2.2 -6 2 3|Ea 2.2 -6 2 3|Ea 6 -2 1.9 2.8 .4',
+    wizardhat: '4c1d95 facc15 7c3aed|Fa M2 -12Q0 -6 6 6L-6 6Q-3 -4 2 -12Z|Ed 0 7 10.6 2.6|Fb M-5.6 3L5.2 3L6 6L-6 6Z|Cb 0 -2 .9|Cb 2 1 .7|Cb 1.4 -6 .7',
+    piratehat: '1c1917 f8fafc facc15|Fa M-11 5Q-9 -3 -6 -4Q-3 -10 0 -10Q3 -10 6 -4Q9 -3 11 5Q0 0 -11 5Z|Cb 0 -4.6 2.4|Fb M-1.4 -3L1.4 -3L1.4 -1L-1.4 -1Z|Sb1 M-4 1L4 -1M4 1L-4 -1|Sd.9 M-11 5Q0 0 11 5',
+    mapt: 'e7d3a8 dc2626 a16207|Fa M-10 -8L-3 -6L3 -8L10 -6L10 8L3 6L-3 8L-10 6Z|Sd.6 M-3 -6L-3 8M3 -8L3 6|Sd1 M-7 3L-5 1M-4 -1L-1 -2M1 -1L3 1|Sb1.5 M5 0L8 3M8 0L5 3',
   };
   const parts = new Map(); /** one of them, at x, y, r in size, turned by a. p: its colours by role (null: its own), alt: another main colour */
   const sprites = [], sprite = (n, z) => { const c = sprites[n] || (sprites[n] = document.createElement('canvas')); if (c.width !== z) c.width = c.height = z; const q = c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.clearRect(0, 0, z, z); return [c, q]; };
@@ -687,6 +749,46 @@
     ['Spider Rose', [['petals', { n: 20, r: 9, p: 6, mid: 'acc', c: S('dark deep') }], ['web', { n: 14, max: 200, c: 'white' }]], 'm'], ['Tiger Stripe Camo', [['camo', { n: 9, r: 18, c: S('dark light') }], ['tiger', { n: 13, w: 5, bend: 8, s: 12, c: 'black' }]], 'm'], ['Storm Rider', [['clouds', { n: 11, r: 15, swirl: 1, c: S('dark light') }], ['bolt', { c: S('acc white') }]]], ['Honey Badger', [['hex', { r: 10, c: S('dark deep black') }], ['claws', { two: 1, c: 'white' }]], 'm'],
     ['Racing Shark', [['speed', { n: 60, w: 2, c: S('light dark') }], ['shark', { c: 'white', mouth: '#a3151f' }]]], ['Punk Tartan', [['plaid', { r: 20, c: S('dark black') }], ['skull', { many: 1, c: 'white', eye: 'black' }]], 'm'], ['Factory Floor', [['plates', { r: 24, k: 0.1, c: S('light pale') }], ['hazard', { r: 9, c: S('black acc') }]], 'm'],
   ];
+  /* ---- 36 plain, bold patterns more ---- */
+  const rub = (g, f) => { g.save(); g.globalCompositeOperation = 'destination-out'; f(); g.restore(); };
+  Object.assign(K, {
+    hoops(g, v, C, o) { let x = o.x == null ? 6 : o.x; for (let i = 0; i < o.n; i++) { const w = o.w * Math.pow(o.g || 1.25, i); box(g, x, -4, w, v.H + 8, cl(C, o, i)); x += w + (o.gap || 5) * Math.pow(o.gg || 1, i); } },
+    wavecut(g, v, C, o) { twin(g, v, (q, H) => { o.c.forEach((_, i) => { const p = [[L, H + 5]]; for (let x = L; x <= E; x += 3) p.push([x, H * ((o.y || 0.5) + i * (o.gap || 0.14)) + Math.sin(x * (o.f || 0.05) + i * (o.ph || 0)) * (o.a || 5)]); p.push([E, H + 5]); poly(q, p, cl(C, o, i)); }); }); },
+    zigcut(g, v, C, o) { twin(g, v, (q, H) => { o.c.forEach((_, i) => { const p = [[L, H + 5]], y = H * ((o.y || 0.45) + i * (o.gap || 0.16)); for (let x = L; x <= E + o.r; x += o.r) p.push([x, y + (o.a || o.r * 0.6)], [x + o.r / 2, y]); p.push([E + 9, H + 5]); poly(q, p, cl(C, o, i)); }); }); },
+    polka(g, v, C, o) { const s = o.r * 4.2; for (let i = 0, x = L; x < E + s; i++, x += s * 0.5) rows(v, s, (y, j) => { const u = o.grow ? 0.35 + 0.85 * clamp01((o.grow > 0 ? x : 190 - x) / 190) : 1; disc(g, x, y + (i % 2) * s / 2, o.r * u * (o.alt && i % 2 ? o.alt : 1), cl(C, o, i + (o.c.length > 2 ? j : 0))); }); },
+    moons(g, v, C, o) { const r = o.r, f = (y) => { for (let i = 0, x = 6; x < 205; i++, x += r * 2.5) { const p = (i % 8) / 8, lit = p <= 0.5 ? 1 : -1, w = Math.cos(p * TAU) * r; if (p) { g.beginPath(); g.arc(x, y, r, -Math.PI / 2, Math.PI / 2, lit < 0); g.ellipse(x, y, Math.abs(w), r, 0, Math.PI / 2, -Math.PI / 2, (w > 0) === (lit > 0)); g.closePath(); g.fillStyle = cl(C, o, 0); g.fill(); } if (o.c[1]) ring(g, x, y, r * 1.14, cl(C, o, 1), 0.7); } }; if (v.top) [-r * 1.5, r * 1.5].forEach((d) => f(v.mid + d * (o.two ? 2 : 1))); else f(36); },
+    arcs(g, v, C, o) { const n = o.c.length, f = (x, y, r, a) => { for (let i = 0; i < n; i++) { g.beginPath(); g.arc(x, y, r * (1 - i / n * 0.78), a, a + Math.PI); g.strokeStyle = cl(C, o, i); g.lineWidth = r * 0.62 / n * (o.w || 1); g.stroke(); } }; if (o.one) { if (v.top) { f(136, v.mid, 40, -Math.PI / 2); f(48, v.mid, 40, -Math.PI / 2); } else f(97, 55, 42, Math.PI); return; } const s = o.r * 2.15; for (let i = 0, x = L; x < E + s; i++, x += v.top ? s * 0.62 : s) rows(v, v.top ? s : s * 0.62, (y, j) => f(x + (v.top ? 0 : (j % 2) * s / 2), y + (v.top ? (i % 2) * s / 2 : 0), o.r, v.top ? -Math.PI / 2 : Math.PI)); },
+    fold(g, v, C, o) { const s = o.r, h = o.h || s * 0.8, f = (y) => { for (let i = 0, x = L; x < E; i++, x += s) { const u = i % 2; poly(g, [[x, y + (u ? h : 0)], [x + s, y + (u ? 0 : h)], [x + s, y + (u ? 0 : h) + o.w], [x, y + (u ? h : 0) + o.w]], cl(C, o, u)); } }; if (v.top) (o.n === 1 ? [v.mid - h / 2 - o.w / 2] : [10, HT - 10 - h - o.w]).forEach(f); else { f(o.n === 1 ? 26 : 32); } },
+    links(g, v, C, o) { const r = o.r, f = (y) => { for (let i = 0, x = L; x < E + r; i++, x += r * 1.3) { rub(g, () => ring(g, x, y, r, '#000', o.w + 2.4)); ring(g, x, y, r, cl(C, o, i), o.w); } }; if (v.top) (o.n === 1 ? [v.mid] : [v.mid - r * 1.5, v.mid + r * 1.5]).forEach(f); else f(36); },
+    ridge(g, v, C, o) { twin(g, v, (q, H) => { for (let k = 0; k < o.n; k++) { const T = rng((o.s || 1) + k * 5), p = []; for (let x = L; x <= E + 12; x += o.r) p.push([x + T() * o.r * 0.4, H * (0.16 + k / o.n * 0.84) + (p.length % 2 ? -1 : 1) * (3 + T() * (o.a || 8))]); line(q, p, cl(C, o, k), o.w, 'round'); } }); },
+    bigarrow(g, v, C, o) { const f = (x, y, s, c) => poly(g, [[x + 46 * s, y], [x + 8 * s, y - 27 * s], [x + 8 * s, y - 11 * s], [x - 90 * s, y - 11 * s], [x - 90 * s, y + 11 * s], [x + 8 * s, y + 11 * s], [x + 8 * s, y + 27 * s]], c), y = v.top ? v.mid : 32, z = v.top ? 1.5 : 1; if (o.c[1]) f(118 + (o.d || 6), y, z * 1.1, cl(C, o, 1)); f(118, y, z * 0.92, cl(C, o, 0)); },
+    saltire(g, v, C, o) { const x = v.top ? 118 : 97, y = v.H / 2, w = o.w, t = v.top ? 1 : 0.72; [[1, 1], [1, -1]].forEach(([a, b]) => { if (o.c[1]) line(g, [[x - a * 220, y - b * 220 * t], [x + a * 220, y + b * 220 * t]], cl(C, o, 1), w * 1.7); }); [[1, 1], [1, -1]].forEach(([a, b]) => line(g, [[x - a * 220, y - b * 220 * t], [x + a * 220, y + b * 220 * t]], cl(C, o, 0), w)); },
+    eclipse(g, v, C, o) { hubs(v).forEach(([x, y, r0]) => { const r = r0 * (o.r || 0.95); disc(g, x, y, r, cl(C, o, 0)); rub(g, () => disc(g, x + r * (o.d || 0.36), y - r * (o.d || 0.36) * 0.6, r * (o.k || 0.84), '#000')); if (o.c[1]) disc(g, x + r * (o.d || 0.36), y - r * (o.d || 0.36) * 0.6, r * (o.in || 0.3), cl(C, o, 1)); }); },
+    prism(g, v, C, o) { const x = v.top ? 92 : 84, y = v.top ? v.mid : 34, r = v.top ? 24 : 17, n = o.c.length - 1; line(g, [[L, y + r * 0.9], [x - r * 0.4, y + r * 0.1]], cl(C, o, 0), 2); for (let i = 0; i < n; i++) { const a = (i / n - 0.5) * (v.top ? 74 : 46), b = ((i + 1) / n - 0.5) * (v.top ? 74 : 46); poly(g, [[x + r * 0.35, y + (i / n - 0.5) * r * 0.5], [E, y + a], [E, y + b + 0.2], [x + r * 0.35, y + ((i + 1) / n - 0.5) * r * 0.5]], cl(C, o, i + 1)); } const p = ngon(x, y + r * 0.12, r, 3, -Math.PI / 2); rub(g, () => poly(g, p, '#000')); line(g, p.concat([p[0], p[1]]), cl(C, o, 0), 2.6); },
+    pills(g, v, C, o, R) { const s = o.r * 2.1; for (let i = 0, x = L - 20; x < E + 20; i++, x += s) { let y = -R() * 40; while (y < v.H + 10) { const l = o.r * (1.5 + R() * 4); const k = o.k == null ? 0.5 : o.k; if (R() < (o.fill || 0.75)) line(g, [[x + y * k, y], [x + (y + l) * k, y + l]], cl(C, o, Math.floor(R() * 9)), o.r, 'round'); y += l + o.r * 2.2; } } },
+    labyr(g, v, C, o) { hubs(v).forEach(([x, y, r]) => { const T = rng(o.s || 2); for (let i = 0; i < o.n; i++) { const q = r * (1.15 - i / o.n), a = T() * TAU; g.beginPath(); g.arc(x, y, q, a, a + TAU * (0.72 + T() * 0.18)); g.strokeStyle = cl(C, o, i); g.lineWidth = o.w; g.lineCap = 'round'; g.stroke(); } disc(g, x, y, o.w * 0.8, cl(C, o, 1)); }); },
+    pinwheel(g, v, C, o) { const s = o.r; for (let i = 0, x = L; x < E + s; i++, x += s) rows(v, s, (y, j) => { if (o.alt && (i + j) % 2) return; const c = [x + s / 2, y + s / 2], h = s / 2; [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]].forEach(([a, b, d, e], q) => { const A = [x + a * s, y + b * s], B = [(x + a * s + x + d * s) / 2, (y + b * s + y + e * s) / 2]; poly(g, [c, A, B], cl(C, o, q)); }); void h; }); },
+    bowtie(g, v, C, o) { const s = o.r; for (let i = 0, x = L; x < E + s; i++, x += s) rows(v, s, (y, j) => { const c = cl(C, o, i + j); if ((i + j) % 2) { poly(g, [[x, y], [x + s, y], [x + s / 2, y + s / 2]], c); poly(g, [[x, y + s], [x + s, y + s], [x + s / 2, y + s / 2]], c); } else { poly(g, [[x, y], [x, y + s], [x + s / 2, y + s / 2]], c); poly(g, [[x + s, y], [x + s, y + s], [x + s / 2, y + s / 2]], c); } }); },
+    tears(g, v, C, o) { const s = o.r * 2.3; for (let i = 0, x = L; x < E + s; i++, x += s) rows(v, s, (y0, j) => { const y = y0 + (i % 2) * s / 2, u = (i + j) % 2 ? 1 : -1; g.beginPath(); g.moveTo(x + u * o.r * 1.25, y); g.bezierCurveTo(x + u * o.r * 0.4, y - o.r * 0.25, x, y - o.r * 0.8, x - u * o.r * 0.45, y - o.r * 0.7); g.arc(x - u * o.r * 0.45, y, o.r * 0.7, u > 0 ? -Math.PI / 2 : -Math.PI / 2, Math.PI / 2, u > 0); g.bezierCurveTo(x, y + o.r * 0.8, x + u * o.r * 0.4, y + o.r * 0.25, x + u * o.r * 1.25, y); g.fillStyle = cl(C, o, i + j); g.fill(); }); },
+    torn(g, v, C, o) { const T = rng(o.s || 5), n = v.H / 3, e = [...Array(Math.ceil(n) + 4)].map((_, i) => (o.x || 96) + (T() - 0.5) * 9 + Math.sin(i * 0.5) * 5), f = (d, c, m) => { const p = [[m ? E : L, -6]]; e.forEach((x, i) => p.push([x + d, -6 + i * 3.4])); p.push([m ? E : L, v.H + 8]); poly(g, p, c); }; f(o.front ? -(o.w || 6) : o.w || 6, cl(C, o, 1), o.front); f(0, cl(C, o, 0), o.front); },
+    cloudbank(g, v, C, o) { twin(g, v, (q, H) => { o.c.forEach((_, k) => { const T = rng((o.s || 3) + k), y = H * ((o.y || 0.5) + k * 0.2), c = cl(C, o, k); for (let x = L; x < E;) { const r = o.r * (0.6 + T() * 0.7); disc(q, x, y + o.r * 0.7, r, c); x += r * 1.15; } box(q, L, y + o.r * 0.7, W + 60, H, c); }); }); },
+    grass(g, v, C, o, R) { twin(g, v, (q, H) => { const T = rng(o.s || 4); for (let i = 0; i < o.n; i++) { const x = L + i / o.n * 262 + T() * 3, h = H * (o.h || 0.5) * (0.45 + T() * 0.6), b = (T() - 0.4) * h * 0.7, w = o.w * (0.7 + T() * 0.6); q.beginPath(); q.moveTo(x - w, H + 3); q.quadraticCurveTo(x - w * 0.4 + b * 0.2, H - h * 0.6, x + b, H - h); q.quadraticCurveTo(x + w * 0.8 + b * 0.2, H - h * 0.5, x + w, H + 3); q.closePath(); q.fillStyle = cl(C, o, i); q.fill(); } }); },
+    graph(g, v, C, o, R) { const s = o.r; for (let x = L; x < E; x += s) line(g, [[x, -4], [x, v.H + 4]], cl(C, o, 0), o.w || 0.7); rows(v, s, (y) => { line(g, [[L, y], [E, y]], cl(C, o, 0), o.w || 0.7); for (let x = L; x < E; x += s) if (R() < (o.k || 0.12)) box(g, x, y, s, s, cl(C, o, 1 + Math.floor(R() * (o.c.length - 1)))); }); },
+    diamonds(g, v, C, o) { const s = o.r, f = (y) => { for (let x = L; x < E + s * 2; x += s * 2 + (o.gap || 0)) for (let i = 0; i < o.c.length; i++) { const q = s * (1 - i / o.c.length); poly(g, [[x - q, y], [x, y - q * (o.h || 1)], [x + q, y], [x, y + q * (o.h || 1)]], cl(C, o, i)); } }; if (v.top) (o.n === 2 ? [v.mid - 28, v.mid + 28] : [v.mid]).forEach(f); else f(35); },
+    pitchlines(g, v, C, o) { const c = cl(C, o, 0), w = o.w, R4 = (x, y, a, b) => { g.strokeStyle = c; g.lineWidth = w; g.strokeRect(x, y, a, b); }; if (o.c[1]) for (let i = 0, x = L; x < E; i++, x += 20) if (i % 2) box(g, x, -4, 20, v.H + 8, cl(C, o, 1)); if (v.top) { R4(8, 9, 184, HT - 18); line(g, [[100, 9], [100, HT - 9]], c, w); ring(g, 100, v.mid, 19, c, w); R4(8, v.mid - 24, 28, 48); R4(164, v.mid - 24, 28, 48); R4(8, v.mid - 11, 11, 22); R4(181, v.mid - 11, 11, 22); disc(g, 146, v.mid, w, c); disc(g, 54, v.mid, w, c); } else { line(g, [[97, -4], [97, HS + 4]], c, w); ring(g, 97, 32, 18, c, w); disc(g, 97, 32, w * 1.2, c); line(g, [[L, 58], [E, 58]], c, w); } },
+    signal(g, v, C, o) { const s = o.r * 2.4; for (let i = 0, x = L; x < E + s; i++, x += s) rows(v, s, (y0) => { const y = y0 + (i % 2) * s / 2, a = o.a == null ? -Math.PI / 4 : o.a; disc(g, x, y, o.r * 0.13, cl(C, o, 1)); [0.4, 0.7, 1].forEach((k) => { g.beginPath(); g.arc(x, y, o.r * k, a - 0.75, a + 0.75); g.strokeStyle = cl(C, o, 0); g.lineWidth = o.r * 0.14; g.lineCap = 'round'; g.stroke(); }); }); },
+    tracks(g, v, C, o) { const f = (y0, ph) => { for (let i = 0, x = L; x < E; i++, x += o.r * 1.35) { const q = (z) => y0 + Math.sin(z * 0.028 + ph) * (o.w || 7), a = Math.atan(q(x + 1) - q(x)); thing(g, C, o.m, x, q(x) + (i % 2 ? 1 : -1) * o.r * 0.62, o.r, a + Math.PI / 2, o.c, o.fx, null, true); } }; if (v.top) { f(v.mid - 24, 0); f(v.mid + 24, 2); } else f(34, 1); },
+    bigspiral(g, v, C, o) { hubs(v).forEach(([x, y, r]) => { const p = []; for (let t = 0; t < o.n * TAU; t += 0.12) { const q = t / (o.n * TAU) * r * (o.r || 1.25); p.push([x + Math.cos(t) * q, y + Math.sin(t) * q]); } line(g, p, cl(C, o, 0), o.w, 'round'); }); },
+    strings(g, v, C, o) { twin(g, v, (q, H) => { const n = o.n; for (let i = 0; i <= n; i++) { const t = i / n; line(q, [[L + 250 * t, H + 2], [E - 4, H * (1 - t) - 2]], cl(C, o, 0), o.w); if (o.c[1]) line(q, [[L + 4, H * t], [L + 250 * t, -2]], cl(C, o, 1), o.w); } }); },
+    blinds(g, v, C, o) { twin(g, v, (q, H) => { let y = 0; for (let i = 0; y < H + 3; i++) { const w = o.r * (0.25 + i / o.n * 1.1); box(q, L, y, W + 60, w, cl(C, o, i)); y += w + o.r * (0.9 - i / o.n * 0.6); } }); },
+    orbits(g, v, C, o) { hubs(v).forEach(([x, y, r]) => { for (let i = 0; i < o.n; i++) { g.save(); g.translate(x, y); g.rotate(i * Math.PI / o.n); g.beginPath(); g.ellipse(0, 0, r * 1.18, r * (o.k || 0.42), 0, 0, TAU); g.strokeStyle = cl(C, o, i); g.lineWidth = o.w; g.stroke(); g.restore(); } }); },
+    scallops(g, v, C, o) { twin(g, v, (q, H) => { const s = o.r; for (let k = o.c.length - 1; k >= 0; k--) { const y = k * s * 0.8 + s * 0.2, c = cl(C, o, k); box(q, L, -5, W + 60, y + 5, c); for (let x = L + (k % 2) * s; x < E + s; x += s * 2) disc(q, x, y, s, c); } }); },
+    tally(g, v, C, o, R) { const s = o.r; for (let i = 0, x = L; x < E; i++, x += s * 2.1) rows(v, s * 1.7, (y0) => { const y = y0 + (i % 2) * s * 0.5, c = cl(C, o, i); for (let q = 0; q < 4; q++) line(g, [[x + q * s * 0.36, y], [x + q * s * 0.36 + (R() - 0.5) * 1.2, y + s]], c, o.w, 'round'); line(g, [[x - s * 0.24, y + s * 0.82], [x + s * 1.32, y + s * 0.18]], cl(C, o, i + 1), o.w, 'round'); }); },
+    plusfade(g, v, C, o) { const s = o.r * 2.2; for (let i = 0, x = L; x < E + s; i++, x += s) rows(v, s, (y0) => { const y = y0 + (i % 2) * s / 2, u = clamp01((o.rear ? 200 - x : x + 5) / 185) * o.r; if (u < 0.6) return; box(g, x - u, y - u * 0.3, u * 2, u * 0.6, cl(C, o, i)); box(g, x - u * 0.3, y - u, u * 0.6, u * 2, cl(C, o, i)); }); },
+    slats(g, v, C, o) { let x = o.x || -30; for (let i = 0; i < o.n; i++) { const w = o.w * (1 - i / o.n * 0.9); K.slabs(g, v, C, { b: [[x, w, o.c[i % o.c.length], o.d == null ? 30 : o.d]] }); x += o.w * 1.25; } },
+    targets(g, v, C, o) { const s = o.r * 2.25; for (let i = 0, x = L; x < E + s; i++, x += s * 0.88) rows(v, s, (y) => { const n = o.c.length; for (let k = 0; k < n; k++) disc(g, x, y + (i % 2) * s / 2, o.r * (1 - k / n), cl(C, o, k)); }); },
+    pennants(g, v, C, o) { const s = o.r, f = (y0) => { const q = (x) => y0 + 4 * Math.cos((x % 66) / 66 * TAU); for (let i = 0, x = L; x < E; i++, x += s * 1.12) poly(g, [[x, q(x)], [x + s, q(x + s)], [x + s / 2, q(x + s / 2) + s * 1.2]], cl(C, o, i)); const p = []; for (let x = L; x < E; x += 3) p.push([x, q(x)]); line(g, p, cl(C, o, 0), 0.8); }; if (v.top) [14, 44, 74].forEach(f); else [10, 34].forEach(f); },
+  });
   /* ---- the next 250 that follow the match and the next 250 with colours of their own. One to a line: name;finish;[body colours;accent;]pattern options;pattern options
      Options: a number, a word, or a list (a,b,c; x/y/z for lists of lists). Colours: roles, or in the fixed ones also hex without the #. ---- */
   const ONE_C = new Set('halftone tiger checker web maze hound carbon drip claws cow scales shark skull number rays'.split(' ')), INKS = new Set('c v hub dot win mc eye mouth sun leaf mid line'.split(' '));
@@ -941,6 +1043,106 @@ Blacksmith;m;speed n=60 w=1.6 c=acc,light;put m=anvil n=9 r=15 t=0.3 gap=4 c=bla
 Timber;m;put m=axe n=22 r=13 t=3 c=white,dark,light
 Rodeo;m;loops n=2 r=22 w=2 c=dark,dark;put m=boot n=11 r=14 t=0.4 gap=3 c=light,white,black
 Signal Lost;m;put m=satellite n=16 r=15 t=3 c=white,dark,acc`.split('\n').forEach((t) => { const [n, fin, ...l] = t.split(';'); THIRD.push([n, l.map((x) => readLayer(x)), fin]); });
+  `Countdown;g;hoops n=7 w=5 g=1.3 gap=6 c=white
+Red Shift;c;hoops n=9 w=14 g=0.8 gap=4 x=-20 c=dark,deep,acc
+Shoreline;p;wavecut y=0.5 gap=0.16 a=5 c=light,white,dark
+Tidal Split;m;wavecut y=0.42 gap=0.3 a=9 f=0.03 c=dark,deep
+Saw Blade;m;zigcut r=22 y=0.42 a=12 c=dark
+Crown Edge;c;zigcut r=34 y=0.3 gap=0.24 a=18 c=light,white,acc
+Polka;g;polka r=5 c=white
+Growing Pains;g;polka r=9 grow=1 c=light,dark
+Dots And Dashes;m;polka r=6.5 alt=0.45 c=dark,white
+Moon Phases;m;moons r=13 c=white
+Full Moon Club;p;moons r=9 two=1 c=pale,light
+Double Rainbow;g;arcs one=1 c=white,light,acc,dark
+Little Arches;m;arcs r=13 c=light,dark,white
+Ribbon Fold;c;fold r=26 w=17 c=light,dark
+Paper Chain;g;fold r=15 w=8 n=1 c=white,acc
+Ring Road;c;links r=15 w=4 n=1 c=white,light
+Magic Rings;c;links r=11 w=3 c=dark,acc,light
+Ridge Walk;m;ridge n=6 r=14 w=1.6 c=white
+Signal Range;p;ridge n=4 r=22 w=3 a=12 s=6 c=light,dark
+One Way;g;bigarrow c=white
+Turn Here;m;bigarrow d=-14 c=dark,light
+Crossed Out;m;saltire w=13 c=dark
+Highland Cross;g;saltire w=9 c=white,deep
+Eclipse;c;eclipse c=black
+Crescent Moon;p;eclipse d=0.3 k=0.8 in=0.22 c=white,acc
+Prism;c;prism c=white,light,pale,acc,dark,deep
+Pill Rain;g;pills r=5 c=white,light,dark
+Monsoon;m;pills r=3 k=0.2 c=light
+Broken Circles;c;labyr n=6 w=3 c=white,acc
+White Noise;m;labyr n=9 w=1.8 s=7 c=dark,light
+Pinwheels;g;pinwheel r=26 c=light,dark
+Windmill Quilt;m;pinwheel r=17 alt=1 c=white,acc,light,dark
+Bow Ties;c;bowtie r=20 c=dark,light
+Jester's Floor;m;bowtie r=32 c=light,base,white
+Teardrops;p;tears r=9 c=white,light
+Tadpoles;m;tears r=6 c=dark
+Torn Poster;m;torn c=dark,white
+Ripped Front;m;torn front=1 x=120 w=5 c=light,acc
+Cloud Bank;p;cloudbank r=13 c=light,white
+Tall Grass;m;grass n=60 w=3 h=0.6 c=dark,deep,light
+Reeds;p;grass n=26 w=4 h=0.95 s=8 c=light,dark
+Graph Paper;m;graph r=12 k=0.1 c=light,white,acc
+Big Diamonds;c;diamonds r=26 c=white,base,light
+Diamond Lane;g;diamonds r=14 n=2 gap=5 h=0.8 c=dark,acc
+Pitch Markings;g;pitchlines w=1.8 c=white,light
+Full Bars;m;signal r=13 c=white,acc
+Barefoot;m;tracks m=foot r=7.5 c=dark,light,deep
+Paw Trail;g;tracks m=pawprint r=6 w=10 c=white,light,white
+Going In Circles;g;bigspiral n=5 w=4 c=white
+String Art;c;strings n=22 w=0.9 c=white,light
+Venetian Blinds;m;blinds r=9 n=6 c=dark
+Electron Path;c;orbits n=4 w=2 c=white,light
+Scalloped;g;scallops r=11 c=white,light
+Theatre Drape;c;scallops r=19 c=deep,dark,light
+Day Count;m;tally r=12 w=1.5 c=white,acc
+Plus One;g;plusfade r=6.5 c=white
+Fading Out;m;plusfade r=9 rear=1 c=dark,light
+Slatted;c;slats n=8 w=20 c=dark
+Motion Blur;g;slats n=11 w=13 x=-10 d=46 c=white,light
+Archery;g;targets r=14 c=white,acc,dark
+Bunting;g;pennants r=11 c=white,acc,light
+Melon Slices;g;put m=melonslice n=22 r=12 t=1.5 c=acc,white,black
+Lemon Grove;g;put m=lemon n=24 r=11 t=2 c=white,light,dark
+Vineyard Hills;p;put m=grapes row=1 r=11 t=0.2 c=light,dark,white
+Pear Shaped;m;put m=pear n=22 r=12 t=0.6 c=light,dark,acc
+Cut The Cheese;g;put m=cheese n=20 r=12 t=1 c=white,light,dark
+Stack Of Pancakes;g;put m=pancakes row=1 r=12 t=0 c=light,dark,white
+Bubble Tea;p;put m=bubbletea row=1 r=12 t=0.2 c=white,acc,black
+Fresh Croissants;m;put m=croissant n=20 r=13 t=1.5 c=white,dark,light
+Gingerbread Crew;g;put m=gingerbread row=1 r=12 t=0.1 c=dark,white,acc
+Down The Burrow;g;put m=rabbit n=18 r=13 t=0.3 c=white,light,black
+This Little Piggy;g;put m=pig one=1 c=light,white,dark
+Counting Sheep;m;put m=sheep row=1 r=12 t=0.1 c=white,dark,pale
+Koala Nap;m;put m=koala n=16 r=14 t=0.3 c=light,white,black
+Big Ears;m;put m=elephant one=1 c=light,white,black
+Pride;c;put m=lion n=15 r=15 t=0.2 c=light,white,black
+Shark Week;m;put m=sharkfin n=14 r=16 t=0.4 c=dark,white,black
+Swan Lake;p;put m=swan line=1 r=16 t=0.1 c=white,acc,black
+One Leg Up;p;put m=flamingo row=1 r=13 t=0.1 c=light,white,black
+Butterfly Net;p;put m=butterflyb n=18 r=14 t=2 c=white,black,acc
+Dragonfly Pond;p;put m=dragonfly n=18 r=14 t=2.4 c=dark,white,acc
+Kickflip;m;put m=skateboard n=18 r=14 t=2 c=white,black,acc
+Longboard;g;put m=surfboard row=1 r=13 t=0.2 gx=1.4 c=white,light,acc
+Roller Rink;g;put m=rollerskate n=18 r=13 t=0.5 c=white,light,acc
+Bullseye Night;c;put m=dart one=1 c=acc,white,black
+Knockout;m;put m=glove n=18 r=14 t=0.8 c=acc,white,dark
+Bike Lane;m;put m=bike line=1 r=16 t=0 c=white,acc,light
+Chopper;m;put m=helicopter n=15 r=15 t=0.3 c=dark,light,white
+Periscope;p;put m=submarine n=14 r=15 t=0.3 c=white,light,dark
+Little Engine;c;put m=loco line=1 r=16 t=0 gx=2.2 c=dark,acc,white
+Harvest Time;m;put m=tractor row=1 r=12 t=0 c=light,dark,white
+Red Light;m;put m=trafficlight row=1 r=11 t=0 gx=1.8 c=black,acc,white
+True North;c;put m=compassb one=1 c=dark,white,acc
+Royalty;c;put m=crownb row=1 r=12 t=0 c=white,acc,dark
+Couch Session;m;put m=sofa row=1 r=12 t=0 c=light,dark,black
+Drop Zone;g;put m=parachute n=16 r=15 t=0.4 c=white,acc,dark
+Paper Boats;p;put m=paperboat row=1 r=12 t=0.2 c=white,light,dark
+Thousand Cranes;p;put m=crane n=20 r=14 t=1 c=white,light,dark
+Walk The Dog;g;put m=yoyo n=18 r=12 t=0.4 c=acc,white,dark
+Save File;m;put m=floppy n=20 r=12 t=0.5 c=dark,white,acc`.split('\n').forEach((t) => { const [n, fin, ...l] = t.split(';'); THIRD.push([n, l.map((x) => readLayer(x)), fin]); }); // (the next hundred)
   `Moorish Court;c;0c4a6e 0e7490 0c4a6e;fbbf24;girih r=30 c=f8fafc,0ea5e9,fbbf24
 Ruby Mosaic;c;4c0519 881337 4c0519;fcd34d;girih r=19 n=12 k=0.8 c=e11d48,fcd34d,ffffff
 Indigo Dye;m;172554 1e3a8a 172554;f8fafc;asanoha r=15 w=1.1 fill=1 c=f8fafc,3b5bb5
@@ -1191,6 +1393,106 @@ Highland Ram;m;14532d 166534 14532d;e7e5e4;plaid r=20 c=1e3a8a,facc15;put m=ram 
 Ticking Clock;c;1e293b 334155 1e293b;fde68a;gears n=14 r=15 c=475569,64748b;put m=stopwatch,hourglass n=11 r=15 t=0.4 gap=3
 Lighthouse Bay;g;0c4a6e 0369a1 7dd3fc;ef4444;waves c=1e3a8a,2563eb,93c5fd;put m=lighthouse n=8 r=18 t=0.1 gap=4
 Kite Festival;g;0284c7 38bdf8 0284c7;a855f7;clouds n=12 r=12 c=ffffff,e0f2fe;put m=kite n=13 r=15 t=0.8 gap=2 v=a855f7,ef4444,22c55e,f97316`.split('\n').forEach((t) => { const [n, fin, bg, acc, ...l] = t.split(';'); FIXED.push([n, l.map((x) => readLayer(x, true)), fin, bg.split(' ').map((c) => '#' + c), '#' + acc]); });
+  `Three Bars;g;0f172a 1e293b 0f172a;facc15;hoops n=6 w=6 g=1.3 gap=6 c=facc15,f97316,ef4444
+Bay Lines;c;fef3c7 fffbeb fef3c7;0f766e;hoops n=8 w=16 g=0.78 gap=4 x=-20 c=0f766e,14b8a6,fb7185
+Beach Break;p;fde8c8 fef3c7 fde8c8;0ea5e9;wavecut y=0.42 gap=0.17 a=5 c=7dd3fc,0ea5e9,0369a1
+Groovy Waves;g;4c0519 881337 4c0519;fb923c;wavecut y=0.35 gap=0.24 a=10 f=0.035 ph=1.4 c=e11d48,fb923c,fde047
+Matterhorn;m;7dd3fc bae6fd 7dd3fc;ffffff;zigcut r=40 y=0.28 gap=0.26 a=20 c=ffffff,64748b,334155
+Picket Line;g;16a34a 22c55e 16a34a;ffffff;zigcut r=18 y=0.45 a=11 c=ffffff
+Picnic Dress;g;b91c1c dc2626 b91c1c;ffffff;polka r=6 c=ffffff
+Confetti Dots;g;fafaf9 ffffff fafaf9;ec4899;polka r=8 alt=0.6 c=ec4899,0ea5e9,facc15
+Ladder Of Moons;p;0f172a 1e1b4b 0f172a;fde68a;moons r=13 c=fde68a,6366f1
+Over The Rainbow;g;7dd3fc bae6fd 7dd3fc;ffffff;arcs one=1 c=ef4444,f97316,facc15,22c55e,3b82f6,8b5cf6
+Seventies Arches;m;f5ecd7 f5ecd7 f5ecd7;c2410c;arcs r=17 c=7c2d12,ea580c,fbbf24
+Origami Band;c;1e3a8a 1d4ed8 1e3a8a;fb7185;fold r=28 w=18 c=fb7185,be123c
+Zigzag Ribbon;g;fce7f3 fdf2f8 fce7f3;7c3aed;fold r=16 w=9 n=1 c=7c3aed,c4b5fd
+Candy Rings;g;fdf2f8 fff7fb fdf2f8;f472b6;links r=16 w=4 n=1 c=f472b6,a78bfa,67e8f9
+Copper Rings;c;022c22 064e3b 022c22;f0a878;links r=11 w=3 c=f0a878,b4532a
+Night Hike;m;0b1220 111c33 0b1220;34d399;ridge n=6 r=13 w=1.6 c=34d399,22d3ee
+Desert Ridge;m;7c2d12 b4532a f59e0b;fde68a;ridge n=4 r=22 w=3 a=12 s=9 c=fde68a,451a03
+Detour;m;f59e0b fbbf24 f59e0b;1c1917;bigarrow c=1c1917
+Skip Ahead;g;312e81 4338ca 312e81;22d3ee;bigarrow d=-14 c=22d3ee,f472b6
+Danger Cross;m;facc15 fde047 facc15;0b0e15;saltire w=14 c=0b0e15
+Total Eclipse;c;f97316 fb923c fbbf24;0b0e15;eclipse c=0b0e15,fff7cc d=0.12 k=0.9 in=0.06
+Honey Moon;p;1e1b4b 312e81 1e1b4b;fbbf24;eclipse d=0.3 k=0.8 in=0.2 c=fbbf24,f472b6
+Split Light;m;0f766e 14857b 0f766e;fef3c7;prism c=fef3c7,fb923c,fde047,fb7185
+Pharmacy;g;ecfeff ffffff ecfeff;0891b2;pills r=6 c=ef4444,0891b2,fbbf24
+Meteorite;m;0c0a1f 1a1440 0c0a1f;f472b6;pills r=3.4 k=0.8 c=f472b6,818cf8,22d3ee
+Sonar;p;042f2e 134e4a 042f2e;5eead4;labyr n=6 w=3 c=5eead4,facc15
+Broken Record;g;fdba74 fed7aa fdba74;7c2d12;labyr n=9 w=2 s=7 c=7c2d12,ea580c
+Toy Windmills;g;bae6fd e0f2fe bae6fd;ef4444;pinwheel r=26 alt=1 c=ef4444,facc15,22c55e,3b82f6
+Barn Quilt;m;fef3c7 fffbeb fef3c7;b91c1c;pinwheel r=20 c=b91c1c,1e3a8a
+Butterfly Tiles;c;115e59 0f766e 115e59;fde68a;bowtie r=22 c=fde68a,0f766e
+Circus Floor;g;f43f5e fb7185 f43f5e;ffffff;bowtie r=30 c=ffffff,f43f5e,facc15
+Melted Crayons;p;a7f3d0 d1fae5 a7f3d0;7c3aed;tears r=10 c=7c3aed,f472b6,fb923c
+Black Tears;m;e2e8f0 f1f5f9 e2e8f0;0b0e15;tears r=6.5 c=0b0e15
+Billboard;m;0ea5e9 38bdf8 0ea5e9;fde047;torn c=fde047,ffffff
+Ripped Denim;m;1e3a5f 2f5d8f 1e3a5f;e2e8f0;torn front=1 x=116 w=6 c=93b4d8,f1f5f9
+Cloud Nine;p;60a5fa 93c5fd 60a5fa;ffffff;cloudbank r=14 c=dbeafe,ffffff
+Pink Clouds;p;7c3aed db2777 fb923c;fbcfe8;cloudbank r=11 s=8 c=f9a8d4,fce7f3
+Savannah Grass;m;f59e0b fbbf24 fde68a;78350f;grass n=60 w=3 h=0.6 c=78350f,a16207,451a03
+Seagrass;p;0e7490 0891b2 67e8f9;064e3b;grass n=30 w=4 h=0.9 s=8 c=064e3b,059669,34d399
+Maths Class;m;f8fafc ffffff f8fafc;2563eb;graph r=11 k=0.12 c=93c5fd,ef4444,2563eb
+Harlequin Lane;c;4a044e 701a75 4a044e;fbbf24;diamonds r=26 c=fbbf24,4a044e,f0abfc
+Casino Runner;g;14532d 166534 14532d;ef4444;diamonds r=14 n=2 gap=6 h=0.8 c=ef4444,ffffff
+Centre Circle;g;15803d 16a34a 15803d;ffffff;pitchlines w=1.8 c=ffffff,166534
+Hardwood;c;d9a566 e8bc80 d9a566;1e3a8a;pitchlines w=2.6 c=1e3a8a
+Broadcasting;m;111827 1f2937 111827;22d3ee;signal r=14 c=22d3ee,f43f5e
+Muddy Paws;g;fef3c7 fffbeb fef3c7;78350f;tracks m=pawprint r=6.5 w=10
+Beach Walk;p;fde68a fcd9a0 fde68a;b45309;tracks m=foot r=8 c=c98a3c,b5772d,a16207
+Hypno Red;g;fef2f2 ffffff fef2f2;dc2626;bigspiral n=5 w=5 c=dc2626
+Violin Strings;c;3b0a0a 5b1414 3b0a0a;e9c46a;strings n=22 w=0.9 c=e9c46a,f8e3a6
+Sunset Blinds;m;f97316 fb7185 c026d3;1e1b4b;blinds r=10 n=6 c=1e1b4b
+Science Fair;g;e0f2fe f0f9ff e0f2fe;7c3aed;orbits n=4 w=2.2 c=7c3aed,06b6d4,f43f5e,f59e0b
+Ice Cream Parlour;g;fef3c7 fffbeb fef3c7;fb7185;scallops r=12 c=fb7185,a7f3d0
+Opera Night;c;3f0a14 5f0f1f 3f0a14;fbbf24;scallops r=18 c=7f1d1d,b91c1c,fbbf24
+Prison Wall;m;78716c 8a837d 78716c;f5f5f4;tally r=12 w=1.5 c=f5f5f4
+Get Well Soon;g;ffffff ffffff ffffff;ef4444;plusfade r=7 c=ef4444
+Static Shock;m;18181b 27272a 18181b;a3e635;plusfade r=9 rear=1 c=a3e635,facc15
+Afterburner;c;0b0e15 171a24 0b0e15;f97316;slats n=9 w=18 c=ef4444,f97316,facc15
+Tricolore Speed;g;f8fafc ffffff f8fafc;16a34a;slats n=11 w=13 x=-10 d=46 c=16a34a,dc2626
+Go-Go Dots;g;fef3c7 fffbeb fef3c7;ea580c;targets r=16 c=ea580c,fde68a,0f766e
+Street Party;g;38bdf8 7dd3fc 38bdf8;facc15;pennants r=11 c=ef4444,facc15,22c55e,ffffff
+Summer Slice;g;a7f3d0 d1fae5 a7f3d0;ef4460;put m=melonslice n=22 r=12 t=1.5
+Amalfi Lemons;g;1d4ed8 3b82f6 1d4ed8;facc15;put m=lemon n=24 r=12 t=2
+Fruit Bowl;g;fef3c7 fffbeb fef3c7;7c3aed;put m=grapes,pear,kiwi,lemon n=26 r=12 t=0.8
+Farmers Market;m;fde8c8 fdf0dc fde8c8;6d28d9;put m=eggplant,broccoli,cheese n=24 r=12 t=0.6
+Brunch;g;93c5fd bfdbfe 93c5fd;d9a05b;put m=pancakes row=1 r=13 t=0
+Boba Run;p;c4b5fd ddd6fe c4b5fd;f472b6;put m=bubbletea n=20 r=13 t=0.4 v=e7c9a5,f9a8d4,a7f3d0
+Boulangerie;m;1e3a8a 27489c 1e3a8a;d98e3a;put m=croissant n=20 r=13 t=1.5
+Chocolate Box;c;fde8d0 fdf1e3 fde8d0;5b2e12;put m=chocbar row=1 r=12 t=0.2
+Gingerbread Village;g;b91c1c dc2626 b91c1c;b4692a;put m=gingerbread n=20 r=13 t=0.5
+Bunny Hill;p;86efac bbf7d0 86efac;e7e5e4;put m=rabbit row=1 r=13 t=0.1 v=e7e5e4,b4692a,57534e
+Mud Bath;m;7c4a21 92602f 7c4a21;f9a8d4;put m=pig n=17 r=14 t=0.4
+Farmyard;g;4ade80 86efac 4ade80;f9a8d4;put m=pig,sheep,rabbit row=1 r=13 t=0.1
+Black Sheep;m;65a30d 84cc16 65a30d;f5f5f4;put m=sheep n=18 r=13 t=0.2 v=f5f5f4,f5f5f4,f5f5f4,292524
+Eucalyptus;p;a7c4a0 c5dcbf a7c4a0;94a3b8;put m=koala one=1
+Safari Park;m;eab308 fbbf24 eab308;7c8ba1;put m=lion,elephant n=16 r=15 t=0.2
+Open Water;p;0369a1 0ea5e9 0369a1;475569;put m=sharkfin n=14 r=17 t=0.4
+Ballet;p;1e3a8a 2747a8 1e3a8a;ffffff;put m=swan n=14 r=16 t=0.2
+Miami Birds;g;67e8f9 a5f3fc 67e8f9;f472b6;put m=flamingo,toucan n=17 r=15 t=0.2
+Monarchs;p;fef9c3 fefce8 fef9c3;f97316;put m=butterflyb n=18 r=14 t=2 v=f97316,3b82f6,a855f7
+Pond Skaters;p;166534 15803d 166534;14b8a6;put m=dragonfly n=17 r=15 t=2.4 v=14b8a6,f43f5e,facc15
+Spiky Friends;m;bbf7d0 dcfce7 bbf7d0;78350f;put m=hedgehog n=18 r=14 t=0.2
+Skate Park;m;64748b 94a3b8 64748b;ef4444;put m=skateboard n=17 r=15 t=2 v=ef4444,22c55e,8b5cf6
+Surf Shop;g;5eead4 99f6e4 5eead4;fb923c;put m=surfboard row=1 r=14 t=0.1 gx=1.4 v=fb923c,f43f5e,3b82f6,facc15
+Roller Derby;g;4c1d95 6d28d9 4c1d95;ec4899;put m=rollerskate row=1 r=13 t=0.2
+One Hundred And Eighty;c;14532d 166534 14532d;dc2626;put m=dart n=13 r=16 t=0.2
+Title Fight;g;1d4ed8 2563eb 1d4ed8;dc2626;put m=glove one=1
+Tour De Fields;g;fde047 fef08a fde047;1c1917;put m=bike n=15 r=15 t=0.2
+Air Rescue;g;38bdf8 7dd3fc 38bdf8;f59e0b;put m=helicopter n=14 r=16 t=0.3 v=f59e0b,ef4444,22c55e
+Deep Blue Subs;p;0e7490 0891b2 0e7490;facc15;put m=submarine n=14 r=16 t=0.3
+Model Railway;m;4d7c0f 65a30d 4d7c0f;dc2626;put m=loco row=1 r=13 t=0 v=1e293b,1d4ed8,166534
+City Traffic;m;cbd5e1 e2e8f0 cbd5e1;ef4444;put m=trafficlight,stopsign row=1 r=12 t=0
+Treasure Hunt;c;7c4a21 92602f 7c4a21;facc15;put m=compassb,mapt n=18 r=14 t=0.6
+Crown Jewels;c;581c87 6b21a8 581c87;facc15;put m=crownb n=18 r=14 t=0.4
+Living Room;m;0f766e 14857b 0f766e;f97316;put m=sofa,lamp,tv row=1 r=13 t=0
+Toy Box;g;fda4af fecdd3 fda4af;8b5cf6;put m=teddy,yoyo,paperboat n=20 r=13 t=0.4
+Hidden Island;p;0891b2 22d3ee 0891b2;16a34a;put m=island,volcanob n=14 r=16 t=0.1
+Abracadabra;c;312e81 3730a3 312e81;facc15;put m=wizardhat n=17 r=14 t=0.4
+Buccaneers;m;7f1d1d 991b1b 7f1d1d;1c1917;put m=piratehat,mapt n=17 r=14 t=0.3
+Weather Forecast;g;e0f2fe f0f9ff e0f2fe;38bdf8;put m=raincloud,rainbowt,bolt3 n=20 r=13 t=0.2
+Desktop;m;0f766e 0d9488 0f766e;ffffff;put m=cursor,floppy,battery n=22 r=12 t=0.2`.split('\n').forEach((t) => { const [n, fin, bg, acc, ...l] = t.split(';'); FIXED.push([n, l.map((x) => readLayer(x, true)), fin, bg.split(' ').map((c) => '#' + c), '#' + acc]); }); // (the next hundred)
   const thingsIn = (l) => { const m = [].concat(...l.filter((x) => x[0] === 'put').map((x) => x[1].m)); return m.length ? m : null; };
   THIRD.forEach(([n, layers, fin], i) => LIST.push([n, layers[layers.length - 1][0], layers[layers.length - 1][1], fin, { own: 1, layers, nu: i > 99, things: thingsIn(layers) }]));
   const OWN = LIST.length, fixedEntry = ([n, layers, fin, bg, acc], i) => { const mid = bg[1], up = lumi(mid) < 0.3 ? '#ffffff' : '#0b0e15'; return [n, layers[layers.length - 1][0], layers[layers.length - 1][1], fin, { layers, bg, nu: !(i < 100), things: thingsIn(layers), C: new Proxy({ base: mid, acc, white: lumi(mid) < 0.5 ? '#f8fafc' : mix(mid, '#0b0e15', 0.8), black: lumi(mid) < 0.5 && !layers.some((x) => x[0] === 'number') ? mix(mid, '#ffffff', 0.55) : '#0b0e15', light: mix(mid, up, 0.22), pale: mix(mid, up, 0.4), dark: mix(mid, '#0b0e15', 0.4), deep: mix(mid, '#0b0e15', 0.6) }, { get: (t, k) => t[k] || (typeof k === 'string' && k[0] === '#' ? k : undefined) }) }]; }; FIXED.forEach((x, i) => LIST.push(fixedEntry(x, i)));
@@ -1351,7 +1653,7 @@ Kite Festival;g;0284c7 38bdf8 0284c7;a855f7;clouds n=12 r=12 c=ffffff,e0f2fe;put
   const WORDS = [[/dragon|wyvern|drake/, 'Dragonhide,Plated'], [/shark|orca|whale/, 'Great White,Night Hunter,High Tide'], [/lion|tiger|panther|puma|jaguar|bengal|leopard|cougar/, 'Clawed,Double Swipe,Tigershift,Leopard'], [/wolf|wolves|bear|raptor|hound|fox/, 'Clawed,Double Swipe'], [/falcon|eagle|raven|hawk|owl|bird|duck|phoenix|wing/, 'Featherweight,Black Falcon'], [/fire|flame|ember|blaze|inferno/, 'Hot Start,Cold Burn,Molten'], [/storm|thunder|bolt|lightning|volt|charge/, 'Overcharge,Storm Front,Thunderhead'], [/pirate|skull|buccaneer|raider|bandit/, 'Little Pirates'], [/star|cosmic|nova|galaxy|astral|comet|meteor/, 'Star Shower,Meteor Shower,Star Rain,Deep Space'], [/ice|frost|frozen|polar|snow|avalanche|winter/, 'Ice Pick,First Snow'], [/king|royal|monarch|crown|knight/, 'Royal'], [/rocket/, 'Lift Off'], [/ninja|samurai|ronin|blade/, 'Falling Apart,Broken Glass'], [/wave|tide|ocean|sea|river/, 'High Tide,Old Sea,Slipstream'], [/panda/, 'Panda Lunch'], [/bee|hornet|wasp/, 'Hive,Honey Trail'], [/spider|web/, 'Spinneret,Caught'], [/koi|fish/, 'Koi Pond'], [/ghost|phantom|spirit/, 'Haunted'], [/pixel|arcade|retro/, 'Low Res,Falling Blocks']];
   const LOUD = new Set('number pow tag flagband face eyes skull shark mandala print code'.split(' ')), OUT = new Set(['Captain Star', 'Bullseye', 'Pirates', 'Ringed Planet']), POOL = LIST.slice(0, OLD).map((x, i) => i).filter((i) => !LOUD.has(LIST[i][1]) && !OUT.has(LIST[i][0]));
   // a team's decal is kept clean: one calm pattern. (Whose pattern was too busy for that has another one from these.)
-  const CALM = new Set('chevrons hex scales waves blocks wings rays split rings arrows helix truchet herring argyle meander vortex candy speed ribbon peaks zigzag lowpoly stripes plaid tiger claws topo peacock asanoha cubes sine nest parquet weave flow cells steps patches fence basket ripple teeth crosses kerb crack ziggurat cables tread flames'.split(' ')), CLEAN = LIST.slice(0, OWN).map((x, i) => i).filter((i) => CALM.has(LIST[i][1]) && !OUT.has(LIST[i][0]) && (i < OLD || (LIST[i][4].layers.length === 1 && i >= OLD + 100)));
+  const CALM = new Set('chevrons hex scales waves blocks wings rays split rings arrows helix truchet herring argyle meander vortex candy speed ribbon peaks zigzag lowpoly stripes plaid tiger claws topo peacock asanoha cubes sine nest parquet weave flow cells steps patches fence basket ripple teeth crosses kerb crack ziggurat cables tread flames'.split(' ')), CLEAN = LIST.slice(0, 550).map((x, i) => i).filter((i) => CALM.has(LIST[i][1]) && !OUT.has(LIST[i][0]) && (i < OLD || (LIST[i][4].layers.length === 1 && i >= OLD + 100)));
   // ... and the calm patterns drawn for the host cities, in the club's colours
   let clean = null; const CLEAN_NAMES = { arcade: 'Arches', tracery: 'Tracery', cables: 'Cables', facade: 'Windows', merlon: 'Battlements', columns: 'Columns', stacks: 'Containers', terraces: 'Terraces' };
   const cleanOnes = () => { if (clean) return clean; clean = CLEAN.map((j) => LIST[j]); const seen = new Set(); Object.values(FEEL).concat(Object.values(OWNWAY)).forEach((l) => l.forEach((x) => { const [kind, o] = readLayer(x); if (seen.has(x) || !K[kind] || REAL.has(kind) || /^(icons|lava|cow|leopard)$/.test(kind)) return; seen.add(x); clean.push([CLEAN_NAMES[kind] || (LIST.find((q) => q[1] === kind) || [kind[0].toUpperCase() + kind.slice(1)])[0], kind, o]); })); return clean; };
@@ -1719,7 +2021,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
   /* The colour-changing decals are kept simple: the pattern in quiet tones of the car's own colour, one plain accent, and nothing else. Those with the
      same kind of pattern are laid on in different ways, with different accents, so that no two look alike. */
   const LOUDLY = new Set('slabs livery swoosh stripes chevrons blocks flames shark wings split number retro face skull tag pow flagband sunset record pinstripe laurel kerb film piano tape zipper ladder burst steps circuitmap globe hazard armour mandala compass guilloche rings eyes claws bolt rays web crack teeth tentacle phyllo helix pulse rope waveform cables spiral planets lace meander plait tread ribbon vortex drip'.split(' ')), FEW = new Set('stars splat camo blobs bubbles confetti petals leaves memphis constel comet koi curls sketch shards cow gears bloom jelly balls donuts coins dice citrus terrazzo paisley drops scribble spray stitch orbit atoms fireworks portals ripple flock molecule neon tetro'.split(' '));
-  let plan = null; const planOf = (i) => { if (!plan) { const seen = {}, had = new Set(); plan = LIST.slice(0, OWN).map((x) => { const n = seen[x[1]] = (seen[x[1]] == null ? hash('laid on:' + x[1]) % 104 : seen[x[1]] + 1), one = x[2] && (x[2].one || x[2].big || x[2].target), two = x[4] && x[4].layers.length > 1, known = had.has(x[1]), still = two || one || x[1] === 'put' || x[1] === 'icons' || LOUDLY.has(x[1]); had.add(x[1]); return { back: known && x[1] !== 'put' && x[1] !== 'icons' ? 0.55 : 0.28, k: still || n % 3 === 1 ? 0 : 1 + (n * 5) % 12, x: (n >> 1) % 3, c: [['acc', 'white'], ['white', 'acc'], ['black', 'acc'], ['acc', 'black'], ['white', 'white'], ['dark', 'light']][(n * 5 + (n >> 2)) % 6], mask: still ? 0 : [0, 1, 0, 2, 7, 0, 5, 4][(n * 3 + (n >> 3)) % 8], tone: n % 4 }; }); } return plan[i]; };
+  let plan = null; const planOf = (i) => { if (!plan) { const seen = {}, had = new Set(); plan = LIST.slice(0, OWN).map((x, j) => { if (j >= 550) return { k: 0, x: 0, c: ['acc', 'white'], mask: 0, tone: 0, bold: true, back: 0.28 }; /* (the newest are plain and bold by themselves) */ const n = seen[x[1]] = (seen[x[1]] == null ? hash('laid on:' + x[1]) % 104 : seen[x[1]] + 1), one = x[2] && (x[2].one || x[2].big || x[2].target), two = x[4] && x[4].layers.length > 1, known = had.has(x[1]), still = two || one || x[1] === 'put' || x[1] === 'icons' || LOUDLY.has(x[1]); had.add(x[1]); return { back: known && x[1] !== 'put' && x[1] !== 'icons' ? 0.55 : 0.28, k: still || n % 3 === 1 ? 0 : 1 + (n * 5) % 12, x: (n >> 1) % 3, c: [['acc', 'white'], ['white', 'acc'], ['black', 'acc'], ['acc', 'black'], ['white', 'white'], ['dark', 'light']][(n * 5 + (n >> 2)) % 6], mask: still ? 0 : [0, 1, 0, 2, 7, 0, 5, 4][(n * 3 + (n >> 3)) % 8], tone: n % 4 }; }); } return plan[i]; };
   /** its options, with fewer and larger pieces */
   const larger = (kd, o) => { const q = Object.assign({}, o); if (FEW.has(kd) && typeof q.n === 'number' && q.n > 6) { q.n = Math.max(5, Math.round(q.n * 0.6)); if (typeof q.r === 'number' && !/^(constel|coins)$/.test(kd)) q.r *= 1.25; } else if (kd === 'put' && !q.one) { if (typeof q.n === 'number' && q.n > 6) q.n = Math.max(6, Math.round(q.n * 0.62)); if (!q.line) q.r *= 1.22; if (q.row) { q.gx = (q.gx || 2.3) * 1.18; q.gy = (q.gy || 2.3) * 1.12; } } else if (typeof q.r === 'number' && !/^(qr|code|cables|sierp|web|record)$/.test(kd)) q.r *= 1.18; return q; };
   /** The palette of this car, quieter: k how far each tone may go from the paint. */
@@ -1730,7 +2032,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
     if (isTeam(i)) return drawTeam(i, px); if (isFixed(i)) return drawFixed(i, num, px, name);
     const city = cityOf(host), key = [i, base, team, num, other, host ? [host.a, host.b, host.c, city] : '', name || ''].join('|'); if (!px && cache.has(key)) return cache.get(key);
     const [, kind, o] = LIST[i], C = palette(base, team, other, host), cv = px ? scratch || (scratch = document.createElement('canvas')) : document.createElement('canvas'), Z = px || SIZE, k = Z / (W + PAD * 2), H0 = hash('detail:' + LIST[i][0]), o2 = Object.assign(build(H0), { stack: o }), who = [name ? `${num} ${String(name).toUpperCase()}` : `NO. ${num}`, `RL-${String(i + 1).padStart(3, '0')}`]; cv.width = Z; cv.height = Z; const g = cv.getContext('2d'); g.fillStyle = C.base; g.fillRect(0, 0, Z, Z);
-    const X = LIST[i][4], P = planOf(i), list = X ? X.layers : [[kind, o]], main = list[list.length - 1][0], tone = quiet(C, main === 'put' || LOUDLY.has(main) || o.one ? 0.86 : [0.46, 0.6, 0.52, 0.7][P.tone], 40), faint = quiet(C, P.back, P.back > 0.4 ? 60 : 30);
+    const X = LIST[i][4], P = planOf(i), list = X ? X.layers : [[kind, o]], main = list[list.length - 1][0], tone = quiet(C, main === 'put' || P.bold || LOUDLY.has(main) || o.one ? 0.86 : [0.46, 0.6, 0.52, 0.7][P.tone], 40), faint = quiet(C, P.back, P.back > 0.4 ? 60 : 30);
     [[0, true, false], [HT + 6, false, false], [HT + HS + 12, false, true]].forEach(([y, top, mir]) => {
       const H = top ? HT : HS, v = { top, mir, H, mid: HT / 2, num, city, k, calm: true, plain: true }; g.save(); g.scale(k, k); g.translate(PAD, y + 3); g.beginPath(); g.rect(L, -2.5, W + PAD * 2, H + 5); g.clip(); const f = g.createLinearGradient(-5, 0, 205, 0); f.addColorStop(0, mix(C.base, '#05070c', 0.17)); f.addColorStop(0.55, C.base); f.addColorStop(1, mix(C.base, '#ffffff', 0.06)); g.fillStyle = f; g.fillRect(L, -3, W + 60, H + 6);
       list.slice(-2).forEach(([kd, a0], n, l) => { const Q = n < l.length - 1 ? faint : tone, a = larger(kd, a0), seed = (X ? hash(LIST[i][0] + kd + n) : hash(kind + i)) + (top ? 1 : 2), go = (q, C2) => K[kd](q, v, C2, REAL.has(kd) ? inTones(a, C2) : a, rng(seed)); if (SOFT.has(kd) && !P.mask) { g.save(); go(g, Q); g.restore(); } else lay(g, v, Q, k, kd, (q, C2) => { q.save(); go(q, C2); q.restore(); fadeTo(q, v, P.mask); }, Object.assign({}, o2, { stack: a })); });
@@ -1753,7 +2055,8 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
   /** a player's own decal; a quarter of those not in the team decal have one with fixed colours, 20 % of all players (the first 50 keep their drivers) */
   /** a player's decal in an era; town: the decal of the city the event is in, which half of those on a fixed one then drive */
   const auto = (n, era, town) => {
-    const q = String(n || '').toLowerCase(), e = era | 0, fix = (x) => turn(q, x) === 1, raw = (x) => { const h = hash('decal:' + q + ':' + x + (fix(x) ? ' fixed' : '')) >>> 5; return fix(x) ? OWN + h % (CITY - OWN) : h % OWN; };
+    const q = String(n || '').toLowerCase(), e = era | 0, fix = (x) => turn(q, x) === 1, raw = (x) => { const h = hash('decal:' + q + ':' + x + (fix(x) ? ' fixed' : '')) >>> 5, z = hash('newest:' + q + ':' + x) >>> 6, nf = CITY - OWN - 350, na = OWN - 550; // (the newest get their share, and whoever has one of the others keeps it)
+      return fix(x) ? (z % (350 + nf) < nf ? OWN + 350 + h % nf : OWN + h % 350) : z % (550 + na) < na ? 550 + h % na : h % 550; };
     if (town >= CITY && fix(e) && hash('at home:' + q + ':' + e) >>> 9 & 1) return town;
     const i = raw(e), last = raw(e - 1); return i === last ? (i + 1) % OWN : i;
   };
