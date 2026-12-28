@@ -836,7 +836,7 @@
     const gap = K.minTierFor(p) - K.tierOf(C().user);
     const rel = (p.rating >= 85 && K.ovr(C().user) < (p.team ? K.ovr(p.team) : 80) - 8 ? 1.5 : 1) * (gap > 0 ? 1 + gap * K.diff().gap : 1);
     const want = Math.round(ask0 * rel * persAskMult(p) / 1000) * 1000;
-    NEG = { pid, stage: fa ? 'player' : 'club', need, clubPat: 100, agentPat: 100, fee: fa ? 0 : Math.round(K.valueFor(p) / 1000) * 1000, counter: null, want, prefYears: p.age <= 21 ? 3 : p.age >= 27 ? 2 : 2, log: [] };
+    NEG = { pid, stage: fa ? 'player' : 'club', need, clubPat: 100, agentPat: 100, fee: fa ? K.bubFee(p) : Math.round(K.valueFor(p) / 1000) * 1000, bub: K.bubName(p), counter: null, want, prefYears: p.age <= 21 ? 3 : p.age >= 27 ? 2 : 2, log: [] };
     drawNeg();
   }
   function drawNeg() {
@@ -879,13 +879,13 @@
         </ol>
         <div class="ct-agent">${K.avatar(p, 'sm')}<div><small>Agent’s note · ${P.i} ${esc(P.n)}</small><p>“My client is looking for about <b>${K.money(n.want)}</b> a season${n.prefYears === 3 ? ' and would like a longer deal' : ''}. A signing bonus counts for a lot.${k === 'ambitious' ? ' A starting place matters to him.' : ''}${k === 'mercenary' || k === 'ambitious' ? ' A release clause would appeal.' : ''}”</p></div></div>
         <div class="ct-sigs">${sig(mine, n.offered, 'For the Club')}${sig(p.name, false, 'The Player')}</div>
-        <div class="ct-mood"><small>Agent’s patience</small>${pat(n.agentPat)}${n.fee ? `<span class="ct-fee">Transfer fee agreed: <b>${K.money(n.fee)}</b>${n.sellOn ? ` + ${n.sellOn}% sell-on` : ''}</span>` : ''}</div>`;
+        <div class="ct-mood"><small>Agent’s patience</small>${pat(n.agentPat)}${n.fee ? `<span class="ct-fee">${n.bub ? 'Compensation for ' + esc(n.bub) : 'Transfer fee agreed'}: <b>${K.money(n.fee)}</b>${n.sellOn ? ` + ${n.sellOn}% sell-on` : ''}</span>` : ''}</div>`;
     } else {
       const t = n.final || {};
       doc = `${head('Player Contract')}
         <p class="ct-pre">This contract of employment is made on <b>${dateTxt}</b> between <b>${esc(mine)}</b> (“the Club”) and ${playerLine} (“the Player”).</p>
         <ol class="ct-cl ct-done">
-          ${n.fee ? `<li><h4>Transfer</h4><p>From ${esc(n.from || '')} for <b>${K.money(n.fee)}</b>${n.sellOn ? `, ${n.sellOn}% sell-on` : ''}.</p></li>` : '<li><h4>Transfer</h4><p>Free transfer.</p></li>'}
+          ${n.fee ? `<li><h4>Transfer</h4><p>From ${esc(n.from || n.bub || '')} for <b>${K.money(n.fee)}</b>${n.sellOn ? `, ${n.sellOn}% sell-on` : ''}.</p></li>` : '<li><h4>Transfer</h4><p>Free transfer.</p></li>'}
           <li><h4>Term</h4><p><b>${t.years} season${t.years > 1 ? 's' : ''}</b>, ending after the RLCS ${C().season + t.years - 1} season.</p></li>
           <li><h4>Remuneration</h4><p><b>${K.money(t.sal)}</b> per season${t.bonus ? `, signing bonus <b>${K.money(t.bonus)}</b>` : ''}.</p></li>
           <li><h4>Other terms</h4><p>${t.role === 'starter' ? 'Guaranteed starting place. ' : ''}${p.clause ? `Release clause <b>${K.money(p.clause)}</b>.` : 'No release clause.'}</p></li>
@@ -948,7 +948,7 @@
     if (!from) p.freeSigned = true;
     p.morale = Math.max(p.morale || 65, 74); p.wantsOut = false;
     if (n.fee >= 1000000) ach('big_buy');
-    K.news('transfer', `<b>${esc(p.name)}</b> signs for ${esc(me.name)}${from ? ` from ${esc(tname(from))} for ${K.money(n.fee)}` : ' as a free agent'} · ${t.years}-year deal, ${K.money(t.sal)} a season${t.bonus ? ', ' + K.money(t.bonus) + ' signing bonus' : ''}${p.clause ? ', release clause ' + K.money(p.clause) : ''}${p.promise ? ', promised a starting spot' : ''}.`, { pid: p.id, from: from || null, to: C().user, fee: n.fee });
+    K.news('transfer', `<b>${esc(p.name)}</b> signs for ${esc(me.name)}${from ? ` from ${esc(tname(from))} for ${K.money(n.fee)}` : n.bub ? ` from bubble team ${esc(n.bub)}` : ' as a free agent'} · ${t.years}-year deal, ${K.money(t.sal)} a season${t.bonus ? ', ' + K.money(t.bonus) + ' signing bonus' : ''}${p.clause ? ', release clause ' + K.money(p.clause) : ''}${p.promise ? ', promised a starting spot' : ''}.`, { pid: p.id, from: from || null, to: C().user, fee: n.fee });
     post(playerAcct(p), pick(['New home. 🏠 Let\'s get to work.', 'Excited for this new chapter ✍️', 'Here to win. 🏆']), { kind: 'player', mood: 'good' });
     if (!from || n.fee < 150000) post(clubAcct(C().user), `Welcome, ${esc(p.name)}! ✍️`, { kind: 'club' });
     n.final = t; n.from = from ? tname(from) : null;

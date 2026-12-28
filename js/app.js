@@ -4335,7 +4335,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-29b', items: [
+  const WHATS_NEW = { v: '2026-12-29c', items: [
+    ['🚀', 'Breakout years', 'Between the World Championship and the first Major, bubble players can now explode by 20 rating points or more. Usually it is one a year, in some years nobody, and now and then a whole generation. The season review and the history mark those seasons and show who it was.'],
+    ['🔭', 'Scout the bubble in the RLCS career', 'The transfer hub has a “Bubble scene” tab with teams from all 16 leagues below the RLCS, Rival Rush included. Sign their players for a small compensation, and spot the next star before the others do.'],
     ['🌍', 'Bubble World Cup and World Championship', 'Nine new tournaments a year in the grassroots career: Winter Cup, Rookie Rumble for under-18s, Bubble Masters, Duo Dash (2v2), Bubble World Cup with 32 teams from all leagues, Solo Showdown (1v1), Talents Nations Cup, Chaos Night and the Bubble World Championship.'],
     ['🌱', 'Less RLCS in the grassroots career', 'Your own league, tournaments, news and history now fill the menu. The RLCS has moved to one link next to your former talents.'],
     ['🔎', 'Talent market in the grassroots career', 'A market of its own with only bubble players and newcomers: free players, talents from other league teams, and players without an RLCS club. You see who is close to RLCS level, what they expect from you and whether they would join.'],
@@ -4491,7 +4493,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: Bubble World Cup, World Championship and more.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: scout the bubble scene, and breakout years.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

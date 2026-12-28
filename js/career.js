@@ -1006,6 +1006,7 @@
     sceneChanges('start');
     fixOrphans();
     fixSolo(); soloMarket();
+    bubCare();
     save();
   }
   /** Your own organisation enters the circuit: a new club in the region you chose, with a squad of the level you chose. */
@@ -2132,8 +2133,9 @@
   }
 
   function advance() {
-    C.step++;
+    const was = step().type; C.step++;
     if (C.step >= SCH().length) C.step = SCH().length - 1;
+    bubCare(); if (was === 'worlds') planBoom(); else boomStep();
     calSync(); delete C.calPending; snapTrend();
     Object.keys(drawsFor()).forEach((d) => { if (sIdx(drawsFor()[d].at) === C.step) { const city = d === 'ko' ? koCity() : seasonHosts(C.season)[d], c = (HOST_PAL[city] || [''])[0]; news('info', `Host draw: the RLCS ${C.season} ${drawsFor()[d].name} goes to <b>${esc(city)}</b>${c ? ', ' + esc(c) : ''}${d === 'ko' && KO_VENUES[city] ? ' (' + esc(KO_VENUES[city]) + ')' : ''}.`); } });
     if (step().key === 'mid') sceneChanges('mid');
@@ -2161,6 +2163,7 @@
     const p = C.players[pid];
     p.team = cid; p.salary = salary; p.contract = years; p.joined = C.season;
     C.teams[cid].roster.push(pid);
+    if (p.bub) bubLeft(p, cid);
   }
   /** AI team needs at least three players: sign the best affordable free agent from its region (or anywhere). */
   function aiFill(cid) {
@@ -2171,6 +2174,63 @@
       joinTeam(p.id, cid, salaryFor(p.rating), ri(1, 2));
     }
   }
+  /* ---------------- the bubble scene ----------------
+     The teams below the RLCS (js/procareer.js knows their leagues): three from every league, whose players can be scouted and signed like free agents, for a small
+     compensation. They are ordinary players of this career with no club and p.bub, the id of their team in C.bubT. A grassroots career has a scene of its own.
+     Breakout years: between the World Championship and the first Major some of them explode, by 20 rating points or more. In some years nobody does, mostly it is
+     one, now and then several. C.boom: the one going on ({ on, list }), C.booms: all finished ones by season ({ s, list }). */
+  const bubs = () => Object.values(C.players).filter((p) => p.bub && !p.team && C.bubT && C.bubT[p.bub]), bubTeam = (p) => (p && p.bub && C.bubT && C.bubT[p.bub]) || null, bubFee = (p) => Math.max(2000, Math.round(valueFor(p) * 0.12 / 1000) * 1000);
+  const bubObj = (t) => ({ name: t.name, tag: t.tag, color: t.color, logoKey: global.RLRoots ? global.RLRoots.logoFor(t.lid, t) : undefined });
+  function bubJoin(tid, o) { const t = C.bubT[tid]; return addPlayer({ name: o.name, country: o.country, flag: o.flag || '', region: t.reg, age: o.age, ageKnown: !o.real, rating: Math.round(o.r), pot: clamp(Math.round(o.pot), Math.round(o.r) + 1, 95), curve: pickCurve(), contract: 0, bub: tid }); }
+  /** a new face for a bubble team */
+  function bubRookie(tid) { const t = C.bubT[tid], c = t.c && t.c.length ? pick(t.c) : pick(ROOKIE_COUNTRIES[t.reg] || ROOKIE_COUNTRIES.EU), r = ri(t.lvl - 8, t.lvl + 1); return bubJoin(tid, { name: newName(c, t.reg), country: c, flag: global.RL_DATA.flagFor ? global.RL_DATA.flagFor(c) || '' : '', age: ri(15, 18), r, pot: r + ri(3, 17) }); }
+  /** is it there? Careers from before get it as well; a grassroots career does not need it. */
+  function bubCare() {
+    if (!C) return; if (RT() || !global.RLRoots || !global.RLRoots.scene) { if (C.bubT) { bubs().forEach((p) => delete C.players[p.id]); delete C.bubT; delete C.boomV; delete C.boom; } }
+    else if (!C.bubT) { const have = new Set(Object.values(C.players).map((p) => p.name.toLowerCase())); C.bubT = {}; global.RLRoots.scene(3).forEach((t, i) => { const id = 'b' + (i + 1); C.bubT[id] = { id, name: t.name, tag: t.tag, color: t.color, lid: t.lid, lg: t.lg, reg: t.reg, c: t.c, lvl: t.lvl, real: t.real || undefined }; t.players.forEach((p) => { const k = p.name.toLowerCase(); if (have.has(k)) return; have.add(k); bubJoin(id, p); }); }); Object.keys(C.bubT).forEach((id) => { while (bubs().filter((p) => p.bub === id).length < 3) bubRookie(id); }); bubs().forEach((p) => { p.bw = p.rating; }); }
+    if (!C.boomV) { C.boomV = 1; C.booms = C.booms || []; if (toMajor() >= 4) planBoom(); }
+  }
+  /** calendar steps from here until the first Major that comes up */
+  function toMajor() { const l = SCH(), i = l.findIndex((x, k) => k >= C.step && x.type === 'major'); if (i >= 0) return i - C.step; const f = l.findIndex((x) => x.type === 'major'); return l.length - C.step + (f >= 0 ? f : Math.floor(l.length * 0.3)); }
+  const own = (kind, html, meta) => news(kind, html, Object.assign({ nl: 1 }, meta || {}));
+  /** the player of an entry, wherever they are by now. k: which field holds the rating */
+  function riser(e) { const q = RT() ? global.RLRoots.person(e.id) : null; if (q) return { p: q, k: 'r', at: q.at || e.team }; const p = (!RT() && C.players[e.id] && C.players[e.id].country === e.country && C.players[e.id]) || Object.values(C.players).filter((x) => x.name === e.name && (!e.country || x.country === e.country)).sort((a, b) => (b.bo ? 1 : 0) - (a.bo ? 1 : 0) || b.rating - a.rating)[0]; return p ? { p, k: 'rating', at: p.team && C.teams[p.team] ? C.teams[p.team].name : p.bub && bubTeam(p) ? bubTeam(p).name : 'Free agent' } : null; }
+  function planBoom() {
+    if (C.boom && C.boom.on) endBoom(); const pool = RT() ? global.RLRoots.risers() : bubs().map((p) => ({ id: p.id, p, r: p.rating, team: bubTeam(p).name, lg: bubTeam(p).lg })); if (RT()) global.RLRoots.markAll(); else { Object.values(C.players).forEach((p) => { delete p.bw; }); bubs().forEach((p) => { p.bw = p.rating; }); }
+    const x = Math.random(), n = x < 0.24 ? 0 : x < 0.68 ? 1 : x < 0.84 ? 2 : x < 0.94 ? 3 : x < 0.98 ? 4 : 5, l = pool.filter((q) => q.p.age <= 20 && q.r >= 56 && q.r <= 75).sort(() => Math.random() - 0.5).slice(0, n);
+    C.boom = { on: true, list: l.map((q) => { const from = Math.round(q.r), to = Math.min(97, from + ri(20, 27)); q.p.boom = 1; q.p.pot = Math.max(q.p.pot, Math.min(98, to + ri(1, 3))); return { id: q.id, name: q.p.name, flag: q.p.flag || '', country: q.p.country || '', age: q.p.age, team: q.team, lg: q.lg, from, to }; }) };
+  }
+  /** every step of the calendar brings them closer; at the first Major they are there */
+  function boomStep() {
+    if (!C.boom || !C.boom.on) return; const k = toMajor(); if (k === 0) { endBoom(); return; }
+    C.boom.list.forEach((e) => { const z = riser(e); if (!z) return; const old = z.p[z.k], up = Math.max(0, e.to - old) / (k + 1) * rnd(0.55, 1.4); lift(z, old + up); if (!e.seen && z.p[z.k] - e.from >= 8) { e.seen = true; own('rumour', `📈 Keep an eye on the bubble: <b>${esc(e.name)}</b> (${e.age}, ${esc(z.at)}) has climbed from ${e.from} to ${Math.round(z.p[z.k])} since the World Championship.`, { pid: z.p.id }); } });
+  }
+  function lift(z, r) { const p = z.p, old = p[z.k], v = z.k === 'r' ? Math.round(r * 10) / 10 : Math.round(r); if (v <= old) return; p[z.k] = v; if (p.pot < v) p.pot = Math.min(99, Math.ceil(v)); ['r1', 'r2'].forEach((q) => { if (p[q] != null) p[q] = clamp(p[q] + (v - old), 45, 99); }); }
+  const BOOM_T = ['A quiet year', 'A breakout year', 'A double breakout year', 'A golden generation'];
+  function endBoom() {
+    const b = C.boom; b.on = false; const l = b.list.map((e) => { const z = riser(e); if (!z) return null; lift(z, e.to); const r = Math.round(z.p[z.k]); z.p.bo = { s: C.season, from: e.from, to: r }; delete z.p.boom; return { id: e.id, name: e.name, flag: e.flag, country: e.country, age: e.age, team: e.team, lg: e.lg, from: e.from, to: r }; }).filter(Boolean); C.booms = C.booms || []; C.booms = C.booms.filter((x) => x.s !== C.season); C.booms.unshift({ s: C.season, list: l });
+    if (l.length) own('academy', `<span class="tag-hot">${BOOM_T[Math.min(3, l.length)].replace(/^A /, '')}</span> ${l.map((e) => `<b>${esc(e.name)}</b> (${esc(e.team)}) from ${e.from} to ${e.to}`).join(', ')}: ${l.length === 1 ? 'nobody saw this coming' : l.length + ' bubble players exploded'} between the World Championship and the first Major.`); bump();
+  }
+  const boomOf = (s) => (C.booms || []).find((x) => x.s === s) || null;
+  /** the mark of a season, for tables */
+  const boomMark = (s) => { const b = boomOf(s); return b && b.list.length ? ` <span class="bm" title="${esc(BOOM_T[Math.min(3, b.list.length)] + ': ' + b.list.map((e) => `${e.name} ${e.from} to ${e.to}`).join(', '))}">🚀${b.list.length > 1 ? ' ×' + b.list.length : ''}</span>` : ''; };
+  /** the season's breakout card: at the end of the season and in the history */
+  function boomHTML(s) {
+    const b = boomOf(s); if (!b) return ''; const n = b.list.length; return `<div class="bm-c bm-${Math.min(3, n)}"><header><b>${s}: ${BOOM_T[Math.min(3, n)].toLowerCase()}</b><small>${n ? (n === 1 ? 'One bubble player' : n + ' bubble players') + ' exploded between the World Championship and the first Major' : 'No bubble player exploded this time'}</small></header>${b.list.map((e) => { const z = riser(e), p = z && z.p, now = p ? Math.round(p[z.k]) : null; return `<div class="bm-r"><span><b>${e.flag} ${esc(e.name)}</b><small>${e.age} years · then at ${esc(e.team)}, ${esc(e.lg)}</small></span><span class="bm-n">${e.from} <i aria-hidden="true">→</i> <b>${e.to}</b> <em>+${e.to - e.from}</em></span><small class="bm-w">${p ? `Now: ${esc(z.at)}, ${now}` : 'No longer playing'}</small></div>`; }).join('')}</div>`;
+  }
+  const boomsHTML = () => { const l = C.booms || []; return `<section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Breakout years</h3>${l.length ? l.slice(0, 20).map((b) => boomHTML(b.s)).join('') : '<p class="help">Between the World Championship and the first Major, bubble players sometimes explode by 20 rating points or more. Those seasons are marked here.</p>'}</div></section>`; };
+  /** a bubble player signs for a club: their team gets its compensation and a new talent */
+  function bubLeft(p, cid) { const t = bubTeam(p), id = p.bub; delete p.bub; if (!t) return; p.bubFrom = t.name; if (cid !== C.user && C.teams[cid]) C.teams[cid].budget -= bubFee(p); bubRookie(id); }
+  /** the AI clubs shop there too, when the window closes: you get the first go */
+  function aiBubble() {
+    if (!C.bubT) return; const pre = C.step === 0, weak = (id) => C.teams[id].roster.slice(0, 3).map((x) => C.players[x]).filter((q) => q && !q.pro).sort((a, b) => a.rating - b.rating)[0], sign = (p, id) => { const w = weak(id), from = bubTeam(p).name; removeFromTeam(w.id); C.fa.push(w.id); joinTeam(p.id, id, salaryFor(p.rating), ri(2, 3)); return from; }, clubs = (p, tier) => Object.keys(C.teams).filter((id) => { if (id === C.user || (C.pro && C.players[C.pro.pid] && C.players[C.pro.pid].team === id)) return false; const t = C.teams[id], w = t.roster.length >= 3 && weak(id); return w && t.region === p.region && w.rating <= p.rating - 2 && minTierFor(p) <= (t.tier || 1) + tier; }).sort((a, b) => ovr(b) - ovr(a));
+    bubs().filter((p) => p.rating >= 80).sort((a, b) => b.rating - a.rating).forEach((p) => { if (Math.random() > (pre ? 0.3 : 0.88)) return; let l = clubs(p, 1); if (!l.length) l = clubs(p, 4); if (!l.length) return; const id = l[Math.floor(Math.random() * Math.min(4, l.length))], from = sign(p, id); news('transfer', `<span class="tag-hot">From the bubble</span> <b>${esc(C.teams[id].name)}</b> sign <b>${esc(p.name)}</b> (${p.rating}) from ${esc(from)}.`, { pid: p.id, to: id, fee: 0 }); });
+    let left = pre ? 6 : 3; bubs().sort(() => Math.random() - 0.5).forEach((p) => { if (!left || p.rating >= 80 || p.boom) return; const l = clubs(p, 0).reverse(); if (!l.length) return; const id = l[Math.floor(Math.random() * Math.min(6, l.length))], from = sign(p, id); left--; minorMove(`<b>${esc(p.name)}</b> joins ${esc(C.teams[id].name)} from bubble team ${esc(from)}.`); });
+  }
+  /** a new season: the older ones move on, new ones come up */
+  function bubYear() { if (!C.bubT) return; bubs().forEach((p) => { if (p.boom) return; if (p.age >= 23 || Math.random() < 0.16) { const id = p.bub; if (p.rating >= 66) { delete p.bub; C.fa.push(p.id); } else delete C.players[p.id]; bubRookie(id); } }); C.shortlist = (C.shortlist || []).filter((x) => C.players[x]); }
+  const riseOf = (p) => (p.bw != null ? p.rating - p.bw : 0), riseChip = (p) => (riseOf(p) >= 4 ? `<i class="bm-up" title="Up ${riseOf(p)} since the World Championship">▲ ${riseOf(p)}</i>` : ''), boTag = (p) => (p.bo ? `<i class="bm-tag" title="Went from ${p.bo.from} to ${p.bo.to} in the ${p.bo.s} breakout year">🚀 ${p.bo.s}</i>` : '');
+
   /* ---------------- scene changes ----------------
      Clubs come and go like in the real circuit: organisations from the 2026 season that sat out 2027 return
      (re-signing old players who are free, or buying a roster), big esports organisations from other games
@@ -3061,6 +3121,7 @@
       if (from && fee >= 150000) news('transfer', line, { pid: p.id, from, to: buyer, fee }); else minorMove(line);
     }
     ai.forEach(aiFill);
+    try { aiBubble(); ai.forEach(aiFill); } catch (e) { /* the bubble scene never stops the window */ }
     headlines.reverse().forEach(([m, h]) => news('transfer', h, m)); // biggest clubs' deals end up on top
     if (X()) X().onWindow();
     if (P()) P().afterWindow();
@@ -3190,6 +3251,7 @@
     C.step = 0;
     if (RT()) RT().takeJob(); // (a job in the RLCS, if one was accepted)
     if (RT()) RT().onNewSeason();
+    bubCare(); bubYear(); boomStep();
     C.review = null;
     sceneLeaves();
     resetPoints();
@@ -3952,6 +4014,7 @@
         : `${ids.length ? `<button class="btn primary" data-action="career-play"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> ${mine.length ? 'Play' : 'Watch'} event</button>` : ''}<button class="btn ${ids.length ? '' : 'primary'}" data-action="career-sim">Simulate event${W ? '' : 's'}</button>`}</div>`;
   }
   function renderHub(app) {
+    if (!C.boomV || !RT() === !C.bubT) { bubCare(); save(); }
     const st = step();
     const viewer = V();
     const me = viewer ? { name: 'Neutral viewer', region: homeReg(), roster: [], budget: 0 } : userTeam();
@@ -3986,7 +4049,7 @@
     } else if (viewer && st.type === 'review') {
       if (!C.review) { seasonReview(); save(); }
       const R = C.review, H = C.history[0] || {};
-      next = `<p>Season ${C.season} is over. ${R.champion ? `<b>${esc(C.teams[R.champion].name)}</b> are world champions.` : ''}</p>
+      next = `<p>Season ${C.season} is over. ${R.champion ? `<b>${esc(C.teams[R.champion].name)}</b> are world champions.` : ''}</p>${boomHTML(C.season)}
         <div class="kv"><span>Kick-Off</span><b>${esc(H.ko || '—')}</b></div>
         <div class="kv"><span>${esc(H.m1c || 'Major 1')} Major</span><b>${esc(H.m1 || '—')}</b></div><div class="kv"><span>${esc(H.m2c || 'Major 2')} Major</span><b>${esc(H.m2 || '—')}</b></div>
         <div class="kv"><span>Esports World Cup</span><b>${esc(H.ewc || '—')}</b></div>
@@ -4014,7 +4077,7 @@
         next = `<p><b>The board has run out of patience — you have been sacked.</b> Your history and trophies stay with you. Pick your next job:</p>
           <div class="team-grid">${(C.jobs || []).map((id) => { const tt = teamObj(id); return `<button class="browse-item" data-action="career-job" data-id="${id}">${api.badge(tt)}<span class="meta"><b>${esc(tt.name)}</b><small>${esc(api.regions[tt.region])} · OVR ${tt.ovr}</small></span></button>`; }).join('')}</div>
           <p class="help">After you choose, start the next season from the new club.</p>`;
-      } else next = `<p>Season ${C.season} is over. ${R.champion ? `<b>${esc(C.teams[R.champion].name)}</b> are world champions.` : ''}</p>
+      } else next = `<p>Season ${C.season} is over. ${R.champion ? `<b>${esc(C.teams[R.champion].name)}</b> are world champions.` : ''}</p>${boomHTML(C.season)}
         <div class="kv"><span>Sponsorship</span><b>+${money(R.sponsor)}</b></div><div class="kv"><span>Salaries paid</span><b>-${money(R.salaries)}</b></div>${R.upkeep ? `<div class="kv"><span>Academy upkeep</span><b>-${money(R.upkeep)}</b></div>` : ''}
         <div class="kv"><span>Season MVP</span><span>${R.mvp ? esc(R.mvp.name) + ' · ' + esc(C.teams[R.mvp.team] ? C.teams[R.mvp.team].name : '') : '—'}</span></div>
         <div class="kv"><span>Top scorer</span><span>${R.topG ? esc(R.topG.name) + ' · ' + R.topG.g + ' goals' : '—'}</span></div>
@@ -4065,7 +4128,7 @@
     const newsCats = X() ? `<div class="seg nk-cats" role="tablist" aria-label="News categories">${X().newsCats().map(([k, l]) => `<button class="${(ui.newsCat || 'all') === k ? 'active' : ''}" data-action="x-newscat" data-v="${k}">${esc(l)}</button>`).join('')}</div>` : '';
     const newsHtml = `<div class="pulse">${newsCats}${newsList.map((n, i) => !X() || X().newsIn(n.kind, ui.newsCat) ?  `<div class="story ${n.kind === 'trophy' ? 'win' : n.kind === 'transfer' ? 'upset' : ''}${i < fresh ? ' fresh' : ''}"><small>${i < fresh ? '<span class="new-tag">New</span>' : ''}${X() ? `<span class="nk nk-${esc(n.kind)}">${esc(X().kindLabel(n.kind))}</span>` : ''}${esc(n.when)}</small>${n.html}</div>` : '').join('') || '<p class="muted">No stories in this category yet.</p>'}</div>`;
     const past = C.history.filter((h) => !h.viewer), historyHtml = viewer ? '' : past.length ? `<div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th>Points</th><th>Region</th><th>Best Open</th><th>Majors</th><th>Worlds</th><th class="l">World champion</th><th class="l">1v1 / 2v2 champions</th><th class="l">Nations Cup / FIFAe</th><th class="l">Objectives</th></tr></thead><tbody>
-      ${past.map((h) => `<tr><td class="l">${h.season}</td><td>${h.points}</td><td>${E.ordinal(h.regRank)}</td><td>${h.bestOpen}</td><td>${h.majors}/2</td><td>${esc(h.worlds)}</td><td class="l">${esc(h.champion)}</td><td class="l">${esc(h.d1 || '—')} / ${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')} / ${esc(h.fifae || '—')}</td><td class="l">${h.objectives.map((o) => (o.ok ? '✓ ' : '✗ ') + esc(o.t)).join(' · ')}</td></tr>`).join('')}
+      ${past.map((h) => `<tr><td class="l">${h.season}${boomMark(h.season)}</td><td>${h.points}</td><td>${E.ordinal(h.regRank)}</td><td>${h.bestOpen}</td><td>${h.majors}/2</td><td>${esc(h.worlds)}</td><td class="l">${esc(h.champion)}</td><td class="l">${esc(h.d1 || '—')} / ${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')} / ${esc(h.fifae || '—')}</td><td class="l">${h.objectives.map((o) => (o.ok ? '✓ ' : '✗ ') + esc(o.t)).join(' · ')}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="muted" style="font-size:13px">Your finished seasons will appear here.</p>';
     // ---- feature panel (news carousel) ----
     const slides = buildSlides(st, me, t, reg, newsList);
@@ -4168,7 +4231,7 @@
         <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Season ${C.season} results</h3>
           <div class="table-wrap"><table class="st"><thead><tr><th class="l">Event</th><th class="l">Where</th><th>Your result</th></tr></thead><tbody>${evRows}</tbody></table></div>
           <div class="action-row"><button class="btn danger" data-action="career-quit">End career</button></div></div></section>`;
-    } else if (tab === 'history' && viewer) { body = viewerHistory() + rollHTML() + (X() ? X().historyExtras() : '');
+    } else if (tab === 'history' && viewer) { body = viewerHistory() + boomsHTML() + rollHTML() + (X() ? X().historyExtras() : '');
     } else if (tab === 'history') {
       const H = past;
       const bestW = H.map((h) => h.worlds).filter((w) => w && w !== 'DNQ');
@@ -4176,7 +4239,7 @@
       const cabinet = C.trophies.length ? `<div class="hi-cab">${C.trophies.slice().reverse().map((x) => `<div class="hi-trophy"><span aria-hidden="true">🏆</span><b>${esc(x.title)}</b><small>${x.season}</small></div>`).join('')}</div>` : '<p class="muted" style="font-size:13px">No trophies yet. Win an Open, a Major or Worlds to fill the cabinet.</p>';
       body = `<section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Career history</h3>${historyHtml}</div></section>
         <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${cabinet}</div></section>
-          <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${rollHTML()}${X() ? X().historyExtras() : ''}`;
+          <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${boomsHTML()}${rollHTML()}${X() ? X().historyExtras() : ''}`;
     }
     else if (tab === 'central' && rt) body = rt.centralHTML(st);
     else if (tab === 'central') {
@@ -4184,7 +4247,7 @@
       const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${matchTile() || notifTile()}${standTile(reg, table, slots, seasonView ? 'season' : splitKey, lcqSet, wqSet)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
       if ((!C.pred || C.pred.season !== C.season) && C.step <= 1) { makePredictions(); save(); }
       if (!V() && C.user && (!C.fanStart || C.fanStart.season !== C.season) && C.step <= 1) { C.fanStart = { season: C.season, n: fansOf(C.user) }; save(); }
-      body = `${hub}${todoHTML()}${predHTML()}${tiles}`;
+      body = `${hub}${st.type === 'review' && boomOf(C.season) ? `<section class="fc-panel bm-p"><div class="fc-panel-body">${boomHTML(C.season)}</div></section>` : ''}${todoHTML()}${predHTML()}${tiles}`;
     }
     else if (tab === 'season') body = `${(() => { const w = calWhat(); return w ? `<div class="fc-season-adv">${advanceStrip(w.what)}</div>` : ''; })()}<div class="fc-central"><section class="fc-panel fc-main">${view === 'next' ? calendarHTML() : mainView}</section>${sideCard}</div>${tiles}`;
     if (rt && (tab === 'season' || tab === 'teams' || tab === 'rlhist' || (tab === 'transfers' && ui.nrRl))) body = rt.cornerHTML(tab) + body;
@@ -4351,7 +4414,7 @@
   /** Viewer: champions of every season, and the clubs with the most titles. */
   function viewerHistory() {
     const H = C.history.filter((h) => h.viewer || h.m1);
-    const rows = H.map((h) => `<tr><td class="l"><b>${h.season}</b></td><td class="l">🏆 ${esc(h.champion || '—')}${h.wc ? ` <span class="muted">· ${esc(h.wc)}</span>` : ''}</td><td class="l">${esc(h.runnerUp || '—')}</td><td class="l">${esc(h.ko || '—')}</td>${h.mj ? `<td class="l">${h.mj.map((x) => `${esc(x[0])}: <b>${esc(x[1] || '—')}</b>${x[2] ? ` <span class="muted">· ${esc(x[2])}</span>` : ''}`).join('<br>') || '—'}</td>` : `<td class="l">${esc(h.m1 || '—')}${h.m1c ? ` <span class="muted">· ${esc(h.m1c)}</span>` : ''}</td><td class="l">${esc(h.m2 || '—')}${h.m2c ? ` <span class="muted">· ${esc(h.m2c)}</span>` : ''}</td>`}<td class="l">${esc(h.ewc || '—')}</td><td class="l">${esc(h.d1 || '—')}</td><td class="l">${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')}</td><td class="l">${esc(h.fifae || '—')}</td><td class="l">${esc(h.mvp || '—')}</td><td class="l">${esc(h.topG || '—')}</td></tr>`).join('');
+    const rows = H.map((h) => `<tr><td class="l"><b>${h.season}</b>${boomMark(h.season)}</td><td class="l">🏆 ${esc(h.champion || '—')}${h.wc ? ` <span class="muted">· ${esc(h.wc)}</span>` : ''}</td><td class="l">${esc(h.runnerUp || '—')}</td><td class="l">${esc(h.ko || '—')}</td>${h.mj ? `<td class="l">${h.mj.map((x) => `${esc(x[0])}: <b>${esc(x[1] || '—')}</b>${x[2] ? ` <span class="muted">· ${esc(x[2])}</span>` : ''}`).join('<br>') || '—'}</td>` : `<td class="l">${esc(h.m1 || '—')}${h.m1c ? ` <span class="muted">· ${esc(h.m1c)}</span>` : ''}</td><td class="l">${esc(h.m2 || '—')}${h.m2c ? ` <span class="muted">· ${esc(h.m2c)}</span>` : ''}</td>`}<td class="l">${esc(h.ewc || '—')}</td><td class="l">${esc(h.d1 || '—')}</td><td class="l">${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')}</td><td class="l">${esc(h.fifae || '—')}</td><td class="l">${esc(h.mvp || '—')}</td><td class="l">${esc(h.topG || '—')}</td></tr>`).join('');
     const count = {};
     // custom season structures keep every Major's winner in h.mj (any number of splits); the RLCS calendar has m1/m2
     H.forEach((h) => { [['w', h.champion]].concat(Array.isArray(h.mj) ? h.mj.map((x) => ['m', x[1]]) : [['m', h.m1], ['m', h.m2]]).forEach(([k, n]) => { if (!n || n === '—') return; count[n] = count[n] || { w: 0, m: 0 }; count[n][k]++; }); });
@@ -4455,14 +4518,15 @@
 
   function nextWindowLabel() {
     const k = SCH().findIndex((x, i) => i > C.step && x.type === 'window');
-    return k > 0 ? SCH()[k].name.toLowerCase() : 'the next pre-season';
+    return k > 0 ? SCH()[k].name.toLowerCase() : 'next pre-season';
   }
   function scoutNote(p) {
-    if (V()) { const club = p.team && C.teams[p.team]; return `${club ? esc(club.name) + ' value' : 'As a free agent,'} <b>${esc(p.name)}</b> ${club ? 'at about <b>' + money(valueFor(p)) + '</b>' : 'would cost no fee'}. ${p.pot - p.rating >= 5 ? `Scouts expect growth towards ~${p.pot}.` : p.age >= 27 ? 'At this age, decline is closer than growth.' : 'Close to the expected peak.'}${p.wonder ? ' One of the wonderkids of this generation.' : ''}${club && p.contract <= 1 ? ' The contract ends this season.' : ''}`; }
+    if (V()) { const club = p.team && C.teams[p.team]; return `${p.bub ? `Plays for ${esc(bubTeam(p).name)} in ${esc(bubTeam(p).lg)}, below the RLCS. ` : ''}${club ? esc(club.name) + ' value' : 'As a free agent,'} <b>${esc(p.name)}</b> ${club ? 'at about <b>' + money(valueFor(p)) + '</b>' : 'would cost no fee'}. ${p.pot - p.rating >= 5 ? `Scouts expect growth towards ~${p.pot}.` : p.age >= 27 ? 'At this age, decline is closer than growth.' : 'Close to the expected peak.'}${p.wonder ? ' One of the wonderkids of this generation.' : ''}${club && p.contract <= 1 ? ' The contract ends this season.' : ''}`; }
     const ask = askingSalary(p, C.user);
     if (p.team === C.user) {
       return `${esc(p.name)} is valued at <b>${money(valueFor(p))}</b>. ${p.contract <= 1 ? 'The contract ends this season, so extend it or the player can leave for free.' : `A club in your region would pay around ${money(Math.round(valueFor(p) * 0.95 / 1000) * 1000)}.`}`;
     }
+    if (p.bub) return `${esc(p.name)} plays for ${esc(bubTeam(p).name)}, below the RLCS. There is no transfer fee, but the team gets <b>${money(bubFee(p))}</b> compensation. ${esc(p.name)} wants about <b>${money(ask)}</b> per season${p.pot - p.rating >= 5 ? ' and still has room to grow' : ''}${minTierFor(p) > tierOf(C.user) ? `, but expects at least ${aTier(minTierFor(p)).replace(/(\w+)$/, '<b>$1</b>')} org` : ''}.`;
     if (!p.team) return `Free agent, so there is no transfer fee. ${esc(p.name)} wants about <b>${money(ask)}</b> per season${p.pot - p.rating >= 5 ? ` and still has room to grow (potential ~${p.pot})` : ''}${minTierFor(p) > tierOf(C.user) ? `, but expects at least ${aTier(minTierFor(p)).replace(/(\w+)$/, '<b>$1</b>')} org` : ''}.`;
     const club = C.teams[p.team];
     const best = club.roster.every((x) => !C.players[x] || C.players[x].rating <= p.rating);
@@ -4514,7 +4578,7 @@
     const open = isWindow();
     const tab = ui.thTab || 'scout';
     const q = (ui.thQ || '').toLowerCase();
-    const reg = ui.thReg || me.region;
+    const reg = ui.thReg || (tab === 'bubble' ? 'all' : me.region);
     const sort = ui.thSort || (tab === 'solo' ? 'r1' : 'ovr');
     C.shortlist = (C.shortlist || []).filter((id) => C.players[id]);
     const sl = new Set(C.shortlist);
@@ -4523,10 +4587,11 @@
     else if (tab === 'shortlist') pool = C.shortlist.map((id) => C.players[id]).filter((p) => p && p.team !== C.user);
     else if (tab === 'squad') pool = roster.slice();
     else if (tab === 'solo') pool = soloList();
+    else if (tab === 'bubble') pool = bubs().filter((p) => reg === 'all' || p.region === reg);
     else if (tab === 'scout') pool = Object.values(C.players).filter((p) => p.team && p.team !== C.user && C.teams[p.team] && (reg === 'all' || C.teams[p.team].region === reg));
     if (tab !== 'squad' && tab !== 'activity') {
-      pool = pool.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.team && C.teams[p.team].name.toLowerCase().includes(q)));
-      const key = { ovr: (p) => -p.rating, r2: (p) => -E.modeRating(p, 2), r1: (p) => -E.modeRating(p, 1), pot: (p) => -p.pot, age: (p) => p.age, value: (p) => -valueFor(p) }[sort] || ((p) => -p.rating);
+      pool = pool.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.team && C.teams[p.team].name.toLowerCase().includes(q)) || (p.bub && (bubTeam(p).name + ' ' + bubTeam(p).lg).toLowerCase().includes(q)));
+      const key = { ovr: (p) => -p.rating, r2: (p) => -E.modeRating(p, 2), r1: (p) => -E.modeRating(p, 1), pot: (p) => -p.pot, age: (p) => p.age, value: (p) => -valueFor(p), rise: (p) => -riseOf(p) }[sort] || ((p) => -p.rating);
       pool.sort((a, b) => key(a) - key(b) || b.rating - a.rating);
       pool = pool.slice(0, 60);
       const picked = ui.thSel && C.players[ui.thSel];
@@ -4545,12 +4610,12 @@
         <div class="th-stat"><small>Roster</small><b>${roster.length}/4</b><span class="th-slots" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<i class="${i < roster.length ? 'f' : ''}${i === 3 ? ' sub' : ''}"></i>`).join('')}</span></div>`}
         <div class="th-stat"><small>${V() ? 'Watchlist' : 'Shortlist'}</small><b>${C.shortlist.length}</b><span>players tracked</span></div>
       </div>`;
-    const TT = [['scout', 'Scout players'], ...(X() ? [['rank', 'Talent rankings']] : []), ['fa', 'Free agents · ' + C.fa.length], ['solo', '1v1 specialists · ' + soloList().length], ['shortlist', (V() ? 'Watchlist · ' : 'Shortlist · ') + C.shortlist.length], ['squad', 'My squad'], ['activity', V() ? 'Transfer news' : 'Activity']].filter(([k]) => !V() || k !== 'squad');
+    const TT = [['scout', 'Scout players'], ...(X() ? [['rank', 'Talent rankings']] : []), ['bubble', 'Bubble scene · ' + bubs().length], ['fa', 'Free agents · ' + C.fa.length], ['solo', '1v1 specialists · ' + soloList().length], ['shortlist', (V() ? 'Watchlist · ' : 'Shortlist · ') + C.shortlist.length], ['squad', 'My squad'], ['activity', V() ? 'Transfer news' : 'Activity']].filter(([k]) => !V() || k !== 'squad');
     const tabs = `<div class="th-tabs" role="tablist">${TT.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="th-tab" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
     const tools = tab === 'squad' || tab === 'activity' ? '' : `<div class="th-tools">
         <div class="search"><input class="input" id="thQ" placeholder="Search players or teams" value="${esc(ui.thQ || '')}" aria-label="Search players or teams" /></div>
-        ${tab === 'scout' ? `<div class="seg th-reg">${[['all', 'All'], ...REGIONS.map((k) => [k, k])].map(([k, v]) => `<button class="${k === reg ? 'active' : ''}" data-action="th-reg" data-v="${k}">${v}</button>`).join('')}</div>` : ''}
-        <label class="th-sort">Sort <select class="select" id="thSort">${[['ovr', '3v3 rating'], ['r2', '2v2 rating'], ['r1', '1v1 rating'], ['pot', 'Potential'], ['value', 'Value'], ['age', 'Youngest']].map(([k, v]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        ${tab === 'scout' || tab === 'bubble' ? `<div class="seg th-reg">${[['all', 'All'], ...REGIONS.map((k) => [k, k])].map(([k, v]) => `<button class="${k === reg ? 'active' : ''}" data-action="th-reg" data-v="${k}">${v}</button>`).join('')}</div>` : ''}
+        <label class="th-sort">Sort <select class="select" id="thSort">${[['ovr', '3v3 rating'], ['r2', '2v2 rating'], ['r1', '1v1 rating'], ['pot', 'Potential'], ['value', 'Value'], ['age', 'Youngest']].concat(tab === 'bubble' ? [['rise', 'Rising fastest']] : []).map(([k, v]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>`;
     if (tab === 'rank' && X()) return `<div class="th"><div class="th-crumb">Career <span aria-hidden="true">›</span> <b>Transfer hub</b></div>${stats}${tabs}${X().talentHTML()}</div>`;
     let list;
@@ -4559,15 +4624,15 @@
       list = `<div class="th-feed"><div class="tile-kicker th-feed-h">Headline moves</div>${moves.slice(0, 40).map((n) => `<div class="th-feed-row"><small>${esc(n.when)}</small><span>${n.html}</span></div>`).join('') || '<p class="muted th-empty">No transfers yet. Moves by every club appear here.</p>'}
         ${minor.length ? `<div class="tile-kicker th-feed-h">Other moves</div>${minor.slice(0, 40).map((n) => `<div class="th-feed-row minor"><small>${esc(n.when)}</small><span>${n.html}</span></div>`).join('')}` : ''}</div>`;
     } else {
-      const head = `<div class="th-row th-headrow" aria-hidden="true"><span></span><span>${tab === 'squad' ? 'Player · role' : 'Player · club'}</span><span class="th-c">Age</span><span class="th-c">3v3</span><span class="th-c th-m">2v2</span><span class="th-c th-m">1v1</span><span class="th-c hide-sm">Pot.</span><span class="th-c">${tab === 'fa' ? 'Asks' : tab === 'squad' ? 'Salary' : 'Value'}</span><span></span></div>`;
+      const head = `<div class="th-row th-headrow" aria-hidden="true"><span></span><span>${tab === 'squad' ? 'Player · role' : 'Player · club'}</span><span class="th-c">Age</span><span class="th-c">3v3</span><span class="th-c th-m">2v2</span><span class="th-c th-m">1v1</span><span class="th-c hide-sm">Pot.</span><span class="th-c">${tab === 'fa' || tab === 'bubble' ? 'Asks' : tab === 'squad' ? 'Salary' : 'Value'}</span><span></span></div>`;
       const rows = pool.map((p) => {
         const club = C.teams[p.team || (p.solo && p.soloClub) || ''];
         if (p.solo) { const sc = club && teamObj(club.id); return `<button class="th-row ${sel && sel.id === p.id ? 'on' : ''}" data-action="th-sel" data-id="${p.id}">${avatar(p)}<span class="th-who"><b>${p.flag || ''} ${esc(p.name)}</b><small>${club ? `${api.badge(sc, 'sm')}<span>${esc(club.name)} · 1v1${club.id === C.user ? ' (yours)' : ''}</span>` : `<span>Unsigned · ${esc(p.region)} · 1v1 only</span>`}</small></span><span class="th-c">${ageLabel(p)}</span><span class="th-c th-ovr">${p.rating}</span><span class="th-c th-m">${E.modeRating(p, 2)}</span><span class="th-c th-m up th-solo1">${E.modeRating(p, 1)}${formDot(p)}</span><span class="th-c hide-sm">~${p.pot}</span><span class="th-c th-val">${money(soloSalary(p))}</span><span class="th-star"></span></button>`; }
-        const sub = tab === 'squad' ? (me.roster.indexOf(p.id) < 3 ? 'Starter' : 'Substitute') + ' · ' + p.contract + 'y left' : club ? `${api.badge(teamObj(p.team), 'sm')}<span>${esc(club.name)}</span>` : 'Free agent';
-        const val = tab === 'fa' ? askingSalary(p, C.user) : tab === 'squad' ? p.salary : valueFor(p);
-        return `<button class="th-row ${sel && sel.id === p.id ? 'on' : ''}" data-action="th-sel" data-id="${p.id}">${avatar(p)}<span class="th-who"><b>${p.flag || ''} ${esc(p.name)}</b><small>${sub}</small></span><span class="th-c">${ageLabel(p)}</span><span class="th-c th-ovr">${p.rating}${formDot(p)}</span>${(() => { const r2 = E.modeRating(p, 2), r1 = E.modeRating(p, 1), c = (v) => (v >= p.rating + 3 ? 'up' : v <= p.rating - 4 ? 'down' : ''); return `<span class="th-c th-m ${c(r2)}">${r2}</span><span class="th-c th-m ${c(r1)}">${r1}</span>`; })()}<span class="th-c hide-sm">~${p.pot}</span><span class="th-c th-val">${money(val)}</span><span class="th-star" aria-label="${sl.has(p.id) ? 'Shortlisted' : ''}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg>' : ''}</span></button>`;
+        const sub = tab === 'squad' ? (me.roster.indexOf(p.id) < 3 ? 'Starter' : 'Substitute') + ' · ' + p.contract + 'y left' : club ? `${api.badge(teamObj(p.team), 'sm')}<span>${esc(club.name)}</span>` : p.bub ? `${api.badge(bubObj(bubTeam(p)), 'sm')}<span>${esc(bubTeam(p).name)} · ${esc(bubTeam(p).lg)}</span>` : 'Free agent';
+        const val = tab === 'fa' || p.bub ? askingSalary(p, C.user) : tab === 'squad' ? p.salary : valueFor(p);
+        return `<button class="th-row ${sel && sel.id === p.id ? 'on' : ''}" data-action="th-sel" data-id="${p.id}">${avatar(p)}<span class="th-who"><b>${p.flag || ''} ${esc(p.name)} ${riseChip(p)}${boTag(p)}</b><small>${sub}</small></span><span class="th-c">${ageLabel(p)}</span><span class="th-c th-ovr">${p.rating}${formDot(p)}</span>${(() => { const r2 = E.modeRating(p, 2), r1 = E.modeRating(p, 1), c = (v) => (v >= p.rating + 3 ? 'up' : v <= p.rating - 4 ? 'down' : ''); return `<span class="th-c th-m ${c(r2)}">${r2}</span><span class="th-c th-m ${c(r1)}">${r1}</span>`; })()}<span class="th-c hide-sm">~${p.pot}</span><span class="th-c th-val">${money(val)}</span><span class="th-star" aria-label="${sl.has(p.id) ? 'Shortlisted' : ''}">${sl.has(p.id) ? '<svg class="ic ic-star-fill" aria-hidden="true"><use href="#i-star-fill"></use></svg>' : ''}</span></button>`;
       }).join('');
-      const empty = { shortlist: 'Your shortlist is empty. Select a player and press ☆ Shortlist to track them here.', fa: 'No free agents right now.', scout: 'No players match.', squad: 'Your roster is empty.' }[tab];
+      const empty = { shortlist: 'Your shortlist is empty. Select a player and press ☆ Shortlist to track them here.', fa: 'No free agents right now.', bubble: 'No bubble player matches.', scout: 'No players match.', squad: 'Your roster is empty.' }[tab];
       list = `${head}<div class="th-rows">${rows || `<p class="muted th-empty">${empty}</p>`}</div>`;
     }
     let detail;
@@ -4593,7 +4658,7 @@
       acts += `<button class="btn" data-action="career-edit-player" data-id="${p.id}">${global.RLIcon ? global.RLIcon('edit') : ''} Edit player</button>`;
       const why = V() ? '' : p.solo ? (open ? `1v1 specialists never play 3v3. Signed as your 1v1 player, ${esc(p.name)} enters the 1v1 Opens and Worlds for your club for ${money(soloSalary(p))} a season (2-year deal)${club && !mine ? `; ${esc(club.name)} want ${money(soloFee(p))} to let them go` : ''}.` : `1v1 deals happen in the transfer windows. Next: the ${esc(nextWindowLabel())}.`) : !mine && !open ? `Deals reopen at the ${esc(nextWindowLabel())}.` : !mine && roster.length >= 4 ? 'Your roster is full: sell or release a player first.' : mine && !open ? 'Contracts, sales and releases open in the next transfer window.' : '';
       detail = `<button class="th-back" data-action="th-top"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"></use></svg> Back to the list</button><div class="th-dhead" style="--tc:${(tobj && tobj.color) || 'var(--azure)'}">
-          <div class="th-dname"><small>${p.solo ? (club ? esc(club.name) + ' · 1v1 player' : '1v1 specialist · unsigned') : club ? esc(club.name) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${p.region ? ' · ' + esc(p.region) + ' player' : ''}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}${!V() && !mine && p.region && p.region !== userTeam().region ? ` · <i class="th-import" title="2/3 rule: if two of your three starters are ${esc(p.region)} players, your team moves to ${esc(api.regions[p.region] || p.region)} when the window closes.">import for you</i>` : ''}</span></div>
+          <div class="th-dname"><small>${p.solo ? (club ? esc(club.name) + ' · 1v1 player' : '1v1 specialist · unsigned') : club ? esc(club.name) : p.bub ? esc(bubTeam(p).name) + ' · ' + esc(bubTeam(p).lg) : 'Free agent'}</small><b>${esc(p.name)}</b><span>${p.flag || ''} ${esc(p.country || '')} · Age ${ageLabel(p)}${p.region ? ' · ' + esc(p.region) + ' player' : ''}${mine ? ' · ' + (idx < 3 ? 'Starter' : 'Substitute') : ''}${!V() && !mine && p.region && p.region !== userTeam().region ? ` · <i class="th-import" title="2/3 rule: if two of your three starters are ${esc(p.region)} players, your team moves to ${esc(api.regions[p.region] || p.region)} when the window closes.">import for you</i>` : ''}</span></div>
           <div class="th-dovr"><small>3v3 ${seasonTrend(p)}</small><b>${p.rating}</b><span class="th-modes"><span title="2v2 rating">2v2 <b>${E.modeRating(p, 2)}</b></span><span title="1v1 rating">1v1 <b>${E.modeRating(p, 1)}</b></span></span></div>
           <div class="th-dphoto">${ph ? `<img src="${esc(ph)}" alt="${esc(p.name)}" onerror="this.remove()">` : ''}<span>${esc(initialsOf(p.name))}</span></div>
         </div>
@@ -4611,6 +4676,7 @@
           </div>
           ${ratingHistory(p)}
           ${X() ? `<div class="x-th-pers">${X().persChip(p)}${p.team === C.user ? X().moraleBar(p) : ''}${p.clause ? `<small>Release clause ${money(p.clause)}</small>` : ''}${p.promise ? '<small>Promised a starting spot</small>' : ''}</div>` : ''}
+          ${p.bo ? `<p class="bm-line">🚀 Exploded in ${p.bo.s}: from ${p.bo.from} to ${p.bo.to} between the World Championship and the first Major.</p>` : riseOf(p) >= 4 ? `<p class="bm-line">▲ Up ${riseOf(p)} since the World Championship.</p>` : ''}
           <div class="th-note"><span class="th-note-i" aria-hidden="true">!</span><span>${scoutNote(p)}</span></div>
           <div class="th-actions">${acts}</div>
           ${why ? `<p class="help">${why}</p>` : ''}
@@ -4628,7 +4694,7 @@
     const p = C.players[pid];
     const me = userTeam();
     const fa = !p.team;
-    const fee = fa ? 0 : valueFor(p);
+    const fee = fa ? (p.bub ? bubFee(p) : 0) : valueFor(p);
     const ask = askingSalary(p, C.user);
     api.openModal(`${api.modalHead(fa ? 'Sign ' + p.name : 'Bid for ' + p.name, `${p.flag || ''} ${esc(p.country || '')} · age ${ageLabel(p)} · OVR ${p.rating} · ${fa ? 'free agent' : esc(C.teams[p.team].name)}`)}
       <div class="modal-body">
@@ -4643,7 +4709,7 @@
     const p = C.players[pid];
     const me = userTeam();
     const fa = !p.team;
-    const fee = fa ? 0 : Math.max(0, +document.getElementById('ofFee').value || 0);
+    const fee = fa ? (p.bub ? bubFee(p) : 0) : Math.max(0, +document.getElementById('ofFee').value || 0);
     const sal = Math.max(0, +document.getElementById('ofSal').value || 0);
     const years = +document.getElementById('ofYears').value;
     if (me.roster.length >= 4) return api.toast('Your roster is full (4).');
@@ -5432,10 +5498,11 @@
         X: () => X(), render: () => api.render(),
       });
       if (global.RLRoots) global.RLRoots.attach({
-        get C() { return C; }, E, CAL, BASE: SCHEDULE, SCH, hash, snake, NATION_COL, calRange, fmtDate, placeLabel, step, themeOf: (c) => { const k = hostKey(c); return (window.RL_EVENT_THEMES || {})[k] ? k : null; }, api: () => api, setupFirst, esc: (s) => api.esc(s), news: (k, h, m) => news(k, h, Object.assign({ nl: 1 }, m)), ovr, rlTeam: teamObj, placements, money, salaryFor, joinTeam, removeFromTeam, addPlayer, bump, save, avatar, newCareer,
+        get C() { return C; }, E, CAL, boomHTML: (x) => boomHTML(x), boomsHTML: () => boomsHTML(), boomMark: (x) => boomMark(x), BASE: SCHEDULE, SCH, hash, snake, NATION_COL, calRange, fmtDate, placeLabel, step, themeOf: (c) => { const k = hostKey(c); return (window.RL_EVENT_THEMES || {})[k] ? k : null; }, api: () => api, setupFirst, esc: (s) => api.esc(s), news: (k, h, m) => news(k, h, Object.assign({ nl: 1 }, m)), ovr, rlTeam: teamObj, placements, money, salaryFor, joinTeam, removeFromTeam, addPlayer, bump, save, avatar, newCareer,
       });
       if (global.RLCareerX) global.RLCareerX.attach({
         get C() { return C; }, api: () => api, esc: (s) => api.esc(s), news, teamObj, userTeam, V, homeReg, step, isWindow, REGIONS, money, ovr, standings,
+        bubFee: (p) => (p.bub ? bubFee(p) : 0), bubName: (p) => (bubTeam(p) || {}).name || '',
         salaryFor, valueFor, askingSalary, minTierFor, tierOf, tierName, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, ageLabel, diff, photoOf,
         openMarket, setObjectives, render: () => api.render(), slots: () => ({ major: slotM(), worlds: slotW() }),
       });
