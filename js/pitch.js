@@ -355,6 +355,7 @@
     });
     ['A', 'B'].forEach((side) => {
       const team = this.cars.filter((k) => k.side === side).sort((p, q) => len(p.x, p.y) - len(q.x, q.y) || p.y - q.y);
+      if (!team.length) return; // (a freestyle run: one car alone)
       team[0].kick = 'go';
       if (team.length === 2) team[1].kick = 'boost';
       else if (team[1]) { team[1].kick = 'cheat'; if (team[2]) team[2].kick = 'boost'; }

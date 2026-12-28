@@ -33,15 +33,16 @@
     dribbler: { n: 'Dribbler', d: 'Ball on the roof, then the flick. Hard to take off them.', key: ['mec'], o: { drb: 13, flk: 12, tch: 7, cmp: 4, chl: 3, red: -7, spe: -5, vis: -4, tap: -4, aer: -3, rst: -2 } },
     speedster: { n: 'Speedster', d: 'Always first. Presses, recovers and arrives again.', key: ['spd'], o: { spe: 11, rec: 9, kic: 7, bst: 4, chl: 4, red: 3, drb: -7, flk: -6, cmp: -5, pac: -4, wal: -2 } },
     enforcer: { n: 'Enforcer', d: 'Makes space with demos and wins the fifty-fifties.', key: ['def', 'spd'], o: { agg: 17, chl: 10, spe: 5, clr: 4, pow: 4, rst: -9, adr: -8, flk: -5, vis: -4, tap: -4 } },
+    freestyle: { n: 'Freestyle specialist', d: 'Nothing but mechanics. Lives for the perfect goal, not for the scoreboard.', key: ['mec'], only: 'mec', o: { rst: 26, adr: 25, wal: 25, flk: 24, aer: 23, drb: 19, tap: 14, fin: -4, red: -6, sha: -26, rot: -30, clr: -24, chl: -22, sav: -26, pac: -20, vis: -18, cen: -18, kic: -14, agg: -14 } },
     complete: { n: 'All-rounder', d: 'No weakness: does whatever the play needs.', key: [], o: {} },
   };
   const SK = Object.keys(STYLES);
   /** A sign for each playstyle, and its signature moves: what the match calls out when he does it (js/phys/physpitch.js tells). */
-  const ICON = { striker: '🎯', playmaker: '🧠', anchor: '⚓', keeper: '🧤', freestyler: '🤸', aerial: '🚀', dribbler: '🎩', speedster: '⚡', enforcer: '💥', complete: '⭐' };
+  const ICON = { striker: '🎯', playmaker: '🧠', anchor: '⚓', keeper: '🧤', freestyler: '🤸', aerial: '🚀', dribbler: '🎩', speedster: '⚡', enforcer: '💥', freestyle: '🎪', complete: '⭐' };
   const SIG = {
     striker: { shot: 'Shot', goal: 'Finish', volley: 'First time' }, playmaker: { pass: 'Pass', assist: 'Assist' }, anchor: { save: 'Save', clear: 'Clear' }, keeper: { save: 'Big save' },
     freestyler: { reset: 'Flip reset', carry: 'Air dribble', ceiling: 'Ceiling shot', wall: 'Off the wall' }, aerial: { aerial: 'Aerial', redirect: 'Redirect', dtap: 'Double tap' }, dribbler: { roof: 'Ball on the roof', flick: 'Flick' },
-    speedster: { rush: 'Full speed', kick: 'First to it' }, enforcer: { demo: 'Demo', hunt: 'On the hunt' }, complete: { shot: 'Shot', save: 'Save', assist: 'Assist' },
+    speedster: { rush: 'Full speed', kick: 'First to it' }, enforcer: { demo: 'Demo', hunt: 'On the hunt' }, complete: { shot: 'Shot', save: 'Save', assist: 'Assist' }, freestyle: { reset: 'Flip reset', carry: 'Air dribble', ceiling: 'Ceiling shot', wall: 'Off the wall' },
   };
   /** How often each playstyle comes up among players nobody has set by hand. */
   const MIX = [['striker', 15], ['playmaker', 14], ['anchor', 13], ['keeper', 8], ['freestyler', 9], ['aerial', 10], ['dribbler', 9], ['speedster', 9], ['enforcer', 6], ['complete', 7]];
@@ -71,7 +72,7 @@
   }
   const inner = (k) => (k === 'agg' ? 0.35 : 1); // (aggression is a manner of playing more than a quality)
   const catsOf = (v) => { const o = {}; CATS.forEach((c) => { let s = 0, w = 0; c.st.forEach(([k]) => { const q = inner(k); s += v[k] * q; w += q; }); o[c.k] = s / w; }); return o; };
-  const weight = (style, c, even) => (even || !STYLES[style].key.length ? 1 : STYLES[style].key.includes(c) ? 3 : 0.75);
+  const weight = (style, c, even) => (STYLES[style].only && !even ? (c === STYLES[style].only ? 1 : 0) : even || !STYLES[style].key.length ? 1 : STYLES[style].key.includes(c) ? 3 : 0.75);
   /** The overall from the stats: this is the calculation. even: every group counts the same (your own pro in a player career). */
   function overall(v, style, even) { const c = catsOf(v); let s = 0, w = 0; CATS.forEach(({ k }) => { const q = weight(style, k, even); s += c[k] * q; w += q; }); return s / w; }
 

@@ -3852,7 +3852,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
     let pos = this.tmp.set(0, 0, 0), look = this.tmp2.set(0, 0, 0), fov = 40, kPos = 2.4, kLook = 4;
     // flyover during the first countdown of a game: from high behind the blue goal round to the broadcast position
     const I = this.intro;
-    if (I && !I.done && !this.replay && this.cam.mode === 'auto') {
+    if (I && !I.done && !this.replay && !this.pitch.free && this.cam.mode === 'auto') {
       if (this.countdown && I.start == null) I.start = this.real;
       if (I.start != null) {
         const p = clamp((this.real - I.start) / 2.6, 0, 1), q = ease(p), a = lerp(-Math.PI * 0.95, -Math.PI * 0.5, q);
@@ -3867,9 +3867,14 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
         return;
       }
     }
-    const mode = this.replay ? 'replay' : this.cam.mode === 'auto' ? 'broadcast' : this.cam.mode;
+    const mode = this.replay ? 'replay' : this.pitch.free ? 'free' : this.cam.mode === 'auto' ? 'broadcast' : this.cam.mode;
     const G = this.goalInfo;
-    if (mode === 'replay') {
+    if (mode === 'free') { // a freestyle run (js/solo1v1.js): close to car and ball, from the open side, swinging round slowly; wider when the shot goes away
+      const k = S.cars[0], kx = k.x * SC, ky = k.y * SC, kz = k.z * SC, F = this.pitch.free, tt = this.pitch.simT || 0, away = Math.hypot(bx - kx, by - ky, bz - kz), late = tt > F.tF, w = late ? clamp((tt - F.tF) * 1.4, 0, 0.72) : 0.42;
+      if (this.freeS == null || Math.abs(ky) > 26) this.freeS = ky > 0 ? -1 : 1; const mx = lerp(kx, bx, w), my = lerp(ky, by, w), mz = lerp(kz, bz, w), nar = clamp(1.6 / (this.camera.aspect || 1.7), 1, 1.5);
+      const A = Math.PI * (0.66 + 0.1 * Math.sin(tt * 0.55)), R = clamp(5.6 + away * 0.72, 6.4, 21) * nar; pos.set(clamp(mx + Math.cos(A) * R, -(L - 250) * SC, (L - 250) * SC), clamp(mz * 0.74 + 1.4, 1.4, 17.5), clamp(my + this.freeS * Math.sin(A) * R, -W * SC + 2.5, W * SC - 2.5));
+      look.set(mx + 0.6, Math.max(0.7, mz), my); fov = 50; kPos = late ? 2.2 : 3.6; kLook = 8;
+    } else if (mode === 'replay') {
       const R = this.replay, p = (R.t - R.from) / Math.max(0.1, R.to - R.from), s = R.side === 'A' ? 1 : -1;
       if (p < 0.55) {
         // chase cam behind the ball, toward the goal it is going into
@@ -3965,7 +3970,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
     // player names over the cars
     this.carViews.forEach((cv, i) => {
       const k = S.cars[i] || cv.k;
-      if (k.dead > 0 || !cv.root.visible) return;
+      if (k.dead > 0 || !cv.root.visible || this.pitch.free) return;
       const p = cv.root.position, s = this.screenOf(p.x, p.y + 1.4, p.z);
       if (!s) return;
       const name = cv.k.name.length > 14 ? cv.k.name.slice(0, 13) + '…' : cv.k.name;

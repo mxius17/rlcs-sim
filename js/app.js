@@ -1386,6 +1386,7 @@
     return T.mapSeason;
   }
   /** The arena a game of the series is played in (js/stadiums.js): its season's rotation. */
+  const fzStadium = () => { const l = mapLineup(curSeason()), m = l && l.maps && l.maps[Math.floor(Math.random() * l.maps.length)]; return m ? m.id || m : null; }; // (a freestyle run: any map of the season)
   const stadiumOf = (gi, bo, T) => (window.RLStadiums ? window.RLStadiums.forGame(gi, bo, mapSeason(T || state.T)) : null);
   const mapNames = (se) => window.RLStadiums.rotation(se).map((s) => esc(s.name)).join(', ');
   /** The map rotation of a season, with a look at every other season's. */
@@ -3125,7 +3126,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     more: ['img/menu/more.webp', 'center 35%'], side: ['img/menu/side.webp', 'center 35%'],
     regions: ['img/menu/regions.webp', 'center 30%'], nations: ['img/menu/nations.webp', 'center 40%'],
     archive: ['img/menu/archive.webp', 'center 45%'], teams: ['img/menu/teams.webp', 'center 20%'],
-    gallery: ['img/menu/gallery.webp', 'center 40%'], teamdecals: ['img/menu/gallery.webp', 'center 40%'], settings: ['img/menu/settings.webp', 'center 45%'],
+    gallery: ['img/menu/gallery.webp', 'center 40%'], freestyle: ['img/menu/gallery.webp', 'center 40%'], teamdecals: ['img/menu/gallery.webp', 'center 40%'], settings: ['img/menu/settings.webp', 'center 45%'],
     // entries inside a sub-menu ("section:value") and deeper pages ("archive:2024") with a photo of their own
     'rlcs26:worlds': ['img/menu/walkout-worlds.webp', 'center 55%'], 'rlcs26:boston': ['img/menu/boston.webp', 'center 35%'], 'rlcs26:paris': ['img/menu/hug.webp', 'center 25%'],
     'archive:2025': ['img/menu/medal-kiss.webp', 'center 30%'], 'archive:2024': ['img/menu/g2-desk.webp', 'center 30%'],
@@ -3206,6 +3207,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     items.push({ k: 'rlcs26', t: 'RLCS 2026', c: TABS.rlcs26.c, a: 'hub-path', v: 'rlcs26', s: 'Worlds, Majors and every Open', prev: tabPrev('rlcs26', oddsPrev('worlds', 'World Championship')), after: oddsAfter });
     items.push({ k: 'more', t: 'Quick play', wm: 'Play', c: TABS.more.c, a: 'hub-path', v: 'more', s: 'Custom events, all-teams knockout, daily challenge', prev: tabPrev('more') });
     items.push({ k: 'side', t: '1v1 & 2v2', wm: '1v1 2v2', c: TABS.side.c, a: 'hub-path', v: 'side', s: 'Solo and duo championships', prev: tabPrev('side') });
+    if (window.RLFree) items.push({ k: 'freestyle', t: 'Freestyle', wm: 'Freestyle', c: '#a78bfa', a: 'nav', v: 'freestyle', s: 'Only the best goal counts',
+      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">One car, one ball</span><h2>Freestyle <em>tournaments</em></h2><p>Flip resets, ceiling shots, mustys: two freestylers, five judges, and the better goal goes through. Watch, or choose every trick yourself.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="freestyle">Open Freestyle</button></div>` });
     items.push({ k: 'regions', t: 'Regions', c: TABS.regions.c, a: 'hub-path', v: 'regions', s: 'A league season in every region', prev: tabPrev('regions') });
     if (nat.length) items.push({ k: 'nations', t: 'Nations', c: TABS.nations.c, a: 'hub-path', v: 'nations', s: 'National-team cups', prev: tabPrev('nations') });
     if (HIST.length) items.push({ k: 'archive', t: 'Archive', c: TABS.archive.c, a: 'hub-path', v: 'archive', s: 'Replay Season 1 to 2025', prev: tabPrev('archive') });
@@ -3861,7 +3864,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     }
     if (state.arch && state.view !== 'tournament') { state.T = state.arch.T; state.arch = null; } // back from a past event
     const root = document.documentElement;
-    { const tt = state.view === 'tournament' && state.T ? (state.T.title || E.FORMATS[state.T.format].name) : state.view === 'career' ? 'Career' : state.view === 'studio' ? 'Theme studio' : state.view === 'gallery' ? 'Theme gallery' : state.view === 'teamdecals' ? 'Decal gallery' : state.view === 'builder' ? 'Tournament builder' : state.view === 'world' ? 'Custom worlds' : state.view === 'setup' ? 'Custom tournament' : state.view === 'teams' ? 'Teams' : state.view === 'team' ? (getTeam(state.ui.teamId || '').name || 'Team') : '';
+    { const tt = state.view === 'tournament' && state.T ? (state.T.title || E.FORMATS[state.T.format].name) : state.view === 'career' ? 'Career' : state.view === 'studio' ? 'Theme studio' : state.view === 'freestyle' ? 'Freestyle' : state.view === 'gallery' ? 'Theme gallery' : state.view === 'teamdecals' ? 'Decal gallery' : state.view === 'builder' ? 'Tournament builder' : state.view === 'world' ? 'Custom worlds' : state.view === 'setup' ? 'Custom tournament' : state.view === 'teams' ? 'Teams' : state.view === 'team' ? (getTeam(state.ui.teamId || '').name || 'Team') : '';
       baseTitle = tt ? tt + ' · RL Esports Simulator' : 'RL Esports Simulator';
       const un = state.view === 'career' && window.RLCareer && window.RLCareer.unread ? window.RLCareer.unread() : 0;
       document.title = (un ? `(${Math.min(99, un)}) ` : '') + baseTitle; liveTitle(); }
@@ -3892,6 +3895,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     else if (state.view === 'builder' && window.RLBuilder) window.RLBuilder.render(app);
     else if (state.view === 'world' && window.RLWorld) window.RLWorld.render(app);
     else if (state.view === 'gallery') renderGallery();
+    else if (state.view === 'freestyle' && window.RLFree) window.RLFree.page(app, { render, toast, stadium: fzStadium });
     else if (state.view === 'teamdecals' && window.RLDecals) renderTeamDecals();
     else { state.view = 'home'; renderHome(); }
     // page entrance animation: only when the page (or tournament / stage tab / archive season) changes.
@@ -3921,6 +3925,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     if (a === 'wd-new') achUnlock('world');
     if (a === 'career-viewer' || a === 'career-pick' || a === 'career-orggo' || a === 'pro-start') setTimeout(() => { try { if (Object.keys(localStorage).some((k) => /^rlsim\.career\.v1/.test(k))) achUnlock('career'); } catch (e) { /* storage */ } }, 300);
     if (a.startsWith('wd-') && window.RLWorld && window.RLWorld.onAction(a, v, el)) return;
+    if (a.startsWith('fz-') && window.RLFree && window.RLFree.onAction(a, el)) return;
     if ((a.startsWith('career-') || a.startsWith('mk-') || a.startsWith('th-') || a.startsWith('x-') || a.startsWith('pro-') || a.startsWith('nr-')) && a !== 'career-out-sim' && window.RLCareer.onAction(a, el)) return;
     switch (a) {
       case 'career-out-sim': { closeModal(); const T = state.T; T.managedOutShown = true; T.championShown = true; window.RLCareer.simRest(T); save(); go('career'); break; }
@@ -4335,7 +4340,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-29c', items: [
+  const WHATS_NEW = { v: '2026-12-30a', items: [
+    ['🎪', 'Freestylers and freestyle tournaments', 'Two freestylers, one ball, five judges: only the best goal counts. Watch every run in 3D or build it yourself from flip resets, stalls, tornado spins, mustys and more. On the main menu under Freestyle.'],
+    ['🤸', 'A freestyle tour in the career', 'Five stops a season, up to the Freestyle World Championship. Sign a freestyler in the transfer hub, choose their tricks and win prize money for your club. They are all mechanics and never play normal matches.'],
     ['🚀', 'Breakout years', 'Between the World Championship and the first Major, bubble players can now explode by 20 rating points or more. Usually it is one a year, in some years nobody, and now and then a whole generation. The season review and the history mark those seasons and show who it was.'],
     ['🔭', 'Scout the bubble in the RLCS career', 'The transfer hub has a “Bubble scene” tab with teams from all 16 leagues below the RLCS, Rival Rush included. Sign their players for a small compensation, and spot the next star before the others do.'],
     ['🌍', 'Bubble World Cup and World Championship', 'Nine new tournaments a year in the grassroots career: Winter Cup, Rookie Rumble for under-18s, Bubble Masters, Duo Dash (2v2), Bubble World Cup with 32 teams from all leagues, Solo Showdown (1v1), Talents Nations Cup, Chaos Night and the Bubble World Championship.'],
@@ -4434,6 +4441,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     add('Page', 'Pick’em record', 'Your tournament predictions', () => openPickRecord());
     add('Page', 'Trophy room', 'Every tournament you finished', () => openTrophyRoom());
     if (window.RLDecals) TDC_TABS.forEach(([k, n, d]) => add('Page', n, 'Decal gallery · ' + d, () => { state.ui.tdcTab = k; state.ui.tdcQ = ''; go('teamdecals'); }));
+    if (window.RLFree) add('Page', 'Freestyle', 'Freestyle tournaments and the trick lab', () => go('freestyle'));
     add('Page', 'Theme gallery', 'Every host city and event theme', () => go('gallery'));
     add('Page', 'Daily challenge', 'Today’s eight-team bracket', () => openDaily());
     add('Page', 'All-star draft', 'Draft against an AI rival', () => openDraft());
@@ -4493,7 +4501,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: scout the bubble scene, and breakout years.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: freestylers and freestyle tournaments.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
@@ -4522,7 +4530,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     prepare: (cfg, title, extra) => { stopLive(); const T = E.buildTournament(cfg, getTeam); T.cfg = JSON.parse(JSON.stringify(cfg)); T.title = title || null; if (extra) Object.assign(T, extra); T.dec = decEra(T); E.refresh(T); T.uid = newUid(); state.arch = null; state.T = T; state.ui.stageTab = null; save(); return T; },
     saveApp: () => save(),
     playLive: (mid) => { go('tournament'); startLive(mid); },
-    archive: archiveEvent, openArchive: openArchiveList, mapLineup,
+    archive: archiveEvent, openArchive: openArchiveList, mapLineup, fzStadium,
     regions: REGIONS, libraryTeams: () => rankedTeams(HAS27 ? '2027' : '2026').filter((t) => !t.custom).map((t) => Object.assign({}, t)),
   });
   if (state.T) { try { E.refresh(state.T); } catch (e) { state.T = null; state.view = 'setup'; } }
@@ -4534,7 +4542,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     autoFill(false);
   }
   $('#dataStamp').textContent = dataStamp();
-  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h.startsWith('team/')) { state.ui.teamId = decodeURIComponent(h.slice(5)); return 'team'; } return h === 'gallery' ? 'gallery' : h === 'teamdecals' ? 'teamdecals' : h === 'studio' ? 'studio' : h === 'builder' ? 'builder' : h === 'world' ? 'world' : h === 'custom-tournament' ? 'setup' : h === 'tournament' && state.T ? 'tournament' : h === 'teams' ? 'teams' : h === 'career' ? 'career' : 'home'; };
+  const fromHash = () => { const h = (location.hash || '').replace('#', ''); if (h.startsWith('team/')) { state.ui.teamId = decodeURIComponent(h.slice(5)); return 'team'; } return h === 'gallery' ? 'gallery' : h === 'freestyle' ? 'freestyle' : h === 'teamdecals' ? 'teamdecals' : h === 'studio' ? 'studio' : h === 'builder' ? 'builder' : h === 'world' ? 'world' : h === 'custom-tournament' ? 'setup' : h === 'tournament' && state.T ? 'tournament' : h === 'teams' ? 'teams' : h === 'career' ? 'career' : 'home'; };
   state.view = fromHash();
   const onHist = () => { const prevKey = scrollKey(), y0 = window.scrollY; const v = fromHash(); if (v === state.view && v !== 'team') return; scrollMem[prevKey] = y0; stopLive(); closeModal(); state.view = v; render(); const y = scrollMem[scrollKey()] || 0; window.scrollTo({ top: 0 }); if (y) requestAnimationFrame(() => window.scrollTo({ top: y })); };
   window.addEventListener('hashchange', onHist);
