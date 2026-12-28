@@ -4335,7 +4335,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-28b', items: [
+  const WHATS_NEW = { v: '2026-12-29a', items: [
+    ['🔎', 'Talent market in the grassroots career', 'A market of its own with only bubble players and newcomers: free players, talents from other league teams, and players without an RLCS club. You see who is close to RLCS level, what they expect from you and whether they would join.'],
     ['🌱', 'Grassroots career', 'Manage a team below the RLCS: in Rival Rush with its real teams, in one of 13 other national and regional leagues, or in the bubble leagues of Europe and North America. Take over a team or start your own project from nothing.'],
     ['🚀', 'Bring talents to the big stage', 'No transfer fees and no stars: hold tryouts, let teenagers play, put one in the spotlight. When RLCS clubs call, you decide. Whoever moves up really plays in the RLCS, and you can follow them.'],
     ['🔄', 'New decals at every event', 'In a career, players now turn up with another decal at every event: each Open, Major, cup and World Championship, not only at the big ones. The ones you picked by hand stay.'],
@@ -4488,7 +4489,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: manage a Rival Rush or talent team.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: a talent market for grassroots teams.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

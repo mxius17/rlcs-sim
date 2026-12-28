@@ -4097,7 +4097,7 @@
       </aside>`;
     const tiles = `<nav class="fc-tiles" aria-label="Career hub">${VIEWS.map(([k, l, sub]) => `<button class="fc-tile ${k === view && tab === 'season' ? 'on' : ''}" data-action="career-view" data-v="${k}"><b>${l}</b><small>${esc(sub)}</small><span class="fc-tile-ico" aria-hidden="true">${{ calendar: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', next: '<svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg>', standings: '<svg class="ic ic-list" aria-hidden="true"><use href="#i-list"></use></svg>', schedule: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', objectives: '<svg class="ic ic-goal" aria-hidden="true"><use href="#i-goal"></use></svg>', news: '<svg class="ic ic-news" aria-hidden="true"><use href="#i-news"></use></svg>', social: '<svg class="ic ic-hash" aria-hidden="true"><use href="#i-hash"></use></svg>' }[k]}</span></button>`).join('')}</nav>`;
     // ---- tabs ----
-    const TABS = [['central', 'Central']].concat(rt ? [['team', 'My team'], ['talents', 'Talents'], ['league', 'League']] : [], [['season', rt ? 'RLCS' : 'Season']], PA() ? [['player', 'Player']] : [], [['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']]).filter(([k]) => (!viewer || !['squad', 'office', 'tactics'].includes(k)) && (k !== 'tactics' || X()));
+    const TABS = [['central', 'Central']].concat(rt ? [['team', 'My team'], ['talents', 'Talents'], ['league', 'League']] : [], [['season', rt ? 'RLCS' : 'Season']], PA() ? [['player', 'Player']] : [], [['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', rt ? 'Market' : 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']]).filter(([k]) => (!viewer || !['squad', 'office', 'tactics'].includes(k)) && (k !== 'tactics' || X()));
     let body;
     const avgAge = roster.length ? (roster.reduce((x, p) => x + p.age, 0) / roster.length).toFixed(1) : '—';
     const fin = C.seasonFin || { prize: 0, sponsor: 0, salaries: 0, transfers: 0 };
@@ -4144,7 +4144,8 @@
     else if (tab === 'team') body = rt.teamHTML();
     else if (tab === 'talents') body = rt.talentsHTML();
     else if (tab === 'league') body = rt.leagueHTML();
-    else if (tab === 'transfers') body = transferHub(st, me, roster, salaries);
+    else if (tab === 'transfers' && rt && !ui.nrRl) body = rt.marketHTML();
+    else if (tab === 'transfers') body = (rt ? '<p class="nr-rl"><button class="btn sm" data-action="nr-mrl" data-v="0"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Back to the talent market</button></p>' : '') + transferHub(st, me, roster, salaries);
     else if (tab === 'teams') body = (X() ? X().powerHTML() : '') + teamsPage(reg);
     else if (tab === 'office') {
       const evRows = SCH().filter((x) => x.type === 'open' || x.type === 'lcq' || x.type === 'kickoff' || x.type === 'major' || x.type === 'ewc' || x.type === 'worlds' || x.type === 'nation' || x.type === 'cup').map((x) => { const i = SCH().indexOf(x); const res = myEventStatus(x); const where = x.type === 'open' || x.type === 'lcq' ? api.regions[reg] : x.type === 'cup' ? (cupHome() || {}).name : hostCity(x); const th = hostTheme(x); return `<tr class="${i === C.step ? 'hl' : ''}"><td class="l"><span class="of-dot" style="background:${th ? th.a : 'var(--line-strong)'}"></span>${esc(x.name)}</td><td class="l muted">${esc(where || '')}</td><td>${res ? esc(res) : i === C.step ? '<b>Next</b>' : i < C.step ? '—' : '<span class="muted">Upcoming</span>'}</td></tr>`; }).join('');
@@ -4192,6 +4193,7 @@
         <div class="fc-legend"><span><kbd>Q</kbd><kbd>E</kbd> Switch tabs</span><span><kbd>1</kbd>–<kbd>${X() ? 6 : 5}</kbd> Hub tiles</span><span class="fc-legend-r">${esc(api.regions[reg])} · ${esc(st.name)}</span></div>
       </div>`;
     if (enter) countUp(app);
+    if (rt && tab === 'transfers') rt.bindMarket(app);
     const tq = app.querySelector('#thQ');
     if (tq) tq.addEventListener('input', () => { ui.thQ = tq.value; ui.thSel = null; const pos = tq.selectionStart; api.render(); const n = document.getElementById('thQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const mq = app.querySelector('#tmQ');
@@ -5192,7 +5194,7 @@
       case 'career-draw': if (drawNow()) playHostDraw(drawNow()); return true;
       case 'career-intro': { const st = step(); if (st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') playMajorIntro(st); else if (st.type === 'nation') playNationIntro(st); return true; }
       case 'career-vpick': api.state.ui.vreg = v; api.render(); return true;
-      case 'career-vmarket': api.state.ui.ctab = 'transfers'; api.state.ui.thTab = 'activity'; api.state.ui.thSel = null; api.render(); window.scrollTo({ top: 0 }); return true;
+      case 'career-vmarket': api.state.ui.nrRl = true; api.state.ui.ctab = 'transfers'; api.state.ui.thTab = 'activity'; api.state.ui.thSel = null; api.render(); window.scrollTo({ top: 0 }); return true;
       case 'career-club': if (C && id) openClub(id); return true;
       case 'career-press-open': if (C) openPress(); return true;
       case 'career-press': if (C) answerPress(v); return true;
@@ -5315,12 +5317,12 @@
         news('career', `After leaving ${esc(old)}, you take over <b>${esc(C.teams[id].name)}</b>.`); save(); api.render(); window.scrollTo({ top: 0 }); return true;
       }
       case 'career-resign': { const p = C.players[id]; const sal = salaryFor(p.rating); if (userTeam().budget < sal) { api.toast('Not enough budget.'); return true; } p.contract = 2; p.salary = sal; news('transfer', `${esc(p.name)} signs a new two-season deal.`); save(); api.render(); return true; }
-      case 'career-tab': api.state.ui.ctab = v; api.render(); if (narrow()) window.scrollTo({ top: 0 }); return true;
+      case 'career-tab': if (v !== 'transfers' || api.state.ui.ctab !== 'transfers') api.state.ui.nrRl = false; api.state.ui.ctab = v; api.render(); if (narrow()) window.scrollTo({ top: 0 }); return true;
       case 'career-teams-reg': api.state.ui.tmReg = v; api.state.ui.tmAll = false; api.render(); return true;
       case 'career-teams-pl': { const ui = api.state.ui, p = C.players[id]; ui.ctab = 'transfers'; if (p && p.team === C.user) ui.thTab = 'squad'; else { ui.thTab = 'scout'; ui.thReg = 'all'; } ui.thQ = ''; ui.thSel = id; api.render(); window.scrollTo({ top: 0 }); return true; }
       case 'career-view': api.state.ui.ctab = 'season'; api.state.ui.cview = v; api.render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return true;
       case 'career-news': api.state.ui.cnews = +v; api.state.ui.cview = 'next'; api.render(); return true;
-      case 'career-market': openMarket(); return true;
+      case 'career-market': api.state.ui.nrRl = false; openMarket(); return true;
       case 'mk-solo-sign': { const p = C.players[id]; if (!p || !p.solo || !isWindow()) return true; const me = userTeam(), fee = soloFee(p);
         if (me.budget < fee) { api.toast('Not enough budget for the fee.'); return true; }
         const cur = soloOf(C.user); if (cur) { cur.soloClub = null; cur.contract = 0; }
