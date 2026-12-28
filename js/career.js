@@ -217,6 +217,7 @@
     { key: 'review', type: 'review', name: 'Season review', short: 'Review' },
   ];
   /** The season's steps: a custom world's own structure (C.sched), else the RLCS calendar above. */
+  const newEra = (x) => !/^(window|review)$/.test(x.type); // (transfer windows and the review are steps of the calendar as well)
   const SCH = () => (C && C.sched) || SCHEDULE;
   /** Number of splits (Majors) this season, at least 2 so older code paths keep their s1/s2 points. */
   const nSplits = () => Math.max(2, ...SCH().map((x) => x.split || 0));
@@ -5374,7 +5375,8 @@
   };
   global.RLCareer = {
     /** Which decal era a step of this career is in (js/app.js, decEra): one more with every big event. Without a step: now. */
-    decalEra(at) { if (!C) return null; const BIG = /^(kickoff|major|ewc|worlds|sidew)$/, l = SCH(), n = l.filter((s) => BIG.test(s.type)).length, s = at || C, k = l.slice(0, (s.step | 0) + 1).filter((x) => BIG.test(x.type)).length; return ((s.season | 0) - 2020) * n + k; },
+/** which era of decals a step of the calendar belongs to: a new one with every event (js/app.js) */
+    decalEra(at) { if (!C) return null; const l = SCH(), n = l.filter(newEra).length, s = at || C, k = l.slice(0, (s.step | 0) + 1).filter(newEra).length; return ((s.season | 0) - 2020) * n + k; },
     /** Every club outside this season's list, for the team decals (js/app.js): new to the game, former clubs, sports clubs, and what this career brought. */
     decalClubs() { const o = orgChoices(), out = { fresh: o.fresh, past: o.past, sport: o.sport, mine: [] }; if (C) { Object.keys(C.teams).forEach((id) => { const t = teamObj(id); if (t) out.mine.push(t); }); Object.values(C.gone || {}).forEach((t) => out.mine.push(t)); } return out; },
     /** Stats set by hand (js/app.js, the stats editor): { ps, st, rating }. */

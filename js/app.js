@@ -2500,7 +2500,7 @@
      keeps the automatic one. */
   const dcSet = () => state.settings.decals || (state.settings.decals = { on: false, p: {} });
   if (window.RLDecals) window.RLDecals.choice = (n) => { const d = state.settings.decals; if (!d || !d.on || !d.p) return null; const k = d.p[String(n || '').toLowerCase()]; if (k === '@team') return 'team'; const i = k ? window.RLDecals.index(k) : -1; return i < 0 ? null : i; };
-  /* Everybody changes decals with every Major. An era: in a career it begins with each big event (js/career.js counts them), outside of one every event
+  /* Everybody changes decals with every event. An era: in a career it begins with each step that is played (js/career.js counts them), outside of one every event
      is one of its own. It is kept with the event, so a match looks the same when it is watched again. */
   function decEra(T) {
     if (T && T.dec != null) return T.dec; const R = window.RLCareer; if (T && T.career && R && R.decalEra) { const e = R.decalEra(T.career); if (e != null) return e; }
@@ -2527,7 +2527,7 @@
     const th = live && live.pitch && live.pitch.theme || (state.view === 'career' && window.RLCareer && window.RLCareer.theme()) || (state.T && themeOf(state.T.theme)) || null, host = th && th.a ? th : null;
     DC = { groups, name: name || (first ? first.players[0] : 'Player'), color: first ? first.color : '#ffffff', side: 'A', host: !!host, theme: host, q: '', dq: '', big: null, io: null };
     { const g = groups.find((x) => x.players.includes(DC.name)); if (g) { DC.color = g.color; DC.t = g.t; } else if (first) DC.t = first.t; }
-    openModal(`${modalHead('Car decals', 'About 60% of players drive a colour-changing decal, 20% one with fixed colours and 20% their team’s. Everybody changes with each Major. Pick one yourself wherever you like, and it stays.')}
+    openModal(`${modalHead('Car decals', 'About 60% of players drive a colour-changing decal, 20% one with fixed colours and 20% their team’s. Everybody changes with every event. Pick one yourself wherever you like, and it stays.')}
       <div class="modal-body dc"><div class="dc-l"><div class="seg dc-mode" role="group" aria-label="Decals"><button data-action="dc-mode" data-v="auto">Automatic</button><button data-action="dc-mode" data-v="mine">My picks</button></div>
           <p class="help dc-note" id="dcNote"></p>
           <div class="dc-stage"><canvas id="dcCar" aria-label="The car, drag to turn it"></canvas><div class="dc-cap"><b id="dcName"></b><span id="dcWhat"></span></div></div>
@@ -3045,7 +3045,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
         art: `<div class="hub-art-modes"><span>Speed</span><span>Sound</span><span>Music</span><span>Theme</span></div>`, head: 'Options, help and credits',
         tiles: () => [
           { t: 'Settings', s: 'Speed, simulation style, sound, music and theme.', m: 'OPT', c: '#64748b', a: 'open-settings', v: '', big: true },
-          { t: 'Car decals', s: '1,300 looks for the cars. Automatic, or pick your own.', m: 'CAR', c: '#ec4899', a: 'decals', v: '' },
+          { t: 'Car decals', s: '1,500 looks for the cars. Automatic, or pick your own.', m: 'CAR', c: '#ec4899', a: 'decals', v: '' },
           { t: 'Sound effects', s: window.RLSfx && window.RLSfx.on ? 'On · click to mute' : 'Off · click to turn on', m: window.RLSfx && window.RLSfx.on ? 'ON' : 'OFF', c: '#0ea5e9', a: 'sfx-toggle', v: '' },
           { t: 'How it works', s: 'Ratings, formats and how series are simulated.', m: '?', c: '#6366f1', a: 'open-guide', v: '' },
           { t: 'Data: Liquipedia', s: 'Rosters and event data (CC-BY-SA 3.0).', m: 'LP', c: '#475569', href: 'https://liquipedia.net/rocketleague/Main_Page' },
@@ -3213,7 +3213,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     items.push({ k: 'gallery', t: 'Theme gallery', wm: 'Themes', c: '#f472b6', a: 'nav', v: 'gallery', s: '1,066 themes, intros and music',
       prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Host cities and events</span><h2>Theme <em>gallery</em></h2><p>Every host city and event has its own colours, pattern, intro and music. Watch any intro or listen to its theme.</p></div>${galStrip()}` });
     if (window.RLDecals) items.push({ k: 'teamdecals', t: 'Decal gallery', wm: 'Decals', c: '#22d3ee', a: 'nav', v: 'teamdecals', s: 'Team, colour-changing, fixed-colour and host city decals',
-      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Cars</span><h2>Decal <em>gallery</em></h2><p>Three team decals for every club, 750 decals that take the colours of the match, 550 that always look the same, and one for each of the 1,000 host cities.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="teamdecals">Open the gallery</button></div>` });
+      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">Cars</span><h2>Decal <em>gallery</em></h2><p>Three team decals for every club, 850 decals that take the colours of the match, 650 that always look the same, and one for each of the 1,000 host cities.</p></div><div class="gal-more"><button class="btn sm primary" data-action="nav" data-v="teamdecals">Open the gallery</button></div>` });
     items.push({ k: 'settings', t: 'Settings', c: TABS.settings.c, a: 'hub-path', v: 'settings', s: 'Speed, sound, music, help', prev: tabPrev('settings') });
     gmItems = items; gmKey = '';
     let sel = state.ui.menuSel; if (!items.some((x) => x.k === sel)) sel = items[0].k;
@@ -4335,7 +4335,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-27b', items: [
+  const WHATS_NEW = { v: '2026-12-28a', items: [
+    ['🔄', 'New decals at every event', 'In a career, players now turn up with another decal at every event: each Open, Major, cup and World Championship, not only at the big ones. The ones you picked by hand stay.'],
+    ['🎨', '200 more decals', '100 that change colour with the match and 100 with colours of their own: braids, seals, rolling hills, nested stars, trumpets, snowflakes, chess, bats, breakfast and more. There are 1,500 now.'],
     ['🕰️', 'Time Travel: a new decal theme', '100 decals from the 1920s to the future: art deco, diners, big flowers, disco, neon grids, tracksuits, flip phones and flying cars. They have a tab of their own in the decal gallery, with a filter for each era.'],
     ['🚗', 'See the cars at a tournament', 'The tournament page now shows the six cars of the selected series without watching it, and “Car decals” shows the car of every player at the event. Also in career mode.'],
     ['⚡', 'A smoother decal gallery', 'The pictures are now drawn in the background and kept, so scrolling, searching and changing colours no longer hold up the page.'],
@@ -4484,7 +4486,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: Time Travel decals, and cars at tournaments.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 200 more decals, and new cars at every career event.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
