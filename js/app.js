@@ -314,7 +314,7 @@
   window.RLModeChips = modeChips;
   const flagsOf = (t) => t.players.slice(0, 3).map((p) => p.flag || '').join('');
   /** "16 teams", or "16 players" / "4 duos" in the 1v1 and 2v2 Championships. */
-  const entrants = (T) => { const ids = T.teams || []; const side = T.side ? T.side.n : (/^(x1:|c:~1:)/.test(ids[0] || '') ? 1 : /^(x2:|c:~2:)/.test(ids[0] || '') ? 2 : 0); return ids.length + (side === 1 ? ' players' : side === 2 ? ' duos' : /^(c:~n:|xn:)/.test(ids[0] || '') ? ' nations' : ' teams'); };
+  const entrants = (T) => { const ids = T.teams || [], nk = { s: ' players', d: ' duos', n: ' nations' }[(/^c:nl:([sdn]):/.exec(ids[0] || '') || [])[1]]; if (nk) return ids.length + nk; const side = T.side ? T.side.n : (/^(x1:|c:~1:)/.test(ids[0] || '') ? 1 : /^(x2:|c:~2:)/.test(ids[0] || '') ? 2 : 0); return ids.length + (side === 1 ? ' players' : side === 2 ? ' duos' : /^(c:~n:|xn:)/.test(ids[0] || '') ? ' nations' : ' teams'); };
   const teamName = (id) => (id === 'BYE' ? 'BYE' : getTeam(id).name);
 
   /* ---------------- Toast & Modal ---------------- */
@@ -2993,10 +2993,10 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     };
     const TABS = {
       career: { label: 'Career', icon: '★', c: '#f2b632', fig: HUB_CAR, eyebrow: 'Career mode', title: has ? 'Your career' : 'Run an RLCS organisation',
-        text: cs ? `${esc(cs.team.name)} · RLCS ${cs.season} · ${esc(cs.step)}` : 'Seasons, Opens, Majors, Worlds, transfers, contracts and player development. Manage a club or follow it all as a neutral viewer.',
+        text: cs ? `${esc(cs.team.name)} · ${esc(cs.lg || 'RLCS')} ${cs.season} · ${esc(cs.step)}` : 'Seasons, Opens, Majors, Worlds, transfers, contracts and player development. Manage a club or follow it all as a neutral viewer.',
         art: cs && cs.team ? `<div class="hub-art-badge">${badge(cs.team, 'xl')}</div>` : `<div class="hub-art-mono">GM</div>`,
         tiles: () => [
-          { t: 'Continue career', s: cs ? `${esc(cs.team.name)} · RLCS ${cs.season} · ${esc(cs.step)}${window.RLCareer.unread() ? ` · <b class="hc-unread">${Math.min(99, window.RLCareer.unread())} unread</b>` : ''}` : 'No career to continue yet', ic: 'play', c: '#f2b632', a: 'nav', v: 'career', big: true, dis: !has, art: cs && cs.team ? `<span class="mt-hero">${badge(cs.team, 'xl')}</span>` : '' },
+          { t: 'Continue career', s: cs ? `${esc(cs.team.name)} · ${esc(cs.lg || 'RLCS')} ${cs.season} · ${esc(cs.step)}${window.RLCareer.unread() ? ` · <b class="hc-unread">${Math.min(99, window.RLCareer.unread())} unread</b>` : ''}` : 'No career to continue yet', ic: 'play', c: '#f2b632', a: 'nav', v: 'career', big: true, dis: !has, art: cs && cs.team ? `<span class="mt-hero">${badge(cs.team, 'xl')}</span>` : '' },
           { t: 'Start new career', s: has ? 'Starts in a new save slot. Your current career stays saved.' : 'Pick a club, or follow the season as a neutral viewer.', m: '+', c: '#d97706', a: 'home-career-new', v: '' },
           { t: 'Player career', s: 'Create your own pro and play a whole career as one player.', ic: 'person', c: '#22c55e', a: 'home-pro-new', v: '' },
           { t: 'Career saves', s: nSaves ? `${nSaves} of ${window.RLCareer.maxSaves} slots used · load, switch or delete` : 'Every career you start gets its own save slot.', ic: 'save', c: '#a78bfa', a: 'career-saves', v: '', dis: !nSaves },
@@ -3196,8 +3196,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     const oddsAfter = (pv) => { const q = pv.querySelector('.gm-q'); if (!q) return; const c = competitions().find((x) => x.id === q.dataset.wo); if (!c) return; const keep = state.setup; presetSetup(c); const cfg = JSON.parse(JSON.stringify(state.setup)); state.setup = keep; quickOdds(q, 'home:' + c.id, cfg, { top: 4, n: 150 }); };
     const items = [];
     if (has || live) items.push({ k: 'continue', t: 'Continue', wm: 'Continue', c: '#22c55e', a: has ? 'nav' : 'resume', v: has ? 'career' : '',
-      s: has ? `${esc(cs.team.name)} · RLCS ${cs.season}` : esc(T.title || 'Tournament') + ` · ${played} series`,
-      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">${has ? 'Your career' : 'Tournament in progress'}</span><h2>${has ? esc(cs.team.name) : esc(T.title || 'Tournament')}</h2><p>${has ? `RLCS ${cs.season} · ${esc(cs.step)}` : `${played} series played · saved on this device`}</p></div>
+      s: has ? `${esc(cs.team.name)} · ${esc(cs.lg || 'RLCS')} ${cs.season}` : esc(T.title || 'Tournament') + ` · ${played} series`,
+      prev: () => `<div class="gm-p-head"><span class="gm-p-eye">${has ? 'Your career' : 'Tournament in progress'}</span><h2>${has ? esc(cs.team.name) : esc(T.title || 'Tournament')}</h2><p>${has ? `${esc(cs.lg || 'RLCS')} ${cs.season} · ${esc(cs.step)}` : `${played} series played · saved on this device`}</p></div>
         <div class="gm-p-cont">${has && cs.team.id ? badge(cs.team, 'xl') : `<span class="gm-big-ic">${ic('play')}</span>`}${has && cs.steps ? `<div class="gm-prog"><small>Season progress</small><i><em style="width:${Math.round(100 * cs.stepNo / Math.max(1, cs.steps - 1))}%"></em></i><b>${Math.round(100 * cs.stepNo / Math.max(1, cs.steps - 1))}%</b></div>` : ''}</div>
         <div class="gm-p-tiles">${live && has ? `<button class="gm-pt" data-action="resume" style="--c:#22c55e"><i>${ic('play')}</i><b>Resume tournament</b></button>` : ''}<button class="gm-pt" data-action="career-saves" style="--c:#a78bfa"><i>${ic('save')}</i><b>Career saves</b></button></div>` });
     const ways = () => `<div class="gm-ways">${[['eye', '#22c55e', 'Just watch', 'Follow the real season as a neutral viewer.', 'home-career-new'], ['office', '#f59e0b', 'Run a club', 'Transfers, contracts, tactics and a board.', 'home-career-new'], ['person', '#8b5cf6', 'Be a pro', 'Create a 17-year-old player and rise.', 'home-pro-new']].map(([i, c, t, d, a]) => `<button class="gm-way" type="button" data-action="${a}" style="--wc:${c}"><span>${ic(i)}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
@@ -3371,13 +3371,13 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       const { T, live, played, has, cs, nSaves, ko, koTeams, days, worlds, regionCounts, nat, se } = M;
       // resume bar
       const resume = live ? { t: 'Resume tournament', s: `${esc(T.title || E.FORMATS[T.format].name)} · ${played} series played. Saved on this device.`, a: 'resume', v: '' }
-        : has ? { t: 'Continue your career', s: `${esc(cs.team.name)} · RLCS ${cs.season} · ${esc(cs.step)}`, a: 'nav', v: 'career' }
+        : has ? { t: 'Continue your career', s: `${esc(cs.team.name)} · ${esc(cs.lg || 'RLCS')} ${cs.season} · ${esc(cs.step)}`, a: 'nav', v: 'career' }
         : { t: 'Resume tournaments', s: 'Tournaments and careers you start are saved on this device.', a: 'career-saves', v: '', dis: !nSaves };
       const resumeBar = `<div class="hx-resume"><div><b>${resume.t}</b><small>${resume.s}</small></div><button class="hx-btn" data-action="${resume.a}" data-v="${resume.v}"${resume.dis ? ' disabled' : ''}>${live || has ? 'Open' : 'View'} ${ic('right')}</button></div>`;
       // your club and career
       const card = (o) => `<button class="hx-card ${o.k}" type="button" data-action="${o.a}" data-v="${o.v || ''}">${o.tag ? `<span class="hx-tag">${o.tag}</span>` : ''}${o.art ? `<span class="hx-card-art">${o.art}</span>` : ''}<span class="hx-card-txt"><b>${o.t}</b><small>${o.s}</small></span><span class="hx-card-go">${ic('right')}</span></button>`;
       const cards = [
-        has ? { k: 'k1', t: 'Continue career', s: `${esc(cs.team.name)} · RLCS ${cs.season} · ${esc(cs.step)}`, a: 'nav', v: 'career', art: cs.team.id ? badge(cs.team, 'xl') : `<i class="hx-big-ic">${ic('eye')}</i>` }
+        has ? { k: 'k1', t: 'Continue career', s: `${esc(cs.team.name)} · ${esc(cs.lg || 'RLCS')} ${cs.season} · ${esc(cs.step)}`, a: 'nav', v: 'career', art: cs.team.id ? badge(cs.team, 'xl') : `<i class="hx-big-ic">${ic('eye')}</i>` }
           : { k: 'k1', t: 'Follow a season', s: 'Watch every Open, Major and Worlds as a neutral viewer, with news and social reactions.', a: 'home-career-new', art: `<i class="hx-big-ic">${ic('eye')}</i>` },
         { k: 'k2', t: 'Player Career', s: 'Create your own pro, earn a starting spot and build a whole career.', a: 'home-pro-new', tag: 'New' },
         { k: 'k3', t: 'Club Manager Career', s: 'Run an RLCS organisation: transfers, contracts, tactics, Majors and Worlds.', a: 'home-career-new', tag: has ? 'New save' : '' },
@@ -3388,7 +3388,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       const progs = [
         ko ? bar({ ic: ic('calendar'), t: 'RLCS 2027 Kick-Off', r: days > 0 ? `${days} days to go` : 'Underway', s: 'Copper Box Arena, London · 9–13 Dec', p: days > 0 ? kp : 100 })
           : bar({ ic: ic('trophy'), t: 'World Champions', r: esc(DATA.events[0].winner), s: 'RLCS 2026 · Fort Worth', p: 100 }),
-        has && cs.steps ? bar({ ic: ic('play'), t: `Career · RLCS ${cs.season}`, r: `${Math.round(100 * cs.stepNo / (cs.steps - 1))}% done`, s: esc(cs.step), p: 100 * cs.stepNo / (cs.steps - 1) })
+        has && cs.steps ? bar({ ic: ic('play'), t: `Career · ${esc(cs.lg || 'RLCS')} ${cs.season}`, r: `${Math.round(100 * cs.stepNo / (cs.steps - 1))}% done`, s: esc(cs.step), p: 100 * cs.stepNo / (cs.steps - 1) })
           : live ? bar({ ic: ic('play'), t: esc(T.title || 'Tournament'), r: `${played} series`, s: 'Tournament in progress', p: 50 })
           : bar({ ic: ic('users'), t: 'Rosters', r: `${rankedTeams().length} teams`, s: `${esc(seasonLabel(se))} · every region`, p: 100 }),
       ];
@@ -4335,7 +4335,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-29a', items: [
+  const WHATS_NEW = { v: '2026-12-29b', items: [
+    ['🌍', 'Bubble World Cup and World Championship', 'Nine new tournaments a year in the grassroots career: Winter Cup, Rookie Rumble for under-18s, Bubble Masters, Duo Dash (2v2), Bubble World Cup with 32 teams from all leagues, Solo Showdown (1v1), Talents Nations Cup, Chaos Night and the Bubble World Championship.'],
+    ['🌱', 'Less RLCS in the grassroots career', 'Your own league, tournaments, news and history now fill the menu. The RLCS has moved to one link next to your former talents.'],
     ['🔎', 'Talent market in the grassroots career', 'A market of its own with only bubble players and newcomers: free players, talents from other league teams, and players without an RLCS club. You see who is close to RLCS level, what they expect from you and whether they would join.'],
     ['🌱', 'Grassroots career', 'Manage a team below the RLCS: in Rival Rush with its real teams, in one of 13 other national and regional leagues, or in the bubble leagues of Europe and North America. Take over a team or start your own project from nothing.'],
     ['🚀', 'Bring talents to the big stage', 'No transfer fees and no stars: hold tryouts, let teenagers play, put one in the spotlight. When RLCS clubs call, you decide. Whoever moves up really plays in the RLCS, and you can follow them.'],
@@ -4489,7 +4491,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: a talent market for grassroots teams.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: Bubble World Cup, World Championship and more.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
