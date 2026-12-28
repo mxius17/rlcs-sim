@@ -612,3 +612,332 @@
     name: () => (C() && C().pro ? me().name : ''),
   };
 })(window);
+
+/* Grassroots career: you run a team in a national league or a bubble league, one floor below the RLCS. It is not about buying stars but about
+   giving talents a stage: find them at tryouts, let them play, put them in the spotlight - until an RLCS club calls. Like the player career it runs on
+   top of the neutral-viewer career: the whole RLCS goes on around you, and a talent who moves up really plays there. Attached by js/career.js.
+   Rival Rush (Germany, Austria, Switzerland) follows the real league: teams, players, format, ranking points (facts from Liquipedia, CC BY-SA). The other
+   leagues are made up, with made-up clubs and players. */
+(function (global) {
+  'use strict';
+  let K = null; const C = () => K.C, esc = (s) => K.esc(s), ic = (n) => (global.RLIcon ? global.RLIcon(n) : '');
+  const rnd = (a, b) => a + Math.random() * (b - a), ri = (a, b) => Math.floor(rnd(a, b + 1)), pick = (a) => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en'); // (small sums: exact)
+  const N = () => (C() && C().nl && !C().nl.past ? C().nl : null), PRE = 'c:nl:', mineId = () => PRE + N().me, cut = (id) => String(id).slice(PRE.length);
+
+  /* ---------------- the leagues ---------------- */
+  const DACH = ['Germany', 'Austria', 'Switzerland', 'Luxembourg', 'Liechtenstein'];
+  const L = [
+    { id: 'rr', n: 'Rival Rush', reg: 'EU', c: DACH, w: 'Germany, Austria & Switzerland', f: '🇩🇪🇦🇹🇨🇭', a: '#F5B301', b: '#17120A', k: '#E30613', lvl: 71, real: true, d: 'The home of German-speaking Rocket League: ten teams, two splits, King of the Hill and the Finals. At least two starters must come from Germany, Austria, Switzerland, Luxembourg or Liechtenstein.' },
+    { id: 'fr', n: 'Ligue des Espoirs', reg: 'EU', c: ['France', 'Belgium'], w: 'France & Belgium', f: '🇫🇷🇧🇪', a: '#2B54D6', b: '#0A1430', k: '#ED2939', lvl: 70, d: 'The French-speaking talent league. The next big French name usually shows up here first.' },
+    { id: 'es', n: 'Liga Cantera', reg: 'EU', c: ['Spain', 'Portugal', 'Andorra'], w: 'Spain & Portugal', f: '🇪🇸🇵🇹', a: '#C60B1E', b: '#2A0A0A', k: '#FFC400', lvl: 68, d: 'Named after the youth ranks of Spanish football, and just as proud of them.' },
+    { id: 'uk', n: 'Home Nations League', reg: 'EU', c: ['England', 'Scotland', 'Wales', 'Ireland'], w: 'UK & Ireland', f: '🏴󠁧󠁢󠁥󠁮󠁧󠁿🏴󠁧󠁢󠁳󠁣󠁴󠁿🇮🇪', a: '#C8102E', b: '#0B1A3B', k: '#FFFFFF', lvl: 69, d: 'British and Irish teams, small stages, loud chats.' },
+    { id: 'bnl', n: 'Benelux Breakers', reg: 'EU', c: ['Netherlands', 'Belgium', 'Luxembourg'], w: 'Benelux', f: '🇳🇱🇧🇪🇱🇺', a: '#F36C21', b: '#1B0F08', k: '#FFFFFF', lvl: 67, d: 'Three small countries with far more talent than they should have.' },
+    { id: 'nord', n: 'Nordic Rising', reg: 'EU', c: ['Denmark', 'Sweden', 'Norway', 'Finland'], w: 'The Nordics', f: '🇩🇰🇸🇪🇳🇴🇫🇮', a: '#5BA4E6', b: '#0A1B2E', k: '#FFFFFF', lvl: 67, d: 'Long winters make good mechanics.' },
+    { id: 'cee', n: 'Eastern Spark', reg: 'EU', c: ['Poland', 'Czechia', 'Slovakia', 'Hungary', 'Ukraine', 'Croatia'], w: 'Central & Eastern Europe', f: '🇵🇱🇨🇿🇺🇦🇭🇺', a: '#DC143C', b: '#140A14', k: '#FFFFFF', lvl: 66, d: 'Overlooked by the big organisations, which is exactly why you are here.' },
+    { id: 'it', n: 'Serie Vivaio', reg: 'EU', c: ['Italy', 'Malta', 'San Marino'], w: 'Italy', f: '🇮🇹', a: '#008C45', b: '#07170E', k: '#CD212A', lvl: 65, d: 'Vivaio means nursery: Italy’s league for players on their way up.' },
+    { id: 'eub', n: 'Bubble League Europe', reg: 'EU', c: null, w: 'All of Europe', f: '🇪🇺', a: '#8B5CF6', b: '#120A24', k: '#22D3EE', lvl: 73, d: 'For players on the bubble of the RLCS: too good for the ladder, not yet signed. Any nationality, higher level, more scouts watching.' },
+    { id: 'nab', n: 'Bubble League North America', reg: 'NA', c: null, w: 'North America', f: '🇺🇸🇨🇦🇲🇽', a: '#38BDF8', b: '#08182A', k: '#F43F5E', lvl: 71, d: 'North America’s waiting room: one good split and your phone rings.' },
+    { id: 'br', n: 'Liga Revelação', reg: 'SAM', c: ['Brazil'], w: 'Brazil', f: '🇧🇷', a: '#009C3B', b: '#04190C', k: '#FFDF00', lvl: 67, d: 'Revelação: the discovery of the year. Brazil has one every year.' },
+    { id: 'sur', n: 'Liga Semillero', reg: 'SAM', c: ['Argentina', 'Chile', 'Uruguay', 'Paraguay', 'Peru', 'Colombia'], w: 'Spanish-speaking South America', f: '🇦🇷🇨🇱🇺🇾🇵🇪', a: '#6CACE4', b: '#08142A', k: '#FFFFFF', lvl: 65, d: 'Semillero: the seedbed. High ping, higher ceilings.' },
+    { id: 'men', n: 'Rising Sands League', reg: 'MENA', c: ['Saudi Arabia', 'Kuwait', 'Jordan', 'Morocco', 'Egypt', 'United Arab Emirates'], w: 'Middle East & North Africa', f: '🇸🇦🇰🇼🇲🇦🇪🇬', a: '#D4A017', b: '#1A1204', k: '#006C35', lvl: 69, d: 'A region full of teenagers who are not afraid of anybody.' },
+    { id: 'oce', n: 'Southern Lights League', reg: 'OCE', c: ['Australia', 'New Zealand'], w: 'Oceania', f: '🇦🇺🇳🇿', a: '#00A78E', b: '#04211C', k: '#FFCD00', lvl: 62, d: 'A small scene where everybody knows everybody, and one player a year outgrows it.' },
+    { id: 'apa', n: 'Asia Rookie League', reg: 'APAC', c: ['Japan', 'South Korea', 'Singapore', 'Malaysia', 'India', 'Philippines'], w: 'Asia-Pacific', f: '🇯🇵🇰🇷🇸🇬🇲🇾', a: '#EF4444', b: '#1C0808', k: '#FFFFFF', lvl: 61, d: 'Rookies from half a continent on one server.' },
+    { id: 'ssa', n: 'Ubuntu League', reg: 'SSA', c: ['South Africa', 'Nigeria', 'Kenya', 'Namibia', 'Botswana'], w: 'Sub-Saharan Africa', f: '🇿🇦🇳🇬🇰🇪', a: '#FFB612', b: '#101A10', k: '#007A4D', lvl: 58, d: 'I am because we are. The youngest league of them all.' },
+  ];
+  const LG = (id) => L.find((x) => x.id === id) || L[0];
+  (function themes() { const T = (global.RL_EVENT_THEMES = global.RL_EVENT_THEMES || {}); L.forEach((x) => { const v = [1, 3, 5].map((i) => parseInt(x.a.slice(i, i + 2), 16)); T['nl-' + x.id] = { name: x.n, a: x.a, b: x.b, c: x.k, on: v[0] * 0.299 + v[1] * 0.587 + v[2] * 0.114 > 140 ? '#0b0e15' : '#ffffff' }; }); })();
+  /* Rival Rush, season 3 (division 1) and the division 2 teams of the last relegation. name|tag|colour|players: name:country:rating (+: substitute) */
+  const RR = [`Flyback eSports|FLY|#0EA5E9|rease:Germany:77,FlowZ::77,noahsaki:England:78,+Kesja:Germany:68,+Peakuruu:Germany:70
+AKA HERO|HERO|#F43F5E|shila:Germany:80,Rizex::76,Catalysm:Germany:72,+Brainiac:Germany:71
+Austrian Force|AF|#EF4444|dno.::75,Thyyder:France:76,nukezz.:Germany:73,+Beyazz:Germany:71,+EleXiT.::71
+SK Gaming|SK|#94A3B8|NKS::77,Alyiuu::75,ivn::75,+pzy:Austria:77
+Entropy Gaming|ENT|#8B5CF6|energizer:Germany:75,dj:Germany:72,spelva:Germany:75
+Exceptional Gaming|EXC|#22C55E|MD::74,Chippy:England:78,Nxko::73,+Keks:Germany:74,+Miyjo:Germany:69
+ReckenRockets H|RR|#F97316|Greeen:Austria:73,dayyshift::72,yujin:France:80,+badnezz::69,+reeho!::69
+Esport BERG|BERG|#14B8A6|Cookie:Germany:71,rai:Germany:70,Dreyy:Germany:71,+Jazii:Germany:69
+regnum4Games|R4G|#EAB308|osaft:Germany:81,Tox:Germany:84,Rezears:Germany:79,+ToRith:Germany:68
+RIZON|RZN|#E11D48|1ke:Germany:70,chaaneel.:Italy:73,mxhmd:Turkey:70,+Nyco:Germany:67,+mimillo:France:69`,
+`Trinitas Esports|TRI|#6366F1|Sensei:Germany:68,Ramir:Germany:67
+Godalions|GOD|#D97706|Daiki:Netherlands:70,Menzuu:Germany:69,Kazuu.:Germany:69
+NVS|NVS|#DC2626|R6Fighter:Switzerland:68,Guggi:Switzerland:67,schnappi:Germany:68,+regser::66
+OH! TENGO SUERTE|OTS|#10B981|quint::69,Basic:Austria:68,+DerCoachNox:Germany:64
+Die Schmackofatzen|SCHM|#FB7185|Gnagflow06::69,Yukeo::69`];
+  const flag = (c) => (c && global.RL_DATA && global.RL_DATA.flagFor ? global.RL_DATA.flagFor(c) || '' : '');
+  const COL = ['#38BDF8', '#F43F5E', '#A855F7', '#22C55E', '#F97316', '#EAB308', '#14B8A6', '#EC4899', '#6366F1', '#EF4444', '#84CC16', '#06B6D4'];
+  const euro = ['France', 'Spain', 'England', 'Germany', 'Netherlands', 'Belgium', 'Denmark', 'Poland', 'Portugal', 'Italy', 'Sweden', 'Norway', 'Finland', 'Switzerland', 'Austria', 'Czechia'];
+  const home = (lg) => (lg.c && lg.id !== 'rr' ? pick(lg.c.slice(0, 4).concat(lg.c[0], lg.c[0])) : lg.id === 'rr' ? pick(['Germany', 'Germany', 'Germany', 'Austria', 'Austria', 'Switzerland', 'Switzerland', 'Luxembourg']) : lg.id === 'eub' ? pick(euro) : pick((global.RLGen && global.RLGen.countries[lg.reg]) || ['United States']));
+  const near = (lg) => (lg.reg === 'EU' ? pick(euro) : home(lg));
+
+  /** One player of these leagues. They live in their own list (C.nl.p) until an RLCS club signs them. */
+  function person(S, o) { const id = 'n' + (++S.seq), age = o.age || ri(16, 21), r = o.r; S.p[id] = Object.assign({ id, name: o.name, country: o.country || '', flag: flag(o.country), age, r, pot: o.pot || clamp(Math.round(r + Math.max(1, 23 - age) * rnd(0.6, 2.4)), r + 1, 95), hype: ri(4, 18), form: 0, mor: 70, gp: 0, g: 0, a: 0, sv: 0, sc: 0 }, o.x || {}); return id; }
+  function crowd(S, lg, taken, r, o) { const c = o && o.c ? o.c : Math.random() < 0.78 || !lg.c ? home(lg) : near(lg); let name = global.RLGen ? global.RLGen.name(c, lg.reg, taken) : 'Rookie' + ri(100, 999); taken.add(name.toLowerCase()); return person(S, Object.assign({ name, country: c, r }, o)); }
+  /** Two divisions of ten teams with their players. S: { seq, t: teams, p: players } */
+  function build(id) {
+    const lg = LG(id), S = { seq: 0, tq: 0, t: {}, p: {} }, taken = new Set(), names = new Set(); let ci = ri(0, COL.length - 1);
+    const born = (o) => o; void born;
+    const team = (div, o) => { const k = 't' + (++S.tq); S.t[k] = Object.assign({ id: k, div, r: [] }, o); names.add(o.name.toLowerCase()); return S.t[k]; };
+    const fill = (t, base, n) => { while (t.r.length < n) { const i = t.r.length; t.r.push(crowd(S, lg, taken, clamp(Math.round(base + rnd(-3, 3) - (i > 2 ? 4 : 0)), 48, 84), { age: i > 2 ? ri(15, 17) : ri(16, 22) })); } };
+    [1, 2].forEach((div) => {
+      if (lg.real) RR[div - 1].split('\n').forEach((s) => { const [name, tag, color, ps] = s.split('|'), t = team(div, { name, tag, color, real: true }); ps.split(',').forEach((q) => { const sub = q[0] === '+', [nm, c, r] = q.replace('+', '').split(':'); taken.add(nm.toLowerCase()); if (sub) while (t.r.length < 3) fill(t, +r + 1, t.r.length + 1); t.r.push(person(S, { name: nm, country: c, r: +r, age: ri(17, 21), x: { real: true } })); }); fill(t, div === 1 ? 72 : 67, 3); });
+      for (let i = Object.values(S.t).filter((t) => t.div === div).length; i < 10; i++) {
+        let c = { name: 'Team ' + i, tag: 'T' + i }; for (let z = 0; z < 60 && global.RLClubName; z++) { c = global.RLClubName(lg.reg, z % 3 ? lg.c ? pick(lg.c.slice(0, 3)) : undefined : undefined) || c; if (!names.has(c.name.toLowerCase()) && c.name.length < 20) break; }
+        const t = team(div, { name: c.name, tag: c.tag, color: COL[ci++ % COL.length] }); fill(t, lg.lvl - (div === 2 ? 5.5 : 0) + 3.2 - i * 0.65, ri(3, 4));
+      }
+    });
+    return S;
+  }
+  const avg = (S, t) => { const l = t.r.slice(0, 3).map((x) => S.p[x].r); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; };
+  /** its badge: the real logo where there is one, else a drawn one (again after every reload: they are not saved) */
+  function badgeOf(lgId, t) { const G = (global.RL_LOGOS = global.RL_LOGOS || {}); if (!t.own && G[t.name]) return t.name; const k = 'nl:' + lgId + ':' + t.name; if (!G[k] && global.RLGen) G[k] = global.RLGen.logo(t.name, t.color, t.tag, t.seed || 0); return k; }
+
+  /* ---------------- the season: five league events between the RLCS ones ---------------- */
+  const EV = { nl1: { type: 'nl', name: 'Split 1', short: 'Split 1' }, nl2: { type: 'nl', name: 'Split 2', short: 'Split 2' }, nlk: { type: 'nl', name: 'King of the Hill', short: 'KOTH' }, nlf: { type: 'nl', name: 'Finals', short: 'Finals' }, nlr: { type: 'nl', name: 'Relegation', short: 'Releg.' } };
+  const POINTS = [120, 110, 100, 90, 80, 70, 60, 50, 40, 30], CASH = { split: [340, 275, 245, 210, 180, 145], fin: [1700, 880, 750, 590, 440, 440] }; // (dollars: the real prizes in euros are 315, 255, 225 ... and 1,570, 810, 690 ...)
+  /** puts them into the career's calendar: split 1 after the first big event, split 2 after the mid-season, the rest once the second half is played */
+  function schedule(c, sch, cal) {
+    const out = sch.map((x) => Object.assign({}, x)), at = (f, d) => { const i = out.findIndex(f); return i < 0 ? d : i; }, put = (i, k) => out.splice(i, 0, Object.assign({ key: k }, EV[k]));
+    const wins = out.map((x, i) => (x.type === 'window' ? i : -1)).filter((i) => i >= 0), mid = wins.length > 1 ? wins[wins.length - 1] : Math.floor(out.length / 2), majors = out.map((x, i) => (x.type === 'major' ? i : -1)).filter((i) => i > mid), late = majors.length ? majors[majors.length - 1] : at((x) => /^(worlds|lcq|side)$/.test(x.type), Math.min(out.length - 1, mid + 2)) - 1;
+    ['nlr', 'nlf', 'nlk'].forEach((k) => put(late + 1, k)); put(mid + 1, 'nl2'); put(at((x) => x.type === 'kickoff', at((x) => x.type === 'window', -1)) + 1, 'nl1');
+    // dates: in the gap before the next event, or on its first day where there is none
+    const day = (m, d) => (m === 12 ? d - 31 : (m - 1) * 31 + d), back = (n) => { if (n <= 0) return [12, clamp(n + 31, 1, 31)]; const m = Math.floor((n - 1) / 31); return [m + 1, clamp(n - m * 31, 1, [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m])]; }, C2 = JSON.parse(JSON.stringify(cal));
+    for (let i = 0; i < out.length; i++) { if (!EV[out[i].key]) continue; let n = i; while (n < out.length && EV[out[n].key]) n++; const p = i ? C2[out[i - 1].key] : null, q = n < out.length ? C2[out[n].key] : null, a = p ? day(...p[1]) : -20, b = q ? day(...q[0]) : a + 6, left = n - i, room = Math.max(0, b - a - 1), len = Math.floor(room / left); C2[out[i].key] = len > 0 ? [back(a + 1), back(a + Math.max(1, Math.min(len, 18)))] : [back(b), back(b)]; }
+    return { sched: out, cal: C2 };
+  }
+  const inDiv = (d) => Object.values(N().t).filter((t) => t.div === d), tab = () => N().tab;
+  /** the ranking of a division: points, then strength */
+  const table = (d) => inDiv(d).sort((a, b) => ((tab()[b.id] || {}).pts || 0) - ((tab()[a.id] || {}).pts || 0) || ((tab()[b.id] || {}).gd || 0) - ((tab()[a.id] || {}).gd || 0) || avg(N(), b) - avg(N(), a)).map((t) => t.id);
+  const field = (key, div) => { const n = N(), t1 = table(1), k = n.res.nlk && n.res.nlk.w; if (key === 'nlk') return t1.slice(5, 10); if (key === 'nlf') return t1.slice(0, 5).concat(k || t1[5]); if (key === 'nlr') { const down = t1.slice(5).filter((x) => x !== k).slice(-2); return down.concat(table(2).slice(0, 4)); } return table(div || n.t[n.me].div); };
+  const cfg = (key, div) => { const ids = field(key, div).map((x) => PRE + x), sp = key === 'nl1' || key === 'nl2'; if (sp) ids.sort((a, b) => K.ovr(b) - K.ovr(a)); const nr = key === 'nlf' ? 7 : 5; return { format: sp ? 'league' : key === 'nlk' ? 'gauntlet' : 'double', size: ids.length, teams: ids, legs: 1, simStyle: 'standard', goalLevel: 'normal', seriesBo: nr, finalBo: nr, matchType: 'full', thirdPlace: false, overrides: {} }; };
+  const inIt = (key) => field(key).includes(N().me);
+  const title = (key) => { const n = N(), l = LG(n.lg); return `${l.n} ${C().season} · ${key === 'nl1' || key === 'nl2' ? 'Division ' + n.t[n.me].div + ' · ' : ''}${EV[key].name}`; };
+  const about = (key) => ({ nl1: '10 teams · everybody plays everybody once, Bo5 · ranking points for the Finals', nl2: '10 teams · everybody plays everybody once, Bo5 · the last ranking points', nlk: 'Places 6 to 10 of the ranking climb the hill, Bo5 · the winner takes the last place at the Finals', nlf: 'The top five and the King of the Hill · double elimination, Bo7', nlr: 'The last two of Division 1 and the best four of Division 2 · double elimination, Bo5 · the top two play in Division 1' }[key]);
+
+  /* ---------------- your talents ---------------- */
+  const lv = (k) => N().up[k] || 0, me = () => N().t[N().me], squad = () => me().r.map((x) => N().p[x]).filter(Boolean), roll = (id) => N().p[id];
+  const UP = { coach: ['Coaching', 'Your players learn faster', 'office'], stream: ['Broadcast', 'More people see your talents: hype and fans grow faster', 'eye'], scout: ['Scouting network', 'Better talents at the tryouts, and you see more clearly how far they can go', 'search'], camp: ['Bootcamp room', 'The team plays better together', 'star'] }, UPC = [1800, 3600, 7000, 13000, 24000];
+  const FOCUS = { grow: ['Individual growth', 'Every player improves a quarter faster'], team: ['Teamwork', 'The team plays about 1.5 rating points better'], show: ['Showcase', 'Hype grows by half as much again: scouts notice your talents sooner'] };
+  const TRY = { open: ['Open tryouts', 600, 'Five players from everywhere, most of them very young. Anything can turn up.', 5, [-13, -5], [15, 18], 1], ladder: ['Ranked ladder', 900, 'Four players from the top of the ladder. Ready sooner, not always with much room to grow.', 4, [-7, -1], [16, 20], 0.75], night: ['Community 1v1 night', 350, 'Three young mechanics specialists. The biggest dreams and the biggest gambles.', 3, [-15, -8], [14, 17], 1.45] };
+  const TALENT = 20, CAP = 6; // a talent is anybody of 20 or younger
+  const elig = (p) => { const c = LG(N().lg).c; return !c || !p.country || c.includes(p.country); }, need2 = () => !!LG(N().lg).c && LG(N().lg).id === 'rr';
+  const lineOk = () => squad().length >= 3 && (!need2() || squad().slice(0, 3).filter(elig).length >= 2);
+  const pot = (p) => { const w = Math.max(1, 7 - lv('scout') * 1.2 - (p.seen || 0)), h = (K.hash(p.id + p.name) - 0.5) * w; return [Math.round(clamp(p.pot + h - w / 2, p.r, 97)), Math.round(clamp(p.pot + h + w / 2, p.r + 1, 99))]; };
+  /** ages of real players are guesses, unless the RLCS data knows them */
+  const ageOf = (p) => (p.real && !p.rl ? '~' : '') + p.age;
+  /** the team as the match engine knows it */
+  const cache = {}; let cacheKey = '';
+  function teamObj(id) {
+    const n = C() && C().nl, t = n && n.t[cut(id)]; if (!t) return null; const f = t.id === n.me && !n.past ? 1 : 0, key = [n.rev, C().season, f].join(); if (cacheKey !== key) { Object.keys(cache).forEach((k) => delete cache[k]); cacheKey = key; } if (cache[id]) return cache[id];
+    const plus = f ? lv('camp') * 0.5 + (n.focus === 'team' ? 1.5 : 0) : 0, players = t.r.map((x) => n.p[x]).filter(Boolean).map((p) => ({ name: p.name, country: p.country, flag: p.flag, rating: clamp(Math.round(p.r + plus + (p.form || 0) * 0.5), 45, 99), base: Math.round(p.r), pid: p.id, age: p.age }));
+    while (players.length < 3) players.push({ name: 'Stand-in ' + (players.length + 1), rating: 50, flag: '' });
+    const o = { id, name: t.name, tag: t.tag, region: LG(n.lg).reg, color: t.color, logoKey: badgeOf(n.lg, t), players, career: true }; o.ovr = Math.round(K.E.teamStrength(o)); return (cache[id] = o);
+  }
+  const touch = () => { const n = C() && C().nl; if (n) n.rev = (n.rev || 0) + 1; };
+  const rep = (d) => { const n = N(); if (d > 0) d *= clamp(1.05 - n.rep / 100, 0.08, 1); /* (the better known, the slower it grows) */ n.rep = clamp(Math.round((n.rep + d) * 10) / 10, 0, 100); }, fansUp = (k) => { const n = N(); n.fans = Math.max(100, Math.round(n.fans * (1 + k * (1 + 0.12 * lv('stream')) / (1 + n.fans / 9000)))); };
+  const stars = (r) => (r >= 80 ? 'Household name' : r >= 60 ? 'Respected talent factory' : r >= 40 ? 'Known in the scene' : r >= 20 ? 'Up and coming' : 'Newcomer');
+
+  function start(o) {
+    const S = GEN[o.lg] || build(o.lg), c = C(), lg = LG(o.lg); let meId = o.team; const base = K.SCH(), cal = c.cal || K.CAL;
+    if (o.own) { // your own project takes the last place of division 2
+      const last = Object.values(S.t).filter((t) => t.div === 2 && !t.real).pop(), taken = new Set(Object.values(S.p).map((p) => p.name.toLowerCase())); last.r.forEach((x) => delete S.p[x]); Object.assign(last, { name: o.own.name, tag: o.own.tag, color: o.own.color, own: true, seed: ri(1, 9e5), r: [] }); meId = last.id;
+      for (let i = 0; i < 4; i++) last.r.push(crowd(S, lg, taken, clamp(Math.round(lg.lvl - 9 + rnd(-2, 2) - (i > 2 ? 3 : 0)), 46, 80), { age: ri(15, 18), c: i < 2 || !lg.c ? home(lg) : undefined, pot: clamp(Math.round(lg.lvl + rnd(6, 19)), 60, 94) }));
+    }
+    const sc = schedule(c, base, cal);
+    c.nl = { v: 1, lg: o.lg, me: meId, t: S.t, p: S.p, seq: S.seq, tq: S.tq, tab: {}, res: {}, hist: [], alumni: [], offers: [], tries: 3, pros: [], up: {}, focus: 'grow', spot: null, rep: o.own ? 12 : S.t[meId].div === 1 ? 34 : 22, fans: o.own ? 180 : S.t[meId].div === 1 ? 2400 : 900, cash: o.own ? 3200 : 5200, old: { sched: c.sched || null, cal: c.cal || null }, rev: 1, log: [], trophies: 0 };
+    c.sched = sc.sched; c.cal = sc.cal; c.vreg = lg.reg; delete GEN[o.lg]; joinReal(); c.nl.spot = squad().slice().sort((a, b) => b.pot - a.pot)[0].id; goals();
+    c.news = c.news.filter((x) => x.kind !== 'career'); K.news('career', `You take charge of <b>${esc(me().name)}</b> in ${esc(lg.n)}. The job: find talents, let them play and get them noticed. The RLCS goes on around you, and its scouts are watching.`); touch(); K.save();
+  }
+  /** the real players of Rival Rush who also play for an RLCS club: they are one and the same person, so they are not up for grabs */
+  function joinReal() { const n = N(), by = {}; Object.values(C().players).forEach((p) => { if (p.team) by[p.name.toLowerCase().replace(/\.$/, '')] = p; }); Object.values(n.p).forEach((p) => { if (!p.real) return; const q = by[p.name.toLowerCase().replace(/\.$/, '')]; if (q && q.region === LG(n.lg).reg && (!p.country || q.country === p.country)) { p.rl = q.id; p.r = q.rating; p.pot = Math.max(p.r, q.pot); p.age = q.age; if (!p.country) { p.country = q.country; p.flag = q.flag; } } }); }
+  function syncReal() { const n = N(); Object.values(n.p).forEach((p) => { if (!p.rl) return; const q = C().players[p.rl]; if (q && q.team) { p.r = q.rating; p.pot = Math.max(q.rating, q.pot); p.age = q.age; } else delete p.rl; }); }
+
+  function goals() {
+    const n = N(), d = me().div, g = [d === 1 ? pick([{ k: 'top5', t: 'Finish in the top five of the ranking' }, { k: 'stay', t: 'Stay in Division 1' }]) : { k: 'promo', t: 'Win promotion to Division 1' }, { k: 'young', t: 'Give two players of 18 or younger at least nine series each' }, n.rep >= 25 ? { k: 'grad', t: 'Get a talent signed by an RLCS club' } : { k: 'grow', t: 'Improve one talent by four rating points' }];
+    n.goals = g; n.r0 = {}; Object.values(n.p).forEach((p) => { n.r0[p.id] = p.r; p.ser = 0; }); n.fin = null; n.grads = 0;
+  }
+  const goalMet = (k) => { const n = N(); return { top5: () => !!n.res.nl2d1 && me().div === 1 && table(1).slice(0, 5).includes(n.me), stay: () => !!n.next && n.next[n.me] === 1, promo: () => (n.next || {})[n.me] === 1, young: () => squad().filter((p) => p.age <= 18 && (p.ser || 0) >= 9).length + (n.youngGone || 0) >= 2, grad: () => n.grads > 0, grow: () => squad().some((p) => p.r - (n.r0[p.id] || p.r) >= 4) }[k](); };
+
+  /* ---------------- after an event ---------------- */
+  function learn(T, ids) {
+    const n = N(), by = {}; Object.values(T.stats).forEach((s) => { if (s && s.name && s.team && s.team.startsWith(PRE)) by[s.team + '|' + s.name] = s; });
+    const all = Object.values(by), mean = all.length ? all.reduce((x, s) => x + s.score / Math.max(1, s.gp), 0) / all.length : 350;
+    ids.forEach((tid) => { const t = n.t[tid], mine = tid === n.me, ser = Object.values(T.matches).filter((m) => m.result && !m.result.bye && (m.a === PRE + tid || m.b === PRE + tid)).length; t.r.forEach((x, i) => {
+      const p = n.p[x], s = by[PRE + tid + '|' + p.name], played = !!(s && s.gp), perf = played ? (s.score / s.gp - mean) / 110 : 0; if (played) { p.gp += s.gp; p.g += s.g; p.a += s.a; p.sv += s.sv; p.sc += s.score; p.ser = (p.ser || 0) + ser; p.form = clamp(Math.round((p.form * 0.4 + perf * 1.4) * 10) / 10, -4, 4); p.last = Math.round(clamp(6.4 + perf * 1.3, 3, 10) * 10) / 10; } else p.form = Math.round(p.form * 5) / 10;
+      if (!p.rl) { const base = p.age <= 16 ? 1.45 : p.age === 17 ? 1.2 : p.age === 18 ? 1 : p.age === 19 ? 0.75 : p.age <= 21 ? 0.45 : 0.12, room = clamp((p.pot - p.r) / 10, 0, 1.2); p.r = clamp(Math.round((p.r + base * room * (played ? 1 : 0.4) * clamp(0.7 + ser / 18, 0.7, 1.2) * (mine ? (1 + 0.12 * lv('coach')) * (n.focus === 'grow' ? 1.25 : 1) : 1) * clamp(1 + perf * 0.15, 0.7, 1.4)) * 100) / 100, 40, 97); }
+      if (played) p.hype = clamp(p.hype + (7 + Math.max(-5, perf * 6)) * (mine ? (1 + 0.15 * lv('stream')) * (n.focus === 'show' ? 1.5 : 1) * (n.spot === p.id ? 1.8 : 1) : 1), 0, 100); else p.hype = Math.max(0, p.hype - 3);
+      if (mine) { p.mor = clamp(p.mor + (i < 3 ? 6 : -9) + (n.spot === p.id ? 5 : 0), 0, 100); p.seen = Math.min(3, (p.seen || 0) + 0.7); if (p.promise && i >= 3) { p.promise = false; p.mor = clamp(p.mor - 30, 0, 100); K.news('info', `<b>${esc(p.name)}</b> was promised a place in the starting three and sat on the bench. They are not happy.`); } }
+    }); });
+  }
+  /** a finished league event (js/career.js, runStep). userT: the one you played or watched, else it is simulated here */
+  function run(st, userT, sim, archive) {
+    const n = N(), key = st.key, sp = key === 'nl1' || key === 'nl2', out = [], myDiv = me().div;
+    (sp ? [1, 2] : [0]).forEach((d) => {
+      const my = sp ? d === myDiv : true, T = my && userT ? userT : sim(cfg(key, d)), list = K.placements(T), ttl = sp ? title(key).replace(/Division \d/, 'Division ' + d) : title(key); if (my) archive(T, st, null, ttl);
+      const ids = list.map((x) => cut(x.id)), order = sp ? T.stages[0] && K.E.groupTable(T, T.stages[0].id, 0).map((r) => { const id = cut(r.id), z = tab()[id] = tab()[id] || { pts: 0, gd: 0, w: 0, l: 0 }; z.gd += (r.gw || 0) - (r.gl || 0); z.w += r.w || 0; z.l += r.l || 0; return id; }) : ids;
+      if (sp) order.forEach((id, i) => { tab()[id].pts += POINTS[i]; (tab()[id].pl = tab()[id].pl || {})[key] = i + 1; }); learn(T, ids);
+      const place = order.indexOf(n.me) + 1, pay = place ? ((key === 'nlf' ? CASH.fin : sp ? CASH.split : [])[place - 1] || 0) * (d === 2 ? 0.5 : 1) : 0; if (pay) { n.cash += Math.round(pay); n.log.unshift({ s: C().season, t: 'Prize money: ' + EV[key].name, m: Math.round(pay) }); }
+      n.res[key + (sp ? 'd' + d : '')] = { t: ttl, w: cut(T.champion || PRE + order[0]), order, me: place || null }; if (!sp) n.res[key].w = cut(T.champion || PRE + order[0]); out.push({ d, order, place, T, my });
+    });
+    const m = out.find((x) => x.my), win = m && m.place === 1, nm = esc(me().name);
+    if (m && m.place) {
+      const total = m.order.length, good = 1 - (m.place - 1) / Math.max(1, total - 1); rep((good - 0.45) * (sp ? 5 : key === 'nlf' ? 9 : 4) * (myDiv === 1 ? 1 : 0.7)); fansUp(0.04 + good * (key === 'nlf' ? 0.35 : 0.16));
+      const spon = Math.round((600 + n.rep * 22 + Math.sqrt(n.fans) * 9) / 10) * 10; n.cash += spon; n.log.unshift({ s: C().season, t: 'Sponsors and stream', m: spon });
+      if (win) { n.trophies++; C().trophies.push({ season: C().season, title: title(key) }); K.news('trophy', `🏆 <b>${nm}</b> win the ${esc(title(key))}!`); } else K.news('result', `<b>${nm}</b> finish ${K.E.ordinal(m.place)} in the ${esc(title(key))}.`);
+      const top = squad().filter((p) => p.last && p.age <= TALENT).sort((a, b) => b.last - a.last)[0]; if (top && top.last >= 7) K.news('academy', `<b>${esc(top.name)}</b> (${top.age}) caught the eye in the ${esc(EV[key].name)}: average mark ${top.last.toFixed(1)}. More people know the name now.`);
+    } else { const w = n.t[n.res[key].w]; if (w) K.news('info', `<b>${esc(w.name)}</b> ${key === 'nlk' ? 'are King of the Hill and go to the Finals' : key === 'nlf' ? 'are the champions of ' + esc(LG(n.lg).n) : 'win the relegation bracket'}.`); }
+    if (key === 'nlf') { n.champ = n.t[n.res.nlf.w].name; n.fin = n.res.nlf.me; }
+    if (key === 'nlr') { const f = n.res.nlr.order, up = f.slice(0, 2), t1 = table(1); n.next = {}; Object.values(n.t).forEach((t) => { n.next[t.id] = t.div; }); f.forEach((id) => { n.next[id] = up.includes(id) ? 1 : 2; }); void t1; const a = up.map((x) => esc(n.t[x].name)).join('</b> and <b>'); K.news('info', `Next season in Division 1: <b>${a}</b>.`); }
+    n.tries = Math.min(4, n.tries + 1); n.pros = []; n.offers = n.offers.filter((o) => o.late); leavers(); aiSigned(); touch();
+  }
+  /** unhappy players go */
+  function leavers() { const n = N(); squad().slice().forEach((p) => { if (p.mor <= 8 && squad().length > 3) { drop(p.id); K.news('transfer', `<b>${esc(p.name)}</b> leaves the project: too little playing time.`); rep(-2); } }); }
+  function drop(id) { const n = N(), t = me(); t.r = t.r.filter((x) => x !== id); delete n.p[id]; n.offers = n.offers.filter((o) => o.id !== id); if (n.spot === id) n.spot = t.r[0] || null; touch(); }
+
+  /* ---------------- up to the RLCS ---------------- */
+  /** the best RLCS club that has use for this player, or null */
+  function suitor(p) {
+    const n = N(), T = C().teams, reg = LG(n.lg).reg, val = p.r + (p.pot - p.r) * 0.25, l = Object.keys(T).filter((id) => { const t = T[id]; if (id === C().user || (t.region !== reg && Math.random() > 0.06) || (t.roster || []).length < 3) return false; const third = Math.min(...t.roster.slice(0, 3).map((x) => (C().players[x] || {}).rating || 60)); return val >= third - 1 && p.r >= third - 5; }).sort((a, b) => K.ovr(b) - K.ovr(a));
+    return l.length ? l[Math.floor(Math.random() * Math.min(5, l.length))] : null;
+  }
+  const chance = (p) => clamp((p.hype - 28) / 180 + (p.r - 70) / 60 + (p.pot - 84) / 100 + N().rep / 700 + 0.03, 0, 0.3) * Math.max(0.05, 1 - 0.4 * (N().grads || 0)); // (after two or three in a season the phone goes quiet)
+  function scouts() {
+    const n = N(); squad().forEach((p) => { if (p.rl || p.age < 15 || n.offers.some((o) => o.id === p.id) || n.offers.length >= 3 || (n.block || {})[p.id] === C().season) return; if (Math.random() > chance(p)) return; const cid = suitor(p); if (!cid) return;
+      const t = C().teams[cid], third = Math.min(...t.roster.slice(0, 3).map((x) => (C().players[x] || {}).rating || 60)), role = p.r >= third ? 'starter' : 'substitute', fee = Math.max(800, Math.round((K.salaryFor(Math.round(p.r)) * 0.3 + p.hype * 45 + (p.pot - p.r) * 70) / 100) * 100); n.offers.push({ id: p.id, cid, fee, role, at: C().step }); K.news('transfer', `📞 <b>${esc(t.name)}</b> want to take <b>${esc(p.name)}</b> (${p.age}) to the RLCS as a ${role}. They offer ${money(fee)} as a training compensation.`, { nl: 1 });
+      K.api().toast(`${t.name} want to sign ${p.name}. See the Talents tab.`); });
+  }
+  function promote(o) {
+    const n = N(), p = n.p[o.id], t = C().teams[o.cid]; if (!p || !t) return; const lg = LG(n.lg);
+    const pid = K.addPlayer({ name: p.name, country: p.country || lg.c && lg.c[0] || '', flag: p.flag, region: lg.reg, age: p.age, ageKnown: true, rating: Math.round(p.r), pot: Math.max(Math.round(p.r), p.pot), curve: 'normal', talent: n.me });
+    while (t.roster.length >= 4) { const out = t.roster.slice().sort((a, b) => C().players[a].rating - C().players[b].rating)[0]; K.removeFromTeam(out); C().fa.push(out); }
+    K.joinTeam(pid, o.cid, K.salaryFor(Math.round(p.r)), 2); if (o.role === 'starter') { t.roster = t.roster.filter((x) => x !== pid); const i = t.roster.slice(0, 3).reduce((b, x, k) => (C().players[x].rating < C().players[t.roster[b]].rating ? k : b), 0); t.roster.splice(i, 0, pid); }
+    n.alumni.unshift({ pid, name: p.name, flag: p.flag, to: t.name, cid: o.cid, s: C().season, fee: o.fee, r: Math.round(p.r), age: p.age, w: 0 }); n.grads = (n.grads || 0) + 1; if (p.age <= 18 && (p.ser || 0) >= 9) n.youngGone = (n.youngGone || 0) + 1; n.cash += o.fee; n.log.unshift({ s: C().season, t: p.name + ' to ' + t.name, m: o.fee }); rep(6 + (K.ovr(o.cid) >= 80 ? 4 : 0)); fansUp(0.2);
+    K.news('trophy', `🚀 <b>${esc(p.name)}</b> makes it to the RLCS: from ${esc(me().name)} to <b>${esc(t.name)}</b>. That is what this project is for.`); drop(p.id); K.bump(); touch();
+  }
+  /** other teams' talents move up as well, and new ones come in */
+  function aiSigned() {
+    const n = N(), lg = LG(n.lg), taken = new Set(Object.values(n.p).map((p) => p.name.toLowerCase())); Object.values(n.t).forEach((t) => { if (t.id === n.me) return; t.r.slice().forEach((x) => { const p = n.p[x]; if (p.rl || p.r < 74 || Math.random() > 0.05) return; const cid = suitor(p); if (!cid) return; const T = C().teams[cid], pid = K.addPlayer({ name: p.name, country: p.country, flag: p.flag, region: lg.reg, age: p.age, ageKnown: true, rating: Math.round(p.r), pot: Math.max(Math.round(p.r), p.pot), curve: 'normal' }); while (T.roster.length >= 4) { const out = T.roster.slice().sort((a, b) => C().players[a].rating - C().players[b].rating)[0]; K.removeFromTeam(out); C().fa.push(out); } K.joinTeam(pid, cid, K.salaryFor(Math.round(p.r)), 2); t.r[t.r.indexOf(x)] = crowd(n, lg, taken, clamp(Math.round(p.r - rnd(5, 10)), 48, 80), { age: ri(15, 18) }); delete n.p[x]; K.news('transfer', `${esc(T.name)} sign <b>${esc(p.name)}</b> from ${esc(t.name)} (${esc(lg.n)}).`); K.bump(); }); });
+  }
+  /** every step of the calendar: scouts look, talents train a little, unanswered offers run out */
+  function onStep() {
+    const n = N(); if (!n) return; syncReal(); squad().forEach((p) => { if (!p.rl && p.r < p.pot) p.r = Math.round((p.r + (p.age <= 18 ? 0.1 : 0.05) * (1 + 0.15 * lv('coach'))) * 100) / 100; p.hype = Math.max(Math.min(p.hype, 6), p.hype - 0.55); });
+    n.offers = n.offers.filter((o) => { if (o.late || C().step - o.at <= 3) return true; const p = n.p[o.id]; if (p) K.news('info', `${esc((C().teams[o.cid] || {}).name || 'The RLCS club')} could not wait any longer for an answer about ${esc(p.name)}.`); return false; }); scouts(); touch();
+  }
+  /** an RLCS event is over: did any of your former talents do well? */
+  function onEvent(T, st, region, ttl, list) {
+    const n = N(); if (!n || !n.alumni.length) return; const big = /^(major|worlds|kickoff|ewc)$/.test(st.type); list.forEach(({ id, place }) => { const t = C().teams[id]; if (!t || place > (big ? 4 : 1)) return; n.alumni.forEach((a) => { if (!t.roster.slice(0, 3).includes(a.pid)) return; if (place === 1) { a.w++; rep(big ? 6 : 2); fansUp(big ? 0.25 : 0.06); K.news('trophy', `🌟 Your former talent <b>${esc(a.name)}</b> wins the ${esc(ttl)} with ${esc(t.name)}!`); } else { rep(1.5); K.news('info', `🌟 Your former talent <b>${esc(a.name)}</b> finishes ${K.E.ordinal(place)} at the ${esc(ttl)} with ${esc(t.name)}.`); } }); });
+  }
+  function onReview() {
+    const n = N(); if (!n) return; n.offers.filter((o) => o.late).forEach(promote); n.offers = []; n.goalRes = n.goals.map((g) => ({ t: g.t, ok: !!goalMet(g.k) })); const ok = n.goalRes.filter((g) => g.ok).length; rep(ok * 4 - 4); const bonus = ok * 900; n.cash += bonus; if (bonus) n.log.unshift({ s: C().season, t: `Goals reached: ${ok} of ${n.goals.length}`, m: bonus });
+    n.hist.unshift({ s: C().season, div: me().div, rank: table(me().div).indexOf(n.me) + 1, fin: n.fin, grads: n.grads || 0, ok, rep: Math.round(n.rep), champ: n.champ || '—' }); n.up2 = n.next && n.next[n.me] !== me().div ? (n.next[n.me] === 1 ? 'up' : 'down') : '';
+    n.job = null; if (n.rep >= 60 && n.alumni.length >= 3 && n.hist.length >= 2) { const T = C().teams, l = Object.keys(T).filter((id) => T[id].region === LG(n.lg).reg && K.ovr(id) >= 66 && K.ovr(id) <= 72 + n.rep / 8).sort(() => Math.random() - 0.5); n.jobs = l.slice(0, 3); } else n.jobs = [];
+  }
+  function onNewSeason() {
+    const n = N(); if (!n) return; const lg = LG(n.lg), taken = new Set(Object.values(n.p).map((p) => p.name.toLowerCase()));
+    if (n.next) Object.keys(n.next).forEach((k) => { if (n.t[k]) n.t[k].div = n.next[k]; }); Object.values(n.p).forEach((p) => { p.age++; p.gp = p.g = p.a = p.sv = p.sc = 0; p.form = 0; p.hype = Math.round(p.hype * 0.75); if (p.age >= 24 && !p.rl) p.r = Math.max(45, p.r - rnd(0, 1)); });
+    Object.values(n.t).forEach((t) => { if (t.id === n.me) return; t.r = t.r.map((x) => { const p = n.p[x]; if (p.rl || (p.age < 23 && Math.random() > 0.14)) return x; const old = p.r; delete n.p[x]; return crowd(n, lg, taken, clamp(Math.round(old - rnd(1, 7)), 48, 82), { age: ri(15, 18) }); }); const goal = lg.lvl - (t.div === 2 ? 5.5 : 0); t.r.forEach((x) => { const p = n.p[x]; if (!p.rl) p.r = Math.round((p.r + clamp((goal - avg(n, t)) * 0.25, -1.2, 1.6)) * 100) / 100; }); });
+    Object.assign(n, { tab: {}, res: {}, next: null, tries: 3, pros: [], block: {}, champ: null, youngGone: 0 }); syncReal(); goals(); K.news('career', n.up2 === 'up' ? `<b>${esc(me().name)}</b> start the season in Division 1!` : n.up2 === 'down' ? `<b>${esc(me().name)}</b> have to fight their way back from Division 2.` : `A new season of ${esc(lg.n)} begins.`); touch();
+  }
+  /** you take an RLCS job (at the start of the next season): from here on it is a normal manager career */
+  function takeJob() { const n = N(), c = C(); if (!n || !n.job || !c.teams[n.job]) return false; const t = c.teams[n.job]; c.viewer = undefined; c.user = n.job; if (n.old.sched) c.sched = n.old.sched; else delete c.sched; if (n.old.cal) c.cal = n.old.cal; else delete c.cal; n.past = true; c.board = 60; delete c.vreg; K.news('career', `From grassroots to the RLCS: you leave ${esc(n.t[n.me].name)} and take over <b>${esc(t.name)}</b>.`); return true; }
+
+  /* ---------------- screens ---------------- */
+  const badge = (id, s) => K.api().badge(teamObj(PRE + id), s || 'sm'), bar = (v, cls, l) => `<span class="nr-bar ${cls || ''}" title="${l} ${Math.round(v)} of 100"><i style="width:${clamp(v, 2, 100)}%"></i></span>`;
+  const btn = (a, v, t, o) => `<button class="btn ${(o && o.c) || ''}" data-action="${a}" data-v="${esc(v == null ? '' : v)}"${o && o.off ? ' disabled' : ''}${o && o.t ? ` title="${esc(o.t)}"` : ''}>${t}</button>`;
+  const nextKey = () => { const l = K.SCH(), i = l.findIndex((x, k) => k >= C().step && x.type === 'nl'); return i < 0 ? null : l[i]; };
+  const live = () => { const T = K.api().state.T; return !!(T && T.career && T.career.season === C().season && T.career.step === C().step && !T.career.recorded); };
+  /** the card in the Season tab's side column, and at the top of Central, for a league event */
+  function nextHTML(st) {
+    const n = N(), on = inIt(st.key), l = field(st.key), ok = lineOk(); return `<p><b>${esc(title(st.key))}</b></p><p class="help">${about(st.key)}.</p>${on ? '' : `<p class="help">Your team is not in it${st.key === 'nlk' ? (table(1).slice(0, 5).includes(n.me) ? ': you are already through to the Finals' : '') : st.key === 'nlr' && me().div === 1 ? ': you are safe' : ''}. You can watch it or simulate it.</p>`}
+      <div class="nr-field">${l.map((x) => `<span class="${x === n.me ? 'me' : ''}">${badge(x)}<b>${esc(n.t[x].tag)}</b></span>`).join('')}</div>${on && !ok ? `<p class="nr-warn">${squad().length < 3 ? 'You need three players. Find some in the Talents tab.' : 'Two of your three starters have to come from the league’s countries.'}</p>` : ''}
+      <div class="action-row">${live() ? btn('resume', '', 'Resume event ' + ic('right'), { c: 'primary' }) + btn('career-sim-rest', '', 'Simulate the rest') : btn('career-play', '', ic('play') + (on ? ' Play ' : ' Watch ') + esc(st.short), { c: 'primary', off: on && !ok }) + btn('career-sim', '', 'Simulate', { off: on && !ok })}</div>`;
+  }
+  const playerCard = (p, i) => { const n = N(), [a, b] = pot(p), o = n.offers.find((x) => x.id === p.id), d = p.r - (n.r0[p.id] == null ? p.r : n.r0[p.id]); return `<article class="nr-p${i < 3 ? ' st' : ''}">
+      <header>${K.avatar(p)}<div><b>${p.flag || ''} ${esc(p.name)}</b><small>${ageOf(p)} years${p.age <= TALENT ? ' · talent' : ''}${p.rl ? ' · also in the RLCS' : ''}${need2() && !elig(p) ? ' · guest place' : ''}</small></div><em title="Rating">${Math.round(p.r)}</em></header>
+      <dl><div><dt>Can reach</dt><dd>${p.rl ? '—' : a + '–' + b}</dd></div><div><dt>This season</dt><dd class="${d >= 0.5 ? 'up' : ''}">${d >= 0.5 ? '+' + d.toFixed(1) : '–'}</dd></div><div><dt>Goals</dt><dd>${p.g}</dd></div><div><dt>Mark</dt><dd>${p.last ? p.last.toFixed(1) : '–'}</dd></div></dl>
+      <p><span>Hype</span>${bar(p.hype, 'h', 'Hype')}</p><p><span>Mood</span>${bar(p.mor, p.mor < 35 ? 'bad' : 'm', 'Mood')}</p>${p.promise ? '<p class="nr-note">Promised a starting place</p>' : ''}${o ? `<p class="nr-note hot">${o.late ? 'Moves up after the season' : 'RLCS offer'}: ${esc((C().teams[o.cid] || {}).name || '')}</p>` : ''}
+      <footer>${btn('nr-line', p.id, i < 3 ? 'To the bench' : 'Start', { c: 'sm', off: me().r.length < 4 && i < 3 })}${btn('nr-spot', p.id, n.spot === p.id ? '★ In the spotlight' : 'Spotlight', { c: 'sm' + (n.spot === p.id ? ' on' : ''), t: 'The player your stream and social media build up: hype grows almost twice as fast' })}${btn('nr-go', p.id, 'Release', { c: 'sm ghost', off: me().r.length <= 3 })}</footer></article>`; };
+  function teamHTML() {
+    const n = N(), s = squad(); return `<section class="fc-panel"><div class="fc-panel-body"><div class="sq-head"><h3 class="fc-h">${esc(me().name)} · OVR ${teamObj(mineId()).ovr}</h3><span class="sq-meta">${s.length} of ${CAP} places · the first three start${need2() ? ' · two starters from the league’s countries' : ''}</span></div>
+        ${lineOk() ? '' : `<p class="nr-warn">${s.length < 3 ? 'You need three players.' : 'Only one of your starters comes from the league’s countries. Two are needed.'}</p>`}<div class="nr-ps">${s.map(playerCard).join('')}${s.length < CAP ? `<button class="nr-p nr-empty" data-action="career-tab" data-v="talents"><span aria-hidden="true">+</span><b>Find a talent</b><small>Tryouts are in the Talents tab</small></button>` : ''}</div></div></section>
+      <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">What the team works on</h3><div class="nr-focus" role="radiogroup" aria-label="Training focus">${Object.entries(FOCUS).map(([k, [t, d]]) => `<button role="radio" aria-checked="${n.focus === k}" class="${n.focus === k ? 'on' : ''}" data-action="nr-focus" data-v="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div></section>
+      <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Build the project <span class="pill">${money(n.cash)}</span></h3><div class="nr-ups">${Object.entries(UP).map(([k, [t, d, i]]) => { const v = lv(k), c = UPC[v]; return `<div><i aria-hidden="true">${ic(i)}</i><span><b>${t} <small>${v} of 5</small></b><small>${d}</small></span>${v < 5 ? btn('nr-up', k, money(c), { c: 'sm', off: n.cash < c, t: n.cash < c ? 'Not enough money yet' : 'Improve' }) : '<span class="pill gold">Top</span>'}</div>`; }).join('')}</div>${n.log.length ? `<details class="nr-log"><summary>Money in and out</summary>${n.log.slice(0, 12).map((x) => `<div class="kv"><span>${esc(x.t)}</span><b>${x.m >= 0 ? '+' : ''}${money(x.m)}</b></div>`).join('')}</details>` : ''}</div></section></div>`;
+  }
+  const offerHTML = (o) => { const p = roll(o.id), t = C().teams[o.cid]; if (!p || !t) return ''; const tO = K.rlTeam(o.cid); return `<div class="nr-offer">${K.api().badge(tO, 'md')}<div><b>${esc(t.name)} want ${esc(p.name)}</b><small>${tO.ovr} OVR · as a ${o.role} · ${money(o.fee)} training compensation${o.late ? ' · agreed for the end of the season' : ''}</small></div>${o.late ? '' : `<span>${btn('nr-yes', o.id, 'Let them go now', { c: 'sm primary' })}${btn('nr-late', o.id, 'After the season', { c: 'sm' })}${btn('nr-no', o.id, 'Turn down', { c: 'sm' })}</span>`}</div>`; };
+  function talentsHTML() {
+    const n = N(), full = me().r.length >= CAP; return `${n.offers.length ? `<section class="fc-panel nr-hot"><div class="fc-panel-body"><h3 class="fc-h">The RLCS is calling</h3>${n.offers.map(offerHTML).join('')}<p class="help">Letting a talent go is what makes your name: it brings a training compensation, more fans, and better players at your next tryouts. Turning a club down costs you the player’s trust.</p></div></section>` : ''}
+      <section class="fc-panel"><div class="fc-panel-body"><div class="sq-head"><h3 class="fc-h">Tryouts</h3><span class="sq-meta">${n.tries} left until the next league event · ${money(n.cash)} in the bank</span></div><div class="nr-tries">${Object.entries(TRY).map(([k, [t, c, d]]) => `<div><b>${t}</b><small>${d}</small>${btn('nr-try', k, `Hold them · ${money(c)}`, { c: 'sm primary', off: !n.tries || n.cash < c, t: !n.tries ? 'No tryouts left until the next league event' : '' })}</div>`).join('')}</div>
+        ${n.pros.length ? `<h4 class="nr-h4">Who turned up</h4><div class="nr-pros">${n.pros.map((p) => { const [a, b] = pot(p); return `<div class="${p.pot >= 88 && lv('scout') >= 2 ? 'gem' : ''}">${K.avatar(p, 'sm')}<span><b>${p.flag || ''} ${esc(p.name)}</b><small>${p.age} years · ${esc(p.country)}${need2() && !elig(p) ? ' · guest place' : ''}</small></span><em>${Math.round(p.r)}<small>now</small></em><em>${a}–${b}<small>can reach</small></em>${btn('nr-sign', p.id, p.want ? 'Sign, promise a start' : 'Sign', { c: 'sm primary', off: full, t: full ? 'Your squad is full' : p.want ? 'Only joins if they start in the next league event' : '' })}</div>`; }).join('')}</div>${full ? '<p class="help">Your squad is full. Release somebody first.</p>' : ''}` : '<p class="help">Nobody here pays transfer fees or big wages. You offer a team, a stream and playing time. The better your name, the better the players who turn up.</p>'}</div></section>
+      <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Where they are now <span class="pill gold">${n.alumni.length}</span></h3>${n.alumni.length ? `<div class="table-wrap"><table class="st"><thead><tr><th class="l">Player</th><th class="l">Moved to</th><th>Then</th><th class="l">Now at</th><th>Now</th><th>RLCS titles</th></tr></thead><tbody>${n.alumni.map((a) => { const p = C().players[a.pid], t = p && p.team && C().teams[p.team]; return `<tr><td class="l">${a.flag || ''} ${esc(a.name)}</td><td class="l">${esc(a.to)} · ${a.s}</td><td>${a.r}</td><td class="l">${p ? (t ? esc(t.name) : 'Free agent') : 'Retired'}</td><td>${p ? `<b>${p.rating}</b>` : '—'}</td><td>${a.w || '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="help">Nobody yet. Every talent who makes it to the RLCS stays on this list, and you can follow their career here.</p>'}</div></section>`;
+  }
+  function leagueHTML() {
+    const n = N(), ui = K.api().state.ui, d = +(ui.nrDiv || me().div), l = table(d), z = LG(n.lg), rows = l.map((id, i) => { const t = n.t[id], q = tab()[id] || {}, cls = d === 1 ? (i < 5 ? 'q' : i < 8 ? 'nr-mid' : 'nr-down') : i < 4 ? 'nr-mid' : ''; return `<tr class="${cls} ${id === n.me ? 'hl' : ''}"><td class="pos">${i + 1}</td><td class="l"><div class="tcell">${badge(id)}<span>${esc(t.name)}</span></div></td><td>${teamObj(PRE + id).ovr}</td><td>${(q.pl || {}).nl1 || '–'}</td><td>${(q.pl || {}).nl2 || '–'}</td><td>${q.w || 0}–${q.l || 0}</td><td><b>${q.pts || 0}</b></td></tr>`; }).join('');
+    const top = Object.values(n.t).filter((t) => t.div === d).flatMap((t) => t.r.map((x) => [n.p[x], t])).filter(([p]) => p && p.gp && p.age <= TALENT).sort((a, b) => b[0].sc / b[0].gp - a[0].sc / a[0].gp).slice(0, 8);
+    return `<section class="fc-panel"><div class="fc-panel-body"><div class="sq-head"><h3 class="fc-h">${esc(z.n)} ${C().season}</h3><div class="seg" role="group" aria-label="Division">${[1, 2].map((x) => `<button class="${x === d ? 'active' : ''}" aria-pressed="${x === d}" data-action="nr-div" data-v="${x}">Division ${x}</button>`).join('')}</div></div>
+        <div class="table-wrap"><table class="st"><thead><tr><th>#</th><th class="l">Team</th><th>OVR</th><th>Split 1</th><th>Split 2</th><th>Series</th><th>Points</th></tr></thead><tbody>${rows}</tbody></table></div><p class="help">${d === 1 ? 'The top five go to the Finals. Places 6 to 10 play King of the Hill for the sixth place there, and the last two also defend their spot in the relegation bracket.' : 'The top four play the relegation bracket. Two teams go up to Division 1.'}</p></div></section>
+      <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">This season</h3><div class="nr-evs">${Object.keys(EV).map((k) => { const r = n.res[k] || n.res[k + 'd' + me().div]; return `<div class="kv"><span><b>${EV[k].name}</b><small>${about(k).split(' · ')[0]}</small></span><b>${r ? (r.me ? K.E.ordinal(r.me) : '🏆 ' + esc((n.t[r.w] || {}).tag || '')) : 'To come'}</b></div>`; }).join('')}</div></div></section>
+      <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Talents to watch</h3>${top.length ? top.map(([p, t]) => `<div class="kv"><span>${p.flag || ''} <b>${esc(p.name)}</b> <small>${ageOf(p)} · ${esc(t.name)}</small></span><b>${Math.round(p.r)}</b></div>`).join('') : '<p class="help">The best players of 20 or younger show up here once the first split is played.</p>'}</div></section></div>
+      ${n.hist.length ? `<section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Your seasons</h3><div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th>Division</th><th>Ranking</th><th>Finals</th><th>To the RLCS</th><th>Goals</th><th class="l">Champions</th></tr></thead><tbody>${n.hist.map((h) => `<tr><td class="l">${h.s}</td><td>${h.div}</td><td>${K.E.ordinal(h.rank)}</td><td>${h.fin ? K.E.ordinal(h.fin) : '—'}</td><td>${h.grads}</td><td>${h.ok} of 3</td><td class="l">${esc(h.champ)}</td></tr>`).join('')}</tbody></table></div></div></section>` : ''}`;
+  }
+  const goalsHTML = () => { const n = N(); return n.goals.map((g) => { let ok = false; try { ok = goalMet(g.k); } catch (e) { /* not decided yet */ } return `<li class="${ok ? 'ok' : ''}">${ok ? '✓ ' : ''}${esc(g.t)}</li>`; }).join(''); };
+  function centralHTML(st) {
+    const n = N(), lg = LG(n.lg), nk = nextKey(), nowNl = st.type === 'nl', rk = table(me().div).indexOf(n.me) + 1, any = Object.keys(tab()).length, l = K.SCH(), away = nk ? l.indexOf(nk) - C().step : 0, spot = n.spot && n.p[n.spot];
+    const act = nowNl ? nextHTML(st) : st.type === 'review' ? reviewHTML() : `<p><b>${nk ? esc(title(nk.key)) : 'The league season is over'}</b></p><p class="help">${nk ? `${away} RLCS date${away === 1 ? '' : 's'} before that. Now on: ${esc(st.name)}. You can follow it in the RLCS tab, or go straight on.` : `The RLCS plays on until Worlds and the off-season cups. Now on: ${esc(st.name)}.`}</p><div class="action-row">${nk ? btn('career-ff', 'nl', `Go to ${{ nlk: 'King of the Hill', nlf: 'the Finals', nlr: 'the relegation' }[nk.key] || esc(EV[nk.key].name)} ${ic('right')}`, { c: 'primary', off: !lineOk() && squad().length < 3 }) : btn('career-ff', 'review', 'Go to the end of the season ' + ic('right'), { c: 'primary' })}${btn('career-tab', 'season', 'Follow the RLCS')}</div>`;
+    return `<div class="nr-top"><section class="fc-panel nr-hero" style="--tc:${me().color}"><div class="fc-panel-body"><div class="nr-id">${badge(n.me, 'xl')}<div><small>${lg.f} ${esc(lg.n)} · Division ${me().div}</small><h2>${esc(me().name)}</h2><p>${stars(n.rep)} · ${any ? K.E.ordinal(rk) + ' in the ranking' : 'season not started'}</p></div></div>
+        <div class="nr-nums"><div><small>Reputation</small><b>${Math.round(n.rep)}</b>${bar(n.rep, 'm', 'Reputation')}</div><div><small>Fans</small><b>${n.fans.toLocaleString('en')}</b></div><div><small>Money</small><b>${money(n.cash)}</b></div><div><small>Sent to the RLCS</small><b>${n.alumni.length}</b></div></div></div></section>
+      <section class="fc-panel nr-next"><div class="fc-panel-body"><h3 class="fc-h">Next up</h3>${act}</div></section></div>
+      ${n.offers.length ? `<section class="fc-panel nr-hot"><div class="fc-panel-body"><h3 class="fc-h">The RLCS is calling</h3>${n.offers.map(offerHTML).join('')}</div></section>` : ''}
+      <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><div class="sq-head"><h3 class="fc-h">Your talents</h3>${btn('career-tab', 'team', 'My team', { c: 'sm' })}</div>${squad().map((p, i) => `<div class="nr-row">${K.avatar(p, 'sm')}<span><b>${p.flag || ''} ${esc(p.name)}${spot && spot.id === p.id ? ' <i title="In the spotlight">★</i>' : ''}</b><small>${ageOf(p)} years · ${i < 3 ? 'starts' : 'bench'}</small></span><span class="nr-hy"><small>Hype</small>${bar(p.hype, 'h', 'Hype')}</span><em>${Math.round(p.r)}</em></div>`).join('')}</div></section>
+      <section class="fc-panel"><div class="fc-panel-body">${st.type === 'review' ? '' : `<h3 class="fc-h">Goals this season</h3><ul class="nr-goals">${goalsHTML()}</ul>`}<h3 class="fc-h"${st.type === 'review' ? '' : ' style="margin-top:16px"'}>Latest</h3><div class="nr-news">${C().news.slice(0, 5).map((x) => `<p>${x.html}<small>${esc(x.when)}</small></p>`).join('')}</div></div></section></div>`;
+  }
+  function reviewHTML() {
+    const n = N(), g = n.goalRes || [], T = C().teams; return `<p><b>${C().season} is over.</b> ${n.up2 === 'up' ? 'You are promoted to Division 1!' : n.up2 === 'down' ? 'You go down to Division 2.' : `You stay in Division ${me().div}.`} ${n.grads ? `${n.grads} of your talents moved up to the RLCS.` : ''}</p><ul class="nr-goals">${g.map((x) => `<li class="${x.ok ? 'ok' : 'no'}">${x.ok ? '✓' : '✗'} ${esc(x.t)}</li>`).join('')}</ul>
+      ${(n.jobs || []).length ? `<div class="nr-jobs"><b>The RLCS wants you too</b><p class="help">Your work got noticed. If you like, you take over one of these clubs next season and go on as an RLCS manager. Your project carries on without you.</p>${n.jobs.filter((id) => T[id]).map((id) => `<button class="${n.job === id ? 'on' : ''}" aria-pressed="${n.job === id}" data-action="nr-job" data-v="${id}">${K.api().badge(K.rlTeam(id), 'sm')}<span><b>${esc(T[id].name)}</b><small>${K.ovr(id)} OVR</small></span></button>`).join('')}</div>` : ''}
+      <div class="action-row">${btn('career-next-season', '', (n.job && T[n.job] ? `Take over ${esc(T[n.job].name)} ` : `Start ${C().season + 1} season `) + ic('right'), { c: 'primary' })}</div>`;
+  }
+
+  /* ---------------- choosing a league and a team ---------------- */
+  const GEN = {}; const gen = (id) => GEN[id] || (GEN[id] = build(id));
+  function startHTML() {
+    const ui = K.api().state.ui, id = L.some((x) => x.id === ui.nrLg) ? ui.nrLg : 'rr', lg = LG(id), S = gen(id), own = ui.nrTeam === 'own', list = (d) => Object.values(S.t).filter((t) => t.div === d).sort((a, b) => avg(S, b) - avg(S, a)), t = own ? null : S.t[ui.nrTeam] || list(1)[0], O = ui.nrOwn = ui.nrOwn || { name: '', tag: '', color: '#8b5cf6' };
+    const bd = (x) => K.api().badge({ name: x.name, tag: x.tag, color: x.color, logoKey: badgeOf(id, x) }, 'sm'), tl = (x) => `<button class="nr-t ${!own && t.id === x.id ? 'on' : ''}" aria-pressed="${!own && t.id === x.id}" data-action="nr-team" data-v="${x.id}">${bd(x)}<span class="nr-tx"><b>${esc(x.name)}</b><small>${x.real ? 'Real team' : `${x.r.filter((q) => S.p[q].age <= 18).length} aged 18 or younger`}</small></span><em>${Math.round(avg(S, x))}</em></button>`;
+    return `<div class="nr-start"><div class="nr-lgs" role="group" aria-label="League">${L.map((x) => `<button class="${x.id === id ? 'on' : ''}" aria-pressed="${x.id === id}" data-action="nr-lg" data-v="${x.id}" style="--la:${x.a};--lb:${x.b}"><b>${esc(x.n)}</b><small>${x.f} ${esc(x.w)}</small>${x.real ? '<i>Real teams</i>' : ''}</button>`).join('')}</div>
+      <section class="nr-pick" style="--la:${lg.a}"><header><h2>${esc(lg.n)}</h2><p>${esc(lg.d)}</p><p class="help">${lg.real ? 'Division 1 plays with the real teams and most of the real players of season 3. Missing players and the rest of Division 2 are made up.' : 'This league, its clubs and its players are made up.'} Your job is not to buy stars. You find talents, give them a stage and send them on to the RLCS, where you can follow them.</p></header>
+        <div class="nr-cols"><div><h3>Division 1</h3>${list(1).map(tl).join('')}</div><div><h3>Division 2</h3>${list(2).map(tl).join('')}</div>
+        <aside><button class="nr-t nr-own ${own ? 'on' : ''}" aria-pressed="${own}" data-action="nr-team" data-v="own"><span class="nr-plus" aria-hidden="true">+</span><span class="nr-tx"><b>Your own project</b><small>Start from nothing in Division 2</small></span></button>
+          ${own ? `<div class="nr-form"><label for="nrName">Team name</label><input class="input" id="nrName" maxlength="22" value="${esc(O.name)}" placeholder="e.g. Next Kids" autocomplete="off" /><div><span><label for="nrTag">Tag</label><input class="input" id="nrTag" maxlength="4" value="${esc(O.tag)}" placeholder="NXT" autocomplete="off" /></span><span><label for="nrCol">Colour</label><input type="color" id="nrCol" value="${esc(O.color)}" /></span></div><p class="help">Four unknown teenagers, a little money and hardly any fans. The rest is up to you.</p></div>`
+            : `<div class="nr-det"><h3>${bd(t)} ${esc(t.name)}</h3><ul>${t.r.map((q, i) => { const p = S.p[q]; return `<li><i>${Math.round(p.r)}</i><b>${p.flag} ${esc(p.name)}</b><small>${p.real ? '' : p.age + ' years · '}${i < 3 ? 'starter' : 'substitute'}</small></li>`; }).join('')}</ul></div>`}
+          <button class="btn primary pkc-go" data-action="nr-start"><span>Continue with ${own ? 'your project' : esc(t.name)}</span> ${ic('right')}</button></aside></div></section></div>`;
+  }
+  function bindStart(app) { const O = K.api().state.ui.nrOwn, b = (id, k) => { const e = app.querySelector(id); if (e) e.addEventListener('input', () => { O[k] = e.value; }); }; b('#nrName', 'name'); b('#nrTag', 'tag'); b('#nrCol', 'color'); const on = app.querySelector('.nr-lgs .on'); if (on && on.parentNode.scrollWidth > on.parentNode.clientWidth) on.parentNode.scrollLeft = on.offsetLeft - 20; }
+
+  function onAction(a, el) {
+    const v = el.dataset.v, api = K.api(), ui = api.state.ui, done = () => { touch(); K.save(); api.render(); return true; };
+    if (a === 'nr-lg') { ui.nrLg = v; ui.nrTeam = null; api.render(); return true; } if (a === 'nr-team') { ui.nrTeam = v; api.render(); if (v === 'own') { const e = document.getElementById('nrName'); if (e) e.focus(); } return true; }
+    if (a === 'nr-start') {
+      const id = ui.nrLg || 'rr', lg = LG(id), S = gen(id), own = ui.nrTeam === 'own', O = ui.nrOwn || {}; let o; const clean = (s) => String(s || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim();
+      if (own) { const name = clean(O.name); if (name.length < 3) { api.toast('Give your team a name first (three letters or more).'); const e = document.getElementById('nrName'); if (e) e.focus(); return true; } if (Object.values(S.t).some((t) => t.name.toLowerCase() === name.toLowerCase())) { api.toast('There is already a team with that name in this league.'); return true; } o = { lg: id, own: { name, tag: (clean(O.tag).replace(/\s/g, '') || name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3)).toUpperCase().slice(0, 4), color: /^#[0-9a-f]{6}$/i.test(O.color) ? O.color : '#8b5cf6' } }; }
+      else o = { lg: id, team: S.t[ui.nrTeam] ? ui.nrTeam : Object.values(S.t).filter((t) => t.div === 1).sort((x, y) => avg(S, y) - avg(S, x))[0].id };
+      const t = own ? o.own : S.t[o.team]; if (!el.dataset.final) ui.nrGo = o; if (K.setupFirst(a, el, { name: t.name, sub: lg.n, badge: api.badge({ name: t.name, tag: t.tag, color: t.color, logoKey: own ? undefined : badgeOf(id, t) }, 'md'), go: `Start with ${t.name}` })) return true;
+      K.newCareer(null, 'normal', lg.reg); start(ui.nrGo && el.dataset.final ? ui.nrGo : o); ui.nrGo = null; ui.nrTeam = null; ui.ctab = 'central'; ui.cview = 'calendar'; api.go('career'); return true;
+    }
+    const n = N(); if (!n) return false; const t = me(), p = n.p[v];
+    if (a === 'nr-div') { ui.nrDiv = v; api.render(); return true; }
+    if (live() && /^nr-(line|sign|go|yes)$/.test(a)) { api.toast('Your team is in the middle of an event. Finish it first.'); return true; }
+    if (a === 'nr-line') { const i = t.r.indexOf(v); if (i < 0) return true; if (i < 3) { if (t.r.length < 4) return true; const b = t.r.slice(3).sort((x, y) => n.p[y].r - n.p[x].r)[0], j = t.r.indexOf(b); t.r[i] = b; t.r[j] = v; } else { const w = t.r.slice(0, 3).sort((x, y) => n.p[x].r - n.p[y].r)[0], j = t.r.indexOf(w); t.r[j] = v; t.r[i] = w; } if (!lineOk()) api.toast('Careful: two starters have to come from the league’s countries.'); return done(); }
+    if (a === 'nr-spot') { n.spot = v; return done(); } if (a === 'nr-focus') { if (FOCUS[v]) n.focus = v; return done(); }
+    if (a === 'nr-go') { if (p && t.r.length > 3) { K.news('transfer', `<b>${esc(p.name)}</b> leaves ${esc(t.name)}.`); drop(v); } return done(); }
+    if (a === 'nr-up') { const c = UPC[lv(v)]; if (UP[v] && c && n.cash >= c) { n.cash -= c; n.up[v] = lv(v) + 1; n.log.unshift({ s: C().season, t: UP[v][0] + ' improved', m: -c }); api.toast(`${UP[v][0]} is now level ${n.up[v]}.`); } return done(); }
+    if (a === 'nr-try') { const q = TRY[v]; if (!q || !n.tries || n.cash < q[1]) return true; n.tries--; n.cash -= q[1]; n.log.unshift({ s: C().season, t: q[0], m: -q[1] }); const lg = LG(n.lg), taken = new Set(Object.values(n.p).map((x) => x.name.toLowerCase())), S = { seq: n.seq, p: {} }, base = lg.lvl + n.rep / 45 + lv('scout') * 0.5; for (let i = 0; i < q[3]; i++) { const age = ri(...q[5]), r = clamp(Math.round(base + rnd(...q[4])), 42, 82), lift = (20 - age) * 1.6 * q[6] + Math.pow(Math.random(), 1.6) * (16 + n.rep / 22 + lv('scout') * 1.1) * q[6]; crowd(S, lg, taken, r, { age, pot: clamp(Math.round(r + 2 + lift), r + 1, 96) }); } n.seq = S.seq; n.pros = Object.values(S.p); n.pros.forEach((x) => { x.want = x.pot >= 85 && x.r >= 62 && Math.random() < 0.75; }); return done(); }
+    if (a === 'nr-sign') { const x = n.pros.find((q) => q.id === v); if (!x || t.r.length >= CAP) return true; n.pros = n.pros.filter((q) => q !== x); x.promise = !!x.want; delete x.want; x.mor = 78; x.ser = 0; n.p[x.id] = x; n.r0[x.id] = x.r; t.r.push(x.id); K.news('academy', `<b>${esc(x.name)}</b> (${x.age}${x.country ? ', ' + esc(x.country) : ''}) joins ${esc(t.name)}${x.promise ? ' and is promised a starting place' : ''}.`); api.toast(`${x.name} joins your team.`); return done(); }
+    const o = n.offers.find((x) => x.id === v);
+    if (a === 'nr-yes' && o) { if (t.r.length <= 3) { api.toast('You would be left with two players. Find a replacement first, or agree on a move after the season.'); return true; } promote(o); api.toast('Good luck in the RLCS!'); return done(); }
+    if (a === 'nr-late' && o) { if (Math.random() < 0.75) { o.late = true; if (p) p.mor = clamp(p.mor + 12, 0, 100); K.news('transfer', `<b>${esc(p.name)}</b> will join ${esc(C().teams[o.cid].name)} after the season.`); } else { n.offers = n.offers.filter((x) => x !== o); K.news('info', `${esc(C().teams[o.cid].name)} needed somebody right away and looked elsewhere.`); api.toast('They could not wait and looked elsewhere.'); } return done(); }
+    if (a === 'nr-no' && o) { n.offers = n.offers.filter((x) => x !== o); (n.block = n.block || {})[v] = C().season; if (p) p.mor = clamp(p.mor - 28, 0, 100); rep(-3); return done(); }
+    if (a === 'nr-job') { n.job = n.job === v ? null : v; return done(); }
+    return a.startsWith('nr-');
+  }
+  global.RLRoots = {
+    attach(core) { K = core; }, on: () => !!(K && N()), isId: (id) => typeof id === 'string' && id.startsWith(PRE), teamObj, mineId, me: () => (N() ? teamObj(mineId()) : null), leagues: L,
+    ev: () => N() && LG(N().lg), title, about, cfg, inIt: (k) => inIt(k), lineOk, run, onStep, onEvent, onReview, onNewSeason, takeJob, nextHTML, teamHTML, talentsHTML, leagueHTML, centralHTML, startHTML, bindStart, onAction,
+    result: (k) => { const n = N(), r = n && (n.res[k] || n.res[k + 'd' + me().div]); return r ? (r.me ? K.E.ordinal(r.me) : '🏆 ' + ((n.t[r.w] || {}).tag || '')) : null; }, themeKey: () => (N() ? 'nl-' + N().lg : null), hot: () => (N() ? N().offers.filter((o) => !o.late).length : 0), chip: () => { const n = N(), t = teamObj(mineId()); return `<button class="fc-club" data-action="nav" data-v="home" title="Main menu">${K.api().badge(t, 'md')}<span class="fc-club-name">${esc(t.name)}<small>${esc(LG(n.lg).n)}</small></span></button>`; },
+  };
+})(window);

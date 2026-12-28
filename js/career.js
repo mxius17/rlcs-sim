@@ -23,8 +23,8 @@
   function saveSlots() { try { localStorage.setItem(SLOTS_KEY, JSON.stringify(slots)); } catch (e) { /* storage full */ } }
   /** What the save list shows for the loaded career. */
   function slotMeta() {
-    const t = C.user ? teamObj(C.user) : null;
-    return { name: t ? t.name : C.pro && C.players[C.pro.pid] ? C.players[C.pro.pid].name + ' (player)' : 'Neutral viewer', tag: t ? t.tag : 'GM', color: t ? t.color : '#8b5cf6', tid: C.user || '', viewer: !C.user, reg: C.vreg || '', season: C.season, step: SCH()[C.step] ? SCH()[C.step].name : '', trophies: (C.trophies || []).length, at: Date.now() };
+    const nl = RT() && RT().me(), t = C.user ? teamObj(C.user) : nl || null;
+    return { name: t ? t.name : C.pro && C.players[C.pro.pid] ? C.players[C.pro.pid].name + ' (player)' : 'Neutral viewer', tag: t ? t.tag : 'GM', color: t ? t.color : '#8b5cf6', tid: C.user || '', viewer: !C.user && !nl, reg: C.vreg || '', season: C.season, step: SCH()[C.step] ? SCH()[C.step].name : '', trophies: (C.trophies || []).length, at: Date.now() };
   }
   let api, E, C = null, teamCache = {}, cacheVer = 0;
 
@@ -34,6 +34,8 @@
   /** Player career (js/procareer.js): active while your created player is still playing. */
   const P = () => (global.RLPro && C && C.pro && !C.pro.retired ? global.RLPro : null);
   const PA = () => (global.RLPro && C && C.pro ? global.RLPro : null);
+  /** The grassroots career (js/procareer.js, RLRoots): a team in a national or bubble league, below the RLCS. */
+  const RT = () => (global.RLRoots && C && C.nl && !C.nl.past ? global.RLRoots : null);
   const MAJOR_SLOTS = { EU: 5, NA: 4, SAM: 2, MENA: 2, OCE: 1, APAC: 1, SSA: 1 };
   const WORLDS_SLOTS = { EU: 6, NA: 5, SAM: 3, MENA: 3, OCE: 1, APAC: 1, SSA: 1 };
   // regional power shifts can move slots between regions (C.x.slotsM / C.x.slotsW)
@@ -673,6 +675,7 @@
     return obj;
   }
   function teamObj(cid) {
+    if (C && C.nl && global.RLRoots && global.RLRoots.isId(cid)) return global.RLRoots.teamObj(cid);
     if (C && isNation(cid)) return nationObj(cid);
     if (C && isSide(cid)) return sideObj(cid);
     if (!C || !C.teams[cid]) return null;
@@ -890,7 +893,7 @@
       wonders.push(C.players[makeProspect(clubs[k], true)]);
     }
     const mine = wonders.filter((p) => p.academy === C.user);
-    mine.forEach((p) => news('academy', `<span class="tag-hot">Wonderkid</span> Your academy signs <b>${esc(p.name)}</b> (${p.age}), scouts see a future star.`, { pid: p.id }));
+    if (C.user) mine.forEach((p) => news('academy', `<span class="tag-hot">Wonderkid</span> Your academy signs <b>${esc(p.name)}</b> (${p.age}), scouts see a future star.`, { pid: p.id }));
     const free = wonders.filter((p) => !p.academy);
     if (free.length) news('academy', `${free.length === 1 ? 'An unattached wonderkid is' : free.length + ' unattached wonderkids are'} on the market: ${free.map((p) => `<b>${esc(p.name)}</b> (${p.age}, ${esc(p.region)})`).join(', ')}. Check the free agents.`, { pid: free[0].id });
     if (mine.length) lines.push(`Wonderkid intake: ${mine.map((p) => esc(p.name)).join(', ')}.`);
@@ -937,7 +940,7 @@
     const format = () => `<p class="pks-lead">Every season of this career follows the format you pick, with the real RLCS teams and players. The draws, points, qualification and Worlds work as usual.</p>
       <div class="pks-formats" role="radiogroup" aria-label="Season format">${P.map((p) => { const k = p.std ? 'rlcs' : p.k, on = k === cur; return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-action="career-season" data-v="${esc(k)}"><b>${p.std ? 'RLCS 2027' : esc(p.n)}</b><small>${p.std ? 'The real calendar: Kick-Off, two splits of three Opens and a Major, the EWC, the Last Chance Qualifier and Worlds.' : esc(p.d)}</small><em>${facts(p)}</em></button>`; }).join('')}</div>`;
     const advanced = () => `<div class="pks-lead pks-advtop"><p>Leave everything on normal for the standard game. Your choices are kept for later careers too.</p>${ch.length ? '<button class="btn sm" data-action="career-adv-reset">Reset to normal</button>' : ''}</div>
-      <div class="pks-adv">${ADV.filter((a) => a.k !== 'budget' || !/viewer|pro-/.test(S.a)).map((a) => `<div class="${A[a.k] !== ADV_DEF[a.k] ? 'chg' : ''}"><div><b id="adv-${a.k}">${esc(a.name)}</b><small>${esc(a.help)}</small></div><div class="seg" role="radiogroup" aria-labelledby="adv-${a.k}">${a.opts.map(([v, n]) => `<button type="button" role="radio" aria-checked="${A[a.k] === v}" class="${A[a.k] === v ? 'active' : ''}" data-action="career-advset" data-k="${a.k}" data-v="${v}">${esc(n)}</button>`).join('')}</div></div>`).join('')}</div>`;
+      <div class="pks-adv">${ADV.filter((a) => a.k !== 'budget' || !/viewer|pro-|nr-/.test(S.a)).map((a) => `<div class="${A[a.k] !== ADV_DEF[a.k] ? 'chg' : ''}"><div><b id="adv-${a.k}">${esc(a.name)}</b><small>${esc(a.help)}</small></div><div class="seg" role="radiogroup" aria-labelledby="adv-${a.k}">${a.opts.map(([v, n]) => `<button type="button" role="radio" aria-checked="${A[a.k] === v}" class="${A[a.k] === v ? 'active' : ''}" data-action="career-advset" data-k="${a.k}" data-v="${v}">${esc(n)}</button>`).join('')}</div></div>`).join('')}</div>`;
     const arrow = '<svg class="ic ic-right" aria-hidden="true"><use href="#i-right"></use></svg>', sums = [sel && !sel.std ? sel.n : 'RLCS 2027', ch.length ? `${ch.length} changed` : 'All normal'];
     app.innerHTML = `<div class="pkc pks ${ui.csSeen === S && ui.csAt === at ? '' : 'pkc-enter'}">
         <div class="pkc-head"><button class="btn sm" data-action="career-setup" data-v="${at - 1}"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Back</button><h1>${SETUP[at]}</h1></div>
@@ -1339,6 +1342,7 @@
   }
   function eventCfg(st, region) {
     const base = { simStyle: 'standard', goalLevel: 'normal', seriesBo: 'default', finalBo: 'default', matchType: 'full', thirdPlace: false, overrides: {}, legs: 1 };
+    if (st.type === 'nl') return { cfg: RT() ? RT().cfg(st.key) : Object.assign(base, { format: 'league', size: 0, teams: [] }), qualifier: [] };
     if (st.type === 'open' && st.fmt === 'league') {
       // League Play: the region's strongest clubs by season points (then strength) play a round-robin league
       const R = C.rules || {}, want = +R.lpTeams || 10, pool = standings(region, 'season').filter((id) => (C.teams[id].roster || []).length >= 3);
@@ -1368,6 +1372,7 @@
     const ids = worldsField(); return { cfg: Object.assign(base, { format: 'groups', size: 20, groupSize: 5, advance: 2, teams: snake(ids, 5) }) };
   }
   function eventTitle(st, region) {
+    if (st.type === 'nl') return RT() ? RT().title(st.key) : st.name;
     if (st.type === 'open') return 'RLCS ' + C.season + ' · ' + api.regions[region] + ' ' + st.name;
     if (st.type === 'lcq') return 'RLCS ' + C.season + ' · ' + api.regions[region] + ' Last Chance Qualifier';
     if (st.type === 'major') return 'RLCS ' + C.season + ' · ' + (shownHost(st) ? majorCity(st) + ' Major' : st.name);
@@ -1440,7 +1445,7 @@
   /** The draw that belongs to the current step (from its draw until just before the event), if any. */
   const drawNow = () => { if (!C) return null; const k = Object.keys(drawsFor()).find((d) => C.step >= sIdx(drawsFor()[d].at) && C.step < sIdx(drawsFor()[d].ev)); return k || null; };
   const hostCity = (st) => (!shownHost(st) ? null : st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? koCity() : st.type === 'ewc' ? EWC_CITY : st.type === 'nation' ? nationHost(st.key, C.season).city : st.type === 'worlds' || st.type === 'sidew' ? worldsCity() : null);
-  const themeKeyFor = (st) => { if (st.type === 'open' || st.type === 'lcq') return C && (V() || userTeam()) ? regionKey(homeReg()) : null; if (st.type === 'side') return 'side-' + st.mode + 'v' + st.mode; if (st.type === 'ewc') return 'ewc'; if (st.type === 'show') return 'feer'; if (st.type === 'kickoff') return 'kickoff'; if (st.type === 'nation') return st.key; if (st.type === 'worlds' || st.type === 'sidew') return 'career-worlds'; const c = hostCity(st); return c && HOST_PAL[c] ? hostKey(c) : null; };
+  const themeKeyFor = (st) => { if (st.type === 'nl') return RT() ? RT().themeKey() : null; if (st.type === 'open' || st.type === 'lcq') return C && (V() || userTeam()) ? regionKey(homeReg()) : null; if (st.type === 'side') return 'side-' + st.mode + 'v' + st.mode; if (st.type === 'ewc') return 'ewc'; if (st.type === 'show') return 'feer'; if (st.type === 'kickoff') return 'kickoff'; if (st.type === 'nation') return st.key; if (st.type === 'worlds' || st.type === 'sidew') return 'career-worlds'; const c = hostCity(st); return c && HOST_PAL[c] ? hostKey(c) : null; };
   const hostTheme = (st) => { const k = themeKeyFor(st); return k ? window.RL_EVENT_THEMES[k] || null : null; };
   const hostVars = (th) => (th ? `--e1:${th.a};--e2:${th.b};--e3:${th.c};--e-on:${th.on}` : '');
 
@@ -1523,6 +1528,7 @@
     else if (C.user && champ === C.user) { if (rivalId() && T.runnerUp === rivalId()) clubEvent('⚔️', `Beat rivals <b>${esc(C.teams[rivalId()].name)}</b> in the ${esc(title)} final`); C.trophies.push({ season: C.season, title }); news('trophy', `🏆 <b>${esc(userTeam().name)}</b> win the ${esc(title)}!`, { ev: st.key, region, champ, place: 1 }); }
     else if (kind === 'cup' ? me || (cupById(region) || {}).region === homeReg() : (kind !== 'open' && kind !== 'lcq') || region === homeReg()) news('result', `<b>${esc(C.teams[champ].name)}</b> win the ${esc(title)}${me ? ` · you finished <b>${placeLabel(me.place, list)}</b>` : ''}.`, { ev: st.key, region, champ, mine: me ? placeLabel(me.place, list) : null });
     if (X()) X().onEvent(T, st, region, title, list);
+    if (RT()) RT().onEvent(T, st, region, title, list);
     if (P()) { const pt = C.players[C.pro.pid].team, row = pt && list.find((x) => x.id === pt); P().onEvent(T, st, region, title, list, row ? (PRIZE[kind] || [])[row.place - 1] || 0 : 0); }
   }
 
@@ -2067,6 +2073,7 @@
   }
   function runStep(userT) {
     const st = step();
+    if (st.type === 'nl') { if (RT()) RT().run(st, userT, (c) => simInstant(c), archive); advance(); return; }
     const myReg = homeReg();
     if (st.type === 'nation') {
       const title = eventTitle(st), ev = eventCfg(st);
@@ -2131,6 +2138,7 @@
     if (step().key === 'mid') sceneChanges('mid');
     if (X()) X().onStep();
     if (P()) P().onStep();
+    if (RT()) RT().onStep();
     bump(); save();
   }
 
@@ -3131,6 +3139,7 @@
       if (p.team === C.user && p.rating !== old) devLines.push(`${esc(p.name)} ${p.rating > old ? '▲' : '▼'} ${old} → ${p.rating}`);
     });
     if (P()) { P().afterDev(); P().onReview(); }
+    if (RT()) RT().onReview();
     if (X()) X().onReview({ objOk: objRes.filter((o) => o.ok).length, worlds: worlds ? worlds.label : null, regRank });
     const retired = [];
     Object.values(C.players).forEach((p) => {
@@ -3178,6 +3187,8 @@
     C.season++; C.date = (C.season - 1) + '-12-01'; delete C.calPending;
     seasonHosts(C.season); // announce the new season's hosts
     C.step = 0;
+    if (RT()) RT().takeJob(); // (a job in the RLCS, if one was accepted)
+    if (RT()) RT().onNewSeason();
     C.review = null;
     sceneLeaves();
     resetPoints();
@@ -3746,10 +3757,10 @@
     const all = libTeams();
     const lib = all.slice().sort((a, b) => b.ovr - a.ovr).filter((t) => (reg === 'all' || t.region === reg) && (!q || t.name.toLowerCase().includes(q)));
     const t = lib.find((x) => x.id === ui.cpick) || lib[0], I = (n) => (global.RLIcon ? global.RLIcon(n) : '');
-    const way = ['club', 'player', 'org', 'watch'].includes(ui.cway) && !(ui.cway === 'player' && !global.RLPro) ? ui.cway : 'club';
+    const way = ['club', 'roots', 'player', 'org', 'watch'].includes(ui.cway) && !(ui.cway === 'roots' && !global.RLRoots) && !(ui.cway === 'player' && !global.RLPro) ? ui.cway : 'club';
     const old = app.querySelector('.pkc-list'), wasTop = old ? old.scrollTop : 0, setupOpen = ui.csetup == null ? !(global.matchMedia && global.matchMedia('(max-width: 900px)').matches) : ui.csetup;
     // the frame round everything: title, the ways to start, the world it is played in
-    const WAYS = [['club', 'office', 'Run a club', `${all.length} teams to choose from`], ['player', 'person', 'Player career', 'Create your own pro'], ['org', 'star', 'Organisation', 'Bring one in or create your own'], ['watch', 'eye', 'Just watch', 'Neutral viewer']].filter((w) => w[0] !== 'player' || global.RLPro);
+    const WAYS = [['club', 'office', 'Run a club', `${all.length} teams to choose from`], ['roots', 'users', 'Grassroots', 'Rival Rush and talent leagues'], ['player', 'person', 'Player career', 'Create your own pro'], ['org', 'star', 'Organisation', 'Bring one in or create your own'], ['watch', 'eye', 'Just watch', 'Neutral viewer']].filter((w) => (w[0] !== 'player' || global.RLPro) && (w[0] !== 'roots' || global.RLRoots));
     const W0 = worldId() && global.RLWorld && global.RLWorld.get(worldId()), wc = worldCard();
     const setup = wc ? `<details class="pkc-setup"${setupOpen ? ' open' : ''}><summary><b>World</b><span>${W0 ? `${esc(W0.name)} · season format and settings come from this world` : 'Real RLCS teams and players'}</span></summary><div class="pkc-setup-g">${wc}</div></details>` : '';
     const page = (body, cls) => `<div class="pkc pkc-${way} ${cls || ''}">
@@ -3758,6 +3769,7 @@
         ${body}${setup}
       </div>`;
     const bind = () => { bindQ(app); const d = app.querySelector('.pkc-setup'); if (d) d.addEventListener('toggle', () => { ui.csetup = d.open; }); };
+    if (way === 'roots') { app.innerHTML = page(global.RLRoots.startHTML()); bind(); global.RLRoots.bindStart(app); return; }
     if (way !== 'club') { app.innerHTML = page(`<div class="pkc-other">${way === 'player' ? proCard() : way === 'org' ? orgCard() : viewerCard()}</div>`); bind(); return; }
     const LIM = ui.cpAll ? 1e4 : 120, rows = lib.slice(0, LIM); if (t && !rows.includes(t)) rows.push(t);
     const list = `<div class="pkc-browse">
@@ -3828,6 +3840,7 @@
 
   /** One line on an event's format for the hub. */
   function fmtDesc(st) {
+    if (st.type === 'nl') return RT() ? RT().about(st.key) : '';
     if (st.type === 'open' && st.fmt === 'league') { const R = C.rules || {}; return `${+R.lpTeams || 10} teams · League Play: ${+R.lpLegs === 2 ? 'double round robin (home and away)' : 'everyone plays everyone once'}${R.lpPlayoffs ? ', then a top-8 playoff' : ', the table decides'}`; }
     if (st.type === 'open') return '16 teams · Swiss stage, then an eight-team playoff';
     if (st.type === 'lcq') return 'Up to 8 clubs per region just outside the Worlds places · knockout, the winner takes the last Worlds spot';
@@ -3837,6 +3850,7 @@
     return '20 teams · four groups of five, then an eight-team knockout';
   }
   function myEventStatus(st) {
+    if (st.type === 'nl') return RT() ? RT().result(st.key) : null;
     if (P() && C.players[C.pro.pid].team) { const e = C.pro.log.find((x) => x.season === C.season && x.key === st.key && !x.nation); if (e) return e.side ? e.label : e.label + (e.gp ? '' : ' · bench'); }
     if (st.type === 'nation') { const r = C.results[st.key]; return r ? '🏆 ' + (r.flag ? r.flag + ' ' : '') + r.champName : null; }
     if (st.type === 'cup') { const c = cupHome(), r = c && C.results[st.key] && C.results[st.key][c.id]; if (!r) return null; const w = C.teams[r.champion]; return V() || !r.me ? (w ? '🏆 ' + (w.tag || w.name) : null) : r.me.label; }
@@ -3953,8 +3967,11 @@
     const T = api.state.T;
     const activeEvent = T && T.career && T.career.season === C.season && T.career.step === C.step && !T.career.recorded && sameSlot(T);
     let next = '';
+    const rt = RT();
     const regPick = viewer ? `<div class="vw-reg"><small>Home region</small><div class="seg">${REGIONS.map((k) => `<button class="${k === reg ? 'active' : ''}" data-action="career-vreg" data-v="${k}" title="${esc(api.regions[k])}">${k}</button>`).join('')}</div></div>` : '';
-    if (st.type === 'nation') {
+    if (st.type === 'nl') {
+      next = rt ? rt.nextHTML(st) : '';
+    } else if (st.type === 'nation') {
       next = nationNext(st, activeEvent);
     } else if (st.type === 'cup') {
       next = cupNext(st, activeEvent);
@@ -4021,6 +4038,7 @@
     let tab = ui.ctab || 'central'; const view = ui.cview || 'calendar';
     if (viewer && (tab === 'squad' || tab === 'office' || tab === 'tactics')) tab = ui.ctab = 'central';
     if (tab === 'player' && !PA()) tab = ui.ctab = 'central';
+    if (!rt && (tab === 'team' || tab === 'talents' || tab === 'league')) tab = ui.ctab = 'central';
     if (tab === 'tactics' && !X()) tab = ui.ctab = 'central';
     const hubKey = [tab, view, C.season, C.step, ui.cnews || 0].join('|'), enter = hubKey !== lastHubKey;
     const tabChanged = !lastHubKey || lastHubKey.split('|')[0] !== tab;
@@ -4045,8 +4063,8 @@
     const trophyHtml = C.trophies.length ? C.trophies.slice().reverse().slice(0, 8).map((x) => `<div class="kv"><span>🏆 ${esc(x.title)}</span></div>`).join('') : '<p class="muted" style="font-size:13px">No trophies yet.</p>';
     const newsCats = X() ? `<div class="seg nk-cats" role="tablist" aria-label="News categories">${X().newsCats().map(([k, l]) => `<button class="${(ui.newsCat || 'all') === k ? 'active' : ''}" data-action="x-newscat" data-v="${k}">${esc(l)}</button>`).join('')}</div>` : '';
     const newsHtml = `<div class="pulse">${newsCats}${newsList.map((n, i) => !X() || X().newsIn(n.kind, ui.newsCat) ?  `<div class="story ${n.kind === 'trophy' ? 'win' : n.kind === 'transfer' ? 'upset' : ''}${i < fresh ? ' fresh' : ''}"><small>${i < fresh ? '<span class="new-tag">New</span>' : ''}${X() ? `<span class="nk nk-${esc(n.kind)}">${esc(X().kindLabel(n.kind))}</span>` : ''}${esc(n.when)}</small>${n.html}</div>` : '').join('') || '<p class="muted">No stories in this category yet.</p>'}</div>`;
-    const historyHtml = viewer ? '' : C.history.length ? `<div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th>Points</th><th>Region</th><th>Best Open</th><th>Majors</th><th>Worlds</th><th class="l">World champion</th><th class="l">1v1 / 2v2 champions</th><th class="l">Nations Cup / FIFAe</th><th class="l">Objectives</th></tr></thead><tbody>
-      ${C.history.map((h) => `<tr><td class="l">${h.season}</td><td>${h.points}</td><td>${E.ordinal(h.regRank)}</td><td>${h.bestOpen}</td><td>${h.majors}/2</td><td>${esc(h.worlds)}</td><td class="l">${esc(h.champion)}</td><td class="l">${esc(h.d1 || '—')} / ${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')} / ${esc(h.fifae || '—')}</td><td class="l">${h.objectives.map((o) => (o.ok ? '✓ ' : '✗ ') + esc(o.t)).join(' · ')}</td></tr>`).join('')}
+    const past = C.history.filter((h) => !h.viewer), historyHtml = viewer ? '' : past.length ? `<div class="table-wrap"><table class="st"><thead><tr><th class="l">Season</th><th>Points</th><th>Region</th><th>Best Open</th><th>Majors</th><th>Worlds</th><th class="l">World champion</th><th class="l">1v1 / 2v2 champions</th><th class="l">Nations Cup / FIFAe</th><th class="l">Objectives</th></tr></thead><tbody>
+      ${past.map((h) => `<tr><td class="l">${h.season}</td><td>${h.points}</td><td>${E.ordinal(h.regRank)}</td><td>${h.bestOpen}</td><td>${h.majors}/2</td><td>${esc(h.worlds)}</td><td class="l">${esc(h.champion)}</td><td class="l">${esc(h.d1 || '—')} / ${esc(h.d2 || '—')}</td><td class="l">${esc(h.enc || '—')} / ${esc(h.fifae || '—')}</td><td class="l">${h.objectives.map((o) => (o.ok ? '✓ ' : '✗ ') + esc(o.t)).join(' · ')}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="muted" style="font-size:13px">Your finished seasons will appear here.</p>';
     // ---- feature panel (news carousel) ----
     const slides = buildSlides(st, me, t, reg, newsList);
@@ -4073,13 +4091,13 @@
     const sideCard = `<aside class="fc-side">
         <div class="fc-side-head"><h2>${esc(st.name)}</h2><small>RLCS ${C.season}${hostCity(st) ? ' · ' + esc(hostCity(st)) + (HOST_PAL[hostCity(st)] ? ', ' + esc(HOST_PAL[hostCity(st)][0]) : '') : ''} · step ${C.step + 1} of ${SCH().length}</small></div>
         <div class="fc-side-row"><span class="fc-day">${C.step + 1}</span><span><small>${esc(st.type === 'window' ? 'Transfer window' : st.type === 'review' ? 'Season review' : st.type === 'open' ? 'Regional Open' : st.type === 'lcq' ? 'Last chance for Worlds' : st.type === 'major' ? 'Major' : st.type === 'kickoff' ? 'Season opener' : st.type === 'ewc' ? 'Club event · not RLCS' : st.type === 'nation' ? 'Off-season · national teams' : st.type === 'cup' ? 'Off-season · club cups' : st.type === 'show' ? 'Feer · 1v1 show event' : st.type === 'side' ? (st.mode === 1 ? '1v1' : '2v2') + ' Championship' : st.type === 'sidew' ? 'Worlds week' : 'World Championship')}</small><b>${esc(st.short || st.name)}</b></span><span class="fc-ico" aria-hidden="true">${st.type === 'window' ? '⇄' : st.type === 'review' ? '★' : '🏆'}</span></div>
-        <div class="fc-side-mid"><small>${P() ? esc(P().name()) + ' · ' + (C.players[C.pro.pid].team ? esc(C.teams[C.players[C.pro.pid].team].name) : 'free agent') + ' · ' + esc(api.regions[reg]) : viewer ? 'Neutral viewer · home region ' + esc(api.regions[reg]) : esc(t.name) + ' · ' + regionRankLabel() + ' in ' + esc(api.regions[reg])}</small>
+        <div class="fc-side-mid"><small>${P() ? esc(P().name()) + ' · ' + (C.players[C.pro.pid].team ? esc(C.teams[C.players[C.pro.pid].team].name) : 'free agent') + ' · ' + esc(api.regions[reg]) : rt ? esc(rt.me().name) + ' · ' + esc(rt.ev().n) : viewer ? 'Neutral viewer · home region ' + esc(api.regions[reg]) : esc(t.name) + ' · ' + regionRankLabel() + ' in ' + esc(api.regions[reg])}</small>
           <div class="fc-rings">${P() ? (() => { const pp = C.players[C.pro.pid]; return ring(pp.rating - 60, 39, 'Your rating', `<span data-count="${pp.rating}">${pp.rating}</span>`, '◆') + ring(C.pro.morale, 100, 'Morale', `<span data-count="${C.pro.morale}">${C.pro.morale}</span>`, '☺'); })() : viewer ? (() => { const n88 = Object.values(C.players).filter((p) => p.team && p.rating >= 88).length, base = (C.base || talentBase()).n88; return ring(t.ovr - 60, 40, 'Region leader', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆') + ring(n88, Math.round(base * 1.5), 'Stars 88+', `<span data-count="${n88}">${n88}</span>`, '★'); })() : ring(t.ovr - 60, 40, 'Team rating', `<span data-count="${t.ovr}">${t.ovr}</span>`, '◆')}${viewer ? '' : ring(C.board, 100, 'Board', `<span data-count="${C.board}" data-suf="%">${C.board}%</span>`, '☺')}${ring(C.step + 1, SCH().length, 'Season', (C.step + 1) + '/' + SCH().length, '▶')}</div></div>
         <div class="fc-next">${calNextHTML()}${P() ? P().nextHTML() : ''}${next}${clubActionsHTML()}${forecastHTML()}${ffHtml(activeEvent)}${C.step === 0 && sceneEntries(C.season).length ? `<button class="fc-intro" data-action="career-scene">${global.RLIcon ? global.RLIcon('play') : ''} Who joined and who left</button>` : ''}${drawNow() ? `<button class="fc-intro" data-action="career-draw">${global.RLIcon ? global.RLIcon('play') : ''} Watch the ${esc(drawsFor()[drawNow()].name)} host draw</button>` : ''}${(st.type === 'major' || st.type === 'kickoff' || st.type === 'ewc' || st.type === 'worlds' || st.type === 'sidew') && window.RLCutscene ? `<button class="fc-intro" data-action="career-intro"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Watch the ${esc(st.type === 'major' ? majorCity(st) : st.type === 'kickoff' ? 'Kick-Off' : st.type === 'ewc' ? 'Esports World Cup' : worldsCity() + ' Worlds Week')} intro</button>` : ''}</div>
       </aside>`;
     const tiles = `<nav class="fc-tiles" aria-label="Career hub">${VIEWS.map(([k, l, sub]) => `<button class="fc-tile ${k === view && tab === 'season' ? 'on' : ''}" data-action="career-view" data-v="${k}"><b>${l}</b><small>${esc(sub)}</small><span class="fc-tile-ico" aria-hidden="true">${{ calendar: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', next: '<svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg>', standings: '<svg class="ic ic-list" aria-hidden="true"><use href="#i-list"></use></svg>', schedule: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', objectives: '<svg class="ic ic-goal" aria-hidden="true"><use href="#i-goal"></use></svg>', news: '<svg class="ic ic-news" aria-hidden="true"><use href="#i-news"></use></svg>', social: '<svg class="ic ic-hash" aria-hidden="true"><use href="#i-hash"></use></svg>' }[k]}</span></button>`).join('')}</nav>`;
     // ---- tabs ----
-    const TABS = [['central', 'Central'], ['season', 'Season']].concat(PA() ? [['player', 'Player']] : [], [['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']]).filter(([k]) => (!viewer || !['squad', 'office', 'tactics'].includes(k)) && (k !== 'tactics' || X()));
+    const TABS = [['central', 'Central']].concat(rt ? [['team', 'My team'], ['talents', 'Talents'], ['league', 'League']] : [], [['season', rt ? 'RLCS' : 'Season']], PA() ? [['player', 'Player']] : [], [['squad', 'Squad'], ['tactics', 'Tactics'], ['transfers', 'Transfers'], ['teams', 'Teams'], ['office', 'Office'], ['history', 'History']]).filter(([k]) => (!viewer || !['squad', 'office', 'tactics'].includes(k)) && (k !== 'tactics' || X()));
     let body;
     const avgAge = roster.length ? (roster.reduce((x, p) => x + p.age, 0) / roster.length).toFixed(1) : '—';
     const fin = C.seasonFin || { prize: 0, sponsor: 0, salaries: 0, transfers: 0 };
@@ -4123,6 +4141,9 @@
             <h3 class="fc-h" style="margin-top:18px">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${trophyHtml}</div></section></div>`;
     } else if (tab === 'tactics') body = X().tacticsHTML();
     else if (tab === 'player' && PA()) body = PA().playerHTML();
+    else if (tab === 'team') body = rt.teamHTML();
+    else if (tab === 'talents') body = rt.talentsHTML();
+    else if (tab === 'league') body = rt.leagueHTML();
     else if (tab === 'transfers') body = transferHub(st, me, roster, salaries);
     else if (tab === 'teams') body = (X() ? X().powerHTML() : '') + teamsPage(reg);
     else if (tab === 'office') {
@@ -4143,7 +4164,7 @@
           <div class="action-row"><button class="btn danger" data-action="career-quit">End career</button></div></div></section>`;
     } else if (tab === 'history' && viewer) { body = viewerHistory() + rollHTML() + (X() ? X().historyExtras() : '');
     } else if (tab === 'history') {
-      const H = C.history;
+      const H = past;
       const bestW = H.map((h) => h.worlds).filter((w) => w && w !== 'DNQ');
       const rec = [['Seasons completed', H.length], ['Trophies', C.trophies.length], ['World Championships played', bestW.length], ['Best region finish', H.length ? E.ordinal(Math.min(...H.map((h) => h.regRank))) : '—'], ['Majors qualified', H.reduce((x, h) => x + (h.majors || 0), 0)], ['Objectives met', H.length ? H.reduce((x, h) => x + h.objectives.filter((o) => o.ok).length, 0) + '/' + H.reduce((x, h) => x + h.objectives.length, 0) : '—']];
       const cabinet = C.trophies.length ? `<div class="hi-cab">${C.trophies.slice().reverse().map((x) => `<div class="hi-trophy"><span aria-hidden="true">🏆</span><b>${esc(x.title)}</b><small>${x.season}</small></div>`).join('')}</div>` : '<p class="muted" style="font-size:13px">No trophies yet. Win an Open, a Major or Worlds to fill the cabinet.</p>';
@@ -4151,6 +4172,7 @@
         <div class="fc-grid2"><section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Trophy cabinet <span class="pill gold">${C.trophies.length}</span></h3>${cabinet}</div></section>
           <section class="fc-panel"><div class="fc-panel-body"><h3 class="fc-h">Records</h3><div class="fc-stats">${rec.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div></section></div>${rollHTML()}${X() ? X().historyExtras() : ''}`;
     }
+    else if (tab === 'central' && rt) body = rt.centralHTML(st);
     else if (tab === 'central') {
       const w = calWhat();
       const hub = `<div class="fc-hub"><div class="fc-hub-l">${w ? advanceStrip(w.what) : ''}<div class="fc-hub-row">${matchTile() || notifTile()}${standTile(reg, table, slots, seasonView ? 'season' : splitKey, lcqSet, wqSet)}</div></div><div class="fc-hub-r">${feature}</div></div>`;
@@ -4162,10 +4184,10 @@
     app.innerHTML = `
       <div class="fc ${enter ? 'fc-enter' : ''} ${tabChanged ? 'fc-tabin' : ''}${hostTheme(st) ? ' fc-host' : ''}" style="${hostVars(hostTheme(st))}">
         <div class="fc-top">
-          ${viewer && PA() ? PA().chipHTML() : viewer ? `<button class="fc-club vw-club" data-action="nav" data-v="home" title="Main menu"><span class="vw-eye" aria-hidden="true"><svg class="ic ic-eye" aria-hidden="true"><use href="#i-eye"></use></svg></span><span class="fc-club-name">Neutral viewer</span><span class="vw-sub">${esc(reg)}</span></button>` : ''}<button class="fc-club${viewer ? ' hidden' : ''}" data-action="nav" data-v="home" title="Back to modes">${api.badge(t, 'sm')}<span class="fc-club-name">${esc(t.name)}</span><i class="fc-club-bar" style="--b:${C.board}%"></i><span class="fc-thumb ${C.board >= 60 ? 'good' : C.board >= 35 ? 'mid' : 'bad'}" aria-label="Board ${C.board}%">${C.board >= 60 ? '<svg class="ic ic-thumb-up" aria-hidden="true"><use href="#i-thumb-up"></use></svg>' : C.board >= 35 ? '<svg class="ic ic-hand" aria-hidden="true"><use href="#i-hand"></use></svg>' : '<svg class="ic ic-thumb-down" aria-hidden="true"><use href="#i-thumb-down"></use></svg>'}</span></button>
+          ${rt ? rt.chip() : viewer && PA() ? PA().chipHTML() : viewer ? `<button class="fc-club vw-club" data-action="nav" data-v="home" title="Main menu"><span class="vw-eye" aria-hidden="true"><svg class="ic ic-eye" aria-hidden="true"><use href="#i-eye"></use></svg></span><span class="fc-club-name">Neutral viewer</span><span class="vw-sub">${esc(reg)}</span></button>` : ''}<button class="fc-club${viewer ? ' hidden' : ''}" data-action="nav" data-v="home" title="Back to modes">${api.badge(t, 'sm')}<span class="fc-club-name">${esc(t.name)}</span><i class="fc-club-bar" style="--b:${C.board}%"></i><span class="fc-thumb ${C.board >= 60 ? 'good' : C.board >= 35 ? 'mid' : 'bad'}" aria-label="Board ${C.board}%">${C.board >= 60 ? '<svg class="ic ic-thumb-up" aria-hidden="true"><use href="#i-thumb-up"></use></svg>' : C.board >= 35 ? '<svg class="ic ic-hand" aria-hidden="true"><use href="#i-hand"></use></svg>' : '<svg class="ic ic-thumb-down" aria-hidden="true"><use href="#i-thumb-down"></use></svg>'}</span></button>
           <div class="fc-top-r"><button class="fc-chip" data-action="career-view" data-v="news" aria-label="Inbox${unread ? ', ' + unread + ' unread' : ''}"><svg class="ic ic-mail" aria-hidden="true"><use href="#i-mail"></use></svg> Inbox${unread ? ` <i>${Math.min(99, unread)}</i>` : ''}</button><button class="fc-chip" data-action="${viewer ? 'career-vmarket' : 'career-market'}"><svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg> ${viewer ? 'Transfers' : 'Market'}</button><button class="fc-chip" data-action="career-replays" title="Watch this season's intros, host draws and ceremonies again"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Replays</button><button class="fc-chip" data-action="career-saves" title="Career saves"><svg class="ic ic-save" aria-hidden="true"><use href="#i-save"></use></svg> Saves</button><button class="fc-chip" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button>${viewer ? '<button class="fc-chip" data-action="career-quit" title="End this career"><svg class="ic ic-power" aria-hidden="true"><use href="#i-power"></use></svg> End</button>' : ''}</div>
         </div>
-        <div class="fc-tabs" role="tablist" style="--tabs:${TABS.length}"><span class="fc-key" aria-hidden="true">Q</span>${TABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="career-tab" data-v="${k}"><span class="fc-tab-ico" aria-hidden="true">${{ player: '<svg class="ic ic-person" aria-hidden="true"><use href="#i-person"></use></svg>', central: '<svg class="ic ic-home" aria-hidden="true"><use href="#i-home"></use></svg>', season: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', squad: '<svg class="ic ic-users" aria-hidden="true"><use href="#i-users"></use></svg>', tactics: '<svg class="ic ic-target" aria-hidden="true"><use href="#i-target"></use></svg>', transfers: '<svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg>', teams: '<svg class="ic ic-grid" aria-hidden="true"><use href="#i-grid"></use></svg>', office: '<svg class="ic ic-office" aria-hidden="true"><use href="#i-office"></use></svg>', history: '<svg class="ic ic-star" aria-hidden="true"><use href="#i-star"></use></svg>' }[k]}</span><span class="fc-tab-l">${l}</span></button>`).join('')}<span class="fc-key" aria-hidden="true">E</span></div>
+        <div class="fc-tabs" role="tablist" style="--tabs:${TABS.length}"><span class="fc-key" aria-hidden="true">Q</span>${TABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="career-tab" data-v="${k}"><span class="fc-tab-ico" aria-hidden="true">${{ team: '<svg class="ic ic-users" aria-hidden="true"><use href="#i-users"></use></svg>', talents: '<svg class="ic ic-star" aria-hidden="true"><use href="#i-star"></use></svg>', league: '<svg class="ic ic-trophy" aria-hidden="true"><use href="#i-trophy"></use></svg>', player: '<svg class="ic ic-person" aria-hidden="true"><use href="#i-person"></use></svg>', central: '<svg class="ic ic-home" aria-hidden="true"><use href="#i-home"></use></svg>', season: '<svg class="ic ic-calendar" aria-hidden="true"><use href="#i-calendar"></use></svg>', squad: '<svg class="ic ic-users" aria-hidden="true"><use href="#i-users"></use></svg>', tactics: '<svg class="ic ic-target" aria-hidden="true"><use href="#i-target"></use></svg>', transfers: '<svg class="ic ic-swap" aria-hidden="true"><use href="#i-swap"></use></svg>', teams: '<svg class="ic ic-grid" aria-hidden="true"><use href="#i-grid"></use></svg>', office: '<svg class="ic ic-office" aria-hidden="true"><use href="#i-office"></use></svg>', history: '<svg class="ic ic-star" aria-hidden="true"><use href="#i-star"></use></svg>' }[k]}</span><span class="fc-tab-l">${l}</span></button>`).join('')}<span class="fc-key" aria-hidden="true">E</span></div>
         ${body}
         <div class="fc-legend"><span><kbd>Q</kbd><kbd>E</kbd> Switch tabs</span><span><kbd>1</kbd>–<kbd>${X() ? 6 : 5}</kbd> Hub tiles</span><span class="fc-legend-r">${esc(api.regions[reg])} · ${esc(st.name)}</span></div>
       </div>`;
@@ -4200,6 +4222,7 @@
       event's own page (js/app.js calls this when it shows a career event). Nothing starts over another show or a dialog. */
   let showDue = 0;
   function autoShows() {
+    if (RT()) return; // (the RLCS ceremonies stay in the RLCS: they can be played from its own tab)
     if (!C || !global.document) return;
     if (document.querySelector('.cut, .hdraw, .scov, .side-cer, .ni, #modalRoot .modal')) return; // something is already showing: try again on the next render
     if (Date.now() < showDue) return; // one is about to open (another render came in between)
@@ -4640,7 +4663,7 @@
   }
 
   /* ---------------- fast-forward: simulate step after step up to a target ---------------- */
-  const FF = { major: ['Next Major', (s) => s.type === 'major'], worlds: ['Worlds', (s) => s.type === 'worlds'], review: ['Season end', (s) => s.type === 'review'] };
+  const FF = { nl: ['Next league event', (s) => s.type === 'nl'], major: ['Next Major', (s) => s.type === 'major'], worlds: ['Worlds', (s) => s.type === 'worlds'], review: ['Season end', (s) => s.type === 'review'] }; // (in a grassroots career it always stops at your league)
   /* ---------------- calendar (FIFA-style): every step has dates; Continue moves day by day ---------------- */
   // [month, day] of start and end; months after November belong to the season's first calendar year (December of S-1)
   const CAL = { pre: [[12, 1], [12, 8]], ko: [[12, 9], [12, 13]], o1: [[1, 15], [1, 18]], o2: [[2, 5], [2, 8]], o3: [[2, 26], [3, 1]], m1: [[3, 19], [3, 22]], mid: [[3, 23], [4, 12]], fs1: [[4, 14], [4, 14]],
@@ -4926,6 +4949,7 @@
     }
     if (C.date < r[0]) { C.date = addDays(C.date, 1); return C.date >= r[0] ? 'start' : null; }
     if (userOn() && userTeam().roster.length < 3) { api.toast('You need at least three players. Sign someone in the transfer market.'); return 'blocked'; }
+    if (st.type === 'nl' && RT()) { playEvent(); return 'league'; } // (your own league is never played behind your back)
     if (!calDaily(st)) { runStep(null); return 'event'; }
     if (pendingMatch()) return 'match';
     let T = liveT();
@@ -5035,11 +5059,12 @@
   function fastForward(target) {
     const f = FF[target] && FF[target][1]; if (!f) return;
     if (!V() && userTeam().roster.length < 3) { api.toast('You need at least three players. Sign someone in the transfer market.'); return; }
-    let n = 0;
+    let n = 0; const hot0 = RT() ? RT().hot() : 0;
     const tick = () => {
+      if (n > 0 && RT() && RT().hot() > hot0) { save(); api.render(); window.scrollTo({ top: 0 }); return; } // an RLCS club calls: that needs an answer
       if (!C || C.sacked) { api.render(); return; }
       const st = step();
-      if (st.type === 'review' || (n > 0 && f(st))) { save(); api.render(); api.toast(`Fast-forwarded ${n} step${n === 1 ? '' : 's'}: ${st.name}.`); return; }
+      if (st.type === 'review' || (n > 0 && (f(st) || (RT() && st.type === 'nl')))) { save(); api.render(); api.toast(`Fast-forwarded ${n} step${n === 1 ? '' : 's'}: ${st.name}.`); return; }
       if (st.type === 'window') { if (P() && P().needsClub()) { api.render(); api.toast('Sign with a club first: pick an offer in Next up.'); return; } aiWindow(); relocateClubs(); applyRegionRule(); advance(); news('career', 'The transfer window is closed.'); }
       else runStep(null);
       n++;
@@ -5052,6 +5077,10 @@
   /* ---------------- event flow ---------------- */
   function playEvent() {
     const st = step();
+    if (st.type === 'nl') {
+      if (!RT()) return; const on = RT().inIt(st.key), cf = RT().cfg(st.key); if (on && !RT().lineOk()) { api.toast('Your line-up is not ready: you need three starters who may play in this league.'); return; }
+      cf.managed = on ? RT().mineId() : null; save(); api.launch(cf, eventTitle(st), Object.assign({ career: { season: C.season, step: C.step }, theme: themeKeyFor(st) }, st.key === 'nlf' ? {} : { championShown: true })); return; // (only the Finals crown a champion)
+    }
     if (st.type === 'nation') {
       const ev = eventCfg(st);
       if (!ev.cfg.size) { api.toast('Not enough national teams — simulate it instead.'); return; }
@@ -5133,6 +5162,7 @@
   function onAction(a, el) {
     const id = el.dataset.id, v = el.dataset.v;
     if (a.startsWith('x-') && X() && X().onAction(a, el)) return true;
+    if (a.startsWith('nr-') && global.RLRoots && global.RLRoots.onAction(a, el)) return true;
     if (a.startsWith('pro-') && global.RLPro && global.RLPro.onAction(a, el)) return true;
     if (['career-play', 'career-sim', 'career-close-window', 'career-next-season'].includes(a) && C && !V() && userTeam().roster.length < 3) { api.toast('You need at least three players. Sign someone in the transfer market.'); return true; }
     switch (a) {
@@ -5392,6 +5422,9 @@
         get C() { return C; }, api: () => api, setupFirst, esc: (s) => api.esc(s), news, teamObj, ovr, step, REGIONS, ROOKIE_COUNTRIES, get SCHEDULE() { return SCH(); }, money, salaryFor, valueFor, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, addPlayer, placeLabel, nationPlayers, newCareer, eventCfg,
         X: () => X(), render: () => api.render(),
       });
+      if (global.RLRoots) global.RLRoots.attach({
+        get C() { return C; }, E, CAL, SCH, hash, api: () => api, setupFirst, esc: (s) => api.esc(s), news, ovr, rlTeam: teamObj, placements, money, salaryFor, joinTeam, removeFromTeam, addPlayer, bump, save, avatar, newCareer,
+      });
       if (global.RLCareerX) global.RLCareerX.attach({
         get C() { return C; }, api: () => api, esc: (s) => api.esc(s), news, teamObj, userTeam, V, homeReg, step, isWindow, REGIONS, money, ovr, standings,
         salaryFor, valueFor, askingSalary, minTierFor, tierOf, tierName, joinTeam, removeFromTeam, aiFill, recordDeal, bump, save, avatar, ageLabel, diff, photoOf,
@@ -5409,7 +5442,7 @@
           return;
         }
         if (document.querySelector('#modalRoot .modal') || /input|select|textarea/i.test((ev.target && ev.target.tagName) || '')) return;
-        const TABS = (C && C.viewer ? ['central', 'season'].concat(C.pro ? ['player'] : [], ['transfers', 'teams', 'history']) : ['central', 'season', 'squad'].concat(X() ? ['tactics'] : [], ['transfers', 'teams', 'office', 'history'])), VIEWS = ['calendar', 'standings', 'schedule', 'objectives', 'news', 'social'];
+        const TABS = (C && C.viewer ? (RT() ? ['central', 'team', 'talents', 'league', 'season'] : ['central', 'season']).concat(C.pro ? ['player'] : [], ['transfers', 'teams', 'history']) : ['central', 'season', 'squad'].concat(X() ? ['tactics'] : [], ['transfers', 'teams', 'office', 'history'])), VIEWS = ['calendar', 'standings', 'schedule', 'objectives', 'news', 'social'];
         const ui = api.state.ui, k = ev.key.toLowerCase();
         if (k === 'n') { const b = document.querySelector('.fc-next [data-action="career-sim"], .fc-next [data-action="career-close-window"], .fc-next [data-action="career-next-season"]'); if (b && !b.disabled) { ev.preventDefault(); b.click(); } return; }
         if (k === 'q' || k === 'e') { const i = TABS.indexOf(ui.ctab || 'central'); ui.ctab = TABS[(i + (k === 'e' ? 1 : TABS.length - 1)) % TABS.length]; api.render(); }
@@ -5428,7 +5461,7 @@
     /** Delete the current career (home screen "Start new career"). */
     end: () => { C = null; save(); resetUi(); },
     teamObj: (id) => (C ? teamObj(id) : null),
-    summary: () => (C ? { team: V() ? { name: 'Neutral viewer' } : teamObj(C.user), season: C.season, step: SCH()[C.step].name, stepNo: C.step, steps: SCH().length } : null),
+    summary: () => (C ? { team: RT() ? RT().me() : V() ? { name: 'Neutral viewer' } : teamObj(C.user), season: C.season, step: SCH()[C.step].name, stepNo: C.step, steps: SCH().length } : null),
     canAdvance: canAdvanceCheck,
     money,
   };

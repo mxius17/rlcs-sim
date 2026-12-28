@@ -47,6 +47,8 @@
     },
   };
 
+  Object.defineProperty(FORMATS, 'gauntlet', { enumerable: false, value: { name: 'King of the Hill', short: 'Gauntlet', desc: 'The lowest two start. The winner climbs on to the next team up the ranking.', sizes: [3, 4, 5, 6, 7, 8] } }); // (only used by the leagues of the grassroots career)
+
   const SIM_STYLES = {
     realistic: { name: 'Realistic', k: 0.075, chaos: 0 },
     standard: { name: 'Standard', k: 0.055, chaos: 0.05 },
@@ -402,6 +404,14 @@
         }
         break;
       }
+    }
+    if (cfg.format === 'gauntlet') { // King of the Hill: the last two begin, the winner climbs on to the next one up the ranking
+      const st = { id: 'ko', type: 'bracket', kind: 'gauntlet', name: 'King of the Hill', rounds: [] }; T.stages.push(st); let up = null;
+      for (let i = ids.length - 2, r = 0; i >= 0; i--, r++) {
+        const last = i === 0, name = last ? 'The hill' : 'Climb ' + (r + 1), m = newMatch(T, { id: 'ko-g' + (r + 1), stage: 'ko', round: r, roundName: name, label: name, sa: { t: 'team', id: ids[i] }, sb: up ? { t: 'W', m: up } : { t: 'team', id: ids[i + 1] }, bo: defaultBo(T, 'bracket', last, false), day: r, section: 'main' });
+        st.rounds.push({ name, ids: [m.id], section: 'main' }); up = m.id;
+      }
+      st.finalId = up;
     }
     // Apply per-match series length overrides
     Object.entries(T.overrides).forEach(([mid, ov]) => { if (T.matches[mid] && ov.bo) T.matches[mid].bo = ov.bo; });

@@ -3921,7 +3921,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     if (a === 'wd-new') achUnlock('world');
     if (a === 'career-viewer' || a === 'career-pick' || a === 'career-orggo' || a === 'pro-start') setTimeout(() => { try { if (Object.keys(localStorage).some((k) => /^rlsim\.career\.v1/.test(k))) achUnlock('career'); } catch (e) { /* storage */ } }, 300);
     if (a.startsWith('wd-') && window.RLWorld && window.RLWorld.onAction(a, v, el)) return;
-    if ((a.startsWith('career-') || a.startsWith('mk-') || a.startsWith('th-') || a.startsWith('x-') || a.startsWith('pro-')) && a !== 'career-out-sim' && window.RLCareer.onAction(a, el)) return;
+    if ((a.startsWith('career-') || a.startsWith('mk-') || a.startsWith('th-') || a.startsWith('x-') || a.startsWith('pro-') || a.startsWith('nr-')) && a !== 'career-out-sim' && window.RLCareer.onAction(a, el)) return;
     switch (a) {
       case 'career-out-sim': { closeModal(); const T = state.T; T.managedOutShown = true; T.championShown = true; window.RLCareer.simRest(T); save(); go('career'); break; }
       case 'close-modal': closeModal(); break;
@@ -4335,7 +4335,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-28a', items: [
+  const WHATS_NEW = { v: '2026-12-28b', items: [
+    ['🌱', 'Grassroots career', 'Manage a team below the RLCS: in Rival Rush with its real teams, in one of 13 other national and regional leagues, or in the bubble leagues of Europe and North America. Take over a team or start your own project from nothing.'],
+    ['🚀', 'Bring talents to the big stage', 'No transfer fees and no stars: hold tryouts, let teenagers play, put one in the spotlight. When RLCS clubs call, you decide. Whoever moves up really plays in the RLCS, and you can follow them.'],
     ['🔄', 'New decals at every event', 'In a career, players now turn up with another decal at every event: each Open, Major, cup and World Championship, not only at the big ones. The ones you picked by hand stay.'],
     ['🎨', '200 more decals', '100 that change colour with the match and 100 with colours of their own: braids, seals, rolling hills, nested stars, trumpets, snowflakes, chess, bats, breakfast and more. There are 1,500 now.'],
     ['🕰️', 'Time Travel: a new decal theme', '100 decals from the 1920s to the future: art deco, diners, big flowers, disco, neon grids, tracksuits, flip phones and flying cars. They have a tab of their own in the decal gallery, with a filter for each era.'],
@@ -4486,7 +4488,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 200 more decals, and new cars at every career event.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: manage a Rival Rush or talent team.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
