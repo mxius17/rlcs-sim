@@ -77,7 +77,20 @@
   const GOALS = { tripletap: 'Triple tap', psycho: 'Psycho', cornerread: 'Corner read', wallread: 'Side wall read', ceilread: 'Ceiling read', slam: 'Slam', invshot: 'Upside-down shot', backwards: 'No-look goal', postin: 'Off the post and in', barin: 'Off the bar and in', bouncein: 'Bounce shot', lob: 'Lob', giveandgo: 'Give and go', tictactoe: 'Tic-tac-toe goal', fifty: 'Fifty-fifty goal', solorun: 'Solo run', rebound: 'Rebound', demoplay: 'Demo and score', topcorner: 'Top corner', counter: 'Counter-attack', buzzer: 'Buzzer beater', tapin: 'Tap-in', emptynet: 'Empty net', screamer: 'Screamer' }, PASSES = { cross: 'Cross', longball: 'Long ball', backpass: 'Back pass', airpass: 'Air pass', boardpass: 'Pass off the backboard', wallpass: 'Pass off the wall', bumppass: 'Quick one-touch pass', fiftywin: 'Fifty-fifty won' }, SAVES = { boardsave: 'Backboard save', linesave: 'Goal-line save', invsave: 'Upside-down save', doublesave: 'Double save', flyingsave: 'Flying save', flipsave: 'Flip save', cornersave: 'Top-corner save' }, CALM = { halfflip: 1, speedflip: 1, wavedash: 1, fastaerial: 1, bumppass: 1, roofdribble: 1 };
   const MECH = Object.assign({}, (global.RLBots || {}).MECH, GOALS, SAVES, PASSES);
   if (global.RLPitch && global.RLPitch.STYLES) Object.keys(MECH).forEach((k) => { if (!global.RLPitch.STYLES[k] && !SAVES[k] && !PASSES[k] && !/dash$|^halfflip$|^speedflip$|^fastaerial$/.test(k)) global.RLPitch.STYLES[k] = Object.assign({ label: MECH[k] }, (global.RLBots.FL || {})[k] ? { kind: 'power', hood: true, flick: null } : /reset$/.test(k) ? { kind: 'airdribble', reset: true } : /carry$/.test(k) ? { kind: 'airdribble' } : { kind: 'power' }); });
-  PhysPitch.prototype.call = function (i, key) { const k = this.cars[i], b = this.bots[i], st = b && b.sk.style, N = this.mechN = this.mechN || {}; N[key] = (N[key] || 0) + 1; if (!this.quiet && !this.skipping && this.cv && global.RLMechLog) global.RLMechLog(key); if (k && !this.quiet && !CALM[key] && !(PASSES[key] && k.sig && this.simT - k.sig.t < 1.5 && this.simT >= k.sig.t)) k.sig = { text: MECH[key] || key, t: this.simT, icon: (global.RLStats && st && global.RLStats.ICON[st]) || '' }; };
+  /**
+   * The mechanics in one goal: what the scorer did with the ball between the last touch of the other side and the goal, in order. Only real
+   * tricks count (no speed flips, no "counter-attack"), and the same thing is not counted twice under two names.
+   */
+  const CARRY = /^(wallair|tornado|(inv|knife|switch|heli|snap|slow|pend)carry)$/, RST = /reset$|^(maktuf|murie|shay|jakze|rapid|tko|evample|cabbage)$/, TRICK = /^(airdribble|groundpop|kuxir|ceiling|ceilpinch|groundpinch|pogo|turtle|purple|mustypop|airstall|airmusty|airside|musty|breezi|r180|lateflick|flick|doubletap|tripletap|psycho|cornerread|ceilread|wallread|invaerial|knifeaerial|tornadoaerial|switchaerial)$/;
+  const isTrick = (k) => TRICK.test(k) || CARRY.test(k) || RST.test(k) || !!((global.RLBots || {}).FL || {})[k];
+  PhysPitch.prototype.combo = function (i, style, side) {
+    const foe = this.touches.filter((x) => x.side !== side).pop(), from = Math.max(this.simT - 7, foe ? foe.t : 0), b = this.bots[i];
+    let l = (this.mlog || []).filter((x) => x[0] === i && x[2] >= from).map((x) => x[1]).concat((b && b.mechQ) || [], style);
+    l = [].concat(...l.map((k) => (k === 'mustyreset' ? ['flipreset', 'musty'] : k === 'sidereset' ? ['flipreset', 'airside'] : [k]))).filter((k, j, a) => isTrick(k) && a.indexOf(k) === j);
+    if (l.some((k) => CARRY.test(k))) l = l.filter((k) => k !== 'airdribble'); if (l.some((k) => RST.test(k) && k !== 'flipreset')) l = l.filter((k) => k !== 'flipreset'); if (l.includes('tripletap')) l = l.filter((k) => k !== 'doubletap');
+    return l;
+  };
+  PhysPitch.prototype.call = function (i, key) { { const L = this.mlog = this.mlog || []; L.push([i, key, this.simT]); if (L.length > 60) L.shift(); } const k = this.cars[i], b = this.bots[i], st = b && b.sk.style, N = this.mechN = this.mechN || {}; N[key] = (N[key] || 0) + 1; if (!this.quiet && !this.skipping && this.cv && global.RLMechLog) global.RLMechLog(key); if (k && !this.quiet && !CALM[key] && !(PASSES[key] && k.sig && this.simT - k.sig.t < 1.5 && this.simT >= k.sig.t)) k.sig = { text: MECH[key] || key, t: this.simT, icon: (global.RLStats && st && global.RLStats.ICON[st]) || '' }; };
   /** What the ball bounces off (not the cars): the last twenty, for the goal's name. */
   /** Reads and passes, by name, at the touch that completes them. */
   PhysPitch.prototype.playCall = function (i, k, c, A) {
@@ -201,7 +214,7 @@
     if (si > 0) for (let j = si - 1; j >= 0; j--) { if (ts[j].side !== side) break; if (ts[j].i !== scorerIdx && ts[si].t - ts[j].t < 5) { assistIdx = ts[j].i; break; } }
     if (g) {
       if (side === 'A') g.ga++; else g.gb++;
-      const st = this.goalStyle(side, si, assistIdx);
+      const st = this.goalStyle(side, si, assistIdx); st.facts.mech = this.combo(scorerIdx, st.style, side);
       this.event({ type: 'goal', side, scorer: this.cars[scorerIdx].name, assist: assistIdx >= 0 ? this.cars[assistIdx].name : undefined, score: [g.ga, g.gb], speed: Math.round(len(A.ball.v) * KMH), style: st.style, facts: st.facts });
       // the last seconds as they happened, for the goal of the tournament (the app keeps only the best few)
       const ge = g.events[g.events.length - 1];
@@ -268,12 +281,41 @@
   PhysPitch.prototype.kickoff = function () {
     if (!this.ready) return;
     this.phys.kickoff((Math.random() * 1e9) | 0);
-    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.ceil = b.wall = b.pin = b.pinchT = b.tapT = b.hoodT = b.wallAirT = b.gpinchT = b.savePath = b.kplan = b.gdOn = null; b.rollAt = null; b.rolled = b.airResets = 0; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.flickS = b.resetFlipT = b.airFl = b.airFlT = b.attK = b.attAt = b.lastM = b.chT = null; b.resetSty = null; b.resetSide = false; b.mechQ = []; b.lastBy = null; }); this.boardT = null;
-    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.bounces = []; this._bv = null; this.lastSave = this.lastDemo = null; this.taps = 0; this.tapBy = -1; this.readAt = this.tapAt = this.ffAt = null; this._dj = []; this.reelBuf = []; this.pred = null; this.path = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
+    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.ceil = b.wall = b.pin = b.pinchT = b.tapT = b.hoodT = b.wallAirT = b.gpinchT = b.savePath = b.kplan = b.gdOn = null; b.rollAt = null; b.rolled = b.airResets = 0; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.flickS = b.resetFlipT = b.airFl = b.airFlT = b.attK = b.attAt = b.lastM = b.chT = b.pg = b.pend = null; b.resetSty = null; b.resetSide = false; b.mechQ = []; b.lastBy = null; }); this.boardT = null;
+    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.bounces = []; this._bv = null; this.lastSave = this.lastDemo = null; this.taps = 0; this.tapBy = -1; this.readAt = this.tapAt = this.ffAt = null; this._dj = []; this.reelBuf = []; this.mlog = []; this.pred = null; this.path = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
     this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
     this.sync();
   };
   PhysPitch.prototype.newGame = function () { this.kickoff(); };
+  /**
+   * An attack that is already under way: one player with the ball (in the air, on the roof or going up the wall) in his own half or around
+   * halfway, his team behind him, the others on their way back. For the replay of a goal that was only simulated (js/app.js reenactGoal):
+   * from here on everything is played out for real, and it takes a moment instead of whole games.
+   */
+  PhysPitch.prototype.attack = function (side) {
+    if (!this.ready) return -1; this.kickoff(); this.kickoffPhase = false; this.kickT = 9;
+    const phys = this.phys, R = (a, b) => a + Math.random() * (b - a), mine = this.cars.map((k, i) => i).filter((i) => this.cars[i].side === side), foes = this.cars.map((k, i) => i).filter((i) => this.cars[i].side !== side), i = mine[Math.floor(Math.random() * mine.length)], g = this.bots[i].sign, way = Math.random();
+    const y = -g * R(200, 2600), x = R(-1700, 1700), h = Math.atan2(-x * 0.8, 5120 * g - y), d = [Math.sin(h), Math.cos(h), 0], r = [-d[1], d[0], 0], flat = (j, X, Y, v, bo) => { const a = Math.atan2(R(-900, 900) - X, 5120 * g - Y), f = [Math.sin(a), Math.cos(a), 0]; phys.setCar(j, { p: [X, Y, 17], f, r: [-f[1], f[0], 0], u: [0, 0, 1], v: [f[0] * v, f[1] * v, 0], boost: Math.round(bo == null ? R(25, 80) : R(0, bo)) }); };
+    this.airStart = way < 0.6; if (this.airStart) { const z = R(420, 950), sp = R(1050, 1300), v = [d[0] * sp, d[1] * sp, R(150, 380)], q = 0.7071; phys.setCar(i, { p: [x, y, z], f: [d[0] * q, d[1] * q, q], r, u: [-d[0] * q, -d[1] * q, q], v, boost: 100 }); phys.setBall([x + d[0] * 90, y + d[1] * 90, z + 110], v); }
+    else { const v = [d[0] * 1350, d[1] * 1350, 0]; phys.setCar(i, { p: [x, y, 17], f: d, r, u: [0, 0, 1], v, boost: 100 }); phys.setBall([x + d[0] * 14, y + d[1] * 14, 140], v); }
+    mine.filter((j) => j !== i).forEach((j, n) => flat(j, R(-2500, 2500), y - g * R(900, 1500) * (n + 1) < -4900 || y - g * R(900, 1500) * (n + 1) > 4900 ? -g * 4700 : y - g * 1100 * (n + 1), 1100));
+    foes.forEach((j, n) => flat(j, (Math.random() < 0.5 ? -1 : 1) * R(1300, 3300), y - g * (n ? 400 + R(200, 800) * n : R(-900, 500)), n ? 1100 : 900, 12)); // (caught upfield, with little boost left)
+    this.reelBuf = []; this.nextS = null; this.lastHit = phys.read().cars.map((c) => c.hitTick); this.sync(); return i;
+  };
+  /** Try attacks (a few at a time: call again until it returns something): a goal by that side with two mechanics or more, with its recording. */
+  PhysPitch.prototype.trickGoal = function (side, ms, tA, tB) {
+    const end = Date.now() + ms, T = this.trial = this.trial || { n: 0, left: 0 };
+    while (Date.now() < end) {
+      if (T.left <= 0) { this.game = PhysPitch.newGameRecord(tA, tB); this.simT = 100; this.reels = []; T.i = this.attack(side); T.k0 = this.phys.read().tick; T.left = 120 * 8; T.n++; }
+      for (let k = 0; k < 60 && T.left > 0; k++) {
+        T.left--; this.simT += TICK; const b = this.bots[T.i]; if (this.airStart && T.left > 120 * 8 - 7) { b.carry = { t: 0 }; b.aer = b.seq = null; } this.skipping = true; let over; try { over = this.tick(); } finally { this.skipping = false; }
+        if (over || this.game.events.some((e) => e.type === 'goal')) { const hit = (this.reels || []).find((x) => x.event.side === side && x.event.facts && x.event.facts.mech.length > 1 && x.reel.frames.length > 84); T.left = 0; this.reels = []; if (hit) return hit; }
+        else if (T.left < 120 * 7.4 && this.touches.length && this.touches[this.touches.length - 1].side !== side) T.left = 0; // lost the ball
+        else { const S = this.nextS || this.phys.read(), c = S.cars[T.i]; if (T.left < 120 * 5.8 && S.tick - Math.max(c.hitTick, T.k0 || 0) > 260) T.left = 0; } // or let it go
+      }
+    }
+    return null;
+  };
   PhysPitch.prototype.coast = function () {};
 
   /**

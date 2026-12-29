@@ -3870,10 +3870,10 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
     const mode = this.replay ? 'replay' : this.pitch.free ? 'free' : this.cam.mode === 'auto' ? 'broadcast' : this.cam.mode;
     const G = this.goalInfo;
     if (mode === 'free') { // a freestyle run (js/solo1v1.js): close to car and ball, from the open side, swinging round slowly; wider when the shot goes away
-      const k = S.cars[0], kx = k.x * SC, ky = k.y * SC, kz = k.z * SC, F = this.pitch.free, tt = this.pitch.simT || 0, away = Math.hypot(bx - kx, by - ky, bz - kz), late = tt > F.tF, far = late ? 0 : clamp((away - 11) / 22, 0, 1), w = late ? clamp((tt - F.tF) * 1.4, 0, 0.72) : 0.42 + 0.12 * far; // (far: ball and car a long way apart, like off the own backboard: both have to be in the picture)
+      const F = this.pitch.free, sd = F.dir || 1, k = S.cars[F.i || 0], kx = k.x * SC, ky = k.y * SC, kz = k.z * SC, tt = this.pitch.simT || 0, away = Math.hypot(bx - kx, by - ky, bz - kz), late = tt > F.tF, far = late ? 0 : clamp((away - 11) / 22, 0, 1), w = late ? clamp((tt - F.tF) * 1.4, 0, 0.72) : 0.42 + 0.12 * far; // (far: ball and car a long way apart, like off the own backboard: both have to be in the picture)
       if (this.freeS == null || Math.abs(ky) > 26) this.freeS = ky > 0 ? -1 : 1; const mx = lerp(kx, bx, w), my = lerp(ky, by, w), mz = lerp(kz, bz, w), nar = clamp(1.6 / (this.camera.aspect || 1.7), 1, 1.72);
-      const A = Math.PI * (lerp(0.66, 0.24, late ? 0 : clamp((kx - bx - 5) / 9, 0, 1)) + 0.1 * Math.sin(tt * 0.55)), R = clamp(5.6 + away * 0.72, 6.4, 21 + 14 * far) * nar; pos.set(clamp(mx + Math.cos(A) * R, -(L - 250) * SC, (L - 250) * SC), clamp(mz * 0.74 + 1.4, 1.4, 17.5), clamp(my + this.freeS * Math.sin(A) * R, -W * SC + 2.5, W * SC - 2.5));
-      look.set(mx + 0.6, Math.max(0.7, mz), my); fov = 50 + 20 * far; kPos = late ? 2.2 : 3.6; kLook = 8;
+      const A = Math.PI * (lerp(0.66, 0.24, late ? 0 : clamp((sd * (kx - bx) - 5) / 9, 0, 1)) + 0.1 * Math.sin(tt * 0.55)), R = clamp(5.6 + away * 0.72, 6.4, 21 + 14 * far) * nar; pos.set(clamp(mx + sd * Math.cos(A) * R, -(L - 250) * SC, (L - 250) * SC), clamp(mz * 0.74 + 1.4, 1.4, 17.5), clamp(my + this.freeS * Math.sin(A) * R, -W * SC + 2.5, W * SC - 2.5));
+      look.set(mx + 0.6 * sd, Math.max(0.7, mz), my); fov = 50 + 20 * far; kPos = late ? 2.2 : 3.6; kLook = 8;
     } else if (mode === 'replay') {
       const R = this.replay, p = (R.t - R.from) / Math.max(0.1, R.to - R.from), s = R.side === 'A' ? 1 : -1;
       if (p < 0.55) {

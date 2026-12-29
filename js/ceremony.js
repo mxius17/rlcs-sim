@@ -186,9 +186,11 @@
 
   /* ---------- goal of the tournament: replay on the pitch ---------- */
   const styleName = (e) => (e && e.style && global.RLPitch && global.RLPitch.STYLES && global.RLPitch.STYLES[e.style] ? global.RLPitch.STYLES[e.style].label : '');
+  /** every mechanic in the goal, in order ("Air dribble + Flip reset") */
+  const comboName = (e) => { const l = (e.facts && e.facts.mech && e.facts.mech.length > 1 ? e.facts.mech : e.combo) || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; return l.length > 1 ? l.slice(-4).map((k) => M[k] || (S[k] && S[k].label) || k).join(' + ') : styleName(e); };
   async function goalScene(stage, g, L, wait, S) {
     const e = g.event;
-    const chips = () => `${styleName(e) ? `<span class="hot">${esc(styleName(e))}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}`;
+    const chips = () => `${comboName(e) ? `<span class="hot">${esc(comboName(e))}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}`;
     stage.innerHTML = `<div class="cer-scene cer-goal-title sc-goal">
         <div class="sc-spot" aria-hidden="true"></div>
         <span class="si-kicker">${esc(L.goal || 'Goal of the tournament')}</span>
@@ -216,7 +218,7 @@
           <span class="cer-board"><b style="--c:#1f8bff">${esc(g.A.tag || g.A.name)}</b><em>${before[0]}</em><span>–</span><em>${before[1]}</em><b style="--c:#f2542d">${esc(g.B.tag || g.B.name)}</b></span>
           <span class="cer-rp-clock">${esc(g.clock)}</span></div>
         <div class="cer-pitch ${e.side === 'A' ? 'to-r' : 'to-l'}"><canvas width="1100" height="820" aria-label="Replay of the goal on a top-down pitch"></canvas><span class="cer-slow">Slow motion</span></div>
-        <div class="cer-rp-cap"><b>${esc(e.scorer)}</b> <span>${styleName(e) ? esc(styleName(e)) + ' · ' : ''}${esc(atk.name)} · ${e.speed} km/h${e.assist ? ' · assist ' + esc(e.assist) : ''}</span></div>
+        <div class="cer-rp-cap"><b>${esc(e.scorer)}</b> <span>${comboName(e) ? esc(comboName(e)) + ' · ' : ''}${esc(atk.name)} · ${e.speed} km/h${e.assist ? ' · assist ' + esc(e.assist) : ''}</span></div>
       </div>`;
     const cv = stage.querySelector('canvas'), wrap = stage.querySelector('.cer-pitch');
     let pitch;
@@ -229,6 +231,8 @@
     const draw = (dt, cd, simDt) => { if (view && !view.lost) view.render(dt, cd, simDt); else pitch.render(dt, cd); };
     const GT = real ? pitch.duration : 8.8; // staged: the goal lands 8.8 s after kickoff, enough for the director to build it up
     const game = { events: [Object.assign({}, e, { t: GT, ot: false })], ot: false };
+    // a goal with several mechanics is shown from close by, at its real speed (js/pitch3d.js, the freestyle camera), so that they can be seen
+    const close = real && e.facts && (e.facts.mech || []).length > 1; if (close) pitch.free = { i: Math.max(0, (g.reel.names || []).indexOf(e.scorer)), dir: e.side === 'B' ? -1 : 1, tF: GT - 0.7, end: GT, goal: true };
     let t = 0, last = performance.now(), fired = 0;
     const startedAt = last;
     await new Promise((res) => {
@@ -239,8 +243,8 @@
         if (now - startedAt < 900) { draw(dt, now - startedAt < 450 ? '3' : 'GO!', 0); S.raf = requestAnimationFrame(frame); return; }
         const slow = !fired && GT - t < 1.4;
         wrap.classList.toggle('slow', slow);
-        if (GT - t < 3.2) wrap.classList.add('zoom');
-        const rate = fired ? 0.5 : slow ? 0.35 : 1.25;
+        if (!close && GT - t < 3.2) wrap.classList.add('zoom');
+        const rate = fired ? 0.5 : slow ? 0.35 : close ? 0.8 : 1.25;
         const t0 = t; t += dt * rate;
         try {
           pitch.update(t, t - t0, game, false);

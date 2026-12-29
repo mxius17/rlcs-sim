@@ -1611,11 +1611,12 @@
   /** Physics series: true when it is decided (and the result is filled in), else the next game's record is ready. */
   /** The real build-up of the strongest physics goals: the tournament keeps the recordings of its best three
       (T.reels), for the goal of the tournament replay; each goal points to its recording by reelId. */
+  const tricksOf = (e) => (e.facts && e.facts.mech ? e.facts.mech.length : 0);
   function harvestReels() {
     const P = live && live.pitch, T = state.T; if (!P || !P.reels || !P.reels.length || !T) return;
     T.reels = T.reels || {};
     P.reels.forEach(({ event: e, reel }) => {
-      const v = (e.speed || 0) + (e.ot ? 45 : 0) + (STYLE_RARITY[e.style] || 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6);
+      const v = (e.speed || 0) + (e.ot ? 45 : 0) + (STYLE_RARITY[e.style] || 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (tricksOf(e) > 1 ? 500 : 0); // (only a goal with two mechanics can be the goal of the tournament)
       const ids = Object.keys(T.reels), low = ids.sort((a, b) => T.reels[a].v - T.reels[b].v)[0];
       if (ids.length >= 3 && v <= T.reels[low].v) return;
       if (ids.length >= 3) delete T.reels[low];
@@ -1804,9 +1805,6 @@
     const M = PHYS_STYLES[mode] || PHYS_STYLES[3];
     return pick(e.assist && (M.assist || PHYS_STYLES[3].assist) || M.solo);
   }
-  /** A goal that was only simulated has no recording: play the two teams out in the physics engine (off screen, in
-      slices) until the same player scores the same way (same side, same scorer, same assister or a solo goal), and
-      return that real goal - { event, reel } - or null if none came within the time allowed. Cancel with .cancel(). */
   /** Swap cars in a recording so that the car that scored (and the one that passed) carry the given names. */
   function relabel(hit, e) {
     const R = hit.reel, names = R.names.slice(), F = R.frames.map((f) => f.slice());
@@ -1814,8 +1812,11 @@
     // names[] follows the data: move the scorer's data into the slot of the real scorer, then the passer's
     swap(R.names.indexOf(e.scorer), names.indexOf(hit.event.scorer));
     if (e.assist && hit.event.assist) swap(R.names.indexOf(e.assist), names.indexOf(hit.event.assist));
-    return { event: Object.assign({}, hit.event, { scorer: e.scorer, assist: e.assist }), reel: Object.assign({}, R, { frames: F, names: R.names.slice() }) };
+    return { event: Object.assign({}, hit.event, { scorer: e.scorer, assist: e.assist, score: e.score }), reel: Object.assign({}, R, { frames: F, names: R.names.slice() }) };
   }
+  /** A goal that was only simulated has no recording: attacks of the two teams are played out in the physics engine (off
+      screen, in slices) until that side scores with at least two mechanics in one go. Returns that real goal
+      - { event, reel } - or null if none came within the time allowed. Cancel with .cancel(). */
   function reenactGoal(G) {
     const e = G.event; let stop = false;
     const pr = new Promise((res) => {
@@ -1823,20 +1824,16 @@
       if (!RP || !RP.available()) return res(null);
       let P; try { P = new RP(null, G.A, G.B); } catch (err) { return res(null); }
       const t0 = Date.now(), BUDGET = 40000;
-      // the same kind of goal: the same team, solo or assisted; the scorer (and passer) are then the clip's cars in the
-      // places of the players who really scored, so the replay is a real physics goal by the right names
-      const same = (x) => x.event.side === e.side && !!x.event.assist === !!e.assist && !(x.event.facts && x.event.facts.kickoff); // its clock time is not a kickoff's
-      let game = null;
+      let top = null, t1 = 0;
       const step = () => {
         if (stop || P.failed || Date.now() - t0 > BUDGET) return res(null);
         if (!P.ready) return setTimeout(step, 40);
         try {
-          if (!game) { game = RP.newGameRecord(G.A, G.B); P.hidden = true; P.playStart(game, 0); }
-          const until = Date.now() + 24; let over = false;
-          while (!over && Date.now() < until) over = P.playSome(48);
-          const hit = (P.reels || []).find(same); P.reels = [];
-          if (hit) return res(relabel(hit, e));
-          if (over) game = null;
+          // attacks by the same side until one goes in with two mechanics or more; the scorer is the clip's car in the
+          // place of the player who really scored, so the replay is a real physics goal by the right name
+          const hit = P.trickGoal(e.side, 24, G.A, G.B), val = (h) => h.event.speed + (STYLE_RARITY[h.event.style] || 0) * 0.6 + h.reel.frames.length * 0.3;
+          if (hit) { if (!t1) t1 = Date.now(); if (!top || val(hit) > val(top)) top = hit; }
+          if (top && Date.now() - t1 > 2200) return res(relabel(top, e)); // (there is time to look at a few and take the best)
         } catch (err) { return res(null); }
         setTimeout(step, 0);
       };
@@ -1845,6 +1842,8 @@
     pr.cancel = () => { stop = true; };
     return pr;
   }
+  /** Two in one, for a goal whose recording is still being made (or cannot be: no physics in this browser). */
+  const COMBOS = [['airdribble', 'flipreset'], ['airdribble', 'doubletap'], ['ceiling', 'flipreset'], ['ceiling', 'musty'], ['airdribble', 'musty'], ['wallair', 'flipreset'], ['ceiling', 'airdribble']];
   /** Everything the ceremony shows: the MVP, the goal of the tournament and the champions. */
   /** 1v1 / 2v2 events (their theme is side-1v1, side-2v2 or a -wc World Championship edition). */
   const sideOf = (T) => {
@@ -1880,6 +1879,8 @@
       labels: single ? { mvp: 'Match MVP', goal: 'Goal of the match' } : { mvp: 'Tournament MVP', goal: 'Goal of the tournament' },
       line: R && fo ? `Beat ${R.name} ${fo.w}–${fo.l}${single ? '' : ' in the ' + (finalM.roundName || 'final').toLowerCase()}` : '' };
     // goal of the tournament (every mode): fast shots, OT winners, late goals, the final
+    // only a goal with two mechanics or more can win it: first those really played out that way; without one, a goal nobody watched (it is
+    // played out for the ceremony, js/app.js reenactGoal); a watched goal without them only when there is nothing else (one match, all watched)
     let best = null;
     played.forEach((m) => {
       const ko = /final|semi|quarter|upper|lower|playoff|round of/i.test(m.roundName || m.label || '');
@@ -1891,12 +1892,13 @@
           // simulated has a style made up for its replay, so that counts for less
           let v = e.speed + (e.ot ? 45 : 0) + (m === finalM ? 30 : ko ? 10 : 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (STYLE_RARITY[e.style] || 0) * (e.facts ? 1 : 0.5) + (e.reelId && T.reels && T.reels[e.reelId] ? 6 : 0) + Math.random() * 10;
           if (gi === m.result.games.length - 1 && k === goals.length - 1) v += 8;
-          if (!best || v > best.v) best = { v, e, m, gi };
+          const tier = tricksOf(e) > 1 ? 3 : e.facts ? 0 : e.assist ? 1 : 2; if (!best || tier > best.tier || (tier === best.tier && v > best.v)) best = { v, e, m, gi, tier };
         });
       });
     });
     if (best) {
       const A = getTeam(best.m.a), B = getTeam(best.m.b), e = best.e;
+      if (best.tier === 1 || best.tier === 2) { const c = COMBOS[Math.floor(Math.random() * COMBOS.length)]; e.style = c[c.length - 1]; e.combo = c; } // (stands until the real one is there)
       out.goal = { event: e, A, B, theme: th, when: decWhen(T), reel: e.reelId && T.reels && T.reels[e.reelId] ? T.reels[e.reelId].reel : null, label: (best.m.label || best.m.roundName || 'Match') + ' · Game ' + (best.gi + 1), clock: e.ot ? fmtClock(e.t - 300, true) + ' OT' : fmtClock(300 - e.t) + ' left', stadium: (stadiumOf(best.gi, best.m.bo, T) || {}).id };
     }
     if (sd) {
@@ -1918,12 +1920,12 @@
     const go = () => {
       const d = ceremonyData(T);
       // a goal of the tournament that was only simulated gets a real recording: the same goal played out in physics
-      if (d.goal && !d.goal.reel) {
+      if (d.goal && !d.goal.reel && (tricksOf(d.goal.event) > 1 || !d.goal.event.facts)) {
         const pr = reenactGoal(d.goal), e = d.goal.event;
         d.goal.cancel = pr.cancel;
         d.goal.pending = pr.then((hit) => {
           if (!hit) return null;
-          Object.assign(e, { style: hit.event.style, facts: hit.event.facts, speed: hit.event.speed });
+          Object.assign(e, { style: hit.event.style, facts: hit.event.facts, speed: hit.event.speed }); delete e.combo;
           const id = 'r' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
           (T.reels = T.reels || {})[id] = { v: 0, reel: hit.reel }; e.reelId = id; save();
           return hit;
@@ -4344,7 +4346,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-02a', items: [
+  const WHATS_NEW = { v: '2027-01-02b', items: [
+    ['🏅', 'The goal of the tournament needs two mechanics', 'Only a goal with at least two mechanics in one go can win it now, like an air dribble into a flip reset. The ceremony names all of them. In freestyle tournaments every run needs two real tricks as well.'],
     ['🎪', 'Freestyle, made new', 'The picture now has nearly the whole screen: the tricks stand in a line under it and light up as they are done, and the judges score below the car instead of over it. The page has four tabs instead of one long column, and you build a run step by step.'],
     ['🎯', 'Cleaner mechanics in matches', 'The ball is held on the roof until the flip, the classic musty, Breezi and diagonal flick are rebuilt, a flick is called off when the ball got away, and a move is only called out when it really hits the ball.'],
     ['💥', '50 more mechanics, and all of them in real matches', 'Maktuf, Murie, Shay, Jakze, Evample, cabbage muncher, pogo, turtle reset, ceiling pinch, purple shot, air stalls, musty pops, ten more flicks, four more ways to fly an air dribble: what used to be for freestylers only now happens in normal 1v1, 2v2 and 3v3 matches, with real inputs in the real physics.'],
@@ -4514,7 +4517,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: the freestyle pages, made for your phone.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: the goal of the tournament now needs two mechanics.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
