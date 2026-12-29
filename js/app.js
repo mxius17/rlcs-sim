@@ -4346,7 +4346,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-02b', items: [
+  const WHATS_NEW = { v: '2027-01-03a', items: [
+    ['🎪', 'Freestyle: 95 tricks instead of 42', 'What players do in real matches, freestylers can do now too: every flick from 180 to corkscrew, Murie, Shay, rapid and TKO, corner and ceiling reads, new aerials, speed flip and wavedash starts, and goals off the post or the bar. Pick them in the trick builder.'],
+    ['🎨', 'Freestylers with a character', 'Reset machines, spinners, flick artists, tricksters: everybody has a style of their own and would rather not show the same trick twice in a tournament. Runs fly different lines and get different cameras.'],
     ['🏅', 'The goal of the tournament needs two mechanics', 'Only a goal with at least two mechanics in one go can win it now, like an air dribble into a flip reset. The ceremony names all of them. In freestyle tournaments every run needs two real tricks as well.'],
     ['🎪', 'Freestyle, made new', 'The picture now has nearly the whole screen: the tricks stand in a line under it and light up as they are done, and the judges score below the car instead of over it. The page has four tabs instead of one long column, and you build a run step by step.'],
     ['🎯', 'Cleaner mechanics in matches', 'The ball is held on the roof until the flip, the classic musty, Breezi and diagonal flick are rebuilt, a flick is called off when the ball got away, and a move is only called out when it really hits the ball.'],
@@ -4517,7 +4519,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: the goal of the tournament now needs two mechanics.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 95 freestyle tricks instead of 42.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
