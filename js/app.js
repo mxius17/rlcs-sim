@@ -1787,7 +1787,7 @@
     wallshot: 18, longrange: 18, cornerpinch: 16, aerialredirect: 14, aerial: 12, flick: 20, pinch: 10, doublejump: 8, onetimer: 8, chip: 8, bounce: 8, speedflip: 8, redirect: 6, kickoff: 6, halfvolley: 2, power: 0 };
   /* the mechanics seen in matches that were watched (js/phys/physpitch.js calls them), for the log on the Freestyle page */
   const mechSeen = (() => { try { return JSON.parse(localStorage.getItem('rlsim.mech') || '{}') || {}; } catch (e) { return {}; } })(); let mechT = 0;
-  window.RLMechLog = (k) => { mechSeen[k] = (mechSeen[k] || 0) + 1; if (!mechT) mechT = setTimeout(() => { mechT = 0; try { localStorage.setItem('rlsim.mech', JSON.stringify(mechSeen)); } catch (e) { /* storage full or blocked */ } }, 4000); };
+  window.RLMechLog = (k) => { if (!mechSeen[k]) { const n = Object.keys(mechSeen).length + 1; if (n === 25 || n === 75 || n === 125) achUnlock('mech' + n); } mechSeen[k] = (mechSeen[k] || 0) + 1; if (!mechT) mechT = setTimeout(() => { mechT = 0; try { localStorage.setItem('rlsim.mech', JSON.stringify(mechSeen)); } catch (e) { /* storage full or blocked */ } }, 4000); };
   window.RLMechSeen = () => mechSeen;
   /** How often physics games produce each goal style (physics/validate/goalstyles.js: 42 games per mode, the styles
       js/phys/physpitch.js reads off what happened), solo goals and assisted goals apart. Kickoff goals are left out: a simulated goal's clock time is not a kickoff's. */
@@ -2276,6 +2276,7 @@
   function renderGallery() {
     const ui = state.ui, all = galList(), kind = ui.galKind || 'all', reg = ui.galReg || 'all', q = (ui.galQ || '').trim().toLowerCase(), sort = ui.galSort || 'name';
     const hue = (hex) => { const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx === mn) return 400 + mx; const d = mx - mn; return (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; };
+    { const key = [kind, reg, q, sort].join('|'); if (ui.galKey !== key) { ui.galKey = key; ui.galN = 60; } }
     let list = all.filter((x) => (kind === 'all' || x.kind === kind) && (reg === 'all' || x.t.region === reg) && (!q || (x.t.name + ' ' + (x.t.country || '') + ' ' + (x.t.region || '')).toLowerCase().includes(q)));
     list.sort(sort === 'colour' ? (a, b) => hue(a.t.a) - hue(b.t.a) : sort === 'region' ? (a, b) => String(a.t.region || 'zz').localeCompare(String(b.t.region || 'zz')) || a.t.name.localeCompare(b.t.name) : (a, b) => a.t.name.localeCompare(b.t.name));
     const regs = ['all', 'EU', 'NA', 'SAM', 'MENA', 'APAC', 'OCE', 'SSA'];
@@ -2290,7 +2291,7 @@
         <div class="seg" role="group" aria-label="Region">${regs.map((r) => `<button class="${r === reg ? 'active' : ''}" data-action="gal-reg" data-v="${r}">${r === 'all' ? 'All regions' : r}</button>`).join('')}</div>
         ${window.RLCutscene ? `<button class="btn sm" data-action="gal-intro" data-v="*random" title="A random host city's intro">${window.RLIcon ? window.RLIcon('play') : '▶'} Random intro</button>` : ''}<label class="bt-inline">Sort<select class="select" id="galSort">${[['name', 'Name'], ['region', 'Region'], ['colour', 'Colour']].map(([k, n]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
       ${kind === 'pl' ? playlistsHTML(all, reg, q) : `<p class="muted gal-count">${list.length} theme${list.length === 1 ? '' : 's'}</p>
-      <div class="gal-grid">${list.map((x) => galItem(x)).join('') || '<p class="muted">No theme matches.</p>'}</div>`}</div>`;
+      <div class="gal-grid">${list.slice(0, ui.galN || 60).map((x) => galItem(x)).join('') || '<p class="muted">No theme matches.</p>'}</div>${list.length > (ui.galN || 60) ? `<button class="btn rk-more" data-action="gal-more">Show 60 more <small>(${list.length - (ui.galN || 60)} left)</small></button>` : ''}`}</div>`;
     const qi = $('#galQ'); if (qi) qi.addEventListener('input', () => { ui.galQ = qi.value; const pos = qi.selectionStart; render(); const n = $('#galQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const so = $('#galSort'); if (so) so.addEventListener('change', () => { ui.galSort = so.value; render(); });
   }
@@ -2349,7 +2350,7 @@
     if (ms.length >= 3 && wins === ms.length) achUnlock('flawless');
   }
   function openTrophyRoom() {
-    const d = hxLoad();
+    const d = hxLoad(), fr = (window.RLFree && window.RLFree.peek() || {}).hist || [];
     const count = (f) => { const o = {}; d.forEach((x) => { const k = f(x); if (k) o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
     const titles = count((x) => x.c), mvps = count((x) => x.mvp && x.mvp[0] + '|' + x.mvp[1]);
     const goals = {}; d.forEach((x) => (x.sc || []).forEach(([n, t, g]) => { const k = n + '|' + t; goals[k] = (goals[k] || 0) + g; }));
@@ -2362,7 +2363,7 @@
         <div class="tr-grid"><div><div class="tile-kicker">Most titles</div>${lead(titles, (v) => v + '🏆')}</div><div><div class="tile-kicker">Most MVP awards</div>${lead(mvps, (v) => v)}</div><div><div class="tile-kicker">Most goals</div>${lead(gl, (v) => v)}</div></div>
         <div class="tile-kicker" style="margin-top:14px">Recent tournaments</div>
         <div class="table-wrap"><table class="st"><thead><tr><th class="l">Tournament</th><th class="l">Champion</th><th class="l">Runner-up</th><th class="l">MVP</th><th>Run</th></tr></thead><tbody>${d.slice(0, 40).map((x) => `<tr><td class="l">${esc(x.t)}<br><small class="muted">${new Date(x.at).toLocaleDateString()} · ${x.n} ${x.side ? 'entrants' : 'teams'}</small></td><td class="l"><span class="tr-sw" style="--tc:${/^#[0-9a-f]{6}$/i.test(x.cc) ? x.cc : '#64748b'}"></span><b>${esc(x.c)}</b>${x.rank > x.n / 2 && x.n >= 8 ? ' <span class="tag-hot">Upset</span>' : ''}</td><td class="l">${esc(x.r || '—')}</td><td class="l">${x.mvp ? esc(x.mvp[0]) : '—'}</td><td>${x.w}-${x.l}</td></tr>`).join('')}</tbody></table></div>`
-        : '<p class="help">Finish a tournament (any format, outside career mode) and it shows up here with its champion, MVP and top scorers.</p>'}</div>
+        : `<div class="tr-none"><div class="tr-shelf" aria-hidden="true"><i>🥈</i><i>🏆</i><i>🥉</i></div><b>The shelf is still empty</b><p>Finish any tournament outside career mode, watched or simulated, and its champion, MVP and top scorers stand here.</p><div class="gd-b"><button class="btn primary" data-action="gd-go" data-a="hub-path" data-v="rlcs27">RLCS 2027 events</button><button class="btn" data-action="dy-open">Daily challenge</button></div></div>`}${fr.length ? `<div class="tile-kicker" style="margin-top:14px">Freestyle tournaments</div><div class="leader-list">${fr.slice(0, 8).map((x) => `<div class="leader"><span class="rk">🎪</span><span class="who"><b>${x.f || ''} ${esc(x.w)}</b><small>${esc(x.n)}</small></span><span class="val">${x.b ? x.b.s.toFixed(1) : ''}</span></div>`).join('')}</div>` : ''}</div>
       <div class="modal-foot">${d.length ? '<button class="btn danger" data-action="hx-clear" style="margin-right:auto">Clear history</button>' : ''}<button class="btn" data-action="ach-open">Achievements</button><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'lg' });
   }
 
@@ -2395,7 +2396,16 @@
     ['dailyok', '🗓️', 'Daily winner', 'Call a daily challenge champion.'],
     ['fantasy', '🧩', 'Fantasy manager', 'Score a fantasy lineup.'],
     ['fantasy80', '💯', 'Sharp eye', 'Score 80% of the perfect fantasy lineup.'],
+    ['streak7', '🔥', 'A whole week', 'Play the daily challenge seven days in a row.'],
+    ['mech25', '🎩', 'Trick spotter', 'See 25 different mechanics in matches.'],
+    ['mech75', '🛞', 'Mechanic', 'See 75 different mechanics in matches.'],
+    ['mech125', '🌪️', 'Seen it all', 'See 125 different mechanics in matches.'],
+    ['free1', '🎪', 'On stage', 'Finish a freestyle tournament.'],
+    ['freewin', '👑', 'Best goal', 'Win a freestyle tournament with your own freestyler.'],
+    ['free90', '✨', 'Ninety plus', 'See a freestyle run worth 90 points or more.'],
   ];
+  /** how far along the ones are that count something: [now, goal] */
+  function achProg(id) { const n = hxLoad().length, m = Object.keys(mechSeen).length; const o = { first: [n, 1], ten: [n, 10], twentyfive: [n, 25], pick5: [pkLoad().champ, 5], streak7: [dyLoad().best || 0, 7], mech25: [m, 25], mech75: [m, 75], mech125: [m, 125] }[id]; return o ? [Math.min(o[0], o[1]), o[1]] : null; }
   const ACH_KEY = 'rlsim.ach';
   function achLoad() { try { const d = JSON.parse(localStorage.getItem(ACH_KEY) || 'null'); if (d && typeof d === 'object') return d; } catch (e) { /* blocked */ } return {}; }
   function achUnlock(id) {
@@ -2404,12 +2414,15 @@
     d[id] = Date.now(); try { localStorage.setItem(ACH_KEY, JSON.stringify(d)); } catch (e) { return; }
     setTimeout(() => toast(a[1] + ' Achievement unlocked: ' + a[2]), 400);
   }
+  window.RLAch = achUnlock;
   function openAch() {
-    const d = achLoad(), n = ACH.filter((a) => d[a[0]]).length;
+    ['mech25', 'mech75', 'mech125', 'streak7'].forEach((id) => { const p = achProg(id); if (p[0] >= p[1]) achUnlock(id); });
+    const d = achLoad(), done = ACH.filter((a) => d[a[0]]).sort((a, b) => d[b[0]] - d[a[0]]), open = ACH.filter((a) => !d[a[0]]).map((a) => ({ a, p: achProg(a[0]) })).sort((x, y) => (y.p ? y.p[0] / y.p[1] : 0) - (x.p ? x.p[0] / x.p[1] : 0)), n = done.length;
+    const card = ([id, ic2, t, s], p) => `<div class="ach${d[id] ? ' on' : ''}"><span class="ach-ic" aria-hidden="true">${ic2}</span><div><b>${esc(t)}</b><small>${esc(s)}</small>${d[id] ? `<em>${new Date(d[id]).toLocaleDateString()}</em>` : p ? `<span class="ach-p"><i><u style="width:${Math.round(100 * p[0] / p[1])}%"></u></i>${p[0]} of ${p[1]}</span>` : ''}</div></div>`;
     openModal(`${modalHead('Achievements', `${n} of ${ACH.length} unlocked`)}
       <div class="modal-body"><div class="ach-bar"><i style="width:${Math.round((n / ACH.length) * 100)}%"></i></div>
-        <div class="ach-grid">${ACH.map(([id, ic2, t, s]) => `<div class="ach${d[id] ? ' on' : ''}"><span class="ach-ic" aria-hidden="true">${d[id] ? ic2 : '🔒'}</span><b>${esc(t)}</b><small>${esc(s)}</small>${d[id] ? `<em>${new Date(d[id]).toLocaleDateString()}</em>` : ''}</div>`).join('')}</div></div>
-      <div class="modal-foot"><button class="btn" data-action="hx-open">Trophy room</button><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'lg' });
+        ${n ? `<h3 class="ach-h">Unlocked</h3><div class="ach-grid">${done.map((a) => card(a)).join('')}</div>` : ''}<h3 class="ach-h">${n ? 'Still to get' : 'Start with one of these'}</h3><div class="ach-grid">${open.map((x) => card(x.a, x.p)).join('')}</div></div>
+      <div class="modal-foot"><button class="btn" data-action="hx-open">Trophy room</button><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'lg', focus: false });
   }
 
   /* ---------------- share card ----------------
@@ -2697,6 +2710,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     else if (tab === 'city') { const lm = window.RLCutscene ? window.RLCutscene.about : () => ({}); all = [...D.towns().values()].map((x) => ({ i: x.i, n: x.t.city, t2: x.t, sub: x.t.country })).sort((a, b) => a.n.localeCompare(b.n)); list = all.filter((x) => (reg === 'all' || x.t2.region === reg) && (!q || (x.n + ' ' + x.sub + ' ' + ((lm(x.n) || {}).lm || '')).toLowerCase().includes(q))); }
     else if (tab === 'era') { all = D.LIST.slice(0, D.CITY).map((x, i) => ({ i, n: x[0], era: D.eraOf(i) })).filter((x) => x.era).sort((a, b) => D.eras.indexOf(a.era) - D.eras.indexOf(b.era)); list = all.filter((x) => (era === 'all' || x.era === era) && (!q || (x.n + ' ' + x.era).toLowerCase().includes(q))); }
     else list = D.LIST.slice(0, D.CITY).map((x, i) => ({ i, n: x[0] })).filter((x) => (tab === 'own' || D.isFixed(x.i)) && (!q || x.n.toLowerCase().includes(q)));
+    { const key = ['d', tab, kind, reg, era, q].join('|'); if (ui.galKey !== key) { ui.galKey = key; ui.galN = 60; } }
     const L = tdcCols(), nOwn = D.CITY, nFix = D.CITY - D.OWN, sub = { own: nOwn, fixed: nFix, era: D.LIST.reduce((n, x, i) => n + (D.eraOf(i) ? 1 : 0), 0), city: D.towns().size };
     app.innerHTML = `<div class="gal tdc"><div class="page-head" data-crumb="Decal gallery"><button class="btn sm" data-action="nav" data-v="home">${window.RLIcon ? window.RLIcon('left') : ''} Main menu</button><h1>Decal gallery</h1><div class="head-actions"><button class="btn sm" data-action="decals">Choose decals per player</button></div></div>
       <div class="tdc-tabs" role="tablist" aria-label="Kind of decal">${TDC_TABS.map(([k, n, d]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="tdc-tab" data-v="${k}"><b>${n}${sub[k] ? ` <i>${sub[k]}</i>` : ''}</b><small>${d}</small></button>`).join('')}</div>
@@ -2705,7 +2719,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
         ${tab === 'team' ? `<div class="seg" role="group" aria-label="Kind of club">${TDC_KINDS.map(([k, n]) => `<button class="${k === kind ? 'active' : ''}" aria-pressed="${k === kind}" data-action="tdc-kind" data-v="${k}">${n} <small>${all.filter((x) => k === 'all' || x.kind === k).length}</small></button>`).join('')}</div>`
           : (tab === 'city' ? `<div class="seg" role="group" aria-label="Region">${TDC_REGS.map(([k, n]) => `<button class="${k === reg ? 'active' : ''}" aria-pressed="${k === reg}" data-action="tdc-reg" data-v="${k}">${n} <small>${all.filter((x) => k === 'all' || x.t2.region === k).length}</small></button>`).join('')}</div>` : tab === 'era' ? `<div class="seg" role="group" aria-label="Era">${['all'].concat(D.eras).map((k) => `<button class="${k === era ? 'active' : ''}" aria-pressed="${k === era}" data-action="tdc-era" data-v="${k}">${k === 'all' ? 'All' : k}</button>`).join('')}</div>` : '') + `<div class="seg" role="group" aria-label="Show them in">${[['A', 'Blue side'], ['B', 'Orange side']].map(([k, n]) => `<button class="${k === L.m ? 'active' : ''}" aria-pressed="${k === L.m}" data-action="tdc-look" data-v="${k}">${n}</button>`).join('')}</div>` + (tab === 'city' ? '' : cityPickHTML('tdcC1', ui.tdcCity))}</div>
       <div class="tdc-bar"><p class="muted gal-count">${tab === 'team' ? `${list.length} club${list.length === 1 ? '' : 's'}, ${list.length * 3} team decals` : `${list.length} ${tab === 'city' ? (list.length === 1 ? 'city' : 'cities') : list.length === 1 ? 'decal' : 'decals'}`}</p>${tab === 'team' ? `<div class="seg" role="group" aria-label="Which decal">${TDC_KITS.map(([k, n]) => `<button class="${k === (ui.tdcKit || 1) ? 'active' : ''}" aria-pressed="${k === (ui.tdcKit || 1)}" data-action="tdc-kit" data-v="${k}">${n}</button>`).join('')}</div>` : ''}${tab === 'team' && kind === 'new' ? '<button class="btn sm" data-action="tdc-more">Create 12 more clubs</button>' : ''}</div>
-      <div class="tdc-grid">${list.map((x, i) => `<button class="tdc-card" data-action="tdc-open" data-v="${i}"><canvas width="8" height="5" aria-hidden="true"></canvas><span class="tdc-n">${x.t ? `${badge(x.t, 'sm')}<span><b>${esc(x.t.name)}</b><small>${esc(x.sub)}</small></span>` : `<span><b>${esc(x.n)}</b>${tab === 'city' ? `<small>${esc(x.sub || '')}</small>` : tab === 'own' || tab === 'era' ? `<small>${x.era ? x.era + ' · ' : ''}${D.isFixed(x.i) ? 'Fixed colours' : 'Colour-changing'}</small>` : ''}</span>`}</span></button>`).join('') || `<p class="muted">No ${tab === 'team' ? 'club' : tab === 'city' ? 'city' : 'decal'} matches.</p>`}</div></div>`;
+      <div class="tdc-grid">${list.slice(0, ui.galN || 60).map((x, i) => `<button class="tdc-card" data-action="tdc-open" data-v="${i}"><canvas width="8" height="5" aria-hidden="true"></canvas><span class="tdc-n">${x.t ? `${badge(x.t, 'sm')}<span><b>${esc(x.t.name)}</b><small>${esc(x.sub)}</small></span>` : `<span><b>${esc(x.n)}</b>${tab === 'city' ? `<small>${esc(x.sub || '')}</small>` : tab === 'own' || tab === 'era' ? `<small>${x.era ? x.era + ' · ' : ''}${D.isFixed(x.i) ? 'Fixed colours' : 'Colour-changing'}</small>` : ''}</span>`}</span></button>`).join('') || `<p class="muted">No ${tab === 'team' ? 'club' : tab === 'city' ? 'city' : 'decal'} matches.</p>`}</div>${list.length > (ui.galN || 60) ? `<button class="btn rk-more" data-action="gal-more">Show 60 more <small>(${list.length - (ui.galN || 60)} left)</small></button>` : ''}</div>`;
     const me = TDC = { list, io: null }, qi = $('#tdcQ'), cards = document.querySelectorAll('.tdc-card');
     if (tab !== 'team' && tab !== 'city') cityPick('tdcC1', () => ui.tdcCity, (k) => { ui.tdcCity = k || null; save(); if (TDC === me) cards.forEach((c) => { if (c._seen) tdcPic(c); }); }); qi.addEventListener('input', () => { ui.tdcQ = qi.value; clearTimeout(ui.tdcT); ui.tdcT = setTimeout(() => { if (state.view !== 'teamdecals') return; const pos = qi.selectionStart; renderTeamDecals(); const n = $('#tdcQ'); n.focus(); n.setSelectionRange(pos, pos); }, 180); });
     me.io = new IntersectionObserver((es) => es.forEach((e) => { const c = e.target; c._seen = e.isIntersecting; if (c._seen) tdcPic(c); else window.RLDecalPics.drop(c.firstElementChild); }), { rootMargin: '500px' }); // (pictures far out of sight are let go: there are hundreds)
@@ -2749,20 +2763,20 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   ];
   const shortcutsHTML = () => `<div class="kb-grid">${SHORTCUTS.map(([h, rows]) => `<div class="kb-sec"><b>${esc(h)}</b>${rows.map(([k, d]) => `<div class="kb-row"><span>${k.split(' ').map((x, _, all) => (all.length > 1 && ['+', '/', '–'].includes(x) ? `<i>${esc(x)}</i>` : `<kbd>${esc(x)}</kbd>`)).join('')}</span><em>${esc(d)}</em></div>`).join('')}</div>`).join('')}</div>`;
   function openShortcuts() { openModal(`${modalHead('Keyboard shortcuts', 'Press ? any time to bring this back.')}<div class="modal-body">${shortcutsHTML()}</div>`, { size: 'md' }); }
+  const GUIDE = [
+    ['🏆', 'Tournaments', ['Take a ready one (RLCS 2027, RLCS 2026, any past season) or build your own: format, size, teams, draw and series length.', 'Before it starts you can swap teams in the draw or manage one of them. <b>Edit match</b> forces a result.', 'Watch a series, simulate a single one, a whole round or everything. The last simulation can be undone for 30 seconds.'], [['nav', 'setup', 'Build a tournament']]],
+    ['📺', 'Watching a match', ['Matches are really played: cars, ball and boost follow the game’s physics, and the players decide what to do. Nothing is scripted.', 'Choose 3D or the view from above, change the camera and the speed, or skip to the end. A simulated series can be played out afterwards as a rewatch with the same score.', 'What the players pull off is named over the car and collected in the mechanics log on the Freestyle page.'], []],
+    ['📋', 'Career', ['<b>Run a club</b>: transfers, contracts, tactics, academy, a board with goals. <b>Player career</b>: start at 17 and get signed. <b>Grassroots</b> and <b>Organisation</b> begin further down. <b>Just watch</b> follows a season without any duties.', 'The season runs through Opens, League Play, Majors and the World Championship, with cups for the bubble teams, 1v1 and 2v2, and the freestyle tour.', 'Up to eight careers are kept side by side.'], [['home-career-new', '', 'New career'], ['career-saves', '', 'Career saves']]],
+    ['🎪', 'Freestyle', ['One car, one ball, the best goal wins. Five judges give up to 100 points for difficulty, execution, style, originality and the shot.', 'In the trick lab you put a run together from more than 100 tricks. The harder it is, the more it is worth, and the more often it goes wrong.'], [['nav', 'freestyle', 'Open Freestyle']]],
+    ['⭐', 'Teams and ratings', ['A team’s rating is the average of its three starters. Ratings are our own estimates from real results, and every one can be changed: open a team and choose <b>Edit team</b>.', 'Players also have ratings for 1v1 and 2v2, nine groups of stats and a playing style that shows in matches.'], [['nav', 'teams', 'Teams & players']]],
+    ['🎨', 'Make it yours', ['Design a tournament with your own logo and teams, a theme with its own colours, intro and music, or a whole world with new teams in every region.', 'More than 1,000 host cities have their own look, and there are decals for every club and city.'], [['nav', 'builder', 'Tournament builder'], ['nav', 'studio', 'Theme studio'], ['nav', 'world', 'Custom worlds']]],
+    ['💾', 'Saving', ['Everything is saved in this browser on its own. Clearing the browser’s data deletes it, and other devices do not see it.', 'Setups, themes and worlds can be exported as a file and imported somewhere else.'], []],
+  ];
   function openGuide() {
-    openModal(`${modalHead('How it works', '')}
-      <div class="modal-body" style="font-size:14px">
-        <ol style="padding-left:18px;display:grid;gap:8px;margin:0">
-          <li><b>Pick a format</b> and field size in <i>Tournament setup</i>. Tap <b>i</b> for a description of each format.</li>
-          <li><b>Add teams</b> from the RLCS 2026 library, auto-fill by region or ranking, or create your own team.</li>
-          <li><b>Open draw</b> to swap teams between groups/seeds and use <b>Edit match</b> to change series length or force a result.</li>
-          <li>Optionally <b>manage a team</b> to choose its playstyle before every series.</li>
-          <li><b>Start tournament</b>. Play series live (2D pitch + commentary), quick-sim one, or simulate a whole matchday or the rest of the event.</li>
-        </ol>
-        <h3 class="kb-h">Keyboard shortcuts</h3>
-        ${shortcutsHTML()}
-        <p class="help">Each game is 5:00 with sudden-death overtime. Team strength is the average rating of the three starters; ratings were derived from 2026 RLCS results on Liquipedia and can be edited. Your setup and tournament are saved in this browser automatically.</p>
-      </div>`, { size: 'md' });
+    openModal(`${modalHead('How it works', 'Tap a topic. You cannot break anything.')}
+      <div class="modal-body gd"><div class="gd-go"><button class="btn primary" data-action="gd-go" data-a="nav" data-v="setup">Tournament</button><button class="btn" data-action="gd-go" data-a="home-career-new" data-v="">Career</button><button class="btn" data-action="gd-go" data-a="nav" data-v="freestyle">Freestyle</button></div>
+        ${GUIDE.map(([i, t, l, b], k) => `<details${k ? '' : ' open'}><summary><span aria-hidden="true">${i}</span><b>${t}</b></summary><ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>${b.length ? `<div class="gd-b">${b.map(([a, v, n]) => `<button class="btn sm" data-action="gd-go" data-a="${a}" data-v="${v}">${esc(n)}</button>`).join('')}</div>` : ''}</details>`).join('')}
+        <details class="gd-keys"><summary><span aria-hidden="true">⌨️</span><b>Keyboard shortcuts</b></summary>${shortcutsHTML()}</details></div>`, { size: 'md', focus: false });
   }
 
   /* ---------------- Export / import ---------------- */
@@ -3038,7 +3052,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       archive: { label: 'Archive', icon: '⟲', c: '#a78bfa', fig: HUB_CUP, eyebrow: 'Season archive', title: 'Replay <em>history</em>',
         text: 'Every season from RLCS Season 1 to 2025: real fields and rosters. Pick a season, then an event, and simulate it again.',
         art: `<div class="hub-art-seasons">${HIST.map((x) => `<span>${esc(x.key)}</span>`).join('')}</div>`, head: 'Pick a season',
-        tiles: () => HIST.map((x, i) => ({ t: x.label, s: `${comps.filter((c) => c.season === x.key).length} events`, m: x.key, c: ['#a78bfa', '#818cf8', '#c084fc', '#7c3aed'][i % 4], a: 'hub-open', v: x.key, big: i === 0, more: true })),
+        tiles: () => HIST.map((x, i) => ({ t: x.label, s: ((n) => `${n} event${n === 1 ? '' : 's'}`)(comps.filter((c) => c.season === x.key).length), m: x.key, c: ['#a78bfa', '#818cf8', '#c084fc', '#7c3aed'][i % 4], a: 'hub-open', v: x.key, big: i === 0, more: true })),
         sub: (key) => { const s2 = HIST.find((x) => x.key === key); if (!s2) return null; state.ui.archive = key;
           return { title: s2.label, head: `Real fields and rosters from ${s2.key === 'S9' ? 'the regional championships (the Season 9 Finals were cancelled because of COVID-19)' : s2.key === 'SX' ? 'the online regional Majors of each split and the regional Championships (RLCS X had no LAN events)' : /^S\d$/.test(s2.key) ? 'the season Finals (the World Championship of its day)' : 'every Major and the World Championship'}. Pick one to simulate it again.`,
             tiles: comps.filter((c) => c.season === key).map((c, i) => ct(c, { big: i === 0 })) }; } },
@@ -3274,6 +3288,16 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       quickOdds(q, 'home:' + c.id, cfg, { top: 4, n: c.size > 24 ? 80 : 150 });
     }, 260);
   }
+  /** the panel beside (on a phone: under) a short sub-menu: who is good at this right now */
+  const HUB_MORE = {
+    side: () => { const se = SEASON_KEYS[0], top = (n) => [].concat(...SIDE_REGIONS.map((r) => sideField(n, r, se))).map(sideTeam).filter(Boolean).sort((a, b) => b.ovr - a.ovr).slice(0, 6);
+      const open = (n) => { const S = sideStore(se, n); return `<div class="gx-opens">${SIDE_REGIONS.map((r) => { const w = S[r] && sideTeam(S[r]); return `<span class="${w ? 'ok' : ''}"><small>${r}</small><b>${w ? esc(w.name) : 'Not played'}</b></span>`; }).join('')}</div>`; };
+      return [1, 2].map((n) => `<section class="gx"><header><h2>${n === 1 ? 'Best in 1v1' : 'Best duos'}</h2><small>by ${n}v${n} rating</small></header><ol>${top(n).map((t, i) => `<li><em>${i + 1}</em>${badge(t, 'sm')}<span><b>${esc(t.name)}</b><small>${esc(t.club || '')} · ${t.region}</small></span><strong>${t.ovr}</strong></li>`).join('')}</ol><h3>${n}v${n} Opens this season</h3>${open(n)}</section>`).join(''); },
+    nations: () => { const c = competitions().filter((x) => x.nations), ids = [...new Set([].concat(...c.map((x) => x.teams())))], l = ids.map(getTeam).filter(Boolean).sort((a, b) => b.ovr - a.ovr), seen = new Set(), u = l.filter((t) => !seen.has(t.name) && seen.add(t.name)).slice(0, 12);
+      return `<section class="gx"><header><h2>Strongest nations</h2><small>their three best players</small></header><ol>${u.map((t, i) => `<li><em>${i + 1}</em>${badge(t, 'sm')}<span><b>${esc(t.name)}</b><small>${t.players.slice(0, 3).map((p) => esc(p.name)).join(', ')}</small></span><strong>${t.ovr}</strong></li>`).join('')}</ol></section>`; },
+    regions: () => `<section class="gx"><header><h2>Strongest regions</h2><small>average of the eight best teams</small></header><ol>${regionPower().map((x, i) => `<li><em>${i + 1}</em><i class="gx-dot" style="background:${REGION_COLORS[x.k] || '#3b82f6'}"></i><span><b>${esc(REGIONS[x.k])}</b><small>Best team: ${esc(x.best.name)}, ${x.best.ovr}</small></span><strong>${x.v.toFixed(1)}</strong></li>`).join('')}</ol><button class="gm-btn" data-action="rank-open" data-v="regions">Compare the regions ${window.RLIcon('right')}</button></section>`,
+    teams: () => `<section class="gx"><header><h2>Best players</h2><small>${esc(seasonLabel(SEASON_KEYS[0]))}</small></header><ol>${rankedPlayers(3, SEASON_KEYS[0]).slice(0, 8).map((x, i) => `<li><em>${i + 1}</em>${badge(x.t, 'sm')}<span><b>${x.p.flag || ''} ${esc(x.p.name)}</b><small>${esc(x.t.name)}</small></span><strong>${x.r}</strong></li>`).join('')}</ol><button class="gm-btn" data-action="rank-open" data-v="players">All players ${window.RLIcon('right')}</button></section>`,
+  };
   function renderSub(path) {
     const { TABS, comps } = hubModel();
     const F = TABS[path[0]]; if (!F) { state.ui.homePath = []; renderMenu(); return; }
@@ -3320,7 +3344,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       </header>
       <main class="gm-main">
         <div class="gm-side"><div class="gm-sub-h"><button class="gm-back" data-action="hub-back">${ic('left')} Back <kbd>Esc</kbd></button><h1>${esc(title).replace(/&amp;(amp;)?/g, '&amp;')}</h1>${head ? `<p>${head}</p>` : ''}</div>
-          <nav class="gm-menu gm-list" aria-label="${esc(title)}">${menu || '<p class="gm-empty">Nothing here yet.</p>'}</nav></div>
+          <nav class="gm-menu gm-list" aria-label="${esc(title)}">${menu || '<p class="gm-empty">Nothing here yet.</p>'}</nav></div>${!deep && HUB_MORE[path[0]] ? `<div class="gm-extra">${HUB_MORE[path[0]]()}</div>` : ''}
       </main>
       <footer class="gm-foot"><div class="gm-hints"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Back</span><span><kbd>Ctrl</kbd><kbd>K</kbd> Search</span></div><p class="gm-cred">Data: <a href="https://liquipedia.net/rocketleague/Main_Page" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0) · Flags: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC-BY 4.0)</p></footer></div>`;
     const root = app.querySelector('.gm');
@@ -3834,24 +3858,39 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       </div>`;
   }
 
+  /** every starter of a season once, with the team; mode 3, 2 or 1 */
+  const rankRows = (l, n, mk) => l.slice(0, n).map(mk).join('');
+  const starters = (t) => t.players.slice(0, 3).filter((p) => p && p.name && !/^stand-in/i.test(p.name));
+  function rankedPlayers(mode, se) { const seen = new Set(), out = []; rankedTeams(se).forEach((t) => starters(t).forEach((p, i) => { if (seen.has(p.name)) return; seen.add(p.name); out.push({ p, t, i, r: mode === 3 ? p.rating : E.modeRating(p, mode) }); })); return out.sort((a, b) => b.r - a.r || a.p.name.localeCompare(b.p.name)); }
+  /** how strong the regions are: the average of their eight best teams */
+  function regionPower(se) { const l = rankedTeams(se); return Object.keys(REGIONS).map((k) => { const ts = l.filter((t) => t.region === k), top = ts.slice(0, 8); return { k, n: ts.length, best: ts[0], v: top.length ? top.reduce((a, t) => a + t.ovr, 0) / top.length : 0 }; }).filter((x) => x.n).sort((a, b) => b.v - a.v); }
+  const ovrBar = (v) => `<span class="rk-ovr"><b>${Math.round(v)}</b><i><u style="width:${Math.max(4, Math.min(100, (v - 50) * 2))}%"></u></i></span>`;
+  const playerBtn = ({ p, t, i }, cls, html) => `<button type="button" class="${cls}" ${window.RLStats.attr(p, { sub: t.name + ' · ' + seasonLabel(t.season || curSeason()), team: t.id, i })}>${html}</button>`;
   function renderTeamsPage() {
-    const q = (state.ui.rankQuery || '').toLowerCase();
-    const reg = state.ui.rankRegion || 'all';
-    const list = rankedTeams().map((t, i) => Object.assign({ rank: i + 1 }, t)).filter((t) => (reg === 'all' || t.region === reg) && (!q || t.name.toLowerCase().includes(q) || t.players.some((p) => p.name.toLowerCase().includes(q))));
-    app.innerHTML = `
-      <div class="page-head" data-crumb="Teams  ›  Team rankings"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button><h1>Team rankings</h1><div class="head-actions"><button class="btn sm" data-action="h2h">${window.RLIcon('swap')} Compare teams</button>${seasonSeg()}<span class="count-pill">${rankedTeams().length} teams</span></div></div>
-      <div class="bento">
-        <section class="tile c-12">
-          <div class="tile-head"><div><h2>${seasonLabel(curSeason())} rosters</h2><p>${curSeason() === '2027' ? 'Current rosters as of ' + esc((window.RL_DATA27 || {}).asOf || '') + '. ' : HIST.some((x) => x.key === curSeason()) ? 'Rosters from that season\'s ' + (/^S\d$/.test(curSeason()) ? 'Finals' : curSeason() === 'S9' ? 'regional championships' : curSeason() === 'SX' ? 'regional Majors and Championships' : 'Majors and World Championship') + '. ' : ''}Ratings are estimates from ${curSeason() === '2027' || curSeason() === '2026' ? '2026' : 'that season\'s'} results. Select a team to edit its name, players or ratings.</p></div>
-            <div class="toolbar"><div class="search"><input class="input" id="rankQ" placeholder="Search teams or players" value="${esc(state.ui.rankQuery || '')}" aria-label="Search teams or players" /></div></div></div>
-          <div class="seg" style="margin-bottom:12px">${[['all', 'All'], ...Object.keys(REGIONS).map((k) => [k, k])].map(([k, v]) => `<button class="${k === reg ? 'active' : ''}" data-action="rank-region" data-v="${k}" title="${esc(REGIONS[k] || 'All regions')}">${v}</button>`).join('')}</div>
-          <div class="table-wrap"><table class="st rank-table"><thead><tr><th>#</th><th class="l">Team</th><th class="l">Region</th><th class="l hide-sm">Roster</th>${curSeason() === '2026' ? '<th class="l hide-sm">Worlds 2026</th>' : ''}<th>OVR</th></tr></thead><tbody>
-          ${list.slice(0, 300).map((t) => `<tr data-action="edit-team" data-id="${esc(t.id)}" role="button" tabindex="0" style="cursor:pointer"><td class="pos">${t.rank}</td><td class="l"><div class="tcell"><button class="team-link" data-action="team-page" data-id="${esc(t.id)}" title="Open the ${esc(t.name)} team page" aria-label="Open the ${esc(t.name)} team page">${badge(t, 'sm')}</button><span>${isFav(t.name) ? '<i class="fav-star" title="Favourite">★</i>' : ''}${esc(t.name)}</span></div></td><td class="l"><span class="region-tag">${t.region}</span></td><td class="l hide-sm muted">${esc(t.players.slice(0, 3).map((p) => (p.flag || '') + ' ' + p.name).join('  '))}</td>${curSeason() === '2026' ? `<td class="l hide-sm">${t.worlds ? `<span class="pill ${t.worlds === '1st' ? 'gold' : ''}">${esc(t.worlds)}</span>` : '<span class="muted">—</span>'}</td>` : ''}<td><b>${t.ovr}</b></td></tr>`).join('') || '<tr><td colspan="6" class="l muted">No teams match.</td></tr>'}
-          </tbody></table></div>
-        </section>
-      </div>`;
+    const ui = state.ui, tab = ui.rankTab || 'teams', q = (ui.rankQuery || '').toLowerCase(), reg = ui.rankRegion || 'all', mode = ui.rankMode || 3, all = rankedTeams(), key = [tab, q, reg, mode, curSeason()].join('|'); if (ui.rankKey !== key) { ui.rankKey = key; ui.rankN = 40; } const N = ui.rankN;
+    const more = (l) => (l.length - (q ? 0 : 3) > N ? `<button class="btn rk-more" data-action="rank-more">Show 40 more <small>(${l.length - N - (q ? 0 : 3)} left)</small></button>` : ''), none = (w) => `<p class="muted rk-none">No ${w} match${w === 'player' ? 'es' : ''}.</p>`;
+    const regs = `<div class="seg rk-regs" role="group" aria-label="Region">${[['all', 'All'], ...Object.keys(REGIONS).map((k) => [k, k])].map(([k, v]) => `<button class="${k === reg ? 'active' : ''}" aria-pressed="${k === reg}" data-action="rank-region" data-v="${k}" title="${esc(REGIONS[k] || 'All regions')}">${v}</button>`).join('')}</div>`;
+    let body = '', count = '';
+    if (tab === 'players') {
+      const l = rankedPlayers(mode).map((x, i) => Object.assign({ rank: i + 1 }, x)).filter((x) => (reg === 'all' || x.t.region === reg) && (!q || (x.p.name + ' ' + x.t.name + ' ' + (x.p.country || '')).toLowerCase().includes(q))); count = `${l.length} players`;
+      body = `<div class="seg rk-mode" role="group" aria-label="Mode">${[[3, '3v3'], [2, '2v2'], [1, '1v1']].map(([k, n]) => `<button class="${k === mode ? 'active' : ''}" aria-pressed="${k === mode}" data-action="rank-mode" data-v="${k}">${n}</button>`).join('')}</div>
+        ${!q && l.length > 2 ? `<div class="rk-pod">${l.slice(0, 3).map((x) => playerBtn(x, 'rk-p', `<em>${x.rank}</em><span class="rk-face">${badge(x.t, 'lg')}</span><b>${x.p.flag || ''} ${esc(x.p.name)}</b><small>${esc(x.t.name)}</small><strong>${Math.round(x.r)}</strong><small>${window.RLStats.styleName(x.p)}</small>`)).join('')}</div>` : ''}
+        <div class="rk-list">${rankRows(!q && l.length > 2 ? l.slice(3) : l, N, (x) => playerBtn(x, 'rk-row', `<em>${x.rank}</em>${badge(x.t, 'sm')}<span><b>${x.p.flag || ''} ${esc(x.p.name)}</b><small>${esc(x.t.name)} · ${x.t.region} · ${window.RLStats.styleName(x.p)}</small></span>${ovrBar(x.r)}`)) || none('player')}</div>${more(l)}`;
+    } else if (tab === 'regions') {
+      const l = regionPower(), pl = rankedPlayers(3); count = `${l.length} regions`;
+      body = `<p class="help rk-src">Strength is the average rating of a region’s eight best teams.</p><div class="rk-regions">${l.map((x, i) => { const bp = pl.find((y) => y.t.region === x.k); return `<article style="--rc:${REGION_COLORS[x.k] || '#3b82f6'}"><header><em>${i + 1}</em><h3>${esc(REGIONS[x.k])}</h3>${ovrBar(x.v)}</header><div class="rk-rt">${all.filter((t) => t.region === x.k).slice(0, 4).map((t) => `<button data-action="team-page" data-id="${esc(t.id)}">${badge(t, 'sm')}<b>${esc(t.name)}</b><i>${t.ovr}</i></button>`).join('')}</div><footer><small>Best player: <b>${bp ? esc(bp.p.name) + ', ' + bp.p.rating : '—'}</b></small><button class="btn sm" data-action="rank-region" data-v="${x.k}" data-tab="teams">All ${x.n} teams</button><button class="btn sm primary" data-action="region-league" data-v="${x.k}">Play its league</button></footer></article>`; }).join('')}</div>`;
+    } else {
+      const l = all.map((t, i) => Object.assign({ rank: i + 1 }, t)).filter((t) => (reg === 'all' || t.region === reg) && (!q || t.name.toLowerCase().includes(q) || t.players.some((p) => p.name.toLowerCase().includes(q)))); count = `${l.length} teams`; const ros = (t) => starters(t).map((p) => esc(p.name)).join(', ');
+      body = `${!q && l.length > 2 ? `<div class="rk-pod">${l.slice(0, 3).map((t) => `<button type="button" class="rk-p" data-action="team-page" data-id="${esc(t.id)}" style="--tc:${/^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#3b82f6'}"><em>${t.rank}</em><span class="rk-face">${badge(t, 'lg')}</span><b>${esc(t.name)}</b><small>${ros(t)}</small><strong>${t.ovr}</strong><small>${t.region}</small></button>`).join('')}</div>` : ''}
+        <div class="rk-list">${rankRows(!q && l.length > 2 ? l.slice(3) : l, N, (t) => `<button type="button" class="rk-row" data-action="team-page" data-id="${esc(t.id)}"><em>${t.rank}</em>${badge(t, 'sm')}<span><b>${isFav(t.name) ? '<i class="fav-star" title="Favourite">★</i>' : ''}${esc(t.name)}</b><small>${t.region} · ${ros(t)}</small></span>${t.worlds ? `<span class="pill ${t.worlds === '1st' ? 'gold' : ''}" title="World Championship">${esc(t.worlds)}</span>` : ''}${ovrBar(t.ovr)}</button>`) || none('teams')}</div>${more(l)}`;
+    }
+    const se = curSeason(), src = se === '2027' ? 'Rosters as of ' + esc((window.RL_DATA27 || {}).asOf || '') + '. ' : HIST.some((x) => x.key === se) ? 'Rosters from that season\'s ' + (/^S\d$/.test(se) ? 'Finals' : se === 'S9' ? 'regional championships' : se === 'SX' ? 'regional Majors and Championships' : 'Majors and World Championship') + '. ' : '';
+    app.innerHTML = `<div class="rk"><div class="page-head" data-crumb="Teams  ›  Team rankings"><button class="btn sm" data-action="nav" data-v="home"><svg class="ic ic-left" aria-hidden="true"><use href="#i-left"></use></svg> Main menu</button><h1>Teams &amp; players</h1><div class="head-actions">${seasonSeg()}<button class="btn sm" data-action="h2h">${window.RLIcon('swap')} Compare teams</button></div></div>
+      <div class="fz-tabs rk-tabs" role="tablist">${[['teams', 'Teams'], ['players', 'Players'], ['regions', 'Regions']].map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="rank-tab" data-v="${k}">${n}</button>`).join('')}</div>
+      ${tab === 'regions' ? '' : `<div class="rk-tools"><div class="search"><input class="input" id="rankQ" placeholder="${tab === 'players' ? 'Search a player, team or country' : 'Search teams or players'}" value="${esc(ui.rankQuery || '')}" aria-label="Search" /></div>${regs}</div>`}
+      <p class="help rk-src">${count} · ${seasonLabel(se)}. ${src}Ratings are estimates from ${se === '2027' || se === '2026' ? '2026' : 'that season\'s'} results.</p>${body}</div>`;
     const rq = $('#rankQ');
-    if (rq) rq.addEventListener('input', () => { state.ui.rankQuery = rq.value; const pos = rq.selectionStart; renderTeamsPage(); const n = $('#rankQ'); n.focus(); n.setSelectionRange(pos, pos); });
+    if (rq) rq.addEventListener('input', () => { ui.rankQuery = rq.value; const pos = rq.selectionStart; renderTeamsPage(); const n = $('#rankQ'); n.focus(); n.setSelectionRange(pos, pos); });
   }
 
   /* ---------------- Render root ---------------- */
@@ -3985,7 +4024,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
         launch(Object.assign(defaultSetup(), { format: 'knockout', size: 2, teams: [A, B], seriesBo: bo, finalBo: bo, simStyle: $('#cmSim').value, custom: true }), 'Custom match');
         break;
       }
-      case 'rank-region': state.ui.rankRegion = v; render(); break;
+      case 'rank-region': state.ui.rankRegion = v; if (el.dataset.tab) { state.ui.rankTab = el.dataset.tab; window.scrollTo(0, 0); } render(); break;
+      case 'rank-tab': state.ui.rankTab = v; state.ui.rankQuery = ''; render(); break; case 'rank-mode': state.ui.rankMode = +v; render(); break; case 'rank-more': { const y = window.scrollY; state.ui.rankN += 40; render(); window.scrollTo(0, y); break; }
+      case 'gal-more': { const y = window.scrollY; state.ui.galN = (state.ui.galN || 60) + 60; render(); window.scrollTo(0, y); break; }
       case 'set-season': state.settings.season = v; save(); render(); break;
       case 'archive': state.ui.archive = v; render(); break;
       case 'browse-season': state.settings.season = v; save(); openBrowse(); break;
@@ -4218,6 +4259,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
         try { applyPreset(JSON.parse($('#jsonIn').value)); closeModal(); } catch (e) { toast('That text is not a valid preset.'); }
         break;
       }
+      case 'gd-go': { closeModal(); const x = document.createElement('button'); x.dataset.action = el.dataset.a; if (v) x.dataset.v = v; document.body.appendChild(x); x.click(); x.remove(); break; }
+      case 'rank-open': state.ui.rankTab = v; state.ui.rankRegion = 'all'; go('teams'); break;
       case 'open-guide': openGuide(); break;
     }
     if (a === 'format' && modalRoot.innerHTML) closeModal();
@@ -4346,7 +4389,11 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-04b', items: [
+  const WHATS_NEW = { v: '2027-01-05a', items: [
+    ['⭐', 'Teams, players and regions', 'The Teams page has a ranking of every player in 3v3, 2v2 and 1v1, the strength of the regions, and lists you can read on a phone.'],
+    ['🎖️', 'Trophy room and achievements', 'See how far along you are, seven new achievements for mechanics, freestyle and the daily challenge, and your freestyle winners on the shelf.'],
+    ['📖', 'How it works, rewritten', 'Short topics on tournaments, matches, career, freestyle, ratings and saving, each with a button that takes you there.'],
+    ['🧰', 'Templates to start from', 'The tournament builder and the theme studio begin with ready designs you can change. 1v1 & 2v2, Nations, Regions and Teams show who is strongest right now.'],
     ['📈', 'The creative shots come more often', 'About four times as often in matches as before. In an air dribble players keep looking for the moment, and a turn in mid-air can end in a boost into the ball when the flip is gone.'],
     ['🌪️', '16 new shots, in freestyle and in real matches', 'Rotor, somersault, cartwheel, scoop, backhand, slingshot, moonwalk, lasso, vortex and wiggle flicks. In mid-air after a flip reset: twister, helix, loop, carousel and hesitation shots. And the bank shot off the side wall. Pick them in the trick builder.'],
     ['🛞', 'Flip resets fixed', 'Right after a reset players often hopped off the ball instead of flipping. Now they let it go first, and the flip goes through it.'],
@@ -4522,7 +4569,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: creative shots happen far more often in matches.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: player rankings, templates and a better guide.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

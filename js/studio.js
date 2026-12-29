@@ -215,7 +215,7 @@
           <div class="search"><input class="input" id="sdQ" placeholder="Search themes" value="${esc(ui.q)}" aria-label="Search themes" /></div>
           <div class="sd-list">${keys.length ? keys.map((k) => `<button class="sd-item${k === ui.sel ? ' on' : ''}" data-action="sd-pick" data-v="${esc(k)}">${sw(T[k])}<span><b>${esc(T[k].name)}</b><small>${isCustom(k) ? (/^host-/.test(k) ? 'Your host city' : 'Your theme') : D.themes[k] ? 'Edited' : /^host-/.test(k) ? 'Host city' : 'Built-in'}</small></span></button>`).join('') : `<p class="muted sd-empty">${ui.list === 'mine' ? 'Nothing yet. Create a theme or a host city, or open any built-in one and change it.' : 'No themes match.'}</p>`}</div>
         </aside>
-        <section class="tile sd-main">${ui.sel ? editorHTML(ui.sel) : '<p class="muted">Pick a theme on the left, or create a new one.</p>'}</section>
+        <section class="tile sd-main">${ui.sel ? editorHTML(ui.sel) : '<h3 class="tpl-h">Start with an idea</h3><p class="help">Pick one, then change its colours, picture, intro and music.</p><div class="tpl sdi">' + IDEAS.map((x, i) => `<button type="button" data-action="sd-new" data-v="${i}" style="--a:${x[1]};--b:${x[2]};--c:${x[3]}"><i></i><span><b>${x[0]}</b></span></button>`).join('') + '</div>'}</section>
       </div>
       <datalist id="sdCountries">${COUNTRIES.map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>`;
     bind(app);
@@ -275,8 +275,9 @@
   }
   const hsl = (h, s, l) => { s /= 100; l /= 100; const f = (n) => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
   function shuffle() { const h = Math.floor(Math.random() * 360), s = 60 + Math.random() * 30; return { a: hsl(h, s, 48 + Math.random() * 10), b: hsl((h + 200 + Math.random() * 40) % 360, 55, 10 + Math.random() * 8), c: Math.random() < 0.35 ? '#ffffff' : hsl((h + 150 + Math.random() * 60) % 360, 90, 62) }; }
+  const IDEAS = [['Neon Harbour', '#06B6D4', '#0B1026', '#F472B6'], ['Desert Royale', '#D97706', '#2A1408', '#FDE68A'], ['Northern Lights', '#22C55E', '#0B1B3A', '#A78BFA'], ['Cherry Final', '#E11D48', '#2B0A18', '#FDF2F8'], ['Deep Sea', '#2563EB', '#031525', '#5EEAD4'], ['Championship Gold', '#CA8A04', '#111111', '#FFF7D6'], ['Volcano', '#EA580C', '#1A0A0A', '#FACC15'], ['Violet Arena', '#7C3AED', '#160B2E', '#38BDF8']];
   function newTheme(kind) {
-    const pal = shuffle();
+    const pal = shuffle(), idea = /^\d+$/.test(kind || '') ? IDEAS[+kind] : null; if (idea) { pal.a = idea[1]; pal.b = idea[2]; pal.c = idea[3]; }
     if (kind === 'host') {
       let n = 1, city = 'New City'; while (TH()[hostKey(city)]) city = 'New City ' + ++n;
       const k = hostKey(city);
@@ -285,7 +286,7 @@
     } else {
       let n = 1; while (TH()['my-' + n] || D.themes['my-' + n]) n++;
       const k = 'my-' + n;
-      D.themes[k] = Object.assign({ custom: true, name: 'My event ' + n, intro: { on: true }, bgm: 'intro' }, pal);
+      D.themes[k] = Object.assign({ custom: true, name: idea ? idea[0] : 'My event ' + n, intro: { on: true }, bgm: 'intro' }, pal);
       ui.sel = k; ui.list = 'mine';
     }
     apply(); persist(); rerender();

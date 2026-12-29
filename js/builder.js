@@ -84,10 +84,21 @@
     t.players = genPlayers(b, t, teamLevel(b, i, n));
     return t;
   }
-  function newBuild() {
+  /** Ready tournaments to begin with: name, short name, colours, badge and what kind of field. */
+  const TEMPLATES = [
+    { n: 'Friday Night Knockout', abbr: 'FNK', pal: ['#7C3AED', '#1E1B4B', '#F472B6'], shape: 0, emblem: 1, size: 8, strength: 'pro', format: 'knockout', t: '8 pro teams, one night, straight knockout' },
+    { n: 'Rookie Cup', abbr: 'RC', pal: ['#10B981', '#052E2B', '#D9F99D'], shape: 1, emblem: 2, size: 16, strength: 'amateur', format: 'groups', t: '16 amateur teams in groups' },
+    { n: 'Kings of Europe', abbr: 'KOE', pal: ['#CA8A04', '#18181B', '#FAFAF9'], shape: 2, emblem: 0, size: 16, strength: 'pro', region: 'EU', format: 'double', t: '16 European teams, two lives each' },
+    { n: 'Open Qualifier', abbr: 'OQ', pal: ['#0EA5E9', '#082F49', '#F8FAFC'], shape: 3, emblem: 3, size: 32, strength: 'mixed', format: 'swiss', t: '32 teams from amateurs to stars' },
+    { n: 'Solo Showdown', abbr: 'SOLO', pal: ['#F97316', '#1C1917', '#FDE68A'], shape: 1, emblem: 4, size: 16, strength: 'pro', mode: 1, format: 'knockout', t: '16 players, 1v1' },
+    { n: 'Duo Derby', abbr: 'DUO', pal: ['#DB2777', '#0F172A', '#22D3EE'], shape: 0, emblem: 5, size: 8, strength: 'semi', mode: 2, format: 'knockout', t: '8 duos, 2v2' },
+  ];
+  const tplBrand = (t) => { const sh = Object.keys(SHAPES), em = Object.keys(EMBLEMS).filter((k) => k !== 'none'); return { name: t.n, abbr: t.abbr, a: t.pal[0], b: t.pal[1], c: t.pal[2], shape: sh[t.shape % sh.length], emblem: em[t.emblem % em.length], art: null }; };
+  function newBuild(tpl) {
     const pal = pick(PALETTES);
     const name = pick(EV_PRE) + ' ' + pick(EV_WORDS);
     const b = { id: Date.now().toString(36), brand: { name, abbr: name.split(' ').map((w) => w[0]).join('').toUpperCase(), a: pal[0], b: pal[1], c: pal[2], shape: pick(Object.keys(SHAPES)), emblem: pick(Object.keys(EMBLEMS).filter((k) => k !== 'none')), art: null }, size: 8, strength: 'pro', region: 'mixed', format: 'knockout', teams: [], created: Date.now() };
+    if (tpl) { b.brand = tplBrand(tpl); ['size', 'strength', 'region', 'mode', 'format'].forEach((k) => { if (tpl[k]) b[k] = tpl[k]; }); if (!formatsFor(b.size).includes(b.format)) b.format = 'knockout'; }
     for (let i = 0; i < b.size; i++) b.teams.push(genTeam(b, i, b.size));
     D.list.unshift(b); D.cur = b.id; ui.step = 0;
     persist(); register();
@@ -152,7 +163,7 @@
     const head = `<div class="page-head" data-crumb="Tournament builder"><button class="btn sm" data-action="nav" data-v="home">${ic('left')} Main menu</button><h1>Tournament builder</h1><div class="head-actions"><button class="btn sm primary" data-action="bt-new">${ic('edit')} New tournament</button></div></div>`;
     const saved = D.list.length ? `<div class="bt-saved">${D.list.map((x) => `<button class="bt-chip${b && x.id === b.id ? ' on' : ''}" data-action="bt-open" data-v="${x.id}" style="--a:${x.brand.a};--b:${x.brand.b}"><img src="${eventLogo(x.brand, 40)}" alt="" /><span><b>${esc(x.brand.name)}</b><small>${modeOf(x) === 3 ? '' : modeOf(x) + 'v' + modeOf(x) + ' · '}${x.teams.length} ${unit(x, x.teams.length)} · ${esc(K.E.FORMATS[x.format] ? K.E.FORMATS[x.format].name : '')}</small></span></button>`).join('')}</div>` : '';
     if (!b) {
-      app.innerHTML = `<div class="bt">${head}${saved}<div class="bt-empty"><img src="${eventLogo({ a: '#2563EB', b: '#0B1226', c: '#F59E0B', shape: 'shield', emblem: 'trophy', abbr: 'YOU' }, 120)}" alt="" /><h2>Build your own tournament</h2><p>Your own branding and a field of self-made teams with generated players you can rename, give a nation and rate. Then pick a format and play it.</p><button class="btn primary" data-action="bt-new">${ic('edit')} Start building</button></div></div>`;
+      app.innerHTML = `<div class="bt">${head}${saved}<h2 class="tpl-h">Start with a template</h2><div class="tpl">${TEMPLATES.map((t, i) => `<button type="button" data-action="bt-new" data-v="${i}" style="--a:${t.pal[0]};--b:${t.pal[1]};--c:${t.pal[2]}"><img src="${eventLogo(tplBrand(t), 72)}" alt="" /><span><b>${esc(t.n)}</b><small>${esc(t.t)}</small></span></button>`).join('')}</div><div class="bt-empty"><h2>Or from nothing</h2><p>Your own branding and a field of self-made teams with generated players you can rename, give a nation and rate. Then pick a format and play it.</p><button class="btn primary" data-action="bt-new">${ic('edit')} Start building</button></div></div>`;
       return;
     }
     const at = clamp(ui.step, 0, STEPS.length - 1), br = b.brand;
@@ -258,7 +269,7 @@
     if (!a.startsWith('bt-')) return false;
     let b = cur();
     switch (a) {
-      case 'bt-new': newBuild(); K.render(); window.scrollTo({ top: 0 }); return true;
+      case 'bt-new': newBuild(v !== '' && v != null ? TEMPLATES[+v] : null); K.render(); window.scrollTo({ top: 0 }); return true;
       case 'bt-open': D.cur = v; ui.step = 0; persist(); K.render(); return true;
       case 'bt-step': ui.step = +v || 0; K.render(); window.scrollTo({ top: 0 }); return true;
       case 'bt-pal': { const p = PALETTES[+v]; if (b && p) { b.brand.a = p[0]; b.brand.b = p[1]; b.brand.c = p[2]; done(); } return true; }

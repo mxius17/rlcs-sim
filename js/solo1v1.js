@@ -314,10 +314,10 @@
     app.innerHTML = `<div class="fc fz"><div class="fz-hero"><button class="btn sm" data-action="nav" data-v="home" aria-label="Main menu">${ic('left')}</button><div><h1>Freestyle</h1><p>One car, one ball, the best goal wins.</p></div></div>${tabs}${body[ui.tab]()}</div>`;
   }
   const labWho = () => D.pool.find((e) => e.k === D.labK) || D.pool.slice().sort((a, b) => b.r - a.r)[0];
-  function show(x, F, after) { const e = F.E[x.k]; watch({ run: x.run, e, need: x.need, pal: F.pal, kicker: F.name + (F.stage === 'q' ? ' · qualifying' : ''), theme: H0.theme || null, stadium: H0.stadium ? H0.stadium() : null }, after); }
+  function show(x, F, after) { if (x.run.s >= 90 && global.RLAch) global.RLAch('free90'); const e = F.E[x.k]; watch({ run: x.run, e, need: x.need, pal: F.pal, kicker: F.name + (F.stage === 'q' ? ' · qualifying' : ''), theme: H0.theme || null, stadium: H0.stadium ? H0.stadium() : null }, after); }
   function onAction(a, el) {
     const v = el.dataset.v, h = H0; if (!h) return false; const F = h.F, redraw = () => { const y = global.scrollY, at = {}; global.document.querySelectorAll('.fz [data-keep]').forEach((x) => { at[x.dataset.keep] = x.scrollLeft; }); h.render(); global.document.querySelectorAll('.fz [data-keep]').forEach((x) => { if (x.dataset.keep in at) x.scrollLeft = at[x.dataset.keep]; }); global.scrollTo(0, y); }; { const n = global.document.getElementById('fzName'); if (n && D) D.set.name = n.value.trim(); }
-    const went = (fn) => { const was = F.stage; fn(); if (F.stage === 'done' && was !== 'done' && h.done) h.done(F); h.save(); };
+    const went = (fn) => { const was = F.stage; fn(); if (F.stage === 'done' && was !== 'done') { if (global.RLAch) { global.RLAch('free1'); if (F.me && F.champ === F.me) global.RLAch('freewin'); } if (h.done) h.done(F); } h.save(); };
     switch (a) {
       case 'fz-tab': ui.tab = v; h.render(); global.scrollTo(0, 0); return true; case 'fz-fg': ui.fg = v; redraw(); return true; case 'fz-step': ui.step = v; ui.fg = null; redraw(); return true; case 'fz-round': ui.round = +v; redraw(); return true; case 'fz-all': ui.all = true; redraw(); return true;
       case 'fz-rule': D.set.rule = v; keep(); redraw(); return true; case 'fz-size': D.set.size = +v; keep(); redraw(); return true; case 'fz-me': D.set.me = v; keep(); redraw(); return true;

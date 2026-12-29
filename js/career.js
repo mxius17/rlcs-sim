@@ -3898,7 +3898,7 @@
     const bind = () => { bindQ(app); const d = app.querySelector('.pkc-setup'); if (d) d.addEventListener('toggle', () => { ui.csetup = d.open; }); };
     if (way === 'roots') { app.innerHTML = page(global.RLRoots.startHTML()); bind(); global.RLRoots.bindStart(app); return; }
     if (way !== 'club') { app.innerHTML = page(`<div class="pkc-other">${way === 'player' ? proCard() : way === 'org' ? orgCard() : viewerCard()}</div>`); bind(); return; }
-    const LIM = ui.cpAll ? 1e4 : 120, rows = lib.slice(0, LIM); if (t && !rows.includes(t)) rows.push(t);
+    const LIM = ui.cpAll ? 1e4 : global.innerWidth < 760 ? 40 : 120, rows = lib.slice(0, LIM); if (t && !rows.includes(t)) rows.push(t);
     const list = `<div class="pkc-browse">
         <div class="pkc-find"><div class="search"><input class="input" id="careerQ" placeholder="Search teams" value="${esc(ui.careerQ || '')}" aria-label="Search teams" /></div>
           <div class="pkc-regs" role="group" aria-label="Region">${[['all', 'All'], ...REGIONS.map((k) => [k, k])].map(([k, v]) => `<button aria-pressed="${k === reg}" class="${k === reg ? 'on' : ''}" data-action="career-reg" data-v="${k}"${k === 'all' ? '' : ` title="${esc(api.regions[k])}"`}>${v}</button>`).join('')}</div></div>
