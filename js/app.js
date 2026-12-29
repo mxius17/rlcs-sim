@@ -4344,7 +4344,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-01a', items: [
+  const WHATS_NEW = { v: '2027-01-02a', items: [
+    ['🎪', 'Freestyle, made new', 'The picture now has nearly the whole screen: the tricks stand in a line under it and light up as they are done, and the judges score below the car instead of over it. The page has four tabs instead of one long column, and you build a run step by step.'],
+    ['🎯', 'Cleaner mechanics in matches', 'The ball is held on the roof until the flip, the classic musty, Breezi and diagonal flick are rebuilt, a flick is called off when the ball got away, and a move is only called out when it really hits the ball.'],
     ['💥', '50 more mechanics, and all of them in real matches', 'Maktuf, Murie, Shay, Jakze, Evample, cabbage muncher, pogo, turtle reset, ceiling pinch, purple shot, air stalls, musty pops, ten more flicks, four more ways to fly an air dribble: what used to be for freestylers only now happens in normal 1v1, 2v2 and 3v3 matches, with real inputs in the real physics.'],
     ['🔁', 'Reads, passes and saves by name', 'Psychos, reads off walls, corners and ceiling, crosses, long balls, passes off the backboard, double saves, flying saves and top-corner saves are called as they happen. The mechanics log now has more than 120 entries.'],
     ['🔥', '50 new mechanics in real matches', '18 new flicks, five new ways into a flip reset, upside-down and knife-edge air dribbles, wavedashes to every side, and 18 kinds of goals and three kinds of saves the match now recognises. The bots do them with real inputs in the real physics, and the move is written over the player as it happens.'],
@@ -4512,7 +4514,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 50 more mechanics, all in real matches.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: the freestyle pages, made for your phone.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
