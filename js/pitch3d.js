@@ -3870,10 +3870,10 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
     const mode = this.replay ? 'replay' : this.pitch.free ? 'free' : this.cam.mode === 'auto' ? 'broadcast' : this.cam.mode;
     const G = this.goalInfo;
     if (mode === 'free') { // a freestyle run (js/solo1v1.js): close to car and ball, from the open side, swinging round slowly; wider when the shot goes away
-      const k = S.cars[0], kx = k.x * SC, ky = k.y * SC, kz = k.z * SC, F = this.pitch.free, tt = this.pitch.simT || 0, away = Math.hypot(bx - kx, by - ky, bz - kz), late = tt > F.tF, w = late ? clamp((tt - F.tF) * 1.4, 0, 0.72) : 0.42;
+      const k = S.cars[0], kx = k.x * SC, ky = k.y * SC, kz = k.z * SC, F = this.pitch.free, tt = this.pitch.simT || 0, away = Math.hypot(bx - kx, by - ky, bz - kz), late = tt > F.tF, far = late ? 0 : clamp((away - 11) / 22, 0, 1), w = late ? clamp((tt - F.tF) * 1.4, 0, 0.72) : 0.42 + 0.12 * far; // (far: ball and car a long way apart, like off the own backboard: both have to be in the picture)
       if (this.freeS == null || Math.abs(ky) > 26) this.freeS = ky > 0 ? -1 : 1; const mx = lerp(kx, bx, w), my = lerp(ky, by, w), mz = lerp(kz, bz, w), nar = clamp(1.6 / (this.camera.aspect || 1.7), 1, 1.5);
-      const A = Math.PI * (0.66 + 0.1 * Math.sin(tt * 0.55)), R = clamp(5.6 + away * 0.72, 6.4, 21) * nar; pos.set(clamp(mx + Math.cos(A) * R, -(L - 250) * SC, (L - 250) * SC), clamp(mz * 0.74 + 1.4, 1.4, 17.5), clamp(my + this.freeS * Math.sin(A) * R, -W * SC + 2.5, W * SC - 2.5));
-      look.set(mx + 0.6, Math.max(0.7, mz), my); fov = 50; kPos = late ? 2.2 : 3.6; kLook = 8;
+      const A = Math.PI * (lerp(0.66, 0.24, late ? 0 : clamp((kx - bx - 5) / 9, 0, 1)) + 0.1 * Math.sin(tt * 0.55)), R = clamp(5.6 + away * 0.72, 6.4, 21 + 14 * far) * nar; pos.set(clamp(mx + Math.cos(A) * R, -(L - 250) * SC, (L - 250) * SC), clamp(mz * 0.74 + 1.4, 1.4, 17.5), clamp(my + this.freeS * Math.sin(A) * R, -W * SC + 2.5, W * SC - 2.5));
+      look.set(mx + 0.6, Math.max(0.7, mz), my); fov = 50 + 20 * far; kPos = late ? 2.2 : 3.6; kLook = 8;
     } else if (mode === 'replay') {
       const R = this.replay, p = (R.t - R.from) / Math.max(0.1, R.to - R.from), s = R.side === 'A' ? 1 : -1;
       if (p < 0.55) {
@@ -4026,7 +4026,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
       const p = this.real - GC.at, e = GC.e, col = GC.side === 'A' ? BLUE : ORANGE, slide = Math.min(1, p / 0.25), fade = p > 2.3 ? (2.6 - p) / 0.3 : 1;
       g.save(); g.globalAlpha = fade; g.scale(K, K);
       const y0 = (VH / K) - (this.noScore && (this.w || VW) > 560 ? 330 : 150), // (above the player card)
-         x0 = 24 - (1 - slide) * 420, name = String(e.scorer || '').toUpperCase(), kind = global.RLPitch && global.RLPitch.STYLES && ({ flipreset: 1, doublereset: 1, mustyreset: 1, wallair: 1, groundpinch: 1, breezi: 1, airroll: 1, kuxir: 1, flick: 1, musty: 1, doubletap: 1, backboard: 1, airdribble: 1, aerialredirect: 1, ceiling: 1, wallshot: 1 })[e.style] ? global.RLPitch.STYLES[e.style].label : '', sub = [kind, e.assist ? 'Assist ' + e.assist : kind ? '' : 'Solo goal', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join('  ·  ');
+         x0 = 24 - (1 - slide) * 420, name = String(e.scorer || '').toUpperCase(), kind = global.RLPitch && global.RLPitch.STYLES && ({ helireset: 1, triplereset: 1, tornado: 1, lateflick: 1, r180: 1, flipreset: 1, doublereset: 1, mustyreset: 1, wallair: 1, groundpinch: 1, breezi: 1, airroll: 1, kuxir: 1, flick: 1, musty: 1, doubletap: 1, backboard: 1, airdribble: 1, aerialredirect: 1, ceiling: 1, wallshot: 1 })[e.style] ? global.RLPitch.STYLES[e.style].label : '', sub = [kind, e.assist ? 'Assist ' + e.assist : kind ? '' : 'Solo goal', e.speed ? e.speed + ' km/h' : ''].filter(Boolean).join('  ·  ');
       g.font = '900 italic 40px "Barlow Condensed", "Inter Tight", Impact, sans-serif'; const nw = g.measureText(name).width;
       g.font = '700 14px Inter, system-ui, sans-serif'; const sw = g.measureText(sub).width, w = Math.max(nw, sw) + 150;
       g.fillStyle = 'rgba(8,12,24,0.86)'; g.fillRect(x0, y0, w, 76);

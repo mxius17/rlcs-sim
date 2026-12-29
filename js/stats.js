@@ -141,7 +141,7 @@
     const c = s.cat; return { style: s.style, sk, q, up: clamp((s.own ? (g => g.sho * 0.45 + g.mec * 0.3 + g.spd * 0.25 + g.pas * 0.35 - g.def * 0.6 - g.sen * 0.4)(catsOf(s.own)) : c.sho * 0.45 + c.mec * 0.3 + c.spd * 0.25 - c.def * 0.6 - c.sen * 0.4) / 7.5 + Math.max(0, q.agg - 1.5) * 0.6, -1, 1) }; // (an enforcer hunts up the pitch)
   }
   /** How likely a goal of a kind is his, for goals of games nobody watched. */
-  const GOAL_KEY = { airdribble: 'adr', flipreset: 'rst', reset: 'rst', doubletap: 'tap', redirect: 'red', aerialredirect: 'red', aerial: 'aer', flick: 'flk', musty: 'flk', dribble: 'drb', power: 'pow', longrange: 'pow', ceiling: 'wal', kuxir: 'wal', pinch: 'wal', backboard: 'tap', halfvolley: 'fin', solo: 'drb', kickoff: 'kic', airroll: 'aer' };
+  const GOAL_KEY = { airdribble: 'adr', flipreset: 'rst', helireset: 'rst', triplereset: 'rst', tornado: 'adr', r180: 'flk', lateflick: 'flk', reset: 'rst', doubletap: 'tap', redirect: 'red', aerialredirect: 'red', aerial: 'aer', flick: 'flk', musty: 'flk', dribble: 'drb', power: 'pow', longrange: 'pow', ceiling: 'wal', kuxir: 'wal', pinch: 'wal', backboard: 'tap', halfvolley: 'fin', solo: 'drb', kickoff: 'kic', airroll: 'aer' };
   function goalKind(p, kind) { const k = GOAL_KEY[kind]; if (!p || !k) return 1; const s = of(p); return Math.pow(clamp(1 + (s.own ? s.own[k] : s.v[k] - s.flat) / 13, 0.2, 2.3), 1.4); }
 
   /* ================= the stats page ================= */

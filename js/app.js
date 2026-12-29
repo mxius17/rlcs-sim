@@ -1782,7 +1782,7 @@
   }
 
   /** How rare / spectacular each goal style is (a bonus when picking the goal of the tournament). */
-  const STYLE_RARITY = { doublereset: 46, mustyreset: 44, wallair: 30, groundpinch: 30, ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 26, backboard: 24, airroll: 20,
+  const STYLE_RARITY = { triplereset: 52, helireset: 45, tornado: 33, lateflick: 25, doublereset: 46, mustyreset: 44, wallair: 30, groundpinch: 30, ceiling: 42, flipreset: 38, musty: 32, breezi: 32, teampinch: 30, kuxir: 30, r180: 26, airdribble: 24, doubletap: 26, backboard: 24, airroll: 20,
     wallshot: 18, longrange: 18, cornerpinch: 16, aerialredirect: 14, aerial: 12, flick: 20, pinch: 10, doublejump: 8, onetimer: 8, chip: 8, bounce: 8, speedflip: 8, redirect: 6, kickoff: 6, halfvolley: 2, power: 0 };
   /** How often physics games produce each goal style (physics/validate/goalstyles.js: 42 games per mode, the styles
       js/phys/physpitch.js reads off what happened), solo goals and assisted goals apart. Kickoff goals are left out: a simulated goal's clock time is not a kickoff's. */
@@ -1790,7 +1790,7 @@
     1: { solo: [['flick', 18], ['power', 15], ['halfvolley', 13], ['aerial', 12], ['airdribble', 12], ['musty', 8], ['flipreset', 5], ['doubletap', 3], ['longrange', 3]] },
     2: { solo: [['halfvolley', 11], ['flick', 9], ['aerial', 8], ['airdribble', 8], ['flipreset', 6], ['musty', 4], ['power', 2], ['longrange', 1]],
       assist: [['backboard', 4], ['flipreset', 2], ['aerialredirect', 2], ['onetimer', 1], ['halfvolley', 2]] },
-    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['doubletap', 4], ['power', 4], ['musty', 2], ['breezi', 1], ['airroll', 2], ['longrange', 1], ['ceiling', 1], ['kuxir', 4], ['groundpinch', 1], ['mustyreset', 1]],
+    3: { solo: [['aerial', 13], ['airdribble', 12], ['halfvolley', 9], ['flick', 6], ['flipreset', 5], ['helireset', 0.9], ['tornado', 0.5], ['r180', 0.7], ['lateflick', 0.9], ['triplereset', 0.1], ['doubletap', 4], ['power', 4], ['musty', 2], ['breezi', 1], ['airroll', 2], ['longrange', 1], ['ceiling', 1], ['kuxir', 4], ['groundpinch', 1], ['mustyreset', 1]],
       assist: [['aerialredirect', 9], ['backboard', 9], ['halfvolley', 8], ['aerial', 4], ['redirect', 3], ['airdribble', 2], ['flipreset', 2], ['onetimer', 1], ['flick', 1], ['musty', 1]] },
   };
   /** A style for a goal that was simulated without being watched: drawn from what physics games really produce in
@@ -4340,7 +4340,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2026-12-30a', items: [
+  const WHATS_NEW = { v: '2026-12-30b', items: [
+    ['🌀', '32 freestyle tricks', 'Up from 13, taken from what freestylers really do: psycho, pogo, turtle reset, Kuxir pinch, maktuf, Jakze and Evample resets, cabbage muncher, windmill, triple tap, ceiling pinch, purple shot and more. Each one looks different in 3D, and every freestyler has tricks they are known for.'],
+    ['⚡', 'New mechanics in 3v3 matches', '180 flicks, late flicks, heli resets, triple resets and tornado air dribbles now happen in normal matches too, in the real physics. They stay rare, and players with a freestyler playstyle try them more often.'],
     ['🎪', 'Freestylers and freestyle tournaments', 'Two freestylers, one ball, five judges: only the best goal counts. Watch every run in 3D or build it yourself from flip resets, stalls, tornado spins, mustys and more. On the main menu under Freestyle.'],
     ['🤸', 'A freestyle tour in the career', 'Five stops a season, up to the Freestyle World Championship. Sign a freestyler in the transfer hub, choose their tricks and win prize money for your club. They are all mechanics and never play normal matches.'],
     ['🚀', 'Breakout years', 'Between the World Championship and the first Major, bubble players can now explode by 20 rating points or more. Usually it is one a year, in some years nobody, and now and then a whole generation. The season review and the history mark those seasons and show who it was.'],
@@ -4501,7 +4503,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: freestylers and freestyle tournaments.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: 32 freestyle tricks, and new mechanics in 3v3.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

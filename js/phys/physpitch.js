@@ -214,8 +214,8 @@
     else if (bot && ago(bot.gpinchT) && T.t < this.simT - (this.phys.read().tick / 120 - bot.gpinchT) + 0.35) style = 'groundpinch';
     else if (bot && bot.ceilT != null && this.phys.read().tick / 120 - bot.ceilT < 4 && !T.ground && T.bz > 280) style = 'ceiling';
     else if (board) style = own.i === T.i ? 'doubletap' : 'backboard';
-    else if (bot && ago(bot.resetFlipT) && T.bz > 280) style = bot.resetN > 1 ? 'doublereset' : bot.resetBack ? 'mustyreset' : 'flipreset';
-    else if (chain >= 2 && Math.max(...ts.slice(si - chain + 1, si + 1).map((x) => x.bz)) > 330) style = bot && bot.wallAirT != null && this.phys.read().tick / 120 - bot.wallAirT < 6 ? 'wallair' : 'airdribble';
+    else if (bot && ago(bot.resetFlipT) && T.bz > 280) style = bot.resetN > 2 ? 'triplereset' : bot.resetN > 1 ? 'doublereset' : bot.resetHeli ? 'helireset' : bot.resetBack ? 'mustyreset' : 'flipreset';
+    else if (chain >= 2 && Math.max(...ts.slice(si - chain + 1, si + 1).map((x) => x.bz)) > 330) style = bot && bot.wallAirT != null && this.phys.read().tick / 120 - bot.wallAirT < 6 ? 'wallair' : bot && ago(bot.rollAt) && bot.rolled > 8.5 ? 'tornado' : 'airdribble';
     else if (this.kickT < 6) style = 'kickoff';
     else if (T.wall && T.z > 200) style = 'wallshot';
     else if (T.z > 300 && !(pass && !pass.ground) && bot && ago(bot.rollAt) && T.t < this.simT - (this.phys.read().tick / 120 - bot.rollAt) + 1.2 && bot.rolled > 5.5) style = 'airroll'; // (most of a full turn on the way to it)

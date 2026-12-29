@@ -47,6 +47,7 @@
     gpinch: 0.8, gpClose: 1000, gpLine: 0.85, gpLead: 0.55, gpD: 235, gpHold: 0.12, gpNose: 0.5, gpDown: -0.12, gpSq: 1500, gpTurn: 25,
     wave: 1, waveNose: 0.3, waveH: 24, waveBall: 1100, waveWay: 0.5, waveMax: 1950, dbPop: 0.9, popOpp: 650, popBoost: 26, hpPitch: 1, hpNose: 0.75, hpT: 0.3, hpFwd: 30, dtap: 0.8, dtCover: 330, dtD: 2800, dtZ: 750, dtV: 2600, dtTurn: 30,
     pinch: 0.9, pnMaxD: 8500, pnBehind: 40, pnJump: 0.24, pnFlip: 0.13, pnWall: 260, pnX: 3780, pnSq: 900, pnMax: 5600, pnTurn: 38,
+    flickWays: 1, softK: 0.16, softZ: 142, f8Jump: 0.2, f8Turn: 0.9, f8Max: 0.95, lfHold: 0.42, heli: 0.6, heliRate: 1.5, tornado: 0.7, toRate: 6.2,
     airRoll: 0.6, rollRate: 4.6, rollOff: 0.4, breezi: 0.35,
     carryClimb: 380, carryZ: 950,
     fsCone: 0.9, thFlip: 20, thFlipV: 2350,
@@ -332,6 +333,14 @@
       if (q.t > P.popJump + 0.12) { this.seq = null; this.popT = this.S ? this.S.tick / 120 : 0; }
       return true;
     }
+    if (q.kind === 'flick' && q.way === 'r180') { // the 180 flick: up with the ball, half a turn under it, and a backflip through it (which now goes ahead)
+      out.throttle = 0; if (!q.f0) q.f0 = norm(flat(c.f)); this.flickKind = 'r180'; this.flickT = q.fl && q.t < q.fl + 0.3 ? this.S.tick / 120 : q.fl ? this.flickT : null; q.soft = !q.fl; const turned = -dot(c.f, q.f0);
+      if (q.t < P.f8Jump) out.jump = true; if (!q.fl) { if (q.t > 0.03) out.yaw = q.dir || (q.dir = Math.random() < 0.5 ? 1 : -1); out.pitch = clamp(-c.f[2] * 4, -1, 1); out.roll = clamp(c.r[2] * 4, -1, 1); if (q.t > P.f8Jump + 0.05 && (turned > P.f8Turn || q.t > P.f8Max)) q.fl = q.t; }
+      if (q.fl) { const d = clamp(dot(q.aim || q.f0, c.r), -0.5, 0.5); if (q.t < q.fl + 0.04) { out.jump = true; out.pitch = 1; out.yaw = d; } else out.pitch = 0.2; if (q.t > q.fl + 0.75) this.seq = null; } if (c.onGround && q.t > 0.5) this.seq = null; return true;
+    }
+    if (q.kind === 'flick' && q.way === 'late') { // the late flick: up with the ball and nothing happens - until the other one has jumped
+      out.throttle = 1; this.flickKind = 'lateflick'; if (q.t < P.lfHold) this.flickT = null; else if (q.t < P.lfHold + 0.3) this.flickT = this.S.tick / 120; q.soft = q.t < P.lfHold; if (q.t < 0.16) out.jump = true; else if (q.t < P.lfHold) { const e = sub(this.ballP, c.p); out.pitch = clamp(-c.f[2] * 3 + clamp(dot(flat(e), c.f) / 90, -0.4, 0.4), -1, 1); out.roll = clamp(-c.r[2] * -3, -1, 1); } else if (q.t < P.lfHold + 0.04) { out.jump = true; out.pitch = -q.fx; out.yaw = q.rx; } else out.pitch = -q.fx * 0.2; if (q.t > P.lfHold + 0.7 || (c.onGround && q.t > 0.5)) this.seq = null; return true;
+    }
     if (q.kind === 'flick') { // the ball on the roof: up with it, then a flip through it (a musty flick: nose up first, then backwards)
       const J = q.musty ? 0.17 : 0.1; out.throttle = 1; if (q.t < 0.3) this.flickT = this.S.tick / 120; if (q.musty && q.br == null) q.br = Math.random() < P.breezi ? (Math.random() < 0.5 ? -1 : 1) : 0; this.flickKind = q.br ? 'breezi' : q.musty ? 'musty' : 'flick';
       if (q.t < J) { out.jump = true; if (q.musty) out.pitch = q.t > 0.05 ? 1 : 0; if (q.br) out.roll = q.br; } else if (q.t < J + 0.035) { out.jump = false; if (q.musty) out.pitch = 0.5; }
@@ -541,7 +550,7 @@
     if (D.pop == null && on > 0.35) D.pop = Math.random() < odds(P.dbPop, this.sk.q.adr) * (this.sk.q.flk > 1.25 ? 0.3 : 1); // up for an air dribble - or he keeps it on the roof for the flick
     D.lead = D.pop && gd < 6000 && gd > 2300 ? P.hpFwd : 14; if (D.pop && on > 0.35 && dot(rel, c.f) > P.hpFwd - 18 && side < 85 && rel[2] < 160 && gd > 2300 && gd < 5600 && c.boost > P.popBoost && Math.abs(ang) < 0.45 && !opp.some((o) => o.d < P.popOpp)) { this.drib = null; this.dbCd = now + 2; this.pops = (this.pops || 0) + 1; this.seq = { kind: 'hoodpop', t: 0 }; return this.runSeq(c, dt, out); }
     if (on > 0.25 && side < 75 && rel[2] < 165 && (foe || gd < P.dbRange * clamp(this.sk.q.flk, 0.9, 1.45) && Math.abs(ang) < 0.5 || on > P.dbMaxT)) {
-      if (gd < 5200 && Math.abs(ang) < 1.1) { this.drib = null; this.dbCd = now + 1.5; this.flicks = (this.flicks || 0) + 1; const a = clamp(ang, -0.9, 0.9), musty = Math.random() < 0.3; this.seq = { kind: 'flick', t: 0, fx: musty ? -1 : 0.75, rx: musty ? 0 : (Math.abs(a) > 0.15 ? Math.sign(a) : Math.random() < 0.5 ? 1 : -1) * 0.75, musty }; return this.runSeq(c, dt, out); }
+      if (gd < 5200 && Math.abs(ang) < 1.1) { this.drib = null; this.dbCd = now + 1.5; this.flicks = (this.flicks || 0) + 1; const a = clamp(ang, -0.9, 0.9), musty = Math.random() < 0.3, w = P.flickWays && !musty ? Math.random() / clamp(this.sk.q.flk * (0.4 + 0.8 * this.sk.k.flk), 0.3, 1.7) : 1; if (w < 0.42) { this.seq = { kind: 'flick', way: w < 0.2 ? 'r180' : 'late', t: 0, fx: 0.8, rx: clamp(a * 1.4, -0.75, 0.75), aim: dir }; return this.runSeq(c, dt, out); } this.seq = { kind: 'flick', t: 0, fx: musty ? -1 : 0.75, rx: musty ? 0 : (Math.abs(a) > 0.15 ? Math.sign(a) : Math.random() < 0.5 ? 1 : -1) * 0.75, musty }; return this.runSeq(c, dt, out); }
       if (foe) return quit();
     }
     out.steer = clamp(clamp(ang, -0.35, 0.35) * 1.6 - dot(c.w, c.u) * 0.3 + dot(rel, c.r) / 260, -1, 1); const want = gd > 3500 ? P.dbSpeed + 200 : P.dbSpeed;
@@ -559,7 +568,7 @@
     // wheels on the ball, up in the air: not a landing but a flip reset - the flight goes on, with a new flip in hand
     if (P.flipReset && c.onGround && c.p[2] > 120) {
       const b = sub(ball.p, c.p), d = len(b);
-      if (d < 150 && -dot(b, c.u) > d * 0.6) { c.onGround = false; c.onBall = true; if (!this.gotReset || S.tick - this.gotReset > 40) { this.resets = (this.resets || 0) + 1; this.airResets = (this.airResets || 0) + 1; } this.gotReset = S.tick; }
+      if (d < 150 && -dot(b, c.u) > d * 0.6) { c.onGround = false; c.onBall = true; if (!this.gotReset || S.tick - this.gotReset > 40) { this.resets = (this.resets || 0) + 1; this.airResets = (this.airResets || 0) + 1; this.resetHeli = !!(this.carry && this.carry.rs && this.carry.rs.turn > 2.6); if (this.resetHeli) this.helis = (this.helis || 0) + 1; } this.gotReset = S.tick; }
     }
     if (c.onGround || c.hasFlipped || c.hasDoubleJumped) { if (!c.onBall) this.gotReset = 0; } if (c.onGround && !c.onBall) this.airResets = 0;
     if (this.seq && this.runSeq(c, dt, out)) return out;
@@ -924,7 +933,7 @@
    * who can. Off well before a strike (left: seconds to it), so the hit itself is not a gamble.
    */
   Bot.prototype.rollUp = function (K, c, dir, up, left, dt) {
-    if (K.spin == null) { const on = P.airRoll > 0 && Math.random() < P.airRoll * this.sk.k.aer; K.spin = on ? (Math.random() < 0.5 ? -1 : 1) * P.rollRate : 0; K.phi = 0; }
+    if (K.spin == null) { const on = P.airRoll > 0 && Math.random() < P.airRoll * this.sk.k.aer; K.spin = on ? (Math.random() < 0.5 ? -1 : 1) * (Math.random() < P.tornado * clamp(this.sk.q.adr - 0.6, 0, 1) ? P.toRate : P.rollRate) : 0; K.phi = 0; }
     if (!K.spin || left < P.rollOff || c.onGround) return up;
     if (dot(c.f, dir) > 0.75) { K.phi += K.spin * dt; this.rolled = (this.rollAt != null && this.S.tick / 120 - this.rollAt < 1 ? this.rolled || 0 : 0) + Math.abs(dot(c.w, c.f)) * dt; if (this.rolled > 6.28 && !K.full) { K.full = true; this.spins = (this.spins || 0) + 1; } this.rollAt = this.S.tick / 120; }
     const u = norm(sub(up, mul(dir, dot(up, dir)))), sd = [dir[1] * u[2] - dir[2] * u[1], dir[2] * u[0] - dir[0] * u[2], dir[0] * u[1] - dir[1] * u[0]]; return add(mul(u, Math.cos(K.phi)), mul(sd, Math.sin(K.phi)));
@@ -965,7 +974,9 @@
     // first the turn, out of the nose's reach of the ball; wheels to it, then in
     const al = -dot(c.u, n), along = dot(rel, n), lat = sub(rel, mul(n, along)), close = al > P.rsTurned ? P.rsIn : clamp((along - P.rsGap) * 4, -400, 300);
     Q.dv = sub(add(add(S.ball.v, mul(lat, 4)), mul(n, close)), c.v); // (what the air control help evens out)
-    const fw = norm(sub(c.u, mul(n, dot(c.u, n)))), nose = al > 0.9 ? norm(sub(c.f, mul(n, dot(c.f, n)))) : fw; // a quarter turn back, over the tail
+    const fw = norm(sub(c.u, mul(n, dot(c.u, n)))), flatF = norm(sub(c.f, mul(n, dot(c.f, n)))); let nose = al > 0.9 ? flatF : fw; // a quarter turn back, over the tail
+    if (Q.heli == null) Q.heli = Math.random() < P.heli * this.sk.k.rst * clamp(this.sk.q.rst, 0.3, 1.6) ? (Math.random() < 0.5 ? -1 : 1) : 0;
+    if (Q.heli && al > 0.45) { const a = Q.heli * P.heliRate, sd = [n[1] * flatF[2] - n[2] * flatF[1], n[2] * flatF[0] - n[0] * flatF[2], n[0] * flatF[1] - n[1] * flatF[0]]; nose = add(mul(flatF, Math.cos(a)), mul(sd, Math.sin(a))); Q.turn = (Q.turn || 0) + Math.abs(dot(c.w, n)) * dt; } // a helicopter: round and round flat under the ball on the way in
     const o = global.RLU.reorient(c, global.RLU.lookAt(nose, mul(n, -1)), K.rro || (K.rro = {}), dt);
     out.pitch = o.pitch; out.yaw = o.yaw; out.roll = o.roll; out.throttle = 1; out.boost = false; this.dbg = 'reset'; return true;
   };
@@ -2064,8 +2075,10 @@
     if (!P.touch) return null; let did = null;
     // the ball on a dribbler's roof: soft hands keep it there (how well: his dribbling), so that there is a flick at the end of it
     for (const b of bots) { const D = b.drib, c = A.cars[b.i]; if (!D || !D.on || !c || !c.onGround || b.sk.q.drb <= 1.05) continue; const v = A.ball.v, rel = sub(A.ball.p, c.p); if (len(flat(rel)) > 120 || rel[2] > 190) continue; const k = P.roofHold * b.sk.k.drb * Math.min(1.6, b.sk.q.drb), lead = add(c.v, mul(flat(rel), -2.2)), n = [v[0] + (lead[0] - v[0]) * k, v[1] + (lead[1] - v[1]) * k, v[2] > 60 ? v[2] * (1 - k) : v[2]]; phys.setBall(A.ball.p, n, A.ball.w); }
+    // ... and through the jump of a 180 or a late flick: the ball goes up with the car, just over its roof, until the flip
+    for (const b of bots) { const q = b.seq, c = A.cars[b.i]; if (!q || !q.soft || !c || c.demoed) continue; const v = A.ball.v, rel = sub(A.ball.p, c.p); if (len(rel) > 250 || rel[2] < 50) continue; const k = P.softK * (0.55 + 0.45 * b.sk.k.drb), w = add(c.v, mul(sub([0, 0, P.softZ], rel), 5)); phys.setBall(A.ball.p, add(v, mul(sub(w, v), k)), A.ball.w); }
     for (const b of bots) {
-      const c = A.cars[b.i]; if (!c || c.demoed || c.hitTick < 0 || b.helped === c.hitTick || A.tick - c.hitTick < 2 || A.tick - c.hitTick > 8) continue; b.helped = c.hitTick;
+      const c = A.cars[b.i]; if (c && b.seq && b.seq.soft) { b.helped = c.hitTick; continue; } if (!c || c.demoed || c.hitTick < 0 || b.helped === c.hitTick || A.tick - c.hitTick < 2 || A.tick - c.hitTick > 8) continue; b.helped = c.hitTick;
       const p = A.ball.p, v = A.ball.v, sp = len(v), g = b.sign, gd = GOAL_Y - g * p[1], air = !c.onGround && c.p[2] > P.thAirZ, before = b.lastBy, mate = before && before.i !== b.i && before.team === b.team && A.tick - before.at < 420 ? before : null;
       bots.forEach((q) => { q.lastBy = { i: b.i, team: b.team, at: A.tick }; });
       // a block: the ball still going at his own goal after a keeper got his car behind it - a good one gets the full side of the car
