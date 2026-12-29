@@ -4389,7 +4389,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-05a', items: [
+  const WHATS_NEW = { v: '2027-01-05b', items: [
+    ['🗂️', 'Career: Office and Teams in order', 'The Office has five tabs with your key figures always on top. On a phone the Teams page shows clubs as short rows with their players: tap one to open it. Nothing was removed.'],
     ['⭐', 'Teams, players and regions', 'The Teams page has a ranking of every player in 3v3, 2v2 and 1v1, the strength of the regions, and lists you can read on a phone.'],
     ['🎖️', 'Trophy room and achievements', 'See how far along you are, seven new achievements for mechanics, freestyle and the daily challenge, and your freestyle winners on the shelf.'],
     ['📖', 'How it works, rewritten', 'Short topics on tournaments, matches, career, freestyle, ratings and saving, each with a button that takes you there.'],
@@ -4569,7 +4570,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: player rankings, templates and a better guide.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: the career Office and Teams pages, tidied up.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

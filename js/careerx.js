@@ -1109,6 +1109,7 @@
         <div class="action-row">${[['encourage', 'Encourage'], ['demand', 'Demand more'], ['calm', 'Keep calm']].map(([k, l]) => `<button class="btn" data-action="x-talk" data-v="${k}" ${talked ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
     </div></section>`;
   }
+  const mgrLine = () => { const l = lvlOf(mgr().xp); return ['Manager', 'Level ' + l]; };
   function managerHTML() {
     const m = mgr(), lvl = lvlOf(m.xp), next = xpFor(lvl + 1), cur = xpFor(lvl), f = Math.round(((m.xp - cur) / Math.max(1, next - cur)) * 100);
     const wr = m.w + m.l ? Math.round((m.w / (m.w + m.l)) * 100) : 0;
@@ -1265,7 +1266,7 @@
     },
     blocked: (pid) => { const b = C().x && C().x.negBlock && C().x.negBlock[pid]; return !!(b && b === C().season + '|' + C().step); },
     persChip, moraleBar, persOf, potEst, knowOf,
-    dailyBid, offerPopup, tacticsHTML, managerHTML, offersHTML, awardsButton, historyExtras, powerHTML, socialHTML, talentHTML, bidsHTML,
+    dailyBid, offerPopup, tacticsHTML, managerHTML, mgrLine, offersHTML, awardsButton, historyExtras, powerHTML, socialHTML, talentHTML, bidsHTML,
     kindLabel: (k) => KIND_LABEL[k] || 'News',
     newsCats: () => NEWS_CATS, newsIn,
     hasAwards: () => { const a = (C().x.awards || {})[C().season]; return !!(a && a.length); },
