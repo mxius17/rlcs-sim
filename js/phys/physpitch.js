@@ -29,7 +29,7 @@
       self.phys = phys;
       const nA = self.cars.filter((k) => k.side === 'A').length, nB = self.cars.length - nA;
       phys.newMatch(nA, nB, (Math.random() * 1e9) | 0);
-      self.bots = phys.cars.map((c, i) => new global.RLBots.Bot(i, c.team, (c.team ? self.ratings[1][i - nA] : self.ratings[0][i]) || 80, c.team ? self.made[1][i - nA] : self.made[0][i]));
+      self.bots = phys.cars.map((c, i) => new global.RLBots.Bot(i, c.team, (c.team ? self.ratings[1][i - nA] : self.ratings[0][i]) || 80, c.team ? self.made[1][i - nA] : self.made[0][i])); self.bots.forEach((b, i) => { b.name = (self.cars[i] || {}).name || ''; });
       self.lastHit = phys.read().cars.map((c) => c.hitTick);
       self.ready = true; self.sync();
     }, () => { self.failed = true; });
@@ -73,6 +73,16 @@
     if (k.sig && this.simT - k.sig.t < 1.2 && this.simT >= k.sig.t && !/save|demo|goal|reset|flick/.test(kind)) return;
     k.sig = { text: T[kind], t: this.simT, icon: global.RLStats.ICON[st] }; const N = this.sigN = this.sigN || {}; N[st + ':' + kind] = (N[st + ':' + kind] || 0) + 1;
   };
+  /** Goals and saves that are recognised by what ball and cars did, and everything the bots do by name (RLBots.MECH): one list for the calls and the log. */
+  const GOALS = { tripletap: 'Triple tap', psycho: 'Psycho', cornerread: 'Corner read', wallread: 'Side wall read', ceilread: 'Ceiling read', slam: 'Slam', invshot: 'Upside-down shot', backwards: 'No-look goal', postin: 'Off the post and in', barin: 'Off the bar and in', bouncein: 'Bounce shot', lob: 'Lob', giveandgo: 'Give and go', tictactoe: 'Tic-tac-toe goal', fifty: 'Fifty-fifty goal', solorun: 'Solo run', rebound: 'Rebound', demoplay: 'Demo and score' }, SAVES = { boardsave: 'Backboard save', linesave: 'Goal-line save', invsave: 'Upside-down save' };
+  const MECH = Object.assign({}, (global.RLBots || {}).MECH, GOALS, SAVES);
+  if (global.RLPitch && global.RLPitch.STYLES) Object.keys(MECH).forEach((k) => { if (!global.RLPitch.STYLES[k] && !SAVES[k] && !/dash$/.test(k)) global.RLPitch.STYLES[k] = Object.assign({ label: MECH[k] }, (global.RLBots.FL || {})[k] ? { kind: 'power', hood: true, flick: null } : /reset$/.test(k) ? { kind: 'airdribble', reset: true } : /carry$/.test(k) ? { kind: 'airdribble' } : { kind: 'power' }); });
+  PhysPitch.prototype.call = function (i, key) { const k = this.cars[i], b = this.bots[i], st = b && b.sk.style, N = this.mechN = this.mechN || {}; N[key] = (N[key] || 0) + 1; if (!this.quiet && !this.skipping && this.cv && global.RLMechLog) global.RLMechLog(key); if (k && !this.quiet) k.sig = { text: MECH[key] || key, t: this.simT, icon: (global.RLStats && st && global.RLStats.ICON[st]) || '' }; };
+  /** What the ball bounces off (not the cars): the last twenty, for the goal's name. */
+  PhysPitch.prototype.bounceLog = function (A) {
+    const p = A.ball.p, v = A.ball.v, o = this._bv, L = this.bounces = this.bounces || []; this._bv = v.slice(); this.apex = this.lastTouch !== this._ap ? p[2] : Math.max(this.apex || 0, p[2]); this._ap = this.lastTouch; if (!o || A.cars.some((c) => c.hitTick >= 0 && A.tick - c.hitTick < 4)) return; const d = [v[0] - o[0], v[1] - o[1], v[2] - o[2]], q = Math.hypot(d[0], d[1], d[2]); if (q < 260) return;
+    const ax = Math.abs(p[0]), ay = Math.abs(p[1]); let k = null; if (ay > 4960 && Math.abs(ax - 893) < 150 && p[2] < 700) k = 'post'; else if (ay > 4960 && ax < 900 && Math.abs(p[2] - 643) < 140) k = 'bar'; else if (ay > 4900 && Math.abs(d[1]) > 200 && p[2] > 250) k = 'board'; else if (ax + ay > 7700 && Math.abs(d[0]) > 120 && Math.abs(d[1]) > 120) k = 'corner'; else if (ax > 3900 && Math.abs(d[0]) > 200) k = 'wall'; else if (p[2] > 1900) k = 'ceil'; else if (p[2] < 150) k = 'floor'; if (k) { L.push({ k, t: this.simT, y: p[1], z: p[2] }); if (L.length > 20) L.shift(); }
+  };
   /** What the bots have started since the last look. */
   PhysPitch.prototype.signs = function (A) {
     this.bots.forEach((b, i) => {
@@ -102,6 +112,7 @@
     let A = this.nextS = phys.read();
     const help = global.RLBots.touchHelp && global.RLBots.touchHelp(phys, this.bots, A, this.kickoffPhase); if (help) { A = this.nextS = phys.read(); this.path = null; this.lastHelp = Object.assign(help, { t: this.simT }); } // (js/phys/bots.js: the finer touch)
     this.kickT += TICK; if (this.tickN % 4 === 0 && !this.quiet) this.signs(A);
+    this.bots.forEach((b, i) => { if (b.mechQ && b.mechQ.length) { b.mechQ.forEach((q) => this.call(i, q)); b.mechQ.length = 0; } }); this.bounceLog(A);
     // touches (and the shot / save they make)
     A.cars.forEach((c, i) => {
       if (c.hitTick >= 0 && c.hitTick !== this.lastHit[i]) {
@@ -110,7 +121,7 @@
         this.kickoffPhase = false;
         const k = this.cars[i]; this.lastTouch = k;
         const bpo = toOurs(A.ball.p);
-        this.touches.push({ i, side: k.side, t: this.simT, z: c.p[2], ground: c.onGround, wall: c.onGround && Math.abs(c.u[2]) < 0.7, bx: bpo[0], by: bpo[1], bz: bpo[2] });
+        this.touches.push({ i, side: k.side, t: this.simT, z: c.p[2], ground: c.onGround, wall: c.onGround && Math.abs(c.u[2]) < 0.7, bx: bpo[0], by: bpo[1], bz: bpo[2], uz: c.u[2], face: c.f[1] * (k.side === 'A' ? 1 : -1), vz: A.ball.v[2] });
         if (this.touches.length > 40) this.touches.shift();
         // Rocket League's rules: a SAVE is a touch on a ball that was going into the toucher's own goal (the shot goes to
         // the last opponent who touched it); a SHOT is a touch that sends the ball on its way into the other goal
@@ -121,7 +132,7 @@
           if (si < 0) { for (let j = this.touches.length - 2; j >= 0; j--) if (this.touches[j].side !== k.side && this.simT - this.touches[j].t < 8) { si = this.touches[j].i; break; } }
           if (si >= 0) {
             if (!(ps && ps.i === si)) this.stat(si, 'sh', 1, 20);
-            this.sign(i, 'save'); this.event({ type: 'save', side: this.cars[si].side, shooter: this.cars[si].name, saver: k.name, epic: len(A.ball.v) > 2600 }); this.stat(i, 'sv', 1, 50);
+            { const kind = A.ball.p[2] > 720 ? 'boardsave' : c.u[2] < -0.72 && c.p[2] > 60 ? 'invsave' : Math.abs(A.ball.p[1]) > 5010 ? 'linesave' : null; if (kind) this.call(i, kind); else this.sign(i, 'save'); } this.lastSave = { t: this.simT, side: k.side }; this.event({ type: 'save', side: this.cars[si].side, shooter: this.cars[si].name, saver: k.name, epic: len(A.ball.v) > 2600 }); this.stat(i, 'sv', 1, 50);
           }
           this.pendingShot = null;
         }
@@ -136,7 +147,7 @@
       const k = this.cars[i];
       if (c.demoed && !k._wasDemoed) {
         const opp = A.cars.map((q, j) => [j, q]).filter(([j, q]) => this.cars[j].side !== k.side && !q.demoed).sort((x, y) => len([x[1].p[0] - c.p[0], x[1].p[1] - c.p[1], 0]) - len([y[1].p[0] - c.p[0], y[1].p[1] - c.p[1], 0]))[0];
-        if (opp) { this.sign(opp[0], 'demo'); this.event({ type: 'demo', side: this.cars[opp[0]].side, who: this.cars[opp[0]].name, victim: k.name }); this.stat(opp[0], 'dm', 1, 15); }
+        if (opp) { this.sign(opp[0], 'demo'); this.lastDemo = { t: this.simT, side: this.cars[opp[0]].side }; this.event({ type: 'demo', side: this.cars[opp[0]].side, who: this.cars[opp[0]].name, victim: k.name }); this.stat(opp[0], 'dm', 1, 15); }
       }
       k._wasDemoed = c.demoed;
     });
@@ -209,12 +220,15 @@
     let style = 'power'; const bot = this.bots[T.i], ago = (t) => t != null && this.phys.read().tick / 120 - t < 3.2, own = ts.slice(0, si).reverse().find((x) => x.i === T.i || (pass && x === pass));
     // off the backboard and in: his own (a double tap), or a teammate's
     const board = this.boardT != null && this.boardT < T.t && T.t - this.boardT < 2.2 && own && own.t < this.boardT && !T.ground;
-    if (bot && ago(bot.flickT) && T.t < this.simT - (this.phys.read().tick / 120 - bot.flickT) + 0.35) style = bot.flickKind || 'flick';
+    const flAt = bot && Math.max(bot.flickT == null ? -1 : bot.flickT, bot.flickS == null ? -1 : bot.flickS);
+    if (bot && flAt >= 0 && ago(flAt) && T.t < this.simT - (this.phys.read().tick / 120 - flAt) + 0.35) style = bot.flickKind || 'flick';
     else if (bot && ago(bot.pinchT) && T.t < this.simT - (this.phys.read().tick / 120 - bot.pinchT) + 0.35) style = 'kuxir';
     else if (bot && ago(bot.gpinchT) && T.t < this.simT - (this.phys.read().tick / 120 - bot.gpinchT) + 0.35) style = 'groundpinch';
     else if (bot && bot.ceilT != null && this.phys.read().tick / 120 - bot.ceilT < 4 && !T.ground && T.bz > 280) style = 'ceiling';
     else if (board) style = own.i === T.i ? 'doubletap' : 'backboard';
-    else if (bot && ago(bot.resetFlipT) && T.bz > 280) style = bot.resetN > 2 ? 'triplereset' : bot.resetN > 1 ? 'doublereset' : bot.resetHeli ? 'helireset' : bot.resetBack ? 'mustyreset' : 'flipreset';
+    else if (bot && ago(bot.resetFlipT) && T.bz > 280) style = bot.resetN > 2 ? 'triplereset' : bot.resetN > 1 ? 'doublereset' : bot.resetSide ? 'sidereset' : bot.resetSty && bot.resetSty !== 'helireset' ? bot.resetSty : bot.resetHeli ? 'helireset' : bot.resetBack ? 'mustyreset' : 'flipreset';
+    else if (bot && bot.airFl && ago(bot.airFlT) && !T.ground && T.t < this.simT - (this.phys.read().tick / 120 - bot.airFlT) + 0.4) style = bot.airFl;
+    else if (bot && bot.attK && ago(bot.attAt) && !T.ground && T.bz > 280 && (bot.attK === 'invaerial' || chain >= 2)) style = bot.attK;
     else if (chain >= 2 && Math.max(...ts.slice(si - chain + 1, si + 1).map((x) => x.bz)) > 330) style = bot && bot.wallAirT != null && this.phys.read().tick / 120 - bot.wallAirT < 6 ? 'wallair' : bot && ago(bot.rollAt) && bot.rolled > 8.5 ? 'tornado' : 'airdribble';
     else if (this.kickT < 6) style = 'kickoff';
     else if (T.wall && T.z > 200) style = 'wallshot';
@@ -224,6 +238,14 @@
     else if (pass && pass.ground !== false && T.ground) style = 'onetimer';
     else if (!T.ground && T.z > 60) style = 'halfvolley';
     else if (pass) style = 'redirect';
+    // the plain ones get the name of what made them special
+    if (/^(power|aerial|halfvolley|redirect|onetimer|longrange|aerialredirect|airroll|wallshot|airdribble|doubletap|backboard)$/.test(style)) {
+      const g = side === 'A' ? 1 : -1, B = this.bounces || [], prev = ts[si - 1], since = prev && prev.side === side ? prev.t : T.t - 1.5, mid = B.filter((x) => x.t > since && x.t < T.t && T.t - x.t < 2.6), after = B.filter((x) => x.t > T.t), has = (l, k) => l.some((x) => x.k === k), air = !T.ground && T.bz > 230, mineT = []; for (let j = si; j >= 0 && ts[j].side === side; j--) mineT.unshift(ts[j]);
+      const boards = B.filter((x) => x.k === 'board' && x.y * g > 0 && T.t - x.t < 6), taps = boards.filter((x) => mineT.some((q) => q.i === T.i && q.t < x.t) && x.t < T.t).length, own2 = B.find((x) => x.k === 'board' && x.y * g < 0 && T.t - x.t < 6), who = mineT.map((x) => x.i).filter((x, j, l) => !j || l[j - 1] !== x), run = (() => { let n = 0, t0 = T.t; for (let j = si; j >= 0 && ts[j].i === T.i; j--) { n++; t0 = ts[j].t; } return n >= 5 && T.t - t0 > 3.5; })(), foe = ts.some((x) => x.side !== side && Math.abs(x.t - T.t) < 0.13);
+      const sp = taps >= 2 && air ? 'tripletap' : own2 && mineT.some((q) => q.t < own2.t) && air ? 'psycho' : has(mid, 'corner') && air ? 'cornerread' : has(mid, 'ceil') && air ? 'ceilread' : has(mid, 'wall') && air && style !== 'doubletap' && style !== 'backboard' ? 'wallread' : T.bz > 720 && T.vz < -500 ? 'slam' : T.uz < -0.55 && T.z > 120 ? 'invshot' : has(after, 'post') ? 'postin' : has(after, 'bar') ? 'barin' : null;
+      const sp2 = /^(doubletap|backboard|airdribble|airroll|wallshot)$/.test(style) ? null : foe ? 'fifty' : T.face < -0.75 ? 'backwards' : this.lastDemo && this.lastDemo.side === side && this.simT - this.lastDemo.t < 4 ? 'demoplay' : this.lastSave && this.lastSave.side !== side && T.t - this.lastSave.t < 1.8 && T.t >= this.lastSave.t ? 'rebound' : new Set(who.slice(-3)).size === 3 && T.t - mineT[Math.max(0, mineT.length - 3)].t < 6 ? 'tictactoe' : who.length >= 3 && who[who.length - 1] === who[who.length - 3] && T.t - mineT[Math.max(0, mineT.length - 3)].t < 5 ? 'giveandgo' : run ? 'solorun' : (this.apex || 0) > 1000 && dist > 2600 ? 'lob' : after.some((x) => x.k === 'floor') && T.bz > 260 ? 'bouncein' : null;
+      if (sp || sp2) { facts.was = style; style = sp || sp2; this.call(T.i, style); }
+    }
     return { style, facts };
   };
   /** The app's goal call (the event above has been shown): the explosion. */
@@ -236,8 +258,8 @@
   PhysPitch.prototype.kickoff = function () {
     if (!this.ready) return;
     this.phys.kickoff((Math.random() * 1e9) | 0);
-    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.ceil = b.wall = b.pin = b.pinchT = b.tapT = b.hoodT = b.wallAirT = b.gpinchT = b.savePath = b.kplan = b.gdOn = null; b.rollAt = null; b.rolled = b.airResets = 0; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.resetFlipT = null; b.lastBy = null; }); this.boardT = null;
-    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.reelBuf = []; this.pred = null; this.path = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
+    this.bots.forEach((b) => { b.seq = null; b.aer = null; b.posT = null; b.carry = null; b.drib = null; b.ceil = b.wall = b.pin = b.pinchT = b.tapT = b.hoodT = b.wallAirT = b.gpinchT = b.savePath = b.kplan = b.gdOn = null; b.rollAt = null; b.rolled = b.airResets = 0; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.flickS = b.resetFlipT = b.airFl = b.airFlT = b.attK = b.attAt = null; b.resetSty = null; b.resetSide = false; b.mechQ = []; b.lastBy = null; }); this.boardT = null;
+    this.hidden = false; this.inGoal = 0; this.kickoffPhase = true; this.kickT = 0; this.pendingShot = null; this.touches = []; this.bounces = []; this._bv = null; this.lastSave = this.lastDemo = null; this.reelBuf = []; this.pred = null; this.path = null; this.nextS = null; this.roles = null; // (a recording starts at its kickoff)
     this.lastHit = this.phys.read().cars.map((c) => c.hitTick);
     this.sync();
   };
@@ -255,7 +277,8 @@
     this.game = game; this.simT = fromT; if (this.hidden) this.kickoff();
     return true;
   };
-  PhysPitch.prototype.playSome = function (maxTicks) {
+  PhysPitch.prototype.playSome = function (maxTicks) { this.skipping = true; try { return this.playOn(maxTicks); } finally { this.skipping = false; } }; // (nobody is watching: not for the log)
+  PhysPitch.prototype.playOn = function (maxTicks) {
     const game = this.game;
     if (game.ot && game.otTime < 1e5) { this.sync(); return true; } // overtime already won (skipped during the celebration): it is over
     for (let n = 0; n < maxTicks; n++) {
@@ -276,6 +299,7 @@
   /** Can this browser run it? */
   PhysPitch.available = function () { return typeof WebAssembly === 'object' && typeof global.RocketSimWasm === 'function' && !!global.RLPhys && !!global.RLBots; };
 
+  PhysPitch.MECH = MECH; PhysPitch.GOALS = GOALS; PhysPitch.SAVES = SAVES;
   global.RLPhysPitch = PhysPitch;
 
   /**
