@@ -81,7 +81,7 @@
    * The mechanics in one goal: what the scorer did with the ball between the last touch of the other side and the goal, in order. Only real
    * tricks count (no speed flips, no "counter-attack"), and the same thing is not counted twice under two names.
    */
-  const CARRY = /^(wallair|tornado|(inv|knife|switch|heli|snap|slow|pend)carry)$/, RST = /reset$|^(maktuf|murie|shay|jakze|rapid|tko|evample|cabbage)$/, TRICK = /^(airdribble|groundpop|kuxir|ceiling|ceilpinch|groundpinch|pogo|turtle|purple|mustypop|airstall|airmusty|airside|musty|breezi|r180|lateflick|flick|doubletap|tripletap|psycho|cornerread|ceilread|wallread|invaerial|knifeaerial|tornadoaerial|switchaerial)$/;
+  const CARRY = /^(wallair|tornado|(inv|knife|switch|heli|snap|slow|pend)carry)$/, RST = /reset$|^(maktuf|murie|shay|jakze|rapid|tko|evample|cabbage)$/, TRICK = /^(twister|helix|loop|carousel|hesi|bank|airdribble|groundpop|kuxir|ceiling|ceilpinch|groundpinch|pogo|turtle|purple|mustypop|airstall|airmusty|airside|musty|breezi|r180|lateflick|flick|doubletap|tripletap|psycho|cornerread|ceilread|wallread|invaerial|knifeaerial|tornadoaerial|switchaerial)$/;
   const isTrick = (k) => TRICK.test(k) || CARRY.test(k) || RST.test(k) || !!((global.RLBots || {}).FL || {})[k];
   PhysPitch.prototype.combo = function (i, style, side) {
     const foe = this.touches.filter((x) => x.side !== side).pop(), from = Math.max(this.simT - 7, foe ? foe.t : 0), b = this.bots[i];

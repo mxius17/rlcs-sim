@@ -47,7 +47,7 @@
     gpinch: 0.8, gpClose: 1000, gpLine: 0.85, gpLead: 0.55, gpD: 235, gpHold: 0.12, gpNose: 0.5, gpDown: -0.12, gpSq: 1500, gpTurn: 25,
     wave: 1, waveNose: 0.3, waveH: 24, waveBall: 1100, waveWay: 0.5, waveMax: 1950, dbPop: 0.5, popOpp: 650, popBoost: 26, hpPitch: 1, hpNose: 0.75, hpT: 0.3, hpFwd: 30, dtap: 0.8, dtCover: 330, dtD: 2800, dtZ: 750, dtV: 2600, dtTurn: 30,
     pinch: 0.9, pnMaxD: 8500, pnBehind: 40, pnJump: 0.24, pnFlip: 0.13, pnWall: 260, pnX: 3780, pnSq: 900, pnMax: 5600, pnTurn: 38,
-    flickWays: 1, flNear: 200, muIn: 330, frF: 0.93, frW: 60, frB: 210, frD: 178, frAl: -2, frG: 215, frN: 0.12, dbEasy: 1.18, pogo: 0.7, chCut: 1, evK: 0.12, hpBst: 28, hpOpp: 720, muK: 0.16, stK: 0.14, cabK: 0.55, turtleK: 0.7,  flNew: 0.84, rsNew: 0.85, rsChain: 0.8, crNew: 0.42, aerInv: 0.08, dashAll: 1, softK: 0.16, softZ: 142, f8Jump: 0.2, f8Turn: 0.9, f8Max: 0.95, lfHold: 0.42, heli: 0.6, heliRate: 1.5, tornado: 0.7, toRate: 6.2,
+    flickWays: 1, flNear: 200, fsGap: 145, fsWh: 0.5, shK: 1, shFar: 6200, shLeft: 3500, shRel: 520, shLose: 420, shHit: 260, bkK: 0.8, bkTurn: 42, bkTime: 3, bkOut: 0.842, muIn: 330, frF: 0.93, frW: 60, frB: 210, frD: 178, frAl: -2, frG: 215, frN: 0.12, dbEasy: 1.18, pogo: 0.7, chCut: 1, evK: 0.12, hpBst: 28, hpOpp: 720, muK: 0.16, stK: 0.14, cabK: 0.55, turtleK: 0.7,  flNew: 0.84, rsNew: 0.85, rsChain: 0.8, crNew: 0.42, aerInv: 0.08, dashAll: 1, softK: 0.16, softZ: 142, f8Jump: 0.2, f8Turn: 0.9, f8Max: 0.95, lfHold: 0.42, heli: 0.6, heliRate: 1.5, tornado: 0.7, toRate: 6.2,
     airRoll: 0.6, rollRate: 4.6, rollOff: 0.4, breezi: 0.35,
     carryClimb: 380, carryZ: 950,
     fsCone: 0.9, thFlip: 20, thFlipV: 2350,
@@ -90,12 +90,16 @@
     revmusty: { n: 'Reverse musty', j: 0.18, to: [0, -46, 0], w: 0.44, max: 0.65, go: 0, k: 3 }, f45: { n: 'Nose-up 45', j: 0.15, to: [-40, 26, 0], w: 0.28, max: 0.5, go: 0, k: 4 }, f135: { n: '135 flick', j: 0.2, sp: [0, 1, 0], ang: 120, w: 0.4, max: 1, go: 0, k: 5 }, corkscrew: { n: 'Corkscrew flick', j: 0.2, sp: [0.5, 0, 1], ang: 250, w: 0.5, max: 1.3, go: 0, k: 3 }, spin90: { n: 'Whip flick', j: 0.14, sp: [0, 1, 0], ang: 70, w: 0.26, max: 0.8, go: -20, k: 5 }, lean: { n: 'Lean flick', j: 0.16, to: [0, 0, 62], w: 0.3, max: 0.5, go: 0, k: 4 },
     skid: { n: 'Low drive flick', j: 0.06, w: 0.12, go: 0, k: 4 }, twisty: { n: 'Twist flick', j: 0.18, to: [40, 0, 40], w: 0.34, max: 0.6, go: 0, k: 4 }, patient: { n: 'Patient flick', j: 0.2, w: 0.72, go: 0, k: 3 }, fakeside: { n: 'Fake-side flick', j: 0.18, to: [-55, 0, 0], w: 0.4, max: 0.7, go: 30, k: 3 },
     bismillah: { n: 'Bismillah flick', j: 0.1, w: 0.17, go: 32, cut: 1, k: 2.8 }, dpop: { n: 'Double-jump pop', j: 0.18, w: 0.26, dbl: 1, up: 1, k: 3 },
+    rotor: { n: 'Rotor flick', j: 0.2, sp: [0, 1, 0], ang: 300, w: 0.6, max: 1.4, go: 0, k: 6 }, somersault: { n: 'Somersault flick', j: 0.2, sp: [1, 0, 0], ang: 285, w: 0.6, max: 1.3, go: 0, k: 6 }, cartwheel: { n: 'Cartwheel flick', j: 0.2, sp: [0, 0.2, 1], ang: 265, w: 0.5, max: 1.2, go: 45, k: 6 }, scoop: { n: 'Scoop flick', j: 0.18, to: [20, 22, -18], w: 0.3, max: 0.5, go: 12, k: 7 }, backhand: { n: 'Backhand flick', j: 0.2, sp: [0, 1, 0], turn: 0.86, w: 0.45, max: 1, go: 48, k: 6 },
+    slingshot: { n: 'Slingshot flick', j: 0.18, to: [64, 10, -34], w: 0.36, max: 0.65, go: -24, k: 7 }, moonwalk: { n: 'Moonwalk flick', j: 0.18, sp: [0, 1, 0], turn: 0.86, w: 0.45, max: 1, go: 0, cut: 1, k: 5.6 }, lasso: { n: 'Lasso flick', j: 0.2, sp: [0.25, 1, -0.45], ang: 225, w: 0.5, max: 1.25, go: 20, k: 6 }, vortex: { n: 'Vortex flick', j: 0.2, sp: [0.7, 0.7, 0], ang: 265, w: 0.55, max: 1.35, go: 24, k: 6 }, wiggle: { n: 'Wiggle flick', j: 0.2, sp: [0, 0, 1], alt: [0.2, 0.44], w: 0.62, max: 0.9, go: 40, k: 7 },
   };
+  /** Shots in mid-air with a flip won back: first a turn in free flight beside the ball (sticks sp until it has turned ang degrees; hang: just wait), then the flip into it. T: how long that takes. */
+  const SHOW = { twister: { n: 'Twister shot', sp: [0, 0, 1], ang: 320, T: 1.15 }, helix: { n: 'Helix shot', sp: [0, 0.6, 1], ang: 300, T: 1.12 }, loop: { n: 'Loop shot', sp: [1, 0, 0], ang: 290, T: 1.15 }, carousel: { n: 'Carousel shot', sp: [0, 1, 0], ang: 172, T: 0.85 }, hesi: { n: 'Hesitation shot', hang: 0.42, T: 0.42 } };
   const MECH = Object.assign({ flick: 'Diagonal flick', musty: 'Musty flick', breezi: 'Breezi flick', r180: '180 flick', lateflick: 'Late flick', helireset: 'Heli reset', tornado: 'Tornado air dribble' }, Object.fromEntries(Object.entries(FL).map(([k, x]) => [k, x.n])),
     { arsenalreset: 'Arsenal reset', overreset: 'Front-over reset', barrelreset: 'Barrel reset', twistreset: 'Twist reset', stallreset: 'Stall reset', sidereset: 'Side-flip off the reset', airmusty: 'Air musty', airside: 'Air side flick', invcarry: 'Upside-down air dribble', knifecarry: 'Knife-edge air dribble', switchcarry: 'Switchback air dribble', invaerial: 'Upside-down aerial', sidedash: 'Side wavedash', backdash: 'Back wavedash', diagdash: 'Diagonal wavedash' });
   /** What a flip won back off the ball is spent on to win the next one: [pitch, yaw, roll] of the flip, then of the cancel for c seconds. */
   const CH = { stallreset: { n: 'Stall reset', f: [0, 1, -1] }, maktuf: { n: 'Maktuf', f: [1, 0, 0], x: [-1, 0, 1], c: 0.28 }, jakze: { n: 'Jakze flip', f: [-1, 0, 0], x: [1, 0, 0], c: 0.3 }, murie: { n: 'Murie reset', f: [1, 0, 0], x: [-1, 0, 0], c: 0.3 }, rapid: { n: 'Rapid flip', f: [-0.8, 0.6, 0], x: [1, 0, 0.15], c: 0.26 }, shay: { n: 'Shay reset', f: [1, 0.25, 0], x: [-1, 0, 0.1], c: 0.28 }, tko: { n: 'TKO flip', f: [-0.7, -0.7, 0], x: [1, 0, -0.2], c: 0.28 } };
-  Object.keys(CH).forEach((k) => { MECH[k] = CH[k].n; });
+  Object.keys(CH).forEach((k) => { MECH[k] = CH[k].n; }); Object.keys(SHOW).forEach((k) => { MECH[k] = SHOW[k].n; }); MECH.bank = 'Bank shot';
   Object.assign(MECH, { evample: 'Evample reset', cabbage: 'Cabbage muncher', purple: 'Purple shot', mustypop: 'Musty pop', airstall: 'Air stall', helicarry: 'Helicopter air dribble', snapcarry: 'Snap-roll air dribble', slowcarry: 'Slow-roll air dribble', pendcarry: 'Pendulum air dribble', knifeaerial: 'Knife-edge aerial', tornadoaerial: 'Tornado aerial', switchaerial: 'Switchback aerial', pogo: 'Pogo', turtle: 'Turtle reset', ceilpinch: 'Ceiling pinch', halfflip: 'Half flip', speedflip: 'Speed flip', fastaerial: 'Fast aerial', wavedash: 'Wavedash', flipreset: 'Flip reset', airdribble: 'Air dribble', roofdribble: 'Ground dribble', groundpop: 'Ground pop', wallair: 'Wall carry', ceiling: 'Ceiling shot', kuxir: 'Kuxir pinch', groundpinch: 'Ground pinch', doubletap: 'Double tap' });
   const FLK = Object.keys(FL), hashN = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
   function Bot(index, team, rating, me) {
@@ -109,7 +113,7 @@
   /** Something that only counts when it meets the ball: named at the touch (within s seconds), forgotten without one. */
   Bot.prototype.will = function (k, s, f) { this.pend = { k, at: this.S.tick, to: this.S.tick + s * 120, f }; };
   /** He did something with a name: called out and counted. */
-  Bot.prototype.did = function (k) { if (/^(pogo|turtle|ceilpinch|cabbage|mustypop|airstall|purple|maktuf|murie|shay|jakze|rapid|tko|evample)$/.test(k)) this.lastM = { k, t: this.S ? this.S.tick / 120 : 0 }; (this.mechQ = this.mechQ || []).push(k); const N = this.mechN = this.mechN || {}; N[k] = (N[k] || 0) + 1; };
+  Bot.prototype.did = function (k) { if (/^(twister|helix|loop|carousel|hesi|bank|pogo|turtle|ceilpinch|cabbage|mustypop|airstall|purple|maktuf|murie|shay|jakze|rapid|tko|evample)$/.test(k)) this.lastM = { k, t: this.S ? this.S.tick / 120 : 0 }; (this.mechQ = this.mechQ || []).push(k); const N = this.mechN = this.mechN || {}; N[k] = (N[k] || 0) + 1; };
   /** Which flick: everybody has three of their own that come up most (by name), the hard ones need the skill. */
   Bot.prototype.pickFlick = function () {
     if (!this.ownFl) { const id = this.name || 'bot' + this.i; this.ownFl = [0, 1, 2].map((q) => FLK[Math.floor(hashN(id + '|fl' + q) * FLK.length)]); } const f = this.sk.k.flk; let t = 0; const l = FLK.map((k) => { const w = FL[k].k * (this.ownFl.includes(k) ? 6 : 1) * (FL[k].j >= 0.2 ? 0.15 + f * 1.3 : 1); t += w; return [k, w]; }); let r = Math.random() * t; for (const [k, w] of l) if ((r -= w) <= 0) return k; return 'front';
@@ -369,7 +373,7 @@
       const M = FL[q.way], now = this.S.tick / 120; out.throttle = 0; if (!q.f0) { q.f0 = norm(flat(c.f)); q.g = q.aim ? norm(flat(q.aim)) : q.f0; q.dir = Math.random() < 0.5 ? 1 : -1; q.ang = 0; } this.flickKind = q.way; q.soft = !q.fl;
       if (!q.fl) {
         this.flickT = null; out.jump = q.t < M.j; q.ang += len(c.w) * dt * 57.3; let ok = true;
-        if (M.sp) { if (q.t > 0.03) { out.pitch = M.sp[0]; out.yaw = M.sp[1] * q.dir; out.roll = M.sp[2] * q.dir; } const back = -dot(norm(flat(c.f)), q.g); if (M.turn != null) { ok = back > M.turn; if (!M.sp[2]) out.roll = clamp(c.r[2] * 4, -1, 1); if (!M.sp[0]) out.pitch = clamp(((M.nose && back > 0 ? 0.4 : 0) - c.f[2]) * 4, -1, 1); } if (M.ang) ok = q.ang > M.ang; }
+        if (M.sp) { if (q.t > 0.03) { out.pitch = M.sp[0]; out.yaw = M.sp[1] * q.dir; out.roll = M.sp[2] * q.dir * (M.alt ? (q.t < M.alt[0] ? 1 : q.t < M.alt[1] ? -1 : 0) : 1); if (M.alt && q.t >= M.alt[1]) out.roll = clamp(c.r[2] * 4, -1, 1); } const back = -dot(norm(flat(c.f)), q.g); if (M.turn != null) { ok = back > M.turn; if (!M.sp[2]) out.roll = clamp(c.r[2] * 4, -1, 1); if (!M.sp[0]) out.pitch = clamp(((M.nose && back > 0 ? 0.4 : 0) - c.f[2]) * 4, -1, 1); } if (M.ang) ok = q.ang > M.ang; }
         else if (M.to && q.t > 0.03) { const y = M.to[0] * q.dir / 57.3, p = M.to[1] / 57.3, rl = M.to[2] * q.dir / 57.3, h = q.g, s = [-h[1], h[0], 0], d = norm([(h[0] * Math.cos(y) + s[0] * Math.sin(y)) * Math.cos(p), (h[1] * Math.cos(y) + s[1] * Math.sin(y)) * Math.cos(p), Math.sin(p)]); this.aim(c, d, norm(add([0, 0, Math.cos(rl)], mul([-d[1], d[0], 0], Math.sin(rl)))), out); ok = dot(c.f, d) > 0.95; }
         if (q.t >= M.w && q.t > M.j + 0.04 && (ok || !M.max || q.t > M.max)) { q.fl = q.t; q.ok = ok; }
       }
@@ -393,6 +397,11 @@
       if (q.t < J) { out.jump = true; if (q.musty) out.pitch = q.t > 0.05 ? 1 : 0; if (q.br) out.roll = q.br; } else if (q.t < J + 0.035) { out.jump = false; if (q.musty) out.pitch = 0.5; }
       else if (q.t < J + 0.075) { out.jump = true; out.pitch = -q.fx; out.yaw = q.rx; } else if (q.t < 0.8) { out.pitch = -q.fx * 0.2; } else this.seq = null;
       if (c.onGround && q.t > 0.5) this.seq = null; return true;
+    }
+    if (q.kind === 'airshow') { // a turn in free flight, then the flip into the ball
+      const M = SHOW[q.way], rel = sub(this.ballP, c.p); out.throttle = 1; out.boost = false; q.ang = (q.ang || 0) + len(c.w) * dt * 57.3;
+      if (!q.fl) { if (M.sp) { out.pitch = M.sp[0]; out.yaw = M.sp[1] * q.dir; out.roll = M.sp[2] * q.dir; } if (len(rel) > P.shLose) { this.seq = null; return false; } if ((M.hang ? q.t > M.hang : q.ang > M.ang) && len(rel) < P.shHit) { q.fl = q.t; const f = norm(flat(c.f)), h = norm(add(norm(flat(rel)), mul([0, this.sign, 0], 0.5))); q.fx = dot(h, f); q.rx = dot(h, [-f[1], f[0], 0]); this.resetFlipT = this.S.tick / 120; this.resetN = this.airResets || 1; this.will(q.way, 0.4); } else if (q.t > M.T + 0.35) { this.seq = null; return false; } }
+      if (q.fl) { const e = q.t - q.fl; out.jump = e < 0.04; if (e < 0.06) { out.pitch = -q.fx; out.yaw = q.rx; out.roll = 0; } else { out.pitch = -q.fx * 0.15; out.yaw = out.roll = 0; } if (e > 0.45 || c.onGround) this.seq = null; } return true;
     }
     if (q.kind === 'airtrick') { // in the middle of an air dribble: a backflip that pops the ball on, or a stall (roll against yaw)
       out.boost = false; out.jump = q.t < 0.04; out.throttle = 1; if (q.t < 0.05) { out.pitch = q.st ? 0 : 1; out.yaw = q.st ? 1 : 0; out.roll = q.st ? -1 : 0; } if (q.t > (q.st ? 0.35 : 0.5) || c.onGround) this.seq = null; return true;
@@ -1011,11 +1020,11 @@
   };
   /** A flip still to use in the air: a reset off the ball, or within 1.25 s of a single jump. */
   const pickOf = (l) => l[Math.floor(Math.random() * l.length)];
-  const hasFlip = (c) => !c.onGround && !c.onBall && !c.hasFlipped && !c.hasDoubleJumped && (!c.hasJumped || c.airTime < 1.2);
+  const hasFlip = (c) => !c.onGround && !c.onBall && c.airTime > 0.03 && /* (in the first moments off the ball the wheels still count as down: a press would be a jump, not a flip) */ !c.hasFlipped && !c.hasDoubleJumped && (!c.hasJumped || c.airTime < 1.2);
   /** The flips there are, played through against the ball: does one put it in their goal? Then it is done. */
   Bot.prototype.flipShot = function (S, c, gD, out) {
     if (!hasFlip(c) || gD > P.fsFrom || (this.fsN = (this.fsN || 0) + 1) % 3) return false;
-    const rel = sub(S.ball.p, c.p), d0 = len(rel); if (d0 > 330) return false; const tFall = this.ceil ? P.ceilFlipT : c.v[2] < -300 ? P.fallFlipT : 0.3; // (a flip stops the fall after 0.15 s: falling with the ball, it must land before that)
+    const rel = sub(S.ball.p, c.p), d0 = len(rel); if (d0 > 330) return false; if (this.gotReset && d0 < P.fsGap && -dot(rel, c.u) > d0 * P.fsWh) return false; /* (wheels still on it: the flip would only land on the ball again) */ const tFall = this.ceil ? P.ceilFlipT : c.v[2] < -300 ? P.fallFlipT : 0.3; // (a flip stops the fall after 0.15 s: falling with the ball, it must land before that)
     const f = norm(flat(c.f)), rt = [-f[1], f[0], 0], vf = len(flat(c.v)), rev = dot(c.v, c.f) < 0; let best = null; // (rev: flying tail first - then it is the flip ahead that goes against the travel and pushes harder)
     for (let i = 0; i < 16; i++) {
       const a = i * Math.PI / 8, fx = Math.cos(a), rx = Math.sin(a), k = flipPush(rev ? -fx : fx, rx, vf); let v = add(c.v, add(mul(f, rev ? -k[0] : k[0]), mul(rt, k[1]))); const sp0 = len(v); if (sp0 > MAXV) v = mul(v, MAXV / sp0);
@@ -1033,7 +1042,7 @@
   /** Going for a flip reset: under way together with the ball and closing on it gently, the car turns its wheels to it. */
   Bot.prototype.goReset = function (S, c, K, gD, toGoal, out, dt) {
     const rel = sub(S.ball.p, c.p), w = sub(S.ball.v, c.v), now = S.tick / 120;
-    if (c.onBall) { K.rs = null; return false; }
+    if (c.onBall) { K.rs = null; return false; } if (this.gotReset && !K.rs && c.airTime <= 0.03) return false;
     const d = len(rel);
     if (!K.rs) {
       if (K.rsOk == null) K.rsOk = Math.random() < odds(0.97, this.sk.q.rst); if (!K.rsOk) return false; const lk = clamp(this.sk.q.rst, 1, 1.8); // (lk: a freestyler takes it on where others would not) // (some always look for the reset, some never)
@@ -1069,13 +1078,17 @@
     // the finish: carried into range of their goal (or about to run out of carry), strike it - an aerial shot at the
     // goal (airTarget aims at the net inside P.airShootDist), not a soft nudge that lets it drift in or away
     const gD = len(flat(sub([0, this.sign * GOAL_Y, 0], ball.p)));
+    // ... or something to look at first: only high enough, close enough to the ball and with the time for it before the goal
+    if (hasFlip(c) && !K.rs && K.t > (this.gotReset ? 0 : 0.5) && K.shF !== (this.gotReset || 1) && gD < P.shFar && len(sub(ball.p, c.p)) > 113) { K.shF = this.gotReset || 1; const v = len(flat(ball.v)), can = Object.keys(SHOW).filter((k) => { const T = SHOW[k].T, z = ball.p[2] + ball.v[2] * T - 325 * T * T; return gD - v * T > 600 && gD - v * T < P.shLeft && z > 300 && (this.gotReset || !c.hasJumped || c.airTime + T < 1.15); }); K.show = P.forceShow || (can.length && Math.random() < P.shK * (this.gotReset ? 1 : 0.5) * clamp(this.sk.k.flk * 1.3, 0.2, 1) * clamp(this.sk.q.rst, 0.6, 1.4) ? pickOf(can.concat(...can.map((k) => (SHOW[k].T > 1.1 ? [k, k] : [])))) : null); }
+    if (K.show && hasFlip(c) && !K.rs) { const M = SHOW[K.show], rel = sub(ball.p, c.p), dd = len(rel), left = gD - len(flat(ball.v)) * M.T, z = ball.p[2] + ball.v[2] * M.T - 325 * M.T * M.T; if (left < 500 || (z < 260 && ball.v[2] < 0)) K.show = null; else if (dd > 113 && dd < 250 && !c.onBall && len(sub(ball.v, c.v)) < P.shRel && z > 330 && left < P.shLeft) { this.ch = K; this.seq = { kind: 'airshow', t: 0, way: K.show, dir: Math.random() < 0.5 ? 1 : -1 }; this.shows = (this.shows || 0) + 1; this.carry = null; this.runSeq(c, dt, out); return out; } }
     if (P.flipReset && !K.rs && this.gotReset && hasFlip(c) && gD > 1900 && c.boost > 3) { // a flip won back: spent on the next one before anything else, some of the time
       if (this.ch !== K) { this.ch = K; K.chain = Math.random() < P.rsChain * this.sk.k.rst * clamp(this.sk.q.rst, 0.45, 1.5); K.chT = K.t; } if (K.cab && K.cT == null) { K.cT = K.t; K.chain = false; }
       if ((K.chain && K.t - K.chT < 0.5) || (K.cab && K.t - K.cT < 0.6)) { const tg = norm(flat(sub([clamp(ball.p[0] * 0.3, -600, 600), this.sign * GOAL_Y, 0], ball.p))); if (this.goReset(S, c, K, gD, tg, out, dt)) return out; } else K.chain = K.cab = false;
     }
     // the shot is looked for all the way in: meeting the ball a moment from now, can the goal be hit from there? The nearer,
     // the less it waits for a better one
-    if (P.carryLook && pred && K.t > 0.2 && gD < (P.flipReset && this.gotReset && hasFlip(c) ? P.fsLast : P.clFrom) && c.boost > 4 && (K.lk = (K.lk || 0) + 1) % 4 === 0) {
+    const mull = this.gotReset && S.tick - this.gotReset < 36 && K.shF !== this.gotReset; // (just off the ball: first a moment to think of something)
+    if (P.carryLook && !mull && pred && K.t > 0.2 && gD < (P.flipReset && this.gotReset && hasFlip(c) ? P.fsLast : P.clFrom) && c.boost > 4 && (K.lk = (K.lk || 0) + 1) % 4 === 0) {
       let b = null; for (let t = 0.15; t <= 0.9; t += 0.15) { const q = ballAt(S, pred, t); if (q.p[2] < 130) break; const on = this.shotFrom(c, { p: q.p, v: q.v, t }); if (!b || on > b.on + 0.05) b = { on, t }; }
       if (b && b.on > clamp(0.3 + (gD - 1200) / 4000, 0.3, 0.9)) {
         this.carry = null; this.aer = { arrive: S.tick / 120 + b.t, jumping: false, timer: 0, doubleJump: false, el: 0.3, ro: {}, finish: true, dribble: false, shot: b.on }; return this.aerial(S, pred, c, out, dt);
@@ -2235,6 +2248,12 @@
         for (const x of [-730, -480, -200, 200, 480, 730]) for (const z of [130, 330, 520]) { const H = hit([x, g * (GOAL_Y + 60), z], s); if (H.dev > max * 1.25) continue; const near = opp.reduce((m, q) => { const t = gd / Math.max(300, g * H.u[1]); return g * q.p[1] > GOAL_Y - 1700 ? Math.min(m, Math.hypot(q.p[0] + q.v[0] * Math.min(0.5, t) - x, q.p[2] - z)) : m; }, 900); const r = H.dev / max - near / 900 * P.thAway; if (!best || r < best.r) best = Object.assign(H, { r, near }); }
         if (best) { w = turn(best, max); kind = 'shot'; cover = best.near; }
       }
+      // round the corner: off the side wall and in, when somebody stands in the way or there is no angle
+      if ((!w || cover < 620) && special && !ceilHit && P.bkK > 0 && gd > 1500 && gd < 5600 && g * v[1] > 200 && Math.random() < P.bkK * (b.bkF = b.sk.k.fin)) {
+        const s = clamp(Math.max(sp, 2700 + 700 * Math.random()), 2400, 3600), dy = GOAL_Y - g * p[1]; let bk = null;
+        for (const sx of [-1, 1]) for (let q = 0.2; q < 0.85; q += 0.05) { const y1 = dy * q, wx = sx * 4003, r1 = Math.abs(wx - p[0]) / y1, x2 = 4003 - r1 * P.bkOut * (dy - y1); if (Math.abs(x2) > 560) continue; for (const zw of [300, 600, 950, 1300]) { const H = hit([wx, p[1] + g * y1, zw], s); if (H.dev > P.bkTurn) continue; const t1 = y1 / (g * H.u[1]), t2 = (dy - y1) / (0.713 * g * H.u[1]), zg = zw + 0.71 * (H.u[2] - 650 * t1) * t2 - 325 * t2 * t2; if (!(t1 > 0) || zg > 520 || t1 + t2 > P.bkTime) continue; const r = H.dev + Math.abs(x2) / 40 + (t1 + t2) * 8; if (!bk || r < bk.r) bk = Object.assign(H, { r }); } }
+        if (bk) { phys.setBall(p, turn(bk, P.bkTurn), [0, 0, 0]); b.banks = (b.banks || 0) + 1; b.did('bank'); did = { i: b.i, kind: 'shot' }; bots.forEach((q) => { q.pred = null; }); continue; }
+      }
       // on purpose off their backboard, to finish it himself: only with the shot itself closed, high enough, boost left to stay up for it
       if ((!w || cover < P.dtCover) && special && air && !ceilHit && !won && !flick && P.dtap > 0 && gd > 900 && gd < P.dtD && p[2] > 420 && c.boost > 18 && g * v[1] > 400 && Math.random() < odds(P.dtap, b.sk.q.tap) * lim) {
         const H = hit([clamp(p[0] * 0.3, -700, 700), g * 5025, P.dtZ + 200 * Math.random()], clamp(sp, P.dtV, 2700)); if (H.dev < P.dtTurn) { const T0 = A.tick / 120; phys.setBall(p, turn(H, P.dtTurn), A.ball.w); b.tapT = T0; b.taps = (b.taps || 0) + 1; b.ceil = { tap: 1, was: 1, fall: T0, t0: T0, at: T0 + 1, meet: p }; b.aer = b.carry = b.seq = null; did = { i: b.i, kind: 'board' }; bots.forEach((q) => { q.pred = null; }); continue; }
@@ -2273,6 +2292,9 @@
     if (!(P.assistAcc > 0)) return;
     bots.forEach((b) => {
       const c = S.cars[b.i]; if (!c || c.onGround || c.demoed) return;
+      if (b.seq && b.seq.kind === 'airshow') { // (beside the ball while he turns, into it with the flip)
+        const r = sub(S.ball.p, c.p), d = len(r), w = sub(add(S.ball.v, mul(norm(r), b.seq.fl ? P.muIn : clamp((d - 150) * 3, -260, 320))), c.v), n = len(w), v = add(c.v, mul(w, Math.min(1, P.assistAcc * dt * (0.4 + 0.6 * b.sk.k.aer) / Math.max(1, n)))); if (v.every(Number.isFinite) && len(v) < 2300) phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost }); return;
+      }
       if (b.seq && b.seq.kind === 'airtrick') { // (no boost into a flip that is under way; into a pop he leans a little, to the ball)
         if (!b.seq.st && b.seq.t > 0.04 && b.seq.t < 0.32) { const r = sub(S.ball.p, c.p), w = sub(add(S.ball.v, mul(norm(r), P.muIn)), c.v), n = len(w), v = add(c.v, mul(w, Math.min(1, P.assistAcc * dt * (0.4 + 0.6 * b.sk.k.aer) / Math.max(1, n)))); if (v.every(Number.isFinite) && len(v) < 2300) phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost }); } return; }
       // boost lasts longer in the bot's own aerials and dribbles (part of what it burns is given back): with the real tank -
@@ -2311,5 +2333,5 @@
       phys.setCar(b.i, { p: c.p, f: c.f, r: c.r, u: c.u, v, w: c.w, boost: c.boost });
     });
   }
-  global.RLBots = { MECH, FL, CH, touchHelp, readPath, planHit, airAssist, Bot, teamRoles, skillOf, P };
+  global.RLBots = { MECH, FL, CH, SHOW, touchHelp, readPath, planHit, airAssist, Bot, teamRoles, skillOf, P };
 })(typeof window !== 'undefined' ? window : globalThis);
