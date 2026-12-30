@@ -302,14 +302,14 @@
     foes.forEach((j, n) => flat(j, (Math.random() < 0.5 ? -1 : 1) * R(1300, 3300), y - g * (n ? 400 + R(200, 800) * n : R(-900, 500)), n ? 1100 : 900, 12)); // (caught upfield, with little boost left)
     this.reelBuf = []; this.nextS = null; this.lastHit = phys.read().cars.map((c) => c.hitTick); this.sync(); return i;
   };
-  /** Try attacks (a few at a time: call again until it returns something): a goal by that side with two mechanics or more, with its recording. */
-  PhysPitch.prototype.trickGoal = function (side, ms, tA, tB) {
+  /** Try attacks (a few at a time: call again until it returns something): a goal by that side with two mechanics or more (or as many as min), with its recording. */
+  PhysPitch.prototype.trickGoal = function (side, ms, tA, tB, min) {
     const end = Date.now() + ms, T = this.trial = this.trial || { n: 0, left: 0 };
     while (Date.now() < end) {
       if (T.left <= 0) { this.game = PhysPitch.newGameRecord(tA, tB); this.simT = 100; this.reels = []; T.i = this.attack(side); T.k0 = this.phys.read().tick; T.left = 120 * 8; T.n++; }
       for (let k = 0; k < 60 && T.left > 0; k++) {
         T.left--; this.simT += TICK; const b = this.bots[T.i]; if (this.airStart && T.left > 120 * 8 - 7) { b.carry = { t: 0 }; b.aer = b.seq = null; } this.skipping = true; let over; try { over = this.tick(); } finally { this.skipping = false; }
-        if (over || this.game.events.some((e) => e.type === 'goal')) { const hit = (this.reels || []).find((x) => x.event.side === side && x.event.facts && x.event.facts.mech.length > 1 && x.reel.frames.length > 84); T.left = 0; this.reels = []; if (hit) return hit; }
+        if (over || this.game.events.some((e) => e.type === 'goal')) { const hit = (this.reels || []).find((x) => x.event.side === side && x.event.facts && x.event.facts.mech.length >= (min || 2) && x.reel.frames.length > (min === 1 ? 45 : 84)); T.left = 0; this.reels = []; if (hit) return hit; }
         else if (T.left < 120 * 7.4 && this.touches.length && this.touches[this.touches.length - 1].side !== side) T.left = 0; // lost the ball
         else { const S = this.nextS || this.phys.read(), c = S.cars[T.i]; if (T.left < 120 * 5.8 && S.tick - Math.max(c.hitTick, T.k0 || 0) > 260) T.left = 0; } // or let it go
       }

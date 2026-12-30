@@ -7,7 +7,8 @@
  *   3. (3v3) The goal of the tournament, replayed on the top-down pitch (js/pitch.js).
  *   4. The champions: a spotlight, a trophy (3v3) or medal (1v1 / 2v2) dropping in, the name letter by letter,
  *      the players flying in, a champions label and confetti.
- *   5. The road to the title: record, every series played and each player's numbers.
+ *   5. The top 10 goals of the event, by how difficult their mechanics are, from ten to one (js/app.js topGoals).
+ *   6. The road to the title: record, every series played and each player's numbers.
  * 1v1 and 2v2 events add their brand's own decoration (js/sidebrand.js). app.js builds the data; this file only stages it.
  * Next skips a scene, Skip ends the ceremony; Space / → / Enter and Esc do the same.
  *
@@ -70,7 +71,7 @@
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', (o.label || 'Champions') + ' ceremony');
     el.style.cssText = `--a:${pal.a};--b:${pal.b};--c:${pal.c};--c3:${pal.c}${o.art ? `;--art:url(${o.art})` : ''}`;
     const steps = [['final', o.final && o.runner ? (o.single ? 'The match' : 'The final') : null], ['mvp', o.mvp ? L.mvp || 'MVP' : null], ['goal', o.goal ? L.goal || 'Goal of the tournament' : null],
-      ['champ', o.label || 'Champions'], ['road', o.single ? null : 'Road to the title']].filter((x) => x[1]);
+      ['champ', o.label || 'Champions'], ['top', o.top ? 'Top 10 goals' : null], ['road', o.single ? null : 'Road to the title']].filter((x) => x[1]);
     el.innerHTML = `<div class="si-bg" aria-hidden="true"></div>${mode === 3 && o.art ? '<div class="sc-art" aria-hidden="true"></div>' : ''}${mode === 3 ? '<div class="sc-beams" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' : ''}${o.worlds ? '<div class="si-rays" aria-hidden="true"></div>' : ''}
       <div class="sc-stage"></div><canvas class="sc-confetti" aria-hidden="true"></canvas>
       <div class="cer-ui"><div class="cer-steps">${steps.map(([k, l]) => `<span data-k="${k}">${esc(l)}</span>`).join('')}</div>
@@ -157,6 +158,17 @@
       later(mode === 3 ? 1150 : mode === 1 ? 1000 : 850, () => confetti(S, cols));
       await wait(o.single ? 60000 : 7500);
     };
+    /** The ten goals with the most difficult mechanics, counted down from ten to one (js/app.js builds the rows). */
+    const sceneTop = async () => {
+      mark('top'); sfx('whoosh');
+      stage.innerHTML = `<div class="sc-road sc-top"><h2>${esc(o.top.title())}</h2><p class="sc-sub">By how difficult the mechanics are</p><div class="sc-toplist" aria-live="polite"></div></div>`;
+      const box = stage.querySelector('.sc-toplist'), t0 = Date.now(); let skip = false; S.advance = () => { skip = true; };
+      while (o.top.busy() && !skip && Date.now() - t0 < 25000) { const [i, n] = o.top.busy(); box.innerHTML = `<p class="tg-wait"><span class="tg-bar"><i style="width:${Math.round(i / n * 100)}%"></i></span>Playing out the goals nobody watched: ${i} of ${n}</p>`; await new Promise((r) => S.timers.push(setTimeout(r, 200))); if (S.dead) return; }
+      S.advance = null; const rows = o.top.rows(); if (!rows.length) return; stage.querySelector('h2').textContent = o.top.title();
+      box.innerHTML = rows.join(''); const gap = reduce() ? 0 : 420;
+      [...box.children].reverse().forEach((x, i, l) => later(300 + i * gap, () => { x.classList.add('in'); sfx(i === l.length - 1 ? 'impact' : 'count'); if (box.scrollHeight > box.clientHeight) x.scrollIntoView({ block: 'nearest' }); }));
+      await wait(300 + rows.length * gap + 6500);
+    };
     const sceneRoad = async () => {
       mark('road'); sfx('tab');
       const r = o.record || {}, ps = C.players || [];
@@ -179,6 +191,7 @@
       if (o.mvp) { await sceneMvp(); if (S.dead) return; }
       if (o.goal) { await sceneGoal(); if (S.dead) return; }
       await sceneChamp(); if (S.dead) return;
+      if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; } if (o.top) { const cv = el.querySelector('.sc-confetti'); if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); await sceneTop(); if (S.dead) return; }
       if (!o.single) { await sceneRoad(); if (S.dead) return; }
       finish();
     })();
@@ -190,7 +203,7 @@
   const comboName = (e) => { const l = (e.facts && e.facts.mech && e.facts.mech.length > 1 ? e.facts.mech : e.combo) || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; return l.length > 1 ? l.slice(-4).map((k) => M[k] || (S[k] && S[k].label) || k).join(' + ') : styleName(e); };
   async function goalScene(stage, g, L, wait, S) {
     const e = g.event;
-    const chips = () => `${comboName(e) ? `<span class="hot">${esc(comboName(e))}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}`;
+    const chips = () => `${comboName(e) ? `<span class="hot">${esc(comboName(e))}</span>` : ''}${g.diff ? `<span class="hot">Difficulty ${g.diff.toFixed(1)}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}`;
     stage.innerHTML = `<div class="cer-scene cer-goal-title sc-goal">
         <div class="sc-spot" aria-hidden="true"></div>
         <span class="si-kicker">${esc(L.goal || 'Goal of the tournament')}</span>
@@ -370,7 +383,20 @@
     })();
   }
 
-  global.RLCeremony = { play, stop, hexA, awards };
+  /** One goal on its own (the top 10 list): the title card and its recording. g: as o.goal of play(); L = { palette, kicker }. */
+  function replay(g, L, done) {
+    stop(); const pal = L.palette || { a: '#1f8bff', b: '#121A2E', c: '#d4a017' }, el = document.createElement('div'); el.className = 'side-cer si-m3';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', L.kicker + ', replay'); el.style.cssText = `--a:${pal.a};--b:${pal.b};--c:${pal.c};--c3:${pal.c}`;
+    el.innerHTML = '<div class="si-bg" aria-hidden="true"></div><div class="sc-stage"></div><div class="cer-ui"><div class="cer-steps"></div><div class="cer-btns"><button class="cer-skip" type="button">Back to the list</button></div></div>';
+    document.body.appendChild(el); document.documentElement.classList.add('cer-open');
+    const S = (cur = { el, timers: [], dead: false, raf: 0, advance: null }), finish = () => { if (S.dead) return; stop(); if (done) done(); };
+    el.querySelector('.cer-skip').addEventListener('click', finish);
+    S.onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(); } else if (/^( |ArrowRight|Enter)$/.test(ev.key)) { ev.preventDefault(); ev.stopPropagation(); if (S.advance) { const f = S.advance; S.advance = null; f(); } } };
+    document.addEventListener('keydown', S.onKey, true);
+    const wait = (ms) => new Promise((res) => { const t = setTimeout(() => { S.advance = null; res(); }, ms); S.timers.push(t); S.advance = () => { clearTimeout(t); res(); }; });
+    goalScene(el.querySelector('.sc-stage'), g, { goal: L.kicker }, wait, S).then(finish, finish);
+  }
+  global.RLCeremony = { play, stop, hexA, awards, replay };
 
   /* ================= the host draw =================
    * A short live show that ends with next event's city, hosted by Dribbles, a ball with opinions. Twelve kinds of show (career.js picks one that has not been on for a while):
