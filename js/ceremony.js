@@ -208,7 +208,7 @@
   /* ---------- goal of the tournament: replay on the pitch ---------- */
   const styleName = (e) => (e && e.style && global.RLPitch && global.RLPitch.STYLES && global.RLPitch.STYLES[e.style] ? global.RLPitch.STYLES[e.style].label : '');
   /** every mechanic in the goal, in order ("Air dribble + Flip reset") */
-  const comboName = (e) => { const l = (e.facts && e.facts.mech && e.facts.mech.length > 1 ? e.facts.mech : e.combo) || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; return l.length > 1 ? l.slice(-4).map((k) => M[k] || (S[k] && S[k].label) || k).join(' + ') : styleName(e); };
+  const comboName = (e) => { const l = (e.facts && e.facts.mech && e.facts.mech.length > 1 ? e.facts.mech : e.combo) || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; return l.length > 1 ? l.map((k) => M[k] || (S[k] && S[k].label) || k).join(' + ') : styleName(e); };
   async function goalScene(stage, g, L, wait, S) {
     const e = g.event;
     const chips = () => `${comboName(e) ? `<span class="hot">${esc(comboName(e))}</span>` : ''}${g.diff ? `<span class="hot">Difficulty ${g.diff.toFixed(1)}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}`;

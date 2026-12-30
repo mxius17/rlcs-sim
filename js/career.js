@@ -4347,7 +4347,7 @@
     autoShows(); // intros, host draws and ceremonies that are due play on whichever career page you are on
     // the 1v1 and 2v2 Opens keep their branding but have no intro
   }
-  /** National-team intro (js/nations.js): the parade of flags, then the favourites or the two FIFAe groups. */
+  /** National-team intro (js/births.js): the parade of flags, then the favourites or the two FIFAe groups. */
   function playNationIntro(st) {
     if (!window.RLNationsIntro || !C) return;
     const cfg = eventCfg(st).cfg;
