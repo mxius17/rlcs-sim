@@ -75,6 +75,15 @@
     const M = this.M, a = [].concat(s.p, s.f, s.r, s.u, s.v || [0, 0, 0], s.w || [0, 0, 0], [s.boost == null ? 33 : s.boost]);
     M.HEAPF32.set(a, this.cp >> 2); M._rs_set_car(this.cars[k].i, this.cp);
   };
+  /**
+   * Before cars are put into the air: the engine keeps "has jumped, has flipped" when a car is placed, so one that has used its flip would have none in the
+   * new place either. Those cars stand on the ground for a moment first, out of everybody's way. (Place the cars and the ball after this.)
+   */
+  Phys.prototype.fresh = function () {
+    const S = this.read(), l = S.cars.map((c, k) => (!c.demoed && (c.hasFlipped || c.hasJumped || c.hasDoubleJumped || c.isJumping) ? k : -1)).filter((k) => k >= 0); if (!l.length) return;
+    this.setBall([0, 0, 1700], [0, 0, 0]); S.cars.forEach((c, k) => { if (!c.demoed) this.setCar(k, { p: [-2500 + k * 900, -3600, 17], f: [0, 1, 0], r: [-1, 0, 0], u: [0, 0, 1], v: [0, 0, 0], w: [0, 0, 0], boost: c.boost }); this.control(k, {}); });
+    this.step(4);
+  };
   Phys.prototype.setBall = function (p, v, w) { const W = w || [0, 0, 0], V = v || [0, 0, -1]; this.M._rs_set_ball(p[0], p[1], p[2], V[0], V[1], V[2], W[0], W[1], W[2]); };
 
   global.RLPhys = Phys;

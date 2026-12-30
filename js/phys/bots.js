@@ -614,7 +614,7 @@
   Bot.prototype.imagine = function (S, go, ticks, done) {
     const M = this.mind; if (!M || !M.phys || !P.mindOn) return false; const ph = M.phys, t = this.sign, me = S.cars[this.i]; if (!M.ready) { ph.newMatch(1, 2, 1); M.ready = true; } M.n = (M.n || 0) + 1;
     const T = (a) => [a[0] * t, a[1] * t, a[2]], put = (j, c) => ph.setCar(j, { p: T(c.p), f: T(c.f), r: T(c.r), u: T(c.u), v: T(c.v), w: T(c.w), boost: c.boost }); // (turned so that he always attacks the same way)
-    const foes = S.cars.filter((q) => q.team !== this.team && !q.demoed && this.sign * (q.p[1] - S.ball.p[1]) > -300).sort((a, b) => len(sub(a.p, S.ball.p)) - len(sub(b.p, S.ball.p))).slice(0, 2); ph.goal(); put(0, me);
+    const foes = S.cars.filter((q) => q.team !== this.team && !q.demoed && this.sign * (q.p[1] - S.ball.p[1]) > -300).sort((a, b) => len(sub(a.p, S.ball.p)) - len(sub(b.p, S.ball.p))).slice(0, 2); ph.goal(); ph.fresh(); put(0, me);
     for (let j = 1; j < 3; j++) { const q = foes[j - 1]; if (q) put(j, q); else ph.setCar(j, { p: [j === 1 ? 3300 : -3300, -4300, 17], f: [0, -1, 0], r: [1, 0, 0], u: [0, 0, 1], v: [0, 0, 0], boost: 0 }); } ph.setBall(T(S.ball.p), T(S.ball.v), T(S.ball.w));
     const g = this.ghost || (this.ghost = new Bot(0, 0, 80)); g.sk = this.sk; g.name = this.name; g.mind = null; g.seq = g.aer = g.carry = g.drib = g.ceil = g.wall = g.pin = g.rs = g.pend = g.lastOut = null; g.past = []; g.mechQ = []; g.gotReset = 0; g.airResets = this.airResets || 0; g.flickT = g.flickS = g.resetFlipT = null; g.helped = -1; g.resetSty = this.resetSty; g.strike = 0; go(g);
     const team = [g, M.d1 || (M.d1 = new Bot(1, 1, 50)), M.d2 || (M.d2 = new Bot(2, 1, 50))], path = {}; let hit = -1, ok = false; const h0 = ph.read().cars[0].hitTick;

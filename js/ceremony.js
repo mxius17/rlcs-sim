@@ -208,7 +208,9 @@
   /* ---------- goal of the tournament: replay on the pitch ---------- */
   const styleName = (e) => (e && e.style && global.RLPitch && global.RLPitch.STYLES && global.RLPitch.STYLES[e.style] ? global.RLPitch.STYLES[e.style].label : '');
   /** every mechanic in the goal, in order ("Air dribble + Flip reset") */
-  const comboName = (e) => { const l = (e.facts && e.facts.mech && e.facts.mech.length > 1 ? e.facts.mech : e.combo) || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; return l.length > 1 ? l.map((k) => M[k] || (S[k] && S[k].label) || k).join(' + ') : styleName(e); };
+  const comboName = (e) => { const l = (e.facts && e.facts.mech && e.facts.mech.length > 1 ? e.facts.mech : e.combo) || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; const nm = (k) => M[k] || (S[k] && S[k].label) || k; return l.length > 1 ? (global.RLPhysPitch && global.RLPhysPitch.moves ? global.RLPhysPitch.moves(l, nm) : l.map(nm).join(' + ')) : styleName(e); };
+  /** The moves of a recorded goal in the order they happen, with the seconds before the goal: [{ k, at, label }]. */
+  const movesOf = (e) => { const f = e.facts || {}, m = f.mech || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; return f.at && f.at.length === m.length ? m.map((k, i) => ({ k, at: f.at[i], label: M[k] || (S[k] && S[k].label) || k })) : []; };
   async function goalScene(stage, g, L, wait, S) {
     const e = g.event;
     const chips = () => `${comboName(e) ? `<span class="hot">${esc(comboName(e))}</span>` : ''}${g.diff ? `<span class="hot">Difficulty ${g.diff.toFixed(1)}</span>` : ''}<span>${esc(g.clock)}</span><span>${e.speed} km/h</span>${e.assist ? `<span>Assist: ${esc(e.assist)}</span>` : '<span>Solo goal</span>'}${e.ot ? '<span class="hot">Overtime winner</span>' : ''}`;
@@ -239,7 +241,7 @@
         <div class="cer-rp-top"><span class="cer-rec"><i></i>Replay</span>
           <span class="cer-board"><b style="--c:#1f8bff">${esc(g.A.tag || g.A.name)}</b><em>${before[0]}</em><span>–</span><em>${before[1]}</em><b style="--c:#f2542d">${esc(g.B.tag || g.B.name)}</b></span>
           <span class="cer-rp-clock">${esc(g.clock)}</span></div>
-        <div class="cer-pitch ${e.side === 'A' ? 'to-r' : 'to-l'}"><canvas width="1100" height="820" aria-label="Replay of the goal on a top-down pitch"></canvas><span class="cer-slow">Slow motion</span><div class="cer-cams" role="group" aria-label="Camera"><button type="button" data-c="ball">Ball cam</button><button type="button" data-c="crowd">Crowd cam</button></div></div>
+        <div class="cer-pitch ${e.side === 'A' ? 'to-r' : 'to-l'}"><canvas width="1100" height="820" aria-label="Replay of the goal on a top-down pitch"></canvas>${g.reel && movesOf(e).length ? `<div class="cer-moves" aria-hidden="true">${movesOf(e).map((x) => `<i data-at="${x.at}">${esc(x.label)}</i>`).join('')}</div>` : ''}<span class="cer-slow">Slow motion</span><div class="cer-cams" role="group" aria-label="Camera"><button type="button" data-c="ball">Ball cam</button><button type="button" data-c="crowd">Crowd cam</button></div></div>
         <div class="cer-rp-cap"><b>${esc(e.scorer)}</b> <span>${comboName(e) ? esc(comboName(e)) + ' · ' : ''}${esc(atk.name)} · ${e.speed} km/h${e.assist ? ' · assist ' + esc(e.assist) : ''}</span></div>
       </div>`;
     const cv = stage.querySelector('canvas'), wrap = stage.querySelector('.cer-pitch');
@@ -257,7 +259,7 @@
     const close = real && e.facts && (e.facts.mech || []).length > 1, who = real ? (g.reel.names || []).indexOf(e.scorer) : -1; if (who >= 0) pitch.star = who;
     const camBox = stage.querySelector('.cer-cams'), setCam = (c) => { if (view) { view.cam.mode = c === 'ball' ? 'ballcam' : 'broadcast'; view.lastMode = null; } camBox.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.c === c)); };
     if (!view) camBox.remove(); else { let c0 = 'ball'; try { c0 = localStorage.getItem('rlsim.goalcam') || 'ball'; } catch (err) { /* blocked */ } setCam(c0); camBox.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; setCam(b.dataset.c); try { localStorage.setItem('rlsim.goalcam', b.dataset.c); } catch (err) { /* blocked */ } }); }
-    let t = 0, last = performance.now(), fired = 0;
+    let t = 0, last = performance.now(), fired = 0; const marks = [...stage.querySelectorAll('.cer-moves i')]; // (each move lights up when it happens)
     const startedAt = last;
     await new Promise((res) => {
       S.advance = res;
@@ -269,14 +271,14 @@
         wrap.classList.toggle('slow', slow);
         if (!view && GT - t < 3.2) wrap.classList.add('zoom');
         const rate = fired ? 0.5 : slow ? 0.35 : close ? 0.9 : 1.25;
-        const t0 = t; t += dt * rate;
+        const t0 = t; t += dt * rate; marks.forEach((x) => { if (!x.classList.contains('on') && t >= GT - x.dataset.at) x.classList.add('on'); });
         try {
           pitch.update(t, t - t0, game, false);
           if (!fired && t >= GT) { fired = now; pitch.goal(e.side); if (view) { try { view.onGoal(e, 1); view.info.sa = e.score[0]; view.info.sb = e.score[1]; } catch (err) { /* keep going */ } } stage.querySelector('.cer-replay').classList.add('scored'); const em = stage.querySelectorAll('.cer-board em'); em[0].textContent = e.score[0]; em[1].textContent = e.score[1]; }
           draw(dt, null, t - t0);
         } catch (err) { return res(); }
         if (fired && now - fired > 3200) return res();
-        if (now - startedAt > 26000) return res(); // safety net
+        if (now - startedAt > 30000 + GT * 6000) return res(); // safety net (a slow phone shows a long goal slowly: it must still get to the goal)
         S.raf = requestAnimationFrame(frame);
       };
       S.raf = requestAnimationFrame(frame);
