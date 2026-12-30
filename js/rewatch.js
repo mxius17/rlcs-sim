@@ -347,7 +347,7 @@
       if (q.decals) { // (the small pictures of cars are made in a thread too: js/pitch3d.js, RLDecalPics)
         try { global.window = global; global.RLBase = q.decals.base; global.devicePixelRatio = q.decals.dpr; global.document = { createElement: () => new OffscreenCanvas(8, 8) }; global.importScripts('vendor/three.min.js', 'vendor/three-gltf.js', 'pitch3d.js'); global.RLDecalShop.open(); } catch (e) { global.postMessage({ failed: String(e) }); } return;
       }
-      if (q.hello) { try { global.window = global; global.importScripts('phys/rsweb.js', 'phys/arena.js', 'phys/rlphys.js', 'phys/rlu.js', 'phys/bots.js', 'pitch.js', 'phys/physpitch.js'); boot(q); } catch (e) { global.postMessage({ failed: String(e) }); } return; }
+      if (q.hello) { try { global.window = global; global.importScripts('phys/rsweb.js', 'phys/arena.js', 'phys/rlphys.js', 'phys/rlu.js', 'phys/bots.js', 'pitch.js', 'phys/physpitch.js'); global.RLPhysPitch.noMind = true; boot(q); } catch (e) { global.postMessage({ failed: String(e) }); } return; }
       if (q.give) { if (on === q.id && K && K.job && K.job.id === q.id) { const ck = K.give(); if (ck) global.postMessage({ id: q.id, ck }, [ck.tape.buffer]); } return; }
       on = q.id; if (!q.need) return; let ck = q.ck; const id = q.id, go = () => {
         if (on !== id) return; if (K.P.failed) { global.postMessage({ failed: 'physics' }); return; }

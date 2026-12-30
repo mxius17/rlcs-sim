@@ -32,6 +32,7 @@
       self.bots = phys.cars.map((c, i) => new global.RLBots.Bot(i, c.team, (c.team ? self.ratings[1][i - nA] : self.ratings[0][i]) || 80, c.team ? self.made[1][i - nA] : self.made[0][i])); self.bots.forEach((b, i) => { b.name = (self.cars[i] || {}).name || ''; });
       self.lastHit = phys.read().cars.map((c) => c.hitTick);
       self.ready = true; self.sync();
+      if (!PhysPitch.noMind && global.RLPhys.spare) global.RLPhys.spare().then((ph) => { self.mind = { phys: ph, seen: {} }; ph.newMatch(1, 2, 1); self.mind.ready = true; self.bots.forEach((b) => { b.mind = self.mind; }); }, () => { /* they do without */ });
     }, () => { self.failed = true; });
   }
   PhysPitch.prototype = Object.create(Base.prototype);
@@ -242,6 +243,7 @@
     if (si > 0) for (let j = si - 1; j >= 0; j--) { if (ts[j].side !== side) break; if (ts[j].i !== scorerIdx && ts[si].t - ts[j].t < 5) { assistIdx = ts[j].i; break; } }
     if (g) {
       if (side === 'A') g.ga++; else g.gb++;
+      if (this.mind) ((this.mlog || []).filter((x) => x[2] > this.simT - 7).map((x) => x[1])).forEach((k) => { this.mind.seen[k] = (this.mind.seen[k] || 0) + 1; });
       const st = this.goalStyle(side, si, assistIdx), last = si >= 0 ? ts[si] : null, rw = (this.rst || [])[scorerIdx]; if (last) { st.facts.foes = last.foes; const at = this.phys.read().tick; if (rw && rw.h && at - rw.h < 420) st.facts.reset = rw.n; if (/^(double|triple)reset$/.test(st.style) && !(rw && rw.n > 1)) st.style = 'flipreset'; } st.facts.mech = this.combo(scorerIdx, st.style, side);
       this.event({ type: 'goal', side, scorer: this.cars[scorerIdx].name, assist: assistIdx >= 0 ? this.cars[assistIdx].name : undefined, score: [g.ga, g.gb], speed: Math.round(len(A.ball.v) * KMH), style: st.style, facts: st.facts });
       // the last seconds as they happened, for the goal of the tournament (the app keeps only the best few)
@@ -491,6 +493,121 @@
   };
   /** Can this browser run it? */
   PhysPitch.available = function () { return typeof WebAssembly === 'object' && typeof global.RocketSimWasm === 'function' && !!global.RLPhys && !!global.RLBots; };
+
+  /**
+   * RLAheadPitch - a watched physics game, played a few seconds ahead of what is shown. To the app it is a RLPhysPitch like any other (the same fields and functions);
+   * inside another one runs in front and what it does waits in line. That leaves time to do something about a goal before anybody has seen it: a plain one is taken
+   * back a few seconds and played again, for real, a number of times. When the same side scores a special one, that is what happens; otherwise it stays as it was.
+   * So who scores and how often is not touched, only how.
+   */
+  const LEAD = 1440, SNAP = 20, DARE = { mindFl: 99, mindAir: 99, mindRs: 99, mindLate: 99, mindNear: 420, mindMany: 8, carryShare: 1, aerInv: 0.8, crNew: 0.9, rsNew: 1, wallUp: 1, dbPop: 0.7 }, /* (what the players are like when a goal is played again: they look at every chance they get, and dare) */ RUN = 0, AGAIN = 1, OVER = 2;
+  function AheadPitch(canvas, teamA, teamB) {
+    Base.call(this, canvas, teamA, teamB);
+    this.physics = true; this.ready = false; this.failed = false; this.simT = 0; this.touches = []; this.game = null; this.kickoffPhase = true; this.kickT = 0; this.bots = null; this.seg = 0; this.shown = 0; this.reels = [];
+    this.P = new PhysPitch(null, teamA, teamB); this.P.quiet = false; this.own = [teamA, teamB]; this.seen = {}; this.tried = 0; this.better = 0; const self = this; this.phys = { read: () => self.nextS || self.P.phys.read() };
+    if (global.RLStats) this.P.cars.forEach((k, i) => { this.cars[i].icon = k.icon; });
+  }
+  AheadPitch.prototype = Object.create(PhysPitch.prototype); AheadPitch.prototype.constructor = AheadPitch;
+  Object.defineProperty(AheadPitch.prototype, 'ready', { get() { if (this.P && this.P.ready && !this.F) { this.bots = this.P.bots; this.restart(); this.nextS = this.F[0] ? this.F[0].S : null; this.sync(); } return !!(this.P && this.P.ready); }, set() { /* (it is ready when the one inside is) */ } });
+  Object.defineProperty(AheadPitch.prototype, 'failed', { get() { return !!(this.P && this.P.failed); }, set() { /* the same */ } });
+  /** A game from its first kickoff. */
+  AheadPitch.prototype.restart = function () {
+    const P = this.P; P.game = PhysPitch.newGameRecord(this.own[0], this.own[1]); P.reels = []; P.simT = 0; P.kickoff(); this.F = []; this.at = 0; this.snaps = []; this.st = RUN; this.now = 0; this.seg = 0; this.hidden = false; this.inGoal = 0; this.fresh = true; this.nextS = null; this.simT = 0; this.go(1);
+  };
+  /** The line: frames F, of which the first is number `at` since the game began. One tick more of the game in front. */
+  AheadPitch.prototype.one = function (into) {
+    const P = this.P, G = P.game, ev = G.events.length, ml = (P.mlog || []).length ? P.mlog[P.mlog.length - 1] : null; P.simT += TICK; const goal = P.tick(), S = P.nextS || P.phys.read();
+    const f = { S, t: P.simT, g: this.now, k: P.lastTouch ? P.cars.indexOf(P.lastTouch) : -1, goal, ph: P.kickoffPhase, sig: P.cars.map((k) => k.sig) }; if (G.events.length > ev) { f.ev = G.events.slice(ev); f.sc = [G.ga, G.gb]; } if (G.events.length > ev || this.dirty !== this.sum(G)) { this.dirty = this.sum(G); f.ps = G.pstats.map((p) => Object.assign({}, p)); }
+    if (goal && P.reels.length) f.reel = P.reels[P.reels.length - 1]; if (P.mlog && P.mlog.length && P.mlog[P.mlog.length - 1] !== ml) f.ml = P.mlog.slice(P.mlog.indexOf(ml) + 1).map((x) => x[1]); into.push(f); return f;
+  };
+  AheadPitch.prototype.sum = (G) => { let n = 0; for (const p of G.pstats) n += p.score + p.sh * 7 + p.sv * 13 + p.dm * 17 + p.g * 19 + p.a * 23; return n; };
+  /** Plays on in front: n ticks at least, then as long as there is time (ms) and the line is not full. */
+  AheadPitch.prototype.go = function (n, ms) { const Q = global.RLBots.P; const mo = Q.mindOn; if (this.skipping) Q.mindOn = 0; try { this.ahead(n, ms, Q); } finally { this.dare(false, Q); Q.mindOn = mo; } };
+  AheadPitch.prototype.dare = function (on, Q) { if (on === !!this.dares) return; if (on) { this.dares = {}; for (const k in DARE) { this.dares[k] = Q[k]; Q[k] = DARE[k]; } } else { for (const k in this.dares) Q[k] = this.dares[k]; this.dares = null; } };
+  AheadPitch.prototype.ahead = function (n, ms, Q) {
+    const end = Date.now() + (ms || 0); let k = 0; if (!this.F || !this.P.ready) return;
+    while (this.st !== OVER && (k < n || (ms && Date.now() < end && (this.st === AGAIN || this.F.length < LEAD)))) {
+      k++; this.dare(this.st === AGAIN, Q); if (this.st === AGAIN) { this.retry(n > 0 && k <= n); continue; }
+      const P = this.P, G = P.game, f = this.one(this.F), c = f.S.cars;
+      if (!this.skipping && this.F.length % SNAP === 0 && !f.goal && !f.ph && !c.some((q) => q.demoed || (!q.onGround && (q.hasFlipped || q.hasDoubleJumped)))) this.snaps.push(this.mark(this.at + this.F.length));
+      if (f.goal) { const e = f.ev[f.ev.length - 1]; if (!this.plain(e, true) || !this.goBack(e, n > 0 && !ms)) this.settled(f); }
+      else if (P.simT >= 300 - TICK / 2 && !G.ot) { if (G.ga === G.gb) { G.ot = true; G.otTime = 1e6; this.next(); } else this.st = OVER; }
+    }
+  };
+  /** The goal stands: on from the next kickoff, or the game is over. */
+  AheadPitch.prototype.settled = function (f) { const G = this.P.game, e = f.ev[f.ev.length - 1]; this.plain(e, false); if (G.ot) this.st = OVER; else { this.st = RUN; this.next(); } };
+  AheadPitch.prototype.next = function () { this.snaps = []; this.now++; this.P.kickoff(); };
+  /** Nothing special about this goal? What was special once in this match is less so the next time. count off: it stands, remember it. */
+  AheadPitch.prototype.plain = function (e, ask) {
+    const m = (e.facts.mech || []).filter((k) => k !== 'airdribble' || !this.seen.airdribble); if (!ask) { (e.facts.mech || []).forEach((k) => { this.seen[k] = (this.seen[k] || 0) + 1; }); return false; }
+    return !e.facts.foes || !m.some((k) => !this.seen[k]);
+  };
+  AheadPitch.prototype.mark = function (n) { const P = this.P, G = P.game; return { n, evs: G.events.slice(), S: P.nextS || P.phys.read(), t: P.simT, ga: G.ga, gb: G.gb, ev: G.events.length, ps: G.pstats.map((p) => Object.assign({}, p)), touches: P.touches.slice(), last: P.lastTouch, reel: P.reelBuf.slice(), reelN: P.reelN, tickN: P.tickN, padEv: (P.padEv || []).slice(), padUp: (P.padUp || []).slice(), mlog: (P.mlog || []).slice(), rn: P.reels.length, ot: G.ot }; };
+  /** Takes it back, if there is something in line that has not been shown yet. */
+  AheadPitch.prototype.goBack = function (e, hurry) {
+    if (hurry || this.skipping || AheadPitch.off) return false; const P = this.P, l = this.snaps.filter((q) => q.n > this.at + 100 && e.t - q.t > 0.9 && e.t - q.t < 8); if (!l.length) return false;
+    this.job = { e, l, hot: [], n: 0, was: this.F, mark: this.mark(0), ev: P.game.events.slice(), hidden: P.hidden, inGoal: P.inGoal, T: null, reels: P.reels.slice() }; this.st = AGAIN; return true;
+  };
+  /** One tick of trying again. */
+  AheadPitch.prototype.retry = function (now) {
+    const J = this.job, P = this.P, G = P.game;
+    if (!J.T) { // another try, from a moment that is still to come
+      J.l = J.l.filter((q) => q.n > this.at + 100); J.hot = J.hot.filter((q) => q.base > this.at + 100 && q.left > 0); if (!J.l.length || J.n >= AheadPitch.TRIES || now) return this.keepIt();
+      const q = J.hot.length && Math.random() < 0.7 ? J.hot[Math.floor(Math.random() * J.hot.length)] : J.l[Math.floor(Math.random() * J.l.length)]; if (q.left) q.left--; J.n++; this.tried++; J.q = q; J.T = []; this.rewindTo(q, J.ev);
+    }
+    const f0 = this.one(J.T), at = J.T.length;
+    if (at % 12 === 0 && at > 20 && !f0.goal && J.hot.length < 8 && !f0.S.cars.some((c) => c.demoed || (!c.onGround && (c.hasFlipped || c.hasDoubleJumped)))) { // something is on: other ways to go on from here are worth more than starting over
+      const b = P.bots.find((x) => P.cars[x.i].side === J.e.side && ((x.drib && x.drib.on) || (x.carry && x.carry.t > 0.25) || x.gotReset)), y = f0.S.ball.p[1] * (J.e.side === 'A' ? 1 : -1);
+      if (b && y > -1500 && (b.gotReset || !J.hot.some((q) => q.by === b.i && q.of === J.n))) { const m = this.mark(0); m.base = J.q.base || J.q.n; m.pre = (J.q.pre || []).concat(J.T); m.by = b.i; m.of = J.n; m.left = b.gotReset ? 12 : 7; m.keep = { i: b.i, carry: b.carry && { t: b.carry.t, nm: b.carry.nm, plan: 'reset', shF: 1 }, drib: b.drib && Object.assign({}, b.drib), air: b.airResets, rst: b.gotReset ? 1 : 0, sty: b.resetSty }; J.hot.push(m); }
+    }
+    const f = f0, e = f.goal ? f.ev[f.ev.length - 1] : null, last = P.touches[P.touches.length - 1];
+    if (e && e.side === J.e.side && !this.plain(e, true)) { this.F = J.was.slice(0, (J.q.base || J.q.n) - this.at).concat(J.q.pre || [], J.T); this.better++; this.job = null; this.st = RUN; this.settled(f); return; }
+    if (f.goal || P.simT > J.e.t + 3 || P.simT > (G.ot ? 1e9 : 299.9) || (last && last.side !== J.e.side && P.simT - J.q.t > 1.2 && f.S.ball.v[1] * (J.e.side === 'A' ? 1 : -1) < -300)) J.T = null;
+  };
+  /** None of them was better: it was as it was. */
+  AheadPitch.prototype.keepIt = function () {
+    const J = this.job, P = this.P, G = P.game, K = J.mark; G.events = J.ev; G.ga = K.ga; G.gb = K.gb; K.ps.forEach((p, i) => Object.assign(G.pstats[i], p)); P.simT = K.t; P.reels = J.reels; P.touches = K.touches; this.F = J.was.slice(J.was.length - (J.end || J.was.length)); this.job = null; this.st = RUN; this.settled(J.was[J.was.length - 1]);
+  };
+  AheadPitch.prototype.rewindTo = function (q, ev) {
+    const P = this.P, G = P.game, phys = P.phys; phys.goal(); q.S.cars.forEach((c, j) => phys.setCar(j, { p: c.p, f: c.f, r: c.r, u: c.u, v: c.v, w: c.w, boost: c.boost })); phys.setBall(q.S.ball.p, q.S.ball.v, q.S.ball.w);
+    G.events = q.pre ? q.evs.slice() : ev.slice(0, q.ev); G.ga = q.ga; G.gb = q.gb; q.ps.forEach((p, i) => Object.assign(G.pstats[i], p)); P.simT = q.t; P.touches = q.touches.slice(); P.lastTouch = q.last; P.reelBuf = q.reel.slice(); P.reelN = q.reelN; P.tickN = q.tickN; P.padEv = q.padEv.slice(); P.padUp = q.padUp.slice(); P.mlog = q.mlog.slice(); P.reels = P.reels.slice(0, q.rn);
+    P.hidden = false; P.inGoal = 0; P.kickoffPhase = false; P.pendingShot = null; P.nextS = null; P.path = null; P.roles = null; P.pred = null; P.bounces = []; P._bv = null; P.rst = []; P.flight = null; P.skims = []; P._dj = [];
+    P.bots.forEach((b) => { b.seq = b.aer = b.carry = b.posT = b.hunt = b.drib = null; b.ceil = b.wall = b.pin = b.pinchT = b.tapT = b.hoodT = b.wallAirT = b.gpinchT = b.savePath = b.kplan = b.gdOn = null; b.rollAt = null; b.rolled = b.airResets = 0; b.gotReset = 0; b.runTo = b.lastPl = b.pl = null; b.passAim = b.ceilT = null; b.gaveT = b.passT = b.flickT = b.flickS = b.resetFlipT = b.airFl = b.airFlT = b.lastM = b.pend = b.chT = b.pg = null; b.lastBy = null; b.mechQ = []; b.past = []; b.wantDrib = undefined; });
+    P.lastHit = phys.read().cars.map((c) => c.hitTick); P.cars.forEach((k) => { k._wasDemoed = false; });
+    if (q.keep) { const b = P.bots[q.keep.i], t = phys.read().tick; if (q.keep.carry) b.carry = Object.assign({}, q.keep.carry); if (q.keep.drib) { b.drib = Object.assign({}, q.keep.drib, { on: t / 120 - 0.3, at: t / 120, saw: 0 }); b.wantDrib = true; } if (q.keep.rst) { b.gotReset = t; b.airResets = q.keep.air; b.resetSty = q.keep.sty; P.rst[b.i] = { r: t, on: t, n: 1 }; } } // (he goes on with what he was doing)
+  };
+  /* ---- the side that is shown ---- */
+  /** A tick of what is shown: the next one in line (js/rewatch.js records these). True: a goal. */
+  AheadPitch.prototype.tick = function () {
+    if (this.st === AGAIN && (!this.F.length || this.job.l.every((q) => q.n <= this.at + 60))) this.keepIt(); // (it is about to be shown: no more trying)
+    if (!this.F.length) this.go(1); let f = this.F[0]; if (!f || f.g !== this.seg) return false; this.F.shift(); this.at++; if (this.job) this.job.was = this.F; this.fresh = false;
+    this.nextS = f.S; this.simT = f.t; this.kickoffPhase = f.ph; if (f.k >= 0) this.lastTouch = this.cars[f.k]; f.sig.forEach((x, i) => { this.cars[i].sig = x; }); const g = this.game;
+    if (g) { if (f.ev) { f.ev.forEach((e) => g.events.push(e)); [g.ga, g.gb] = f.sc; } if (f.ps) f.ps.forEach((p) => { const q = g.pstats.find((x) => x.name === p.name && x.side === p.side); if (q) Object.assign(q, { g: p.g, a: p.a, sv: p.sv, sh: p.sh, dm: p.dm, score: p.score }); }); if (f.goal && g.ot) g.otTime = Math.max(0.01, f.t - 300); }
+    if (f.ml && global.RLMechLog && !this.skipping && this.cv) f.ml.forEach((k) => global.RLMechLog(k)); if (f.reel) this.reels.push(f.reel);
+    if (f.goal) { this.hidden = true; this.inGoal = f.ev[f.ev.length - 1].side === 'A' ? 1 : -1; } return !!f.goal;
+  };
+  AheadPitch.prototype.sync = function () { if (this.nextS || (this.P && this.P.ready)) PhysPitch.prototype.sync.call(this); };
+  AheadPitch.prototype.update = function (t, dt, game, frozen) {
+    if (!this.ready) return; if (game && game.phys) this.setGame(game); { const w = performance.now(), since = Math.min(100, w - (this.wall || w)); this.wall = w; this.go(0, Math.max(5, Math.min(34, since * (frozen ? 0.5 : 0.4)))); } // (a good third of the time there is, however fast the pictures come) if (frozen || this.hidden) { this.simT = t; return; }
+    const n = Math.max(0, Math.min(this.maxTicks || 480, Math.round((t - this.simT) / TICK))); for (let k = 0; k < n; k++) if (this.tick()) break; this.sync();
+  };
+  AheadPitch.prototype.setGame = function (g) { if (g === this.game) return; this.game = g; if (!this.fresh || !this.F) this.restart(); };
+  AheadPitch.prototype.kickoff = function () {
+    if (!this.ready) return; if (this.fresh && !this.hidden) { this.nextS = this.F[0] && this.F[0].S; this.sync(); return; } // (not a tick shown yet: this is that kickoff)
+    if (this.st === AGAIN) this.keepIt(); while (this.F.length && this.F[0].g === this.seg) { this.F.shift(); this.at++; } this.seg++; this.hidden = false; this.inGoal = 0; if (!this.F.length) this.go(1); if (this.F[0] && this.F[0].g === this.seg) { this.nextS = this.F[0].S; this.sync(); }
+  };
+  AheadPitch.prototype.newGame = function () { if (this.ready) { this.game = null; this.restart(); this.nextS = this.F[0].S; this.sync(); } };
+  AheadPitch.prototype.playStart = function (game, fromT) { if (!this.ready) return false; this.setGame(game); this.simT = fromT; if (this.hidden) this.kickoff(); return true; };
+  AheadPitch.prototype.playSome = function (maxTicks) { this.skipping = true; this.P.skipping = true; try { return this.playOn(maxTicks); } finally { this.skipping = false; this.P.skipping = false; } };
+  AheadPitch.prototype.playOn = function (maxTicks) {
+    const g = this.game; if (this.st === AGAIN) this.keepIt(); if (g.ot && g.otTime < 1e5) { this.sync(); return true; }
+    for (let n = 0; n < maxTicks; n++) {
+      if (this.simT >= 300 - TICK / 2 && !g.ot) { if (g.ga !== g.gb) { this.sync(); return true; } g.ot = true; g.otTime = 1e6; this.kickoff(); }
+      if (this.tick()) { if (g.ot) { this.sync(); return true; } this.kickoff(); } else if (!this.F.length && this.st === OVER) { this.sync(); return true; }
+    }
+    return false;
+  };
+  AheadPitch.TRIES = 70; global.RLAheadPitch = AheadPitch;
 
   PhysPitch.MECH = MECH; PhysPitch.PASSES = PASSES; PhysPitch.GOALS = GOALS; PhysPitch.SAVES = SAVES;
   global.RLPhysPitch = PhysPitch;

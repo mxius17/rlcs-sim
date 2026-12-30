@@ -47,14 +47,15 @@
     gpinch: 0.8, gpClose: 1000, gpLine: 0.85, gpLead: 0.55, gpD: 235, gpHold: 0.12, gpNose: 0.5, gpDown: -0.12, gpSq: 1500, gpTurn: 25,
     wave: 1, waveNose: 0.3, waveH: 24, waveBall: 1100, waveWay: 0.5, waveMax: 1950, dbPop: 0.42, popOpp: 650, popBoost: 26, hpPitch: 1, hpNose: 0.75, hpT: 0.3, hpFwd: 30, dtap: 0.8, dtCover: 330, dtD: 2800, dtZ: 750, dtV: 2600, dtTurn: 30,
     pinch: 0.9, pnMaxD: 8500, pnBehind: 40, pnJump: 0.24, pnFlip: 0.13, pnWall: 260, pnX: 3780, pnSq: 900, pnMax: 5600, pnTurn: 38,
-    flickWays: 1, flNear: 200, dbFar: 9800, fsGap: 145, fsWh: 0.5, shK: 1, shFar: 8200, shLeft: 6400, shOn: 3400, shRel: 720, shEnd: 280, shMeet: 140, shLose: 460, shHit: 300, shNear: 340, shC: 0.85, shWait: 0.12, shPlan: 0.7, shSwap: 1.1, shLow: 215, flLead: 650, flLine: 0.25, flCalm: 170, flFast: 1250, flLast: 2700, flRun: 6000, flRunV: 1900, dbLead: 14, dbGo: 1500, flQuick: 0.55, flRush: 1, flLevel: 0.93, flWait: 0.3, flGap: 149, flRise: 40, flMore: 16, flFar: 0.4, flShot: 4900, flShotA: 0.4, flShotV: 450, flShotR: 600, gapTurn: 500, dbSide: 105, dbSlip: 58, dbSlipT: 0.5, bkK: 0.8, bkTurn: 42, bkTime: 3, bkOut: 0.842, muIn: 330, frF: 0.93, frW: 60, frB: 210, frD: 178, frAl: -2, frG: 215, frN: 0.12, dbEasy: 1.18, pogo: 0.7, chCut: 1, evK: 0.12, hpBst: 28, hpOpp: 720, muK: 0.16, stK: 0.14, cabK: 0.55, turtleK: 0.7,  flNew: 0.84, rsNew: 0.85, rsChain: 0.8, crNew: 0.42, aerInv: 0.08, dashAll: 1, softK: 0.16, softZ: 142, f8Jump: 0.2, f8Turn: 0.9, f8Max: 0.95, lfHold: 0.42, heli: 0.2, heliRate: 1.5, tornado: 0.7, toRate: 6.2,
+    flickWays: 1, flNear: 200, dbFar: 9800, fsGap: 145, fsWh: 0.5, shK: 1, shFar: 8200, shLeft: 6400, shOn: 3400, shRel: 720, shEnd: 280, shMeet: 140, shLose: 460, shHit: 300, shNear: 340, shC: 0.85, shWait: 0.12, shPlan: 0.7, shSwap: 1.1, shLow: 215, flLead: 650, flLine: 0.25, flCalm: 170, flFast: 1250, flLast: 2700, flRun: 6000, flRunV: 1900, dbLead: 14, dbGo: 1500, flQuick: 0.55, flRush: 1, flLevel: 0.93, flWait: 0.3, flGap: 149, flRise: 40, flMore: 16, flFar: 0.4, flShot: 4900, flShotA: 0.4, flShotV: 450, flShotR: 600, gapTurn: 500, dbSide: 105, dbSlip: 58, dbSlipT: 0.5, bkK: 0.8, bkTurn: 42, bkTime: 3, bkOut: 0.842, muIn: 330, frF: 0.93, frW: 60, frB: 210, frD: 178, frAl: -2, frG: 215, frN: 0.12, dbEasy: 1.18, pogo: 0.7, chCut: 1, evK: 0.12, hpBst: 28, hpOpp: 720, muK: 0.16, stK: 0.14, cabK: 0.55, turtleK: 0.7,  flNew: 0.84, rsNew: 0.85, rsChain: 0.8, crNew: 0.42, aerInv: 0.3, dashAll: 1, softK: 0.16, softZ: 142, f8Jump: 0.2, f8Turn: 0.9, f8Max: 0.95, lfHold: 0.42, heli: 0.2, heliRate: 1.5, tornado: 0.7, toRate: 6.2,
     airRoll: 0.6, rollRate: 4.6, rollOff: 0.4, breezi: 0.35,
     carryClimb: 380, carryZ: 950,
     fsCone: 0.9, thFlip: 20, thFlipV: 2350,
-    drib: 1, dbChance: 1, dbOpp: 540, dbMaxT: 5, dbSpeed: 1500, dbHold: 0, dbSoft: 1900, dbFlickD: 1500, dbRange: 4600, dbMinGoal: 1900,
+    drib: 1, dbChance: 1, dbOpp: 540, dbMaxT: 5, dbSpeed: 1800, dbHold: 0, dbSoft: 1900, dbFlickD: 900, dbRange: 4600, dbMinGoal: 1900,
     rsReal: 1, rsAxle: 0.09, rsLastD: 150, rsPressV: 260, capLast: 800, rsTurnV: 4.5, rsPress: 70, rsSlack: 26, rsPrep: 1.5, rsNose: 168, rsSwing: 0.22, rsRoom: 222, rsAway: 120, rsPop: 230, rsIn1: 170,
     cfReal: 1, cfZ: 1000, cfUpF: 0.25, cfF: 0.6, cfD: 148, cfKp: 5, cfKd: 3.5, cfPush: 60, cfPushUp: 220, cfDot: 0.75, cfMinZ: 650,
     rfTurn: 0.25, rfLd: 0.12, rfSt: 120, rfLd2: 0.12, rfV: 700, rfTh: 35, rfBst: 30,
+    mindOn: 1, mindMany: 6, mindNear: 360, mindMust: 2300, mindLate: 0.7, mindFl: 0.8, mindAir: 0.8, mindRs: 0.6, mindGd: 6800,
     capAir: 1, capCone: 0.84, capCoast: 90, capHit: 60, capRoof: 0, capSoft: 2600,
     touch: 1, thAirZ: 290, thPlain: 14, thSave: 30, thShotD: 4600, thAir: 9, thPass1: 8, thFlickDeg: 34, thPower: 0.17, thFlickV: 1950, thMax: 4300, thAway: 0.65, thGive: 1.7, thAcross: 3200, thPass: 28, thCover: 0, thFree: 500, thPassZ: 430, thBoard: 15,
     supportBack: 2200, supportSide: 1300, centre: 1, centreY: 2200, centreX: 2000, centreSlope: 0.6, centreMate: 4500, centreMateX: 2200, centreMateGap: 1500, centreZ: 250, centreLead: 0.8, centreMinD: 1200, centreMaxD: 3200, centreMaxX: 1800, supportOff: 1, supportOffY: 2600, supportOffX: 700, rcv: 1, rcvMinV: 500, rcvMaxZ: 140, rcvMinD: 500, rcvAimX: 450, rcvU: 2000, rcvComp: 1, rcvOff: 140, rcvRun: 600, rcvTurnK: 1, rcvReact: 0.15, rcvMinT: 0.25, rcvMaxT: 2.6, rcvAlign: 0.95, rcvLat: 110, rcvVRun: 1600, rcvMinHit: 900, rcvFlip: 1, rcvLookK: 1, rcvEarly: 0, rcvMinSet: 400, rcvSlip: 0.25, lastBack3: 4700, lastBack2: 2300, lastBack1: 1600,
@@ -375,7 +376,7 @@
       return true;
     }
     if (q.kind === 'flick' && FL[q.way]) { // a flick from the table (FL): up with the ball, turn, flip through it
-      const M = FL[q.way], now = this.S.tick / 120; out.throttle = 0; if (!q.f0) { q.f0 = norm(flat(c.f)); q.g = q.aim ? norm(flat(q.aim)) : q.f0; q.dir = Math.random() < 0.5 ? 1 : -1; q.ang = 0; } this.flickKind = q.way; q.soft = !q.fl;
+      const M = FL[q.way], now = this.S.tick / 120; out.throttle = 0; if (!q.f0) { q.f0 = norm(flat(c.f)); q.g = q.aim ? norm(flat(q.aim)) : q.f0; q.dir = q.dir || (Math.random() < 0.5 ? 1 : -1); q.ang = 0; } this.flickKind = q.way; q.soft = !q.fl;
       if (!q.fl) {
         this.flickT = null; out.jump = q.t < M.j; q.ang += len(c.w) * dt * 57.3; let ok = true;
         if (M.sp) { if (q.t > 0.03) { out.pitch = M.sp[0]; out.yaw = M.sp[1] * q.dir; out.roll = M.sp[2] * q.dir * (M.alt ? (q.t < M.alt[0] ? 1 : q.t < M.alt[1] ? -1 : 0) : 1); if (M.alt && q.t >= M.alt[1]) out.roll = clamp(c.r[2] * 4, -1, 1); } const back = -dot(norm(flat(c.f)), q.g); if (M.turn != null) { ok = back > M.turn; if (!M.sp[2]) out.roll = clamp(c.r[2] * 4, -1, 1); if (!M.sp[0]) out.pitch = clamp(((M.nose && back > 0 ? 0.4 : 0) - c.f[2]) * 4, -1, 1); } if (M.ang) ok = q.ang > M.ang; if (P.flLevel && ok && (q.way === 'lasso' || q.way === 'vortex')) q.lv = 1; if (q.lv) { /* turned: level off before the flip */ ok = true; this.aim(c, norm(flat(c.f)), [0, 0, 1], out); } }
@@ -605,6 +606,60 @@
   Bot.prototype.gapDir = function (S, c, p) {
     let best = null, bv = -1e9; for (const x of [-560, -280, 0, 280, 560]) { const t = [x, this.sign * GOAL_Y, 0], d = norm(flat(sub(t, p))); let m = 900; for (const o of S.cars) { if (o.team === this.team || o.demoed) continue; const r = flat(sub(add(o.p, mul(o.v, 0.4)), p)), al = dot(r, d); if (al > 150 && al < len(flat(sub(t, p))) + 200) m = Math.min(m, Math.abs(r[0] * d[1] - r[1] * d[0])); } const v = m - Math.abs(x) * 0.35 - Math.abs(Math.atan2(dot(d, c.r), dot(d, c.f))) * P.gapTurn; if (v > bv) { bv = v; best = d; } } return best;
   };
+  /**
+   * Seeing it before doing it: a move is played through in an arena of its own - from exactly where he, the ball and the two nearest defenders are now, on the
+   * same physics - and he goes for it when it goes in. What the others really do is theirs: they are only imagined to carry on as they are.
+   * go(ghost) gives his double the move; done(ghost, S) says when that is a success without a goal (a flip reset won).
+   */
+  Bot.prototype.imagine = function (S, go, ticks, done) {
+    const M = this.mind; if (!M || !M.phys || !P.mindOn) return false; const ph = M.phys, t = this.sign, me = S.cars[this.i]; if (!M.ready) { ph.newMatch(1, 2, 1); M.ready = true; } M.n = (M.n || 0) + 1;
+    const T = (a) => [a[0] * t, a[1] * t, a[2]], put = (j, c) => ph.setCar(j, { p: T(c.p), f: T(c.f), r: T(c.r), u: T(c.u), v: T(c.v), w: T(c.w), boost: c.boost }); // (turned so that he always attacks the same way)
+    const foes = S.cars.filter((q) => q.team !== this.team && !q.demoed && this.sign * (q.p[1] - S.ball.p[1]) > -300).sort((a, b) => len(sub(a.p, S.ball.p)) - len(sub(b.p, S.ball.p))).slice(0, 2); ph.goal(); put(0, me);
+    for (let j = 1; j < 3; j++) { const q = foes[j - 1]; if (q) put(j, q); else ph.setCar(j, { p: [j === 1 ? 3300 : -3300, -4300, 17], f: [0, -1, 0], r: [1, 0, 0], u: [0, 0, 1], v: [0, 0, 0], boost: 0 }); } ph.setBall(T(S.ball.p), T(S.ball.v), T(S.ball.w));
+    const g = this.ghost || (this.ghost = new Bot(0, 0, 80)); g.sk = this.sk; g.name = this.name; g.mind = null; g.seq = g.aer = g.carry = g.drib = g.ceil = g.wall = g.pin = g.rs = g.pend = g.lastOut = null; g.past = []; g.mechQ = []; g.gotReset = 0; g.airResets = this.airResets || 0; g.flickT = g.flickS = g.resetFlipT = null; g.helped = -1; g.resetSty = this.resetSty; g.strike = 0; go(g);
+    const team = [g, M.d1 || (M.d1 = new Bot(1, 1, 50)), M.d2 || (M.d2 = new Bot(2, 1, 50))], path = {}; let hit = -1, ok = false; const h0 = ph.read().cars[0].hitTick;
+    for (let k = 0; k < ticks; k++) {
+      const s = ph.read(), c = s.cars[0]; s.kickoffPhase = false; if (c.onGround && k > 40 && c.wheels > 2 && len(sub(s.ball.p, c.p)) > 170) break; if (g.carry && s.ball.p[2] < 120) break;
+      if (g.strike) { g.strike = 0; g.S = s; g.ballP = s.ball.p; const a = g.closeStrike(s, c); if (!a) return false; a.finish = true; g.aer = a; } const pred = g.seq ? [{ t: 0, p: s.ball.p, v: s.ball.v }] : g.carry || g.aer ? readPath(ph, s, path) : null; if (!pred) { if (hit < 0 && k > 30) break; }
+      const o = pred ? g.think(s, pred, 'attack', 1 / 120) : { throttle: 1 }; ph.control(0, o); ph.control(1, foes[0] && foes[0].onGround ? { throttle: 0.5 } : {}); ph.control(2, foes[1] && foes[1].onGround ? { throttle: 0.5 } : {});
+      if (g.seq || g.carry || g.aer) airAssist(ph, team, s, 1 / 120); ph.step(1); const A = ph.read(); touchHelp(ph, team, A, false);
+      if (ph.goal() === 0) { ok = true; break; } if (done && done(g, A)) { ok = true; break; } const q = g.seq, fired = !done && ((q && (q.fl || q.kind === 'airflip')) || (!q && !g.carry)); /* (or on the way through it) */ if (fired && hit < 0 && A.cars[0].hitTick > h0 && A.cars[0].hitTick >= A.tick - 2) hit = k;
+      if (!done && hit >= 0 && k - hit === 12) { ok = ph.predict(66, 4).some((b) => b.p[1] > GOAL_Y + 40 && Math.abs(b.p[0]) < 850 && b.p[2] < 620); break; }
+    }
+    return ok;
+  };
+  /** What has been done in this match already comes to mind less often. */
+  Bot.prototype.fancy = function (l) { const s = (this.mind && this.mind.seen) || {}, w = l.map((x) => x[1] / (1 + 1.5 * (s[x[2] || x[0]] || 0))); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < l.length; i++) if ((r -= w[i]) <= 0) return l[i][0]; return l[0][0]; };
+  /** On the roof, in range: which flick goes in from here? */
+  Bot.prototype.seeFlick = function (S, c, gd, dir, ang, now) { // now: no time to wait for the right moment
+    const M = this.mind; if (!M || !M.phys || (!now && (S.tick % 4 || Math.random() > P.mindFl * (0.35 + 0.65 * this.sk.k.flk) * clamp(this.sk.q.flk, 0.6, 1.5)))) return null; const way = this.fancy(FLK.map((k) => [k, FL[k].j >= 0.2 ? 0.4 + this.sk.k.flk : 1])), s = { kind: 'flick', way, t: 0, fx: 0.8, rx: clamp(ang * 1.4, -0.75, 0.75), aim: this.gapDir(S, c, S.ball.p), shot: true, dir: Math.random() < 0.5 ? 1 : -1 };
+    return this.imagine(S, (g) => { g.seq = Object.assign({}, s, { aim: mul(s.aim, this.sign) }); }, 230) ? s : null;
+  };
+  /** Up in the air with a flip: which flip, or which turn before it? */
+  Bot.prototype.seeFlip = function (S, c, gD) {
+    const M = this.mind; if (!M || !M.phys || S.tick % 3 || gD > P.mindGd || gD < 400 || len(sub(S.ball.p, c.p)) > P.mindNear || Math.random() > P.mindAir * (0.3 + 0.7 * (this.gotReset ? this.sk.k.rst : this.sk.k.aer))) return null; const sty = this.resetSty;
+    const w = this.fancy([['flip', 5, '-'], ['twister', 1], ['helix', 1], ['loop', 1], ['carousel', 1], ['hesi', 1]]); if (w !== 'flip' && gD < 1500) return null;
+    const rb = norm(flat(add(sub(S.ball.p, c.p), mul(sub(S.ball.v, c.v), 0.18)))), tg = norm(flat(sub([(Math.random() - 0.5) * 1200, this.sign * GOAL_Y, 0], S.ball.p))), mx = Math.random(), wd = add(mul(rb, 0.25 + mx), mul(tg, 1.1 - mx)); // (toward the ball and toward the goal, some way between)
+    const a = Math.atan2(wd[1], wd[0]) + (Math.random() - 0.5) * 1.1, f = norm(flat(c.f)), fx = Math.cos(a) * f[0] + Math.sin(a) * f[1], rx = -Math.cos(a) * f[1] + Math.sin(a) * f[0];
+    const s = w === 'flip' ? { kind: 'airflip', t: 0, fx, rx } : { kind: 'airshow', t: 0, way: w, k: /carousel|hesi/.test(w) ? 1 : [1, 0.8, 0.62, 0.5][Math.floor(Math.random() * 4)], flip: 1, dir: Math.random() < 0.5 ? 1 : -1 };
+    const go = (g) => { g.seq = Object.assign({}, s); if (w === 'flip') { g.resetFlipT = 0; g.resetN = 1; } }; if (!this.imagine(S, go, 200)) return null; if (w === 'flip') s.sty = sty; return s;
+  };
+  Bot.prototype.takeFlip = function (S, c, gD, dt, out) {
+    const q = this.seeFlip(S, c, gD); if (!q) return false; this.saw = (this.saw || 0) + 1; this.carry = null; this.aer = null; this.seq = q;
+    if (q.kind === 'airflip') { this.resetFlipT = S.tick / 120; this.resetN = this.airResets || 1; const back = q.fx < -0.6, side = Math.abs(q.rx) > 0.8; if (this.gotReset) { this.resetBack = back; this.resetSide = side; if (side) this.will('airside', 0.4); if (back) this.will('musty', 0.4); } else { this.resetFlipT = null; if (side || back) { this.airFl = back ? 'airmusty' : 'airside'; this.airFlT = S.tick / 120; this.will(this.airFl, 0.4); } } }
+    this.runSeq(c, dt, out); return true;
+  };
+  /** Carrying it, no flip left: a turn in mid-air and then through the ball with the boost - or straight through it? */
+  Bot.prototype.seeLate = function (S, c, K, gD) {
+    const M = this.mind; if (!M || !M.phys || S.tick % 7 || gD > P.mindGd - 300 || gD < 700 || c.boost < 14 || K.t < 0.12 || Math.random() > P.mindLate * (0.3 + 0.7 * this.sk.k.adr)) return null;
+    const w = this.fancy([['strike', 2, '-'], ['twister', 1], ['helix', 1], ['loop', 1]]), s = w === 'strike' ? null : { kind: 'airshow', t: 0, way: w, k: [0.8, 0.62, 0.5][Math.floor(Math.random() * 3)], flip: 0, dir: Math.random() < 0.5 ? 1 : -1 };
+    return this.imagine(S, (g) => { if (s) g.seq = Object.assign({}, s); else { g.strike = 1; } }, 210) ? { seq: s } : null;
+  };
+  /** Carrying the ball in the air: is there a flip reset in it, and which one? */
+  Bot.prototype.seeReset = function (S, c, K, gD) {
+    const M = this.mind; if (!M || !M.phys || S.tick % 12 || K.rs || this.gotReset || gD < 2300 || gD > 7600 || c.boost < 12 || S.ball.p[2] < 480 || Math.random() > P.mindRs * this.sk.k.rst * clamp(this.sk.q.rst, 0.3, 1.5)) return false; if (S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, S.ball.p)) < P.rsOpp)) return false;
+    const sty = this.fancy([['plain', 2, 'flipreset'], ['arsenalreset', 1], ['overreset', 1], ['barrelreset', 1], ['twistreset', 1]]); if (!this.imagine(S, (g) => { g.carry = { t: 1, nm: 1, plan: 'reset', shF: 1, rsOk: true, wantRs: sty }; }, 260, (g) => g.gotReset > 0)) return false; K.plan = 'reset'; K.rsOk = true; K.wantRs = sty; K.rsN = 0; return true;
+  };
   Bot.prototype.dribble = function (S, pred, c, out, dt) {
     const D = this.drib, now = S.tick / 120, ball = S.ball, g = this.sign, rel = sub(ball.p, c.p), side = len(flat(rel)); D.t += dt;
     if (!D.on && P.turtleK && D.tt === undefined) { D.tt = Math.random() < P.turtleK * clamp(this.sk.q.rst, 0.2, 1.6) && len(flat(ball.v)) < 900 && !S.cars.some((o) => o.team !== c.team && !o.demoed && len(sub(o.p, ball.p)) < 1300); }
@@ -624,7 +679,8 @@
     const ang = Math.atan2(dot(dir, c.r), dot(dir, c.f)), rvl = sub(ball.v, c.v);
     if (D.pop == null && on > 0.35) D.pop = Math.random() < odds(P.dbPop, this.sk.q.adr) * (this.sk.q.flk > 1.25 ? 0.3 : 1); // up for an air dribble - or he keeps it on the roof for the flick
     D.lead = D.pop && gd < 6000 && gd > 2300 ? P.hpFwd : sp < P.dbGo && Math.abs(ang) < 0.5 ? P.dbLead : 14; if (D.pop && on > 0.35 && dot(rel, c.f) > P.hpFwd - 18 && side < 85 && rel[2] < 160 && gd > 2300 && gd < 5600 && c.boost > P.hpBst && Math.abs(ang) < 0.45 && !opp.some((o) => o.d < P.hpOpp)) { this.drib = null; this.dbCd = now + 2; this.pops = (this.pops || 0) + 1; this.did('groundpop'); this.seq = { kind: 'hoodpop', t: 0 }; return this.runSeq(c, dt, out); }
-    const slip = on > P.dbSlipT && side > P.dbSlip && dot(rvl, rel) > 0; if (on > (foe ? 0.12 : 0.25) && side < P.dbSide && rel[2] < 172 && (foe || slip || gd < P.dbRange * clamp(this.sk.q.flk, 0.9, 1.45) && Math.abs(ang) < P.flLine && (sp > P.flFast || gd < P.flLast) && len(flat(rvl)) < P.flCalm || on > P.dbMaxT)) {
+    if (on > 0.2 && gd < P.mindGd && gd > 900 && side < P.dbSide && rel[2] < 172 && Math.abs(ang) < 1.1) { let q = this.seeFlick(S, c, gd, dir, ang); if (!q && foe && this.mind && on > 0.25 && !D.saw) { D.saw = 1; for (let k = 0; k < P.mindMany && !q; k++) q = this.seeFlick(S, c, gd, dir, ang, true); } if (q) { this.drib = null; this.dbCd = now + 1.5; this.flicks = (this.flicks || 0) + 1; this.saw = (this.saw || 0) + 1; this.seq = q; return this.runSeq(c, dt, out); } }
+    const slip = on > P.dbSlipT && side > P.dbSlip && dot(rvl, rel) > 0; if (on > (foe ? 0.12 : 0.25) && side < P.dbSide && rel[2] < 172 && (foe || slip || (!this.mind || !P.mindOn || gd < P.mindMust) && gd < P.dbRange * clamp(this.sk.q.flk, 0.9, 1.45) && Math.abs(ang) < P.flLine && (sp > P.flFast || gd < P.flLast) && len(flat(rvl)) < P.flCalm || on > P.dbMaxT)) {
       if (gd < P.dbFar && Math.abs(ang) < 1.1) { this.drib = null; this.dbCd = now + 1.5; this.flicks = (this.flicks || 0) + 1; const a = clamp(ang, -0.9, 0.9), l = Math.random(); this.seq = { kind: 'flick', way: l < 0.05 ? 'r180' : l < 0.1 ? 'late' : this.pickFlick(gd < P.flShot && Math.abs(ang) < P.flShotA && dot(flat(c.v), dir) > P.flShotV && len(flat(rvl)) < P.flShotR, foe ? P.flQuick : 0), t: 0, fx: 0.8, rx: clamp(a * 1.4, -0.75, 0.75), aim: gd < P.flShot ? this.gapDir(S, c, ball.p) : dir, shot: gd < P.flShot }; return this.runSeq(c, dt, out); }
       if (foe) return quit();
     }
@@ -1059,7 +1115,7 @@
       const zEnd = S.ball.p[2] + S.ball.v[2] - 325; // (it takes about a second)
             if (K.chain || K.cab ? d > 330 || rel[2] < -20 || c.p[2] < 330 || c.boost < 3 || S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, S.ball.p)) < 230) :hasFlip(c) && this.gotReset && !K.chain && !K.cab || (K.rsN || 0) >= P.rsTries * lk || K.t < 0.15 || gD < P.rsMinD / lk || gD > P.rsMaxD || zEnd < P.rsMinZ - 120 * (lk - 1) || c.p[2] < P.rsMinZ - 180 - 80 * (lk - 1) || d > 360 * Math.sqrt(lk) || len(w) > P.rsRel * lk || rel[2] < 0 || c.boost < 5 || dot(S.ball.v, toGoal) < P.rsPace / lk || Math.hypot(S.ball.v[0], S.ball.v[1], Math.min(0, S.ball.v[2] - 500)) > P.rsKeep) return false; // (too fast: the car could not keep up)
       if (S.cars.some((q) => q.team !== c.team && !q.demoed && len(sub(q.p, S.ball.p)) < P.rsOpp / lk)) return false;
-      K.rs = { n: norm(add(mul(norm(rel), 0.6), mul(norm(add(mul(toGoal, 0.8), [0, 0, 0.6])), 0.4))), at: now }; if (K.chain && hasFlip(c)) { const fg = dot(norm(flat(c.f)), toGoal); if (P.dbgCh) P.dbgCh.push(+fg.toFixed(2)); K.rs.sty = P.forceCh || pickOf(gD < 4300 && Math.random() < 0.45 ? ['jakze', 'jakze', 'rapid', 'tko'] : ['stallreset', 'maktuf', 'maktuf', 'murie', 'murie', 'shay']); K.chd = 1; K.rs.heli = 0; K.chain = false; } else if (K.cab) { K.rs.sty = 'cabbage'; K.rs.heli = 0; K.cab = false; } else if (K.rs.sty === undefined && !P.forceRs && Math.random() < P.evK * this.sk.k.rst) { K.rs.sty = 'evample'; K.rs.heli = 0; } if (P.forceRs && !K.chd) { K.rs.sty = P.forceRs; K.rs.heli = 0; } if (K.rs.sty === undefined && Math.random() < 0.13 * this.sk.k.rst) { K.rs.sty = 'arsenalreset'; K.rs.heli = 0; } if (K.rs.sty === 'arsenalreset') K.rs.n = norm(add(mul(norm(rel), 0.45), mul(norm(add(toGoal, [0, 0, 0.12])), 0.55))); K.rsN = (K.rsN || 0) + 1; this.rsTried = (this.rsTried || 0) + 1;
+      K.rs = { n: norm(add(mul(norm(rel), 0.6), mul(norm(add(mul(toGoal, 0.8), [0, 0, 0.6])), 0.4))), at: now }; if (K.chain && hasFlip(c)) { const fg = dot(norm(flat(c.f)), toGoal); if (P.dbgCh) P.dbgCh.push(+fg.toFixed(2)); K.rs.sty = P.forceCh || pickOf(gD < 4300 && Math.random() < 0.45 ? ['jakze', 'jakze', 'rapid', 'tko'] : ['stallreset', 'maktuf', 'maktuf', 'murie', 'murie', 'shay']); K.chd = 1; K.rs.heli = 0; K.chain = false; } else if (K.cab) { K.rs.sty = 'cabbage'; K.rs.heli = 0; K.cab = false; } else if (K.rs.sty === undefined && !P.forceRs && Math.random() < P.evK * this.sk.k.rst) { K.rs.sty = 'evample'; K.rs.heli = 0; } if (K.wantRs && !K.chd) { if (K.wantRs !== 'plain') { K.rs.sty = K.wantRs; K.rs.heli = 0; } else { K.rs.sty = null; } } if (P.forceRs && !K.chd) { K.rs.sty = P.forceRs; K.rs.heli = 0; } if (K.rs.sty === undefined && Math.random() < 0.13 * this.sk.k.rst) { K.rs.sty = 'arsenalreset'; K.rs.heli = 0; } if (K.rs.sty === 'arsenalreset') K.rs.n = norm(add(mul(norm(rel), 0.45), mul(norm(add(toGoal, [0, 0, 0.12])), 0.55))); K.rsN = (K.rsN || 0) + 1; this.rsTried = (this.rsTried || 0) + 1;
     }
     const Q = K.rs, over = Q.sty === 'evample'; if (over) { const h = add([0, 0, -1], mul(toGoal, 0.22)); Q.n = norm(h); } let n = Q.n; if (now - Q.at > P.rsTime * (over ? 1.15 : CH[Q.sty] && Q.sty !== 'stallreset' ? 1.35 : 1) || d > (over ? 620 : 480)) { K.rs = null; return false; }
     if (Q.st && (Q.sty === 'jakze' || Q.sty === 'rapid' || Q.sty === 'tko') && now - Q.st < 0.7 && c.hitTick >= 0 && S.tick - c.hitTick < 4) { this.did(Q.sty); this.resetFlipT = now; this.resetSty = Q.sty; this.resetN = 1; this.resetSide = this.resetBack = this.resetHeli = false; this.chT = null; K.rs = null; return false; } // (these finish: the front flip takes him through the ball)
@@ -1165,6 +1221,8 @@
     if (this.gotReset && hasFlip(c) && gD > 2600 && this.pp !== this.gotReset) { this.pp = this.gotReset; const l = Math.random(), kk = this.sk.k.flk; K.trick = P.forceTr || (l < P.muK * kk ? 'mustypop' : l < (P.muK + P.stK) * kk ? 'airstall' : null); }
     if (K.trick && !hasFlip(c)) K.trick = null;
     if (K.trick) { const rel = sub(ball.p, c.p), dd = len(rel); if (K.trick === 'airstall' ? dd > 118 && c.hitTick < S.tick - 5 && dd < 420 : dd > 118 && dd < 215 && rel[2] > 40 && !c.onBall && c.hitTick < S.tick - 5) { const st = K.trick === 'airstall'; this.seq = { kind: 'airtrick', t: 0, st }; if (st) this.did(K.trick); else this.will(K.trick, 0.45); K.trick = null; this.runSeq(c, dt, out); return out; } }
+    if (this.mind && hasFlip(c) && this.takeFlip(S, c, gD, dt, out)) return out;
+    if (this.mind) { if (!hasFlip(c) && !K.rs) { const q = this.seeLate(S, c, K, gD); if (q) { this.saw = (this.saw || 0) + 1; this.carry = null; if (q.seq) { this.shows = (this.shows || 0) + 1; this.seq = q.seq; this.runSeq(c, dt, out); return out; } this.aer = this.closeStrike(S, c); if (this.aer) { this.aer.finish = true; return this.aerial(S, pred, c, out, dt); } } } this.seeReset(S, c, K, gD); }
     // a flip in hand: into the ball the moment that is a shot
     if (P.flipReset && this.flipShot(S, c, gD, out)) return out;
     // (off the wall the ball is brought on toward the goal first)
@@ -1969,6 +2027,7 @@
     if (P.airCarry && A.dribble && (touched || caught) && !c.onGround && c.boost > P.carryBoost && toGoalD > P.carryNotShot && len(sub(S.ball.p, c.p)) < P.carryStart && S.ball.p[2] > c.p[2] + 40) {
       this.aer = null; this.carry = { t: 0 }; return this.airCarry(S, c, out, dt, pred);
     }
+    if (this.mind && !A.save && !c.onGround && hasFlip(c) && A.el > 0.12 && len(sub(S.ball.p, c.p)) < P.mindNear && this.takeFlip(S, c, toGoalD, dt, out)) return out; // (still the flip of the jump in hand, and the ball near)
     if (P.flipReset && this.gotReset && !A.save && this.flipShot(S, c, toGoalD, out)) return out; // a flip won back: use it in the finish
     if (T < -0.15 || (c.onGround && A.el > 0.4)) {
       // a touch made (or missed) and still up with boost: look for the next one (the start of an air dribble)

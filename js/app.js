@@ -1419,7 +1419,7 @@
     if (!live) return;
     const cv = $('#pitch');
     const mm = state.T.matches[live.mid];
-    if (!live.pitch) { live.pitch = live.rewatch ? (live.exact || live.made ? new window.RLRewatch.Pitch(cv, live.teams.a, live.teams.b, live.res.games, live.rec) : new window.RLPitch(cv, live.teams.a, live.teams.b)) : live.phys ? new window.RLPhysPitch(cv, getTeam(mm.a), getTeam(mm.b)) : new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); live.pitch.when = decWhen(state.T); if (live.pitch.theme && state.T.title) live.pitch.theme = Object.assign({}, live.pitch.theme, { short: (state.T.title.match(/RLCS|EWC|Worlds|Major|Open|Cup|Coupe|Copa|Pokal|Feer|Kick-Off/i) || [''])[0].toUpperCase() || undefined }); }
+    if (!live.pitch) { live.pitch = live.rewatch ? (live.exact || live.made ? new window.RLRewatch.Pitch(cv, live.teams.a, live.teams.b, live.res.games, live.rec) : new window.RLPitch(cv, live.teams.a, live.teams.b)) : live.phys ? new (window.RLAheadPitch || window.RLPhysPitch)(cv, getTeam(mm.a), getTeam(mm.b)) : new window.RLPitch(cv, getTeam(mm.a), getTeam(mm.b)); live.pitch.theme = themeOf(state.T.theme); live.pitch.when = decWhen(state.T); if (live.pitch.theme && state.T.title) live.pitch.theme = Object.assign({}, live.pitch.theme, { short: (state.T.title.match(/RLCS|EWC|Worlds|Major|Open|Cup|Coupe|Copa|Pokal|Feer|Kick-Off/i) || [''])[0].toUpperCase() || undefined }); }
     else live.pitch.attach(cv);
     if (live.phys && window.RLRewatch && !live.pitch.recording) window.RLRewatch.record(live.pitch); // for watching it again
     live.pitch.stadium = (stadiumOf(live.gi, mm.bo) || {}).id;
@@ -1855,10 +1855,11 @@
   /** n goals out of the library, all different: moves that are in already come up less, goals of the last events not at all. */
   function drawBank(n, seen, N) { // (N players a side: goals out of whole matches, without a reset, only with everybody there)
     const used = bankUsed(), keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), out = [], cs = new Set();
+    let other = N === 3 && n > 4 ? (Math.random() < 0.5 ? 1 : 2) : 0; // (one or two of another kind: a pinch, a skim, a psycho)
     for (let k = 0; k < n; k++) {
-      let top = null, tv = -1; BANK.head.forEach((g) => { if (old.has(g.id) || out.includes(g) || (!g.r && N < 3)) return; const c = g.m.slice().sort().join(); if (cs.has(c)) return;
+      let top = null, tv = -1; BANK.head.forEach((g) => { if (old.has(g.id) || out.includes(g) || (!g.r) !== (k < other)) return; const c = g.m.slice().sort().join(); if (cs.has(c)) return;
         const rare = g.m.reduce((a, x) => a + (x === 'airdribble' ? 0 : 1 / (1 + 2.5 * (seen[x] || 0))), 0) / Math.max(1, g.m.length - 0.4), v = (0.25 + Math.random()) * (0.35 + rare) * (g.d / 12) ** 1.6; if (v > tv) { tv = v; top = g; } });
-      if (!top) break; out.push(top); cs.add(top.m.slice().sort().join()); top.m.forEach((x) => { seen[x] = (seen[x] || 0) + 1; });
+      if (!top) { if (k < other) { other = k; k--; continue; } break; } /* (none of that kind left: another flip reset) */ out.push(top); cs.add(top.m.slice().sort().join()); top.m.forEach((x) => { seen[x] = (seen[x] || 0) + 1; });
     }
     try { localStorage.setItem(BANK_KEY, JSON.stringify(used.concat(out.map((g) => g.id)).slice(-500))); } catch (e) { /* storage full or blocked */ } return out;
   }
@@ -4544,7 +4545,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-09a', items: [
+  const WHATS_NEW = { v: '2027-01-10a', items: [
+    ['🎨', 'More variety in the goals you watch', 'Players look ahead: they go for a flick, a flip or a turn in mid-air when they see it going in. And a watched match is played a few seconds ahead, so a plain goal can be played again until the same team scores a better one. Who scores and how often stays the same.'],
+    ['📚', 'The library of goals has grown', 'More ceiling shots, double taps, skims and pinches, and many more combinations for the top 10.'],
     ['🤯', 'A library of outrageous goals', 'Double and triple flip resets, from one end of the pitch to the other, ceiling shots into a reset, skims, double taps: hundreds of goals played in the physics engine against a defended goal. The top 10 and the goal of the tournament come from there when nobody watched the match. Every goal in a list is different, and there is no waiting any more.'],
     ['🧤', 'Top goals have to beat somebody', 'Every goal of the top 10 and the goal of the tournament now needs a proper flip reset: wheels on the ball, then hit in with that flip. Only a psycho, a pinch, a fast redirect or a wall read gets in without one. Open goals never count: there is always a defender to beat.'],
     ['🎥', 'Goal replays: ball cam or crowd cam', 'The goal of the tournament and the top 10 are shown with the cameras of a match, and you can switch between the two. The goal of the tournament now always has a flip reset in it, unless it is a psycho or a redirect. In the ceremony you can pick any goal of the top 10 and watch it.'],
@@ -4733,7 +4736,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: a library of outrageous goals for the top 10.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: much more variety in the goals of live matches.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

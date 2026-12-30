@@ -25,7 +25,7 @@ for f in sys.argv[3:]:
 L.sort(key=lambda x: (-x['d'], -x['sp'])); seen = {}; K = []
 for x in L:
     c = '+'.join(sorted(x['mech'])); n = seen.get(c, 0)
-    if n >= 3 or (x['d'] < float(os.environ.get('MIND', 0)) and not (not x['reset'] and x['sp'] >= 150)): continue # (a pinch at 150 km/h needs no difficulty)
+    if n >= 3 or (x['d'] < float(os.environ.get('MIND', 0)) and not (not x['reset'] and (x['sp'] >= 150 or any(re.search('skim|psycho|fullfield', k) for k in x['mech'])))): continue # (a pinch at 150 km/h or a skim needs no difficulty)
     seen[c] = n + 1; K.append((n, x))
 K.sort(key=lambda q: (q[0], -q[1]['d'])); K = [x for n, x in K[:cap]]
 def num(v, o):

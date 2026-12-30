@@ -11,18 +11,19 @@
   function Phys(M) { this.M = M; this.cars = []; this.cp = M._malloc(4 * 20); }
 
   /** Load the engine and the arena once; resolves to a Phys. */
-  Phys.load = function () {
-    if (Phys._loading) return Phys._loading;
+  Phys.load = function () { return Phys._loading || (Phys._loading = Phys.fresh()); };
+  /** A second arena of its own, in which the players try things out in their heads (js/phys/bots.js, imagine). */
+  Phys.spare = function () { return Phys._spare || (Phys._spare = Phys.fresh()); };
+  Phys.fresh = function () {
     const make = global.RocketSimWasm;
     if (typeof make !== 'function') return Promise.reject(new Error('physics engine script not loaded'));
-    Phys._loading = make().then((M) => {
+    return make().then((M) => {
       const b64 = global.RS_ARENA_B64;
       const bin = typeof atob === 'function' ? Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) : Uint8Array.from(Buffer.from(b64, 'base64'));
       const p = M._malloc(bin.length); M.HEAPU8.set(bin, p);
       M._rs_init(p, bin.length);
       return new Phys(M);
     });
-    return Phys._loading;
   };
 
   /** A new match: nBlue + nOrange Octanes, 120 ticks per second, at a kickoff. */
