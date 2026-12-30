@@ -4389,7 +4389,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-06b', items: [
+  const WHATS_NEW = { v: '2027-01-07a', items: [
+    ['🎯', 'Creative shots find the net', 'Players wait for the ball to settle before the flip, aim for the gap the defenders leave, and keep the big flicks for when they are lined up in front of goal. The spin of the car now counts in a flick, as in the real game.'],
     ['🎩', 'More creative shots again', 'Players flick when an opponent closes in or just before the ball slides off, carry it faster toward goal, and try a turn in mid-air when a flip reset does not come. The physics stay the same.'],
     ['🚀', 'Matches fly like the real game', 'In the air a car is never pushed harder than its own boost can push it. Air dribbles, flip resets and flicks are flown for real: players put height first, feather the boost, and a reset needs the wheels squarely on the ball. So they fail sometimes, and one that works means something.'],
     ['🚗', 'Dribbles without glue', 'The ball on the roof is no longer held there. Players drive under it to keep it, and touches send it off at a speed the hit can explain.'],
@@ -4573,7 +4574,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: more creative shots in matches, on real physics.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: creative shots now score more often.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
