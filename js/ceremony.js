@@ -163,7 +163,7 @@
       mark('top'); sfx('whoosh');
       stage.innerHTML = `<div class="sc-road sc-top"><h2>${esc(o.top.title())}</h2><p class="sc-sub">By how difficult the mechanics are</p><div class="sc-toplist" aria-live="polite"></div></div>`;
       const box = stage.querySelector('.sc-toplist'), t0 = Date.now(); let skip = false; S.advance = () => { skip = true; };
-      while (o.top.busy() && !skip && Date.now() - t0 < 25000) { const [i, n] = o.top.busy(); box.innerHTML = `<p class="tg-wait"><span class="tg-bar"><i style="width:${Math.round(i / n * 100)}%"></i></span>Playing out the goals nobody watched: ${i} of ${n}</p>`; await new Promise((r) => S.timers.push(setTimeout(r, 200))); if (S.dead) return; }
+      while (o.top.busy() && !skip && Date.now() - t0 < 60000) { const [i, n] = o.top.busy(); box.innerHTML = `<p class="tg-wait"><span class="tg-bar"><i style="width:${Math.round(i / n * 100)}%"></i></span>Playing out the goals nobody watched: ${i} of ${n}</p>`; await new Promise((r) => S.timers.push(setTimeout(r, 200))); if (S.dead) return; }
       S.advance = null; const rows = o.top.rows(); if (!rows.length) return; stage.querySelector('h2').textContent = o.top.title();
       box.innerHTML = rows.join(''); const gap = reduce() ? 0 : 420;
       [...box.children].reverse().forEach((x, i, l) => later(300 + i * gap, () => { x.classList.add('in'); sfx(i === l.length - 1 ? 'impact' : 'count'); if (box.scrollHeight > box.clientHeight) x.scrollIntoView({ block: 'nearest' }); }));
@@ -223,11 +223,12 @@
     // more seconds on the title card if it is not there yet; then the real style, speed and recording are shown
     const t0 = Date.now();
     if (g.pending && !g.reel) {
-      let tm = 0, skip = null;
-      const hit = await Promise.race([g.pending, new Promise((r) => { tm = setTimeout(r, 12000); S.timers.push(tm); skip = r; S.advance = r; })]);
-      clearTimeout(tm); if (S.advance === skip) S.advance = null;
+      let tm = 0, skip = null, gone = false; const box = stage.querySelector('.cer-goal-title'); S.timers.push(setTimeout(() => { if (!g.reel && box.isConnected) box.insertAdjacentHTML('beforeend', '<p class="cer-load" role="status">Getting the replay ready…</p>'); }, 2500));
+      const hit = await Promise.race([g.pending, new Promise((r) => { tm = setTimeout(r, 60000); S.timers.push(tm); skip = () => { gone = true; r(); }; S.advance = skip; })]);
+      clearTimeout(tm); { const l = stage.querySelector('.cer-load'); if (l) l.remove(); } if (S.advance === skip) S.advance = null;
       if (S.dead) return;
       if (hit) { g.reel = hit.reel; const c = stage.querySelector('.cer-chips'); if (c) c.innerHTML = chips(); } else if (g.cancel) g.cancel();
+      if (gone) return; // (he did not want to wait: on to the next scene)
     }
     if (Date.now() - t0 < 2600) await wait(2600 - (Date.now() - t0));
     if (S.dead) return;
