@@ -84,7 +84,7 @@
     const next = () => { if (S.advance) { const f = S.advance; S.advance = null; f(); } };
     el.querySelector('.cer-next').addEventListener('click', next);
     el.querySelector('.cer-skip').addEventListener('click', finish);
-    S.onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(); } else if (ev.key === ' ' || ev.key === 'ArrowRight' || ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); next(); } };
+    S.onKey = (ev) => { if (/^( |Enter)$/.test(ev.key) && ev.target && ev.target.closest && ev.target.closest('.tg-r, .cer-cams')) return; /* (that button, not the next scene) */ if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(); } else if (ev.key === ' ' || ev.key === 'ArrowRight' || ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); next(); } };
     document.addEventListener('keydown', S.onKey, true);
     const wait = (ms) => new Promise((res) => { const t = setTimeout(() => { S.advance = null; res(); }, ms); S.timers.push(t); S.advance = () => { clearTimeout(t); res(); }; });
     const later = (ms, f) => S.timers.push(setTimeout(() => { if (!S.dead) f(); }, ms));
@@ -167,7 +167,15 @@
       S.advance = null; const rows = o.top.rows(); if (!rows.length) return; stage.querySelector('h2').textContent = o.top.title();
       box.innerHTML = rows.join(''); const gap = reduce() ? 0 : 420;
       [...box.children].reverse().forEach((x, i, l) => later(300 + i * gap, () => { x.classList.add('in'); sfx(i === l.length - 1 ? 'impact' : 'count'); if (box.scrollHeight > box.clientHeight) x.scrollIntoView({ block: 'nearest' }); }));
-      await wait(300 + rows.length * gap + 6500);
+      // every goal in the list can be watched: the ceremony waits, and the list is back afterwards
+      const bt = el.querySelector('.cer-next'), nextHTML = bt.innerHTML, html = stage.innerHTML; let pick = -1, stay = 300 + rows.length * gap + 14000;
+      const list = stage.querySelector('.sc-top'); for (;;) {
+        const box2 = stage.querySelector('.sc-toplist'); box2.onclick = (ev) => { const r = ev.target.closest('.tg-r'); if (!r) return; pick = +r.dataset.i; if (S.advance) { const f = S.advance; S.advance = null; f(); } };
+        pick = -1; await wait(stay); if (S.dead || pick < 0) return;
+        const g = o.top.goal(pick), at = pick; if (!g) continue; bt.innerHTML = 'Back to list';
+        await goalScene(stage, g, { goal: 'No. ' + (at + 1) + ' of the top goals' }, wait, S); if (S.dead) return; if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
+        bt.innerHTML = nextHTML; stage.innerHTML = ''; stage.appendChild(list); list.querySelectorAll('.tg-r').forEach((x) => x.classList.add('in')); const r = list.querySelectorAll('.tg-r')[at]; if (r) r.focus({ preventScroll: true }); stay = 120000;
+      }
     };
     const sceneRoad = async () => {
       mark('road'); sfx('tab');
@@ -230,7 +238,7 @@
         <div class="cer-rp-top"><span class="cer-rec"><i></i>Replay</span>
           <span class="cer-board"><b style="--c:#1f8bff">${esc(g.A.tag || g.A.name)}</b><em>${before[0]}</em><span>–</span><em>${before[1]}</em><b style="--c:#f2542d">${esc(g.B.tag || g.B.name)}</b></span>
           <span class="cer-rp-clock">${esc(g.clock)}</span></div>
-        <div class="cer-pitch ${e.side === 'A' ? 'to-r' : 'to-l'}"><canvas width="1100" height="820" aria-label="Replay of the goal on a top-down pitch"></canvas><span class="cer-slow">Slow motion</span></div>
+        <div class="cer-pitch ${e.side === 'A' ? 'to-r' : 'to-l'}"><canvas width="1100" height="820" aria-label="Replay of the goal on a top-down pitch"></canvas><span class="cer-slow">Slow motion</span><div class="cer-cams" role="group" aria-label="Camera"><button type="button" data-c="ball">Ball cam</button><button type="button" data-c="crowd">Crowd cam</button></div></div>
         <div class="cer-rp-cap"><b>${esc(e.scorer)}</b> <span>${comboName(e) ? esc(comboName(e)) + ' · ' : ''}${esc(atk.name)} · ${e.speed} km/h${e.assist ? ' · assist ' + esc(e.assist) : ''}</span></div>
       </div>`;
     const cv = stage.querySelector('canvas'), wrap = stage.querySelector('.cer-pitch');
@@ -244,8 +252,10 @@
     const draw = (dt, cd, simDt) => { if (view && !view.lost) view.render(dt, cd, simDt); else pitch.render(dt, cd); };
     const GT = real ? pitch.duration : 8.8; // staged: the goal lands 8.8 s after kickoff, enough for the director to build it up
     const game = { events: [Object.assign({}, e, { t: GT, ot: false })], ot: false };
-    // a goal with several mechanics is shown from close by, at its real speed (js/pitch3d.js, the freestyle camera), so that they can be seen
-    const close = real && e.facts && (e.facts.mech || []).length > 1; if (close) pitch.free = { i: Math.max(0, (g.reel.names || []).indexOf(e.scorer)), dir: e.side === 'B' ? -1 : 1, tF: GT - 0.7, end: GT, goal: true };
+    // the cameras of a match: ball cam behind the scorer, or the crowd cam. The choice is kept
+    const close = real && e.facts && (e.facts.mech || []).length > 1, who = real ? (g.reel.names || []).indexOf(e.scorer) : -1; if (who >= 0) pitch.star = who;
+    const camBox = stage.querySelector('.cer-cams'), setCam = (c) => { if (view) { view.cam.mode = c === 'ball' ? 'ballcam' : 'broadcast'; view.lastMode = null; } camBox.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.c === c)); };
+    if (!view) camBox.remove(); else { let c0 = 'ball'; try { c0 = localStorage.getItem('rlsim.goalcam') || 'ball'; } catch (err) { /* blocked */ } setCam(c0); camBox.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; setCam(b.dataset.c); try { localStorage.setItem('rlsim.goalcam', b.dataset.c); } catch (err) { /* blocked */ } }); }
     let t = 0, last = performance.now(), fired = 0;
     const startedAt = last;
     await new Promise((res) => {
@@ -256,8 +266,8 @@
         if (now - startedAt < 900) { draw(dt, now - startedAt < 450 ? '3' : 'GO!', 0); S.raf = requestAnimationFrame(frame); return; }
         const slow = !fired && GT - t < 1.4;
         wrap.classList.toggle('slow', slow);
-        if (!close && GT - t < 3.2) wrap.classList.add('zoom');
-        const rate = fired ? 0.5 : slow ? 0.35 : close ? 0.8 : 1.25;
+        if (!view && GT - t < 3.2) wrap.classList.add('zoom');
+        const rate = fired ? 0.5 : slow ? 0.35 : close ? 0.9 : 1.25;
         const t0 = t; t += dt * rate;
         try {
           pitch.update(t, t - t0, game, false);

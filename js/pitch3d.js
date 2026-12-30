@@ -3891,6 +3891,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
     } else if (mode === 'ballcam') {
       // behind the player on the ball (the last to touch it, or the closest), looking at the ball
       const P = this.pitch;
+      if (P.star != null && P.cars[P.star]) { this.focus = P.cars[P.star]; this.focusT = this.real; } // (a goal's replay: the scorer, all the way)
       if (!this.focus || this.real - this.focusT > 2.5 || this.focus.dead > 0) {
         const near = P.cars.filter((k) => !(k.dead > 0)).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
         const pickK = P.lastTouch && !(P.lastTouch.dead > 0) && Math.hypot(P.lastTouch.x - b.x, P.lastTouch.y - b.y) < 2600 ? P.lastTouch : near;
@@ -3970,7 +3971,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
     // player names over the cars
     this.carViews.forEach((cv, i) => {
       const k = S.cars[i] || cv.k;
-      if (k.dead > 0 || !cv.root.visible || this.pitch.free) return;
+      if (k.dead > 0 || !cv.root.visible || this.pitch.free || (this.cam.mode === 'ballcam' && this.pitch.star != null && this.pitch.cars[this.pitch.star] === k)) return; // (seen from behind the scorer his name would lie on the ball)
       const p = cv.root.position, s = this.screenOf(p.x, p.y + 1.4, p.z);
       if (!s) return;
       const name = cv.k.name.length > 14 ? cv.k.name.slice(0, 13) + '…' : cv.k.name;

@@ -302,15 +302,33 @@
     foes.forEach((j, n) => flat(j, (Math.random() < 0.5 ? -1 : 1) * R(1300, 3300), y - g * (n ? 400 + R(200, 800) * n : R(-900, 500)), n ? 1100 : 900, 12)); // (caught upfield, with little boost left)
     this.reelBuf = []; this.nextS = null; this.lastHit = phys.read().cars.map((c) => c.hitTick); this.sync(); return i;
   };
+  /** The start for a goal with a flip reset: up in the air with the ball around halfway and at speed. It takes about two seconds until the wheels are on
+   *  the ball; the others just drive until then (they would not get there anyway, and it saves most of the work). The attacker has a very good day. */
+  PhysPitch.prototype.resetAttack = function (side) {
+    const i = this.attack(side), b = this.bots[i], g = b.sign, phys = this.phys, R = (a, c) => a + Math.random() * (c - a), y = g * R(-400, 1500), x = R(-1300, 1300), z = R(450, 1300), h = Math.atan2(-x * 0.8, 5120 * g - y), d = [Math.sin(h), Math.cos(h), 0], n = R(30, 80) / 57.3, c = Math.cos(n), s = Math.sin(n), sp = R(1200, 1500), v = [d[0] * sp, d[1] * sp, R(0, 400)], F = R(10, 100), D = R(60, 130);
+    phys.setCar(i, { p: [x, y, z], f: [d[0] * c, d[1] * c, s], r: [-d[1], d[0], 0], u: [-d[0] * s, -d[1] * s, c], v, boost: 100 }); phys.setBall([x + d[0] * D, y + d[1] * D, z + R(95, 150)], [v[0] + d[0] * F, v[1] + d[1] * F, v[2] + R(50, 170)]);
+    let m = 0; this.cars.forEach((k, j) => { if (j === i) return; const Y = Math.max(-4800, Math.min(4800, k.side === side ? y - g * 1400 * ++m : y + g * R(-900, 400))); phys.setCar(j, { p: [R(-2800, 2800), Y, 17], f: [0, g, 0], r: [-g, 0, 0], u: [0, 0, 1], v: [0, 1000 * g, 0], boost: 10 }); this.bots[j].think = () => ({ throttle: 0.7, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, handbrake: false }); });
+    this.day = { b, sk: b.sk }; b.sk = Object.assign({}, b.sk, { k: Object.assign({}, b.sk.k, { rst: 1, adr: 1, aer: 1, fin: 1 }), q: Object.assign({}, b.sk.q, { rst: 1.6, adr: 1.3, aer: 1.3 }) });
+    this.trial.got = false; this.airStart = true; this.reelBuf = []; this.nextS = null; this.lastHit = phys.read().cars.map((q) => q.hitTick); this.sync(); return i;
+  };
+  /** ... and everybody is himself again. */
+  PhysPitch.prototype.oneDay = function () { if (this.day) { this.day.b.sk = this.day.sk; this.day = null; } if (this.bots) this.bots.forEach((b) => { delete b.think; }); };
+  /** Is there a flip reset (of any kind) in this goal? */
+  PhysPitch.hasReset = (e) => !!e && ((e.facts && e.facts.mech) || e.combo || []).concat(e.style || []).some((k) => RST.test(k));
   /** Try attacks (a few at a time: call again until it returns something): a goal by that side with two mechanics or more (or as many as min), with its recording. */
-  PhysPitch.prototype.trickGoal = function (side, ms, tA, tB, min) {
+  PhysPitch.prototype.trickGoal = function (side, ms, tA, tB, min, reset) { // reset: with a flip reset in it
+    if (!reset) return this.tryAttacks(side, ms, tA, tB, min); const Q = global.RLBots.P, was = Object.assign({}, Q); Object.assign(Q, { shPlan: 0, shSwap: 99, shK: 0, capLast: 1058 }); // (he is after the reset, not some other shot)
+    try { return this.tryAttacks(side, ms, tA, tB, min, true); } finally { Object.keys(was).forEach((k) => { Q[k] = was[k]; }); }
+  };
+  PhysPitch.prototype.tryAttacks = function (side, ms, tA, tB, min, reset) {
     const end = Date.now() + ms, T = this.trial = this.trial || { n: 0, left: 0 };
     while (Date.now() < end) {
-      if (T.left <= 0) { this.game = PhysPitch.newGameRecord(tA, tB); this.simT = 100; this.reels = []; T.i = this.attack(side); T.k0 = this.phys.read().tick; T.left = 120 * 8; T.n++; }
+      if (T.left <= 0) { this.game = PhysPitch.newGameRecord(tA, tB); this.simT = 100; this.reels = []; this.oneDay(); T.i = reset ? this.resetAttack(side) : this.attack(side); T.k0 = this.phys.read().tick; T.left = 120 * 8; T.n++; }
       for (let k = 0; k < 60 && T.left > 0; k++) {
-        T.left--; this.simT += TICK; const b = this.bots[T.i]; if (this.airStart && T.left > 120 * 8 - 7) { b.carry = { t: 0 }; b.aer = b.seq = null; } this.skipping = true; let over; try { over = this.tick(); } finally { this.skipping = false; }
-        if (over || this.game.events.some((e) => e.type === 'goal')) { const hit = (this.reels || []).find((x) => x.event.side === side && x.event.facts && x.event.facts.mech.length >= (min || 2) && x.reel.frames.length > (min === 1 ? 45 : 84)); T.left = 0; this.reels = []; if (hit) return hit; }
+        T.left--; this.simT += TICK; const b = this.bots[T.i]; if (this.airStart && T.left > 120 * 8 - 7) { b.carry = reset ? { t: 0, plan: 'reset' } : { t: 0 }; b.aer = b.seq = null; } if (reset && b.gotReset && !T.got) { T.got = true; this.bots.forEach((q) => { delete q.think; }); } this.skipping = true; let over; try { over = this.tick(); } finally { this.skipping = false; }
+        if (over || this.game.events.some((e) => e.type === 'goal')) { this.oneDay(); const hit = (this.reels || []).find((x) => x.event.side === side && (!reset || PhysPitch.hasReset(x.event)) && x.event.facts && x.event.facts.mech.length >= (min || 2) && x.reel.frames.length > (min === 1 ? 45 : 84)); T.left = 0; this.reels = []; if (hit) return hit; }
         else if (T.left < 120 * 7.4 && this.touches.length && this.touches[this.touches.length - 1].side !== side) T.left = 0; // lost the ball
+        else if (reset && !T.got && T.left < 120 * 5.6) T.left = 0; // (no reset in it)
         else { const S = this.nextS || this.phys.read(), c = S.cars[T.i]; if (T.left < 120 * 5.8 && S.tick - Math.max(c.hitTick, T.k0 || 0) > 260) T.left = 0; } // or let it go
       }
     }

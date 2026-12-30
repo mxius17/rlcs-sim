@@ -1617,7 +1617,7 @@
     const P = live && live.pitch, T = state.T; if (!P || !P.reels || !P.reels.length || !T) return;
     T.reels = T.reels || {};
     P.reels.forEach(({ event: e, reel }) => {
-      const v = (e.speed || 0) + (e.ot ? 45 : 0) + (STYLE_RARITY[e.style] || 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (tricksOf(e) > 1 ? 500 : 0); // (only a goal with two mechanics can be the goal of the tournament)
+      const v = (e.speed || 0) + (e.ot ? 45 : 0) + (STYLE_RARITY[e.style] || 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (gotOk(e) ? 500 : 0); // (what can be the goal of the tournament comes first)
       const id = 'r' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), d = diffOf(e), R = T.reels;
       R[id] = { v, d, reel: packReel(reel) }; e.reelId = id;
       // kept: the best three (goal of the tournament) and the ten most difficult (top 10 goals, those only with their last seconds)
@@ -1843,13 +1843,14 @@
     if (!T || !T.finished || T.topDone || T.archived || !canPlayOut()) return null; if (topJob && topJob.T === T && !topJob.dead) return topJob;
     if (topJob) topJob.dead = true; const side = sideOf(T), mode = side ? side.mode : 3, L = [];
     evGoals(T, (e, m) => { if (e.facts) return; if (!e.style) e.style = goalStyleFor(e, mode, (getTeam(e.side === 'A' ? m.a : m.b) || { players: [] }).players.find((p) => p.name === e.scorer)); L.push({ e, m, v: (STYLE_RARITY[e.style] || 0) + e.speed * 0.3 + (e.assist ? 0 : 8) + (e.ot ? 10 : 0) }); });
-    const J = topJob = { T, i: 0, list: L.sort((a, b) => b.v - a.v).slice(0, 10), dead: false, on: [] }; J.n = J.list.length; const tell = () => J.on.slice().forEach((f) => { try { f(J); } catch (e) { /* the screen is gone */ } });
+    const J = topJob = { T, i: 0, k: 0, list: L.sort((a, b) => b.v - a.v).slice(0, 16), dead: false, on: [] }; J.n = Math.min(10, J.list.length); // (some to spare: now and then none goes in)
+    const tell = () => J.on.slice().forEach((f) => { try { f(J); } catch (e) { /* the screen is gone */ } });
     const end = () => { J.dead = J.over = true; T.topDone = true; { const R = T.reels || {}, keep = new Set(topGoals(T).map((x) => x.reelId).concat(Object.keys(R).sort((x, y) => R[y].v - R[x].v).slice(0, 3))); Object.keys(R).forEach((k) => { if (!keep.has(k)) delete R[k]; }); } if (state.T === T) save(); keepTop(T); tell(); };
-    let P = null, t0 = 0, top = null; const nextOne = () => { J.i++; P = top = null; tell(); };
+    let P = null, t0 = 0, top = null; const nextOne = () => { if (J.list[J.k].e.facts) J.i++; J.k++; P = top = null; tell(); };
     const step = () => {
-      if (J.dead) return; if (state.T !== T) { J.dead = true; return; } if (J.i >= J.n) return end();
+      if (J.dead) return; if (state.T !== T) { J.dead = true; return; } if (J.i >= J.n || J.k >= J.list.length) return end();
       if (live || J.hold || document.querySelector('.cer-replay')) return setTimeout(step, 400); // (the engine is in use, or somebody is watching)
-      const q = J.list[J.i]; if (q.e.facts) { nextOne(); return setTimeout(step, 0); } // (played out meanwhile: the goal of the tournament)
+      const q = J.list[J.k]; if (q.e.facts) { nextOne(); return setTimeout(step, 0); } // (played out meanwhile: the goal of the tournament)
       try {
         if (!P) { P = new window.RLPhysPitch(null, getTeam(q.m.a), getTeam(q.m.b)); t0 = 0; }
         if (P.failed) return end(); if (!P.ready) return setTimeout(step, 30); if (!t0) t0 = Date.now(); P.quiet = true;
@@ -1869,10 +1870,10 @@
     if (l.length) archQ = archQ.then(() => window.RLRewatch.db.put('events', 'top|' + T.uid, { l })).catch(() => {});
   }
   const topTitle = (T, n) => `Top ${n} goals${T.cfg && T.cfg.custom ? ' of the match' : ''}`;
-  function topRow(T, x, i, plain) {
+  function topRow(T, x, i, cer) { // cer: in the ceremony, which plays them itself
     const m = T.matches[x.m] || {}, t = getTeam(x.side === 'A' ? m.a : m.b) || {}, o = getTeam(x.side === 'A' ? m.b : m.a) || {}, p = (t.players || []).find((q) => q.name === x.n) || {}, clock = x.ot ? fmtClock(x.t - 300, true) + ' OT' : fmtClock(300 - x.t) + ' left';
     const inner = `<i class="tg-n">${i + 1}</i><span class="tg-b">${badge(t, 'sm')}</span><span class="tg-w"><b>${p.flag ? esc(p.flag) + ' ' : ''}${esc(x.n)}</b><em>${x.mech.map((k) => esc(mechName(k))).join(' + ')}</em><small>${esc(t.name || '')} vs ${esc(o.name || '')} · ${esc(m.label || m.roundName || 'Match')}, game ${x.gi + 1} · ${clock} · ${x.sp} km/h</small></span><span class="tg-d"><b>${x.d.toFixed(1)}</b><small>difficulty</small></span>`;
-    return plain ? `<div class="tg-r${i < 3 ? ' p' + (i + 1) : ''}" style="--i:${i}">${inner}</div>` : `<button type="button" class="tg-r${i < 3 ? ' p' + (i + 1) : ''}" data-action="top-watch" data-v="${i}" aria-label="Watch goal ${i + 1}: ${esc(x.n)}">${inner}<span class="tg-p">${window.RLIcon('play')}</span></button>`;
+    return `<button type="button" class="tg-r${i < 3 ? ' p' + (i + 1) : ''}" ${cer ? `data-i="${i}"` : `data-action="top-watch" data-v="${i}"`} aria-label="Watch goal ${i + 1}: ${esc(x.n)}">${inner}<span class="tg-p">${window.RLIcon('play')}</span></button>`;
   }
   const topWait = (J) => J && !J.over && J.n ? `<p class="tg-wait" role="status"><span class="tg-bar"><i style="width:${Math.round(J.i / J.n * 100)}%"></i></span>The goals nobody watched are being played out: ${J.i} of ${J.n}</p>` : '';
   /** The first three on the champions screen. */
@@ -1889,10 +1890,15 @@
       <div class="modal-foot"><button class="btn" data-action="close-modal">Close</button>${T.champion && !T.archived ? '<button class="btn primary" data-action="top-back">Champions screen</button>' : ''}</div>`, { size: 'md', cls: 'tg-modal' });
     topLive(T, 'tgList', () => topList(T));
   }
+  /** What the ceremony needs to replay number i of the list. */
+  function topGoal(T, i) {
+    const x = topGoals(T)[i]; if (!x) return null; const m = T.matches[x.m] || {}, th = themeOf(T.theme), R = x.reel || (x.reelId && T.reels && T.reels[x.reelId] ? T.reels[x.reelId].reel : null);
+    return { event: { type: 'goal', scorer: x.n, assist: x.a, side: x.side, speed: x.sp, score: x.score || [1, 1], t: x.t, ot: x.ot, style: x.st, facts: { mech: x.mech } }, A: getTeam(m.a), B: getTeam(m.b), theme: th, when: decWhen(T), reel: unpackReel(R), label: (m.label || m.roundName || 'Match') + ' · Game ' + (x.gi + 1), clock: x.ot ? fmtClock(x.t - 300, true) + ' OT' : fmtClock(300 - x.t) + ' left', stadium: (stadiumOf(x.gi, m.bo, T) || {}).id, diff: x.d };
+  }
   function watchTop(i, back) {
-    const T = state.T, x = topGoals(T)[i]; if (!x || !window.RLCeremony) return; const m = T.matches[x.m] || {}, th = themeOf(T.theme), R = x.reel || (x.reelId && T.reels && T.reels[x.reelId] ? T.reels[x.reelId].reel : null), sd = sideOf(T);
+    const T = state.T, g = topGoal(T, i), th = themeOf(T.theme), sd = sideOf(T); if (!g || !window.RLCeremony) return;
     const pal = th ? { a: th.a, b: th.b, c: th.c } : sd && window.RLSideIntro ? window.RLSideIntro.palette(sd.mode, sd.worlds) : null; closeModal();
-    window.RLCeremony.replay({ event: { type: 'goal', scorer: x.n, assist: x.a, side: x.side, speed: x.sp, score: x.score || [1, 1], t: x.t, ot: x.ot, style: x.st, facts: { mech: x.mech } }, A: getTeam(m.a), B: getTeam(m.b), theme: th, when: decWhen(T), reel: unpackReel(R), label: (m.label || m.roundName || 'Match') + ' · Game ' + (x.gi + 1), clock: x.ot ? fmtClock(x.t - 300, true) + ' OT' : fmtClock(300 - x.t) + ' left', stadium: (stadiumOf(x.gi, m.bo, T) || {}).id, diff: x.d }, { palette: pal, kicker: 'No. ' + (i + 1) + ' of the top goals' }, () => { if (state.T === T) back(); });
+    window.RLCeremony.replay(g, { palette: pal, kicker: 'No. ' + (i + 1) + ' of the top goals' }, () => { if (state.T === T) back(); });
   }
   /** Swap cars in a recording so that the car that scored (and the one that passed) carry the given names. */
   function relabel(hit, e) {
@@ -1904,7 +1910,7 @@
     return { event: Object.assign({}, hit.event, { scorer: e.scorer, assist: e.assist, score: e.score }), reel: Object.assign({}, R, { frames: F, names: R.names.slice() }) };
   }
   /** A goal that was only simulated has no recording: attacks of the two teams are played out in the physics engine (off
-      screen, in slices) until that side scores with at least two mechanics in one go. Returns that real goal
+      screen, in slices) until that side scores with a flip reset and at least one more mechanic in one go. Returns that real goal
       - { event, reel } - or null if none came within the time allowed. Cancel with .cancel(). */
   function reenactGoal(G) {
     const e = G.event; let stop = false;
@@ -1920,7 +1926,7 @@
         try {
           // attacks by the same side until one goes in with two mechanics or more; the scorer is the clip's car in the
           // place of the player who really scored, so the replay is a real physics goal by the right name
-          const hit = P.trickGoal(e.side, 24, G.A, G.B), val = (h) => h.event.speed + (STYLE_RARITY[h.event.style] || 0) * 0.6 + h.reel.frames.length * 0.3;
+          const hit = P.trickGoal(e.side, 24, G.A, G.B, 2, true), val = (h) => h.event.speed + (STYLE_RARITY[h.event.style] || 0) * 0.6 + h.reel.frames.length * 0.3;
           if (hit) { if (!t1) t1 = Date.now(); if (!top || val(hit) > val(top)) top = hit; }
           if (top && Date.now() - t1 > 2200) return res(relabel(top, e)); // (there is time to look at a few and take the best)
         } catch (err) { return res(null); }
@@ -1931,8 +1937,10 @@
     pr.cancel = () => { stop = true; };
     return pr;
   }
+  /** Can it be the goal of the tournament? With a flip reset in it (and something else), or a psycho, or a redirect worth the name. */
+  const gotOk = (e) => { const m = ((e.facts && e.facts.mech) || []).concat(e.style || []); return (window.RLPhysPitch && window.RLPhysPitch.hasReset && window.RLPhysPitch.hasReset(e) && tricksOf(e) > 1) || m.includes('psycho') || m.includes('aerialredirect') || (m.includes('redirect') && e.speed >= 110); };
   /** Two in one, for a goal whose recording is still being made (or cannot be: no physics in this browser). */
-  const COMBOS = [['airdribble', 'flipreset'], ['airdribble', 'doubletap'], ['ceiling', 'flipreset'], ['ceiling', 'musty'], ['airdribble', 'musty'], ['wallair', 'flipreset'], ['ceiling', 'airdribble']];
+  const COMBOS = [['airdribble', 'flipreset'], ['ceiling', 'flipreset'], ['wallair', 'flipreset']];
   /** Everything the ceremony shows: the MVP, the goal of the tournament and the champions. */
   /** 1v1 / 2v2 events (their theme is side-1v1, side-2v2 or a -wc World Championship edition). */
   const sideOf = (T) => {
@@ -1968,7 +1976,7 @@
       labels: single ? { mvp: 'Match MVP', goal: 'Goal of the match' } : { mvp: 'Tournament MVP', goal: 'Goal of the tournament' },
       line: R && fo ? `Beat ${R.name} ${fo.w}–${fo.l}${single ? '' : ' in the ' + (finalM.roundName || 'final').toLowerCase()}` : '' };
     // goal of the tournament (every mode): fast shots, OT winners, late goals, the final
-    // only a goal with two mechanics or more can win it: first those really played out that way; without one, a goal nobody watched (it is
+    // only a goal with a flip reset (and one mechanic more), a psycho or a redirect can win it: first those really played out that way; without one, a goal nobody watched (it is
     // played out for the ceremony, js/app.js reenactGoal); a watched goal without them only when there is nothing else (one match, all watched)
     let best = null;
     played.forEach((m) => {
@@ -1981,7 +1989,7 @@
           // simulated has a style made up for its replay, so that counts for less
           let v = e.speed + (e.ot ? 45 : 0) + (m === finalM ? 30 : ko ? 10 : 0) + (!e.ot && e.t >= 285 ? 18 : 0) + (e.assist ? 0 : 6) + (STYLE_RARITY[e.style] || 0) * (e.facts ? 1 : 0.5) + (e.reelId && T.reels && T.reels[e.reelId] ? 6 : 0) + Math.random() * 10;
           if (gi === m.result.games.length - 1 && k === goals.length - 1) v += 8;
-          const tier = e.got ? 9 : tricksOf(e) > 1 ? 3 : e.facts ? 0 : e.assist ? 1 : 2; if (!best || tier > best.tier || (tier === best.tier && v > best.v)) best = { v, e, m, gi, tier };
+          if (window.RLPhysPitch && window.RLPhysPitch.hasReset && window.RLPhysPitch.hasReset(e)) v += 60; const tier = e.got && gotOk(e) ? 9 : gotOk(e) ? 3 : e.facts ? 0 : e.assist ? 1 : 2; if (!best || tier > best.tier || (tier === best.tier && v > best.v)) best = { v, e, m, gi, tier };
         });
       });
     });
@@ -2009,7 +2017,7 @@
     const go = () => {
       const d = ceremonyData(T);
       // a goal of the tournament that was only simulated gets a real recording: the same goal played out in physics
-      if (d.goal && !d.goal.reel && (tricksOf(d.goal.event) > 1 || !d.goal.event.facts)) {
+      if (d.goal && !d.goal.reel && (gotOk(d.goal.event) || !d.goal.event.facts)) {
         const pr = reenactGoal(d.goal), e = d.goal.event;
         d.goal.cancel = pr.cancel;
         d.goal.pending = pr.then((hit) => {
@@ -2022,7 +2030,7 @@
       }
       // the top 10: the goals nobody watched are played out meanwhile (after the goal of the tournament, one at a time)
       const J = playOutTop(T); if (J && d.goal && d.goal.pending) { J.hold = true; const go2 = () => { J.hold = false; }; d.goal.pending.then(go2, go2); }
-      d.top = { title: () => topTitle(T, topGoals(T).length || 10), rows: () => topGoals(T).map((x, i) => topRow(T, x, i, true)), busy: () => (topJob && topJob.T === T && !topJob.over && !topJob.dead ? [topJob.i, topJob.n] : null) };
+      d.top = { title: () => topTitle(T, topGoals(T).length || 10), rows: () => topGoals(T).map((x, i) => topRow(T, x, i, true)), goal: (i) => topGoal(T, i), busy: () => (topJob && topJob.T === T && !topJob.over && !topJob.dead ? [topJob.i, topJob.n] : null) };
       window.RLCeremony.play(d, done);
     };
     if (window.RL_PHOTOS) return go();
@@ -4486,7 +4494,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-08a', items: [
+  const WHATS_NEW = { v: '2027-01-08b', items: [
+    ['🎥', 'Goal replays: ball cam or crowd cam', 'The goal of the tournament and the top 10 are shown with the cameras of a match, and you can switch between the two. The goal of the tournament now always has a flip reset in it, unless it is a psycho or a redirect. In the ceremony you can pick any goal of the top 10 and watch it.'],
     ['🔟', 'Top 10 goals of every event', 'When an event ends, its ten goals with the most difficult mechanics are counted down in the ceremony. The list is also on the champions screen and the tournament page, with a replay of every goal. Goals nobody watched are played out for it. Freestyle tournaments and past career events have one too.'],
     ['🎯', 'Creative shots find the net', 'Players wait for the ball to settle before the flip, aim for the gap the defenders leave, and keep the big flicks for when they are lined up in front of goal. The spin of the car now counts in a flick, as in the real game.'],
     ['🎩', 'More creative shots again', 'Players flick when an opponent closes in or just before the ball slides off, carry it faster toward goal, and try a turn in mid-air when a flip reset does not come. The physics stay the same.'],
@@ -4672,7 +4681,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: a top 10 goals list at the end of every event.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: ball cam or crowd cam for the goals of an event.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
