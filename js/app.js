@@ -1833,7 +1833,7 @@
   /* ---------------- the goal library (js/phys/goalbank.js): hundreds of goals played in the physics engine, found with a long search - double and triple resets, from one end
      of the pitch to the other, off the ceiling, skims, double taps ... against a keeper and a defender. Loaded when it is needed. A goal nobody watched becomes one of
      them: the players of the match take the cars, the pitch is turned and mirrored as it has to be. */
-  const LIB = 4; // (goes up when the library is made anew)
+  const LIB = 5; // (goes up when the library is made anew)
   let BANK = null, bankP = null;
   function loadBank() {
     if (bankP) return bankP; if (typeof DecompressionStream !== 'function') return (bankP = Promise.resolve(null));
@@ -1856,19 +1856,19 @@
   const reelOf = (r) => (!r ? null : r.bk ? bankReel(r.bk) : unpackReel(r.reel));
   const BANK_KEY = 'rlsim.goalbank', bankUsed = () => { try { return JSON.parse(localStorage.getItem(BANK_KEY) || '[]'); } catch (e) { return []; } };
   /** What kind of goal it is. A top 10 has as many kinds as there are. */
-  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return g.r > 2 ? 'triple' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
+  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return g.r > 2 ? 'triple' : g.r > 1 && h(/^ceilread$/) && !h(/^(psycho|wallair|ceiling|airdribble)$/) ? 'ceiling double' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
   const OPENING = /^(wallair|airdribble|fullfield|ceiling|groundpop)$/;
   /**
    * n goals out of the library (N players a side), like a casting: first one goal of every kind, then a second one, and no mechanic more than twice, as long as that
    * works out. Goals of the last 13 events do not come again, older ones only when their kind would be missing otherwise. Goals without a reset: three of ten at the most; those out of whole matches only with everybody there (g.o: one player's own work).
    */
   function drawBank(n, seen, N) {
-    const used = bankUsed(), keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), late = new Set(used.slice(-Math.min(keep, 130))), out = [], cs = new Set(), kinds = {}, ms = Object.assign({}, seen); let plain = 0;
+    const byId = BANK.byId || (BANK.byId = BANK.head.slice()), used = bankUsed(), runs = new Set(used.slice(-50).map((id) => (byId[id] || {}).u)), /* (goals that start the same way: not again in the next five events) */ keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), late = new Set(used.slice(-Math.min(keep, 130))), out = [], cs = new Set(), kinds = {}, ms = Object.assign({}, seen); let plain = 0;
     BANK.head.forEach((g) => { if (!g.kd) g.kd = goalKind(g); });
     while (out.length < n) {
       let top = null; for (let lv = 0; lv < 5 && !top; lv++) { // (level by level a little less strict)
         let tv = -1; BANK.head.forEach((g) => {
-          if ((lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * 0.3) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
+          if ((lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * 0.3) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || out.some((x) => x.u === g.u) || (lv < 4 && runs.has(g.u)) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
           const fresh = g.m.reduce((a, x) => a + (OPENING.test(x) ? 0.3 : 1) / (1 + 2.5 * (ms[x] || 0)), 0) / g.m.length, v = (0.3 + Math.random()) * (0.3 + fresh) * (g.d / 12) ** 1.5; if (v > tv) { tv = v; top = g; } });
       }
       if (!top) break; out.push(top); if (!top.r) plain++; kinds[top.kd] = (kinds[top.kd] || 0) + 1; cs.add(top.m.slice().sort().join()); top.m.forEach((x) => { ms[x] = (ms[x] || 0) + 1; });
@@ -4560,7 +4560,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-13a', items: [
+  const WHATS_NEW = { v: '2027-01-14a', items: [
+    ['🌀', 'Triple flip resets', 'Three real flip resets in one attack, each one clearly away from the ball in between, and then the finish. Double resets now come off the backboard, the ceiling and the wall, with every kind of finish.'],
     ['🤯', 'Psychos into flip resets', 'A shot comes off a player’s own backboard, he meets it at the halfway line with his wheels and finishes with the flip he just won. There are resets off the ceiling and more real double resets too, and the hardest goals come up more often.'],
     ['🖼️', 'Goal replays show the whole picture', 'The goal of the tournament and the top 10 replays now have the same shape as a live match and always fit on the screen, so the player is never cut off.'],
     ['🌈', 'Ten goals, ten kinds', 'A top 10 is now put together like a casting: a psycho, a pinch, a skim, a ball read off the wall or the ceiling, a ceiling shot, a pop off the roof, a run over the whole pitch and more. No mechanic takes over the list any more. Lists you already have are drawn again.'],
@@ -4755,7 +4756,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: psychos into flip resets in the top 10.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: real triple flip resets in the top 10.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
