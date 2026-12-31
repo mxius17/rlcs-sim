@@ -1813,7 +1813,7 @@
   const mechDiff = (k) => MECH_DIFF[k] != null ? MECH_DIFF[k] : Math.round((STYLE_RARITY[k] || 0) / 6 * 10) / 10, DIFF_W = [1, 0.5, 0.3, 0.2, 0.1];
   const isMech = (k) => !!(window.RLBots && (window.RLBots.MECH || {})[k]) || k in MECH_DIFF;
   const mechsOf = (e) => { const l = (e.facts && e.facts.mech) || e.combo || []; return l.length ? l : e.style && isMech(e.style) ? [e.style] : []; };
-  const diffOf = (e) => Math.round(mechsOf(e).map(mechDiff).sort((a, b) => b - a).reduce((t, d, i) => t + d * (DIFF_W[i] || 0.1), 0) * 10) / 10;
+  const diffOf = (e) => Math.round((mechsOf(e).map(mechDiff).sort((a, b) => b - a).reduce((t, d, i) => t + d * (DIFF_W[i] || 0.1), 0) + 3 * Math.max(0, ((e.facts || {}).reset || 0) - 1)) * 10) / 10; // (every real flip reset after the first: 3 more)
   const mechName = (k) => ((window.RLPhysPitch && window.RLPhysPitch.MECH) || {})[k] || (((window.RLPitch && window.RLPitch.STYLES) || {})[k] || {}).label || k;
   /** A recording as text: every number of its frames in two bytes (about half of what it takes as JSON). */
   function packReel(q) {
@@ -1833,7 +1833,7 @@
   /* ---------------- the goal library (js/phys/goalbank.js): hundreds of goals played in the physics engine, found with a long search - double and triple resets, from one end
      of the pitch to the other, off the ceiling, skims, double taps ... against a keeper and a defender. Loaded when it is needed. A goal nobody watched becomes one of
      them: the players of the match take the cars, the pitch is turned and mirrored as it has to be. */
-  const LIB = 3; // (goes up when the library is made anew)
+  const LIB = 4; // (goes up when the library is made anew)
   let BANK = null, bankP = null;
   function loadBank() {
     if (bankP) return bankP; if (typeof DecompressionStream !== 'function') return (bankP = Promise.resolve(null));
@@ -1856,11 +1856,11 @@
   const reelOf = (r) => (!r ? null : r.bk ? bankReel(r.bk) : unpackReel(r.reel));
   const BANK_KEY = 'rlsim.goalbank', bankUsed = () => { try { return JSON.parse(localStorage.getItem(BANK_KEY) || '[]'); } catch (e) { return []; } };
   /** What kind of goal it is. A top 10 has as many kinds as there are. */
-  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return h(/^psycho$/) ? 'psycho' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
+  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return g.r > 2 ? 'triple' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
   const OPENING = /^(wallair|airdribble|fullfield|ceiling|groundpop)$/;
   /**
    * n goals out of the library (N players a side), like a casting: first one goal of every kind, then a second one, and no mechanic more than twice, as long as that
-   * works out. Goals of the last 13 events do not come again, older ones only when their kind would be missing otherwise. Goals without a reset: four of ten at the most; those out of whole matches only with everybody there (g.o: one player's own work).
+   * works out. Goals of the last 13 events do not come again, older ones only when their kind would be missing otherwise. Goals without a reset: three of ten at the most; those out of whole matches only with everybody there (g.o: one player's own work).
    */
   function drawBank(n, seen, N) {
     const used = bankUsed(), keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), late = new Set(used.slice(-Math.min(keep, 130))), out = [], cs = new Set(), kinds = {}, ms = Object.assign({}, seen); let plain = 0;
@@ -1868,8 +1868,8 @@
     while (out.length < n) {
       let top = null; for (let lv = 0; lv < 5 && !top; lv++) { // (level by level a little less strict)
         let tv = -1; BANK.head.forEach((g) => {
-          if ((lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * 0.4) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
-          const fresh = g.m.reduce((a, x) => a + (OPENING.test(x) ? 0.3 : 1) / (1 + 2.5 * (ms[x] || 0)), 0) / g.m.length, v = (0.3 + Math.random()) * (0.3 + fresh) * (g.d / 12); if (v > tv) { tv = v; top = g; } });
+          if ((lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * 0.3) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
+          const fresh = g.m.reduce((a, x) => a + (OPENING.test(x) ? 0.3 : 1) / (1 + 2.5 * (ms[x] || 0)), 0) / g.m.length, v = (0.3 + Math.random()) * (0.3 + fresh) * (g.d / 12) ** 1.5; if (v > tv) { tv = v; top = g; } });
       }
       if (!top) break; out.push(top); if (!top.r) plain++; kinds[top.kd] = (kinds[top.kd] || 0) + 1; cs.add(top.m.slice().sort().join()); top.m.forEach((x) => { ms[x] = (ms[x] || 0) + 1; });
     }
@@ -1948,7 +1948,7 @@
   function openTopGoals() {
     const T = state.T; if (!T || !T.finished) return;
     openModal(`${modalHead(topTitle(T, 10), esc(T.title || E.FORMATS[T.format].name) + ' · by how difficult the mechanics are')}
-      <div class="modal-body"><div id="tgList">${topList(T)}</div><p class="help">Every mechanic has a difficulty from 0 to 10. The hardest one in a goal counts in full, the second one half, any more a little. Equal goals: the faster one is first. Only goals with a proper flip reset get in, or a psycho, a pinch, a skim, a fast redirect or a fast shot read off the wall, the corner or the ceiling, and never into an open goal.</p></div>
+      <div class="modal-body"><div id="tgList">${topList(T)}</div><p class="help">Every mechanic has a difficulty from 0 to 10. The hardest one in a goal counts in full, the second one half, any more a little, and every flip reset after the first adds 3. Equal goals: the faster one is first. Only goals with a proper flip reset get in, or a psycho, a pinch, a skim, a fast redirect or a fast shot read off the wall, the corner or the ceiling, and never into an open goal.</p></div>
       <div class="modal-foot"><button class="btn" data-action="close-modal">Close</button>${T.champion && !T.archived ? '<button class="btn primary" data-action="top-back">Champions screen</button>' : ''}</div>`, { size: 'md', cls: 'tg-modal' });
     topLive(T, 'tgList', () => topList(T));
   }
@@ -4560,7 +4560,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-12a', items: [
+  const WHATS_NEW = { v: '2027-01-13a', items: [
+    ['🤯', 'Psychos into flip resets', 'A shot comes off a player’s own backboard, he meets it at the halfway line with his wheels and finishes with the flip he just won. There are resets off the ceiling and more real double resets too, and the hardest goals come up more often.'],
+    ['🖼️', 'Goal replays show the whole picture', 'The goal of the tournament and the top 10 replays now have the same shape as a live match and always fit on the screen, so the player is never cut off.'],
     ['🌈', 'Ten goals, ten kinds', 'A top 10 is now put together like a casting: a psycho, a pinch, a skim, a ball read off the wall or the ceiling, a ceiling shot, a pop off the roof, a run over the whole pitch and more. No mechanic takes over the list any more. Lists you already have are drawn again.'],
     ['🎬', 'Top 10 goals: the whole move, and names that fit', 'The clips now start with the run-up: up the wall, along the ceiling or the take-off from the ground. A mechanic is only named when it can be seen in the replay, and it lights up at the moment it happens. Lists you already have get new goals.'],
     ['🎨', 'More variety in the goals you watch', 'Players look ahead: they go for a flick, a flip or a turn in mid-air when they see it going in. And a watched match is played a few seconds ahead, so a plain goal can be played again until the same team scores a better one. Who scores and how often stays the same.'],
@@ -4753,7 +4755,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: ten goals, ten kinds in every top 10.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: psychos into flip resets in the top 10.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

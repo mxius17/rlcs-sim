@@ -3456,6 +3456,7 @@ Wellington: flow n=90 l=40 w=2.4 c=light,deep`);
   /** The view's shape follows the space it has: full screen fills the screen, wide pages get a 16:9 broadcast frame,
       tablets 16:10 and phones a taller 4:3 so the field is not a thin strip. */
   View3D.prototype.aspectFor = function (w) {
+    if (this.shape) return this.shape; // (given from outside: js/ceremony.js, a frame that also has to fit in height)
     const fs = this.wrap && this.wrap.classList.contains('fs-fill'); // full screen (js/app.js setFull)
     if (fs) return Math.max(0.6, this.wrap.clientWidth / Math.max(1, this.wrap.clientHeight));
     return w >= 900 ? 16 / 9 : w >= 560 ? 16 / 10 : 4 / 3;

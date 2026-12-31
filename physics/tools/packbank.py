@@ -16,7 +16,7 @@ diff = lambda m: round(sum(d * (W[i] if i < 5 else .1) for i, d in enumerate(sor
 out, cap = sys.argv[1], int(sys.argv[2]); L = []
 for f in sys.argv[3:]:
     for l in open(f):
-        x = json.loads(l); x['d'] = diff(x['mech']); F = x['frames']
+        x = json.loads(l); x['d'] = round(diff(x['mech']) + 3 * max(0, x['reset'] - 1), 1); F = x['frames']
         # no clip in which a car is blown up and comes back somewhere else
         if any(abs(b[3 + j * 10 + k] - a[3 + j * 10 + k]) > 110 for a, b in zip(F, F[1:]) for j in range(6) for k in range(3)): continue
         # every move must be in the picture, with a run-up: names are only true if you can see it
@@ -40,7 +40,7 @@ for x in L:
     c = '+'.join(sorted(x['mech'])); n = seen.get(c, 0)
     w0 = tuple(x['frames'][0][:9]); ups[w0] = ups.get(w0, 0)
     if ups[w0] >= 4: continue # (four finishes of the same run-up at the most)
-    if n >= (4 if any(k == 'flipreset' for k in x['mech']) else 7) or (x['d'] < float(os.environ.get('MIND', 0)) and not (not x['reset'] and (x['sp'] >= 150 or any(re.search('skim|psycho|fullfield|read$', k) for k in x['mech'])))): continue # (a pinch at 150 km/h or a skim needs no difficulty)
+    if n >= (4 if any(k == 'flipreset' for k in x['mech']) else 7) or (x['d'] < float(os.environ.get('MIND', 0)) and not (not x['reset'] and (x['sp'] >= 150 or (x['d'] >= 5.5 and any(re.search('skim|psycho|fullfield|read$', k) for k in x['mech']))))): continue # (a pinch at 150 km/h or a skim needs no difficulty)
     seen[c] = n + 1; ups[w0] += 1; K.append((n, x))
 K.sort(key=lambda q: (q[0], -q[1]['d'])); K = [x for n, x in K[:cap]]
 def num(v, o):

@@ -127,6 +127,8 @@
   PhysPitch.prototype.call = function (i, key) { { const L = this.mlog = this.mlog || []; L.push([i, key, this.simT]); if (L.length > 60) L.shift(); } const k = this.cars[i], b = this.bots[i], st = b && b.sk.style, N = this.mechN = this.mechN || {}; N[key] = (N[key] || 0) + 1; if (!this.quiet && !this.skipping && this.cv && global.RLMechLog) global.RLMechLog(key); if (k && !this.quiet && !CALM[key] && !(PASSES[key] && k.sig && this.simT - k.sig.t < 1.5 && this.simT >= k.sig.t)) k.sig = { text: MECH[key] || key, t: this.simT, icon: (global.RLStats && st && global.RLStats.ICON[st]) || '' }; };
   /** Flip resets as they really happened, whoever did them and whatever they are called: in the air, at least three wheels on the ball (r), then, without having
    *  landed, the flip that this gave back (f), then the ball hit with that flip (h). Ticks; kept until the car is back on the floor or a wall. */
+  /** Was he really away from the ball since that reset: well off it, or off it and turned over on the way? Only then can there be a second one. */
+  PhysPitch.apart = (q) => (q.far || 0) > 195 || ((q.far || 0) > 160 && q.turn < 0.4);
   PhysPitch.prototype.resetWatch = function (A) {
     const L = this.rst = this.rst || [], W = this.flown = this.flown || [], b = A.ball.p;
     A.cars.forEach((c, i) => {
@@ -134,8 +136,8 @@
       const d = [b[0] - c.p[0], b[1] - c.p[1], b[2] - c.p[2]], n = Math.hypot(d[0], d[1], d[2]), under = -(d[0] * c.u[0] + d[1] * c.u[1] + d[2] * c.u[2]) / (n || 1), on = c.wheels >= 3 && n < 150 && under > 0.8 && b[2] > 260; let q = L[i];
       if (c.demoed || (c.wheels >= 3 && !on && n > 170)) { L[i] = null; return; }
       const name = () => { const B = this.bots[i]; q.log[q.log.length - 1].k = (B && B.gotReset && B.resetSty) || 'flipreset'; };
-      if (on) { if (q && q.f && !((q.far || 0) > 150 && A.tick - q.on > 36)) { q.f = q.h = 0; q.far = 0; } /* (off the ball for a blink only: to everybody watching that is the same reset) */ if (!q || q.f) q = L[i] = { r: A.tick, n: (q ? q.n : 0) + 1, log: ((q && q.log) || []).concat({ k: 'flipreset', t: this.simT, fl: W[i] ? W[i].t : -9 }) }; q.on = A.tick; return; }
-      if (!q) return; q.far = Math.max(q.far || 0, n); if (!q.f && A.tick - q.on < 8 && q.log.length) name(); if (!q.f && c.hasFlipped && A.tick - q.on > 2) { q.f = A.tick; q.way = W[i]; } if (q.f && !q.h && c.hitTick >= q.f && c.hitTick - q.f < 72) { q.h = c.hitTick; q.ht = this.simT; }
+      if (on) { if (q && q.f && !(PhysPitch.apart(q) && A.tick - q.on > 36)) { q.f = q.h = 0; q.far = 0; q.turn = 1; } /* (off the ball for a blink only: to everybody watching that is the same reset) */ if (!q || q.f) q = L[i] = { r: A.tick, n: (q ? q.n : 0) + 1, log: ((q && q.log) || []).concat({ k: 'flipreset', t: this.simT, fl: W[i] ? W[i].t : -9 }) }; q.on = A.tick; return; }
+      if (!q) return; q.far = Math.max(q.far || 0, n); q.turn = Math.min(q.turn == null ? 1 : q.turn, under); if (!q.f && A.tick - q.on < 8 && q.log.length) name(); if (!q.f && c.hasFlipped && A.tick - q.on > 2) { q.f = A.tick; q.way = W[i]; } if (q.f && !q.h && c.hitTick >= q.f && c.hitTick - q.f < 72) { q.h = c.hitTick; q.ht = this.simT; }
     });
   };
   /** The ball's flight: where it left the floor, whose touches since; and where it brushed along a wall, the ceiling or the backboard (a flat angle, at speed). */

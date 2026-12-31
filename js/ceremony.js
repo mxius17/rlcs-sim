@@ -241,7 +241,7 @@
         <div class="cer-rp-top"><span class="cer-rec"><i></i>Replay</span>
           <span class="cer-board"><b style="--c:#1f8bff">${esc(g.A.tag || g.A.name)}</b><em>${before[0]}</em><span>–</span><em>${before[1]}</em><b style="--c:#f2542d">${esc(g.B.tag || g.B.name)}</b></span>
           <span class="cer-rp-clock">${esc(g.clock)}</span></div>
-        <div class="cer-pitch ${e.side === 'A' ? 'to-r' : 'to-l'}"><canvas width="1100" height="820" aria-label="Replay of the goal on a top-down pitch"></canvas>${g.reel && movesOf(e).length ? `<div class="cer-moves" aria-hidden="true">${movesOf(e).map((x) => `<i data-at="${x.at}">${esc(x.label)}</i>`).join('')}</div>` : ''}<span class="cer-slow">Slow motion</span><div class="cer-cams" role="group" aria-label="Camera"><button type="button" data-c="ball">Ball cam</button><button type="button" data-c="crowd">Crowd cam</button></div></div>
+        <div class="cer-area"><div class="cer-pitch ${e.side === 'A' ? 'to-r' : 'to-l'}"><canvas width="1100" height="820" aria-label="Replay of the goal on a top-down pitch"></canvas>${g.reel && movesOf(e).length ? `<div class="cer-moves" aria-hidden="true">${movesOf(e).map((x) => `<i data-at="${x.at}">${esc(x.label)}</i>`).join('')}</div>` : ''}<span class="cer-slow">Slow motion</span><div class="cer-cams" role="group" aria-label="Camera"><button type="button" data-c="ball">Ball cam</button><button type="button" data-c="crowd">Crowd cam</button></div></div></div>
         <div class="cer-rp-cap"><b>${esc(e.scorer)}</b> <span>${comboName(e) ? esc(comboName(e)) + ' · ' : ''}${esc(atk.name)} · ${e.speed} km/h${e.assist ? ' · assist ' + esc(e.assist) : ''}</span></div>
       </div>`;
     const cv = stage.querySelector('canvas'), wrap = stage.querySelector('.cer-pitch');
@@ -252,6 +252,12 @@
     // the replay in the 3D broadcast view (the 2D top-down pitch is the fallback without WebGL)
     let view = null;
     if (global.RLPitch3D) { try { view = new global.RLPitch3D(pitch, { cam: 'auto', replays: false }); view.mount(wrap); view.info = { A: g.A.tag || g.A.name, B: g.B.tag || g.B.name, sa: before[0], sb: before[1], clock: g.clock }; } catch (err) { view = null; } }
+    // the picture has the shape it has in a match on this screen (js/pitch3d.js, aspectFor) and is as big as fits: nothing of it is cut off
+    const area = stage.querySelector('.cer-area'), fit = () => {
+      if (!area.isConnected || !area.clientWidth) return; const W = area.clientWidth, H = area.clientHeight; let shape = 1100 / 820; if (view) { view.shape = 0; shape = view.shape = view.aspectFor(W); }
+      const w = Math.floor(Math.min(W, H * shape)); wrap.style.width = w + 'px'; wrap.style.height = Math.round(w / shape) + 'px'; if (view) view.resize();
+    };
+    fit(); const seer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null; if (seer) seer.observe(area);
     const draw = (dt, cd, simDt) => { if (view && !view.lost) view.render(dt, cd, simDt); else pitch.render(dt, cd); };
     const GT = real ? pitch.duration : 8.8; // staged: the goal lands 8.8 s after kickoff, enough for the director to build it up
     const game = { events: [Object.assign({}, e, { t: GT, ot: false })], ot: false };
@@ -285,7 +291,7 @@
     });
     S.advance = null;
     if (S.raf) cancelAnimationFrame(S.raf);
-    if (view) { try { view.dispose(); } catch (err) { /* ignore */ } }
+    if (seer) seer.disconnect(); if (view) { try { view.dispose(); } catch (err) { /* ignore */ } }
   }
 
 
