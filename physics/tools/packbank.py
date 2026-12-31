@@ -29,16 +29,19 @@ for f in sys.argv[3:]:
             for f in F:
                 o = 3 + sc * 10; v = [f[k] - f[o + k] for k in range(3)]; d = sum(q * q for q in v) ** .5; u = -sum(v[k] * f[o + 6 + k] for k in range(3)) / (d or 1)
                 if d < 158 and u > .74 and f[2] > 230: cn += not on; on = 1
-                elif d > 172: on = 0
+                elif d > 150 or u < .5: on = 0
             if cn < len(rn): continue
         e = F[-1]
         if min(((e[3 + j * 10] - e[0]) ** 2 + (e[4 + j * 10] - e[1]) ** 2) ** .5 for j in (3, 4, 5)) > 1400: continue # nobody there to beat
+        if x['sp'] < 45: continue # (no jaw drops at that speed)
         L.append(x)
-L.sort(key=lambda x: (-x['d'], -x['sp'])); seen = {}; K = []
+L.sort(key=lambda x: (-x['d'], -x['sp'])); seen = {}; ups = {}; K = []
 for x in L:
     c = '+'.join(sorted(x['mech'])); n = seen.get(c, 0)
-    if n >= 7 or (x['d'] < float(os.environ.get('MIND', 0)) and not (not x['reset'] and (x['sp'] >= 150 or any(re.search('skim|psycho|fullfield', k) for k in x['mech'])))): continue # (a pinch at 150 km/h or a skim needs no difficulty)
-    seen[c] = n + 1; K.append((n, x))
+    w0 = tuple(x['frames'][0][:9]); ups[w0] = ups.get(w0, 0)
+    if ups[w0] >= 4: continue # (four finishes of the same run-up at the most)
+    if n >= (4 if any(k == 'flipreset' for k in x['mech']) else 7) or (x['d'] < float(os.environ.get('MIND', 0)) and not (not x['reset'] and (x['sp'] >= 150 or any(re.search('skim|psycho|fullfield|read$', k) for k in x['mech'])))): continue # (a pinch at 150 km/h or a skim needs no difficulty)
+    seen[c] = n + 1; ups[w0] += 1; K.append((n, x))
 K.sort(key=lambda q: (q[0], -q[1]['d'])); K = [x for n, x in K[:cap]]
 def num(v, o):
     z = (v << 1) ^ (v >> 63) if v >= 0 else ((-v) << 1) - 1
@@ -54,7 +57,7 @@ for x in K:
     # who scored: the car of side A that was at the ball last
     at = lambda f, j: ((f[3 + j * 10] - f[0]) ** 2 + (f[4 + j * 10] - f[1]) ** 2 + (f[5 + j * 10] - f[2]) ** 2) ** .5
     near = [sum(at(f, j) for f in F) for j in range(3)] if x['reset'] else [-max([k for k, f in enumerate(F) if at(f, j) < 190] or [-1]) for j in range(3)]
-    head.append({'m': x['mech'], 'a': x['at'], 's': x['style'], 'k': x['sp'], 'f': x['foes'], 'r': x['reset'], 'n': len(F), 'w': w, 'b': len(body) - s, 'i': near.index(min(near)), 'd': x['d']})
+    head.append({'m': x['mech'], 'a': x['at'], 's': x['style'], 'k': x['sp'], 'f': x['foes'], 'r': x['reset'], 'n': len(F), 'w': w, 'b': len(body) - s, 'o': x.get('o', 0), 'i': x['i'] if x.get('i', -1) in (0, 1, 2) else near.index(min(near)), 'd': x['d']})
 h = json.dumps(head, separators=(',', ':')).encode(); z = gzip.compress(len(h).to_bytes(4, 'little') + h + bytes(body), 9, mtime=0)
 open(out, 'w').write('/* Goals played in the physics engine, found with a long search (physics/tools/goalbank.js). Packed by physics/tools/packbank.py, read by js/app.js. */\nwindow.RLGoalBank = "' + base64.b64encode(z).decode() + '";\n')
 C = {'+'.join(sorted(x['mech'])) for x in K}; M = {k for x in K for k in x['mech']}

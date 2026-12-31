@@ -92,11 +92,11 @@
   PhysPitch.prototype.story = function (i, style, side) {
     const foe = this.touches.filter((x) => x.side !== side).pop(), now = this.simT, F = this.reelBuf || [], span = (F.length - 1) / 30, from = Math.max(now - span, foe ? foe.t : 0), b = this.bots[i], q = (this.rst || [])[i], T = this.touches.filter((x) => x.i === i).pop(), hit = T ? T.t : now;
     let l = (this.mlog || []).filter((x) => x[0] === i && x[2] >= from).map((x) => ({ k: x[1], t: x[2] })).concat(((b && b.mechQ) || []).map((k) => ({ k, t: hit })), style ? [{ k: style, t: hit }] : []);
-    l = [].concat(...l.map((x) => (x.k === 'mustyreset' ? [{ k: 'musty', t: x.t }] : x.k === 'sidereset' ? [{ k: 'airside', t: x.t }] : [x]))).filter((x) => isTrick(x.k) && !RST.test(x.k)); const resets = q && q.h ? (q.log || []).filter((x) => x.t >= from - 0.05) : [];
+    l = [].concat(...l.map((x) => (x.k === 'mustyreset' ? [{ k: 'musty', t: x.t }] : x.k === 'sidereset' ? [{ k: 'airside', t: x.t }] : [x]))).filter((x) => isTrick(x.k) && !RST.test(x.k)); const resets = q && q.h ? (q.log || []).filter((x) => x.t >= from - 0.05).map((x) => this.seen1(F, i, x, now, [])).filter(Boolean) : [];
     if (resets.length) { l = l.filter((x) => !/^(musty|airside|airmusty|purple)$/.test(x.k)); const w = q.way, last = resets[resets.length - 1]; resets.forEach((x) => l.push({ k: x.k, t: x.t, fl: x.fl })); const show = l.some((x) => SHOWS.test(x.k) && x.t > last.t); if (w && !show) { const k = last.k === 'arsenalreset' ? 'purple' : w.fx < -0.6 ? 'musty' : Math.abs(w.rx) > 0.8 ? 'airside' : null; if (k) l.push({ k, t: q.ht || hit }); } }
     { const Y = this.flight, W = this.skims || []; if (Y && Y.n >= 3 && Y.i === i && Math.abs(Y.y1 - Y.y0) > 7300) l.push({ k: 'fullfield', t: Math.max(from, now - 5) }); W.forEach((w) => { if (w.t > from && now - w.t < 4) l.push({ k: w.k, t: w.t }); }); }
     l.sort((x, y) => x.t - y.t); const once = {}; l = l.filter((x) => (RST.test(x.k) ? true : !once[x.k] && (once[x.k] = 1)));
-    l = l.map((x) => this.seen1(F, i, x, now, l)).filter(Boolean); const has = (f) => l.some((x) => f(x.k));
+    l = l.map((x) => (RST.test(x.k) ? x : this.seen1(F, i, x, now, l))).filter(Boolean); const has = (f) => l.some((x) => f(x.k));
     if (has((k) => k === 'fullfield' || CARRY.test(k))) l = l.filter((x) => x.k !== 'airdribble'); if (has((k) => k === 'tripletap')) l = l.filter((x) => x.k !== 'doubletap'); if (has((k) => k === 'airmusty')) l = l.filter((x) => x.k !== 'musty');
     return l;
   };
@@ -106,7 +106,7 @@
     const N = F.length, at = Math.round(N - 1 - (now - x.t) * 30); if (N < 8 || at < 0) return null; const o = 3 + i * 10, G = (n) => F[Math.max(0, Math.min(N - 1, n))], car = (n) => { const f = G(n); return { p: [f[o], f[o + 1], f[o + 2]], f: [f[o + 3], f[o + 4], f[o + 5]], u: [f[o + 6], f[o + 7], f[o + 8]], b: [f[0], f[1], f[2]] }; };
     const some = (a, b, f) => { for (let n = Math.max(0, a); n <= Math.min(N - 1, b); n++) if (f(car(n))) return true; return false; }, dist = (c) => Math.hypot(c.b[0] - c.p[0], c.b[1] - c.p[1], c.b[2] - c.p[2]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     // how far it turned between two pictures: round the nose (roll), over the side axis (pitch), flat (yaw)
-    const turn = (a, b) => { let ro = 0, pi = 0, ya = 0; for (let n = Math.max(1, a + 1); n <= Math.min(N - 1, b); n++) { const c = car(n - 1), d = car(n), r1 = X(c.f, c.u), r2 = X(d.f, d.u), w = [0, 1, 2].map((k) => (X(c.f, d.f)[k] + X(c.u, d.u)[k] + X(r1, r2)[k]) / 2); ro += Math.abs(dot(w, d.f)); pi += Math.abs(dot(w, r2)); ya += Math.abs(dot(w, d.u)); } return { ro, pi, ya }; };
+    const turn = (a, b) => { let ro = 0, pi = 0, ya = 0, up = 0; for (let n = Math.max(1, a + 1); n <= Math.min(N - 1, b); n++) { const c = car(n - 1), d = car(n), r1 = X(c.f, c.u), r2 = X(d.f, d.u), w = [0, 1, 2].map((k) => (X(c.f, d.f)[k] + X(c.u, d.u)[k] + X(r1, r2)[k]) / 2); ro += Math.abs(dot(w, d.f)); pi += Math.abs(dot(w, r2)); up += dot(w, r2); /* (nose up +, nose down -) */ ya += Math.abs(dot(w, d.u)); } return { ro, pi, ya, up }; };
     const count = (a, b, f) => { let n = 0; for (let k = Math.max(0, a); k <= Math.min(N - 1, b); k++) if (f(car(k))) n++; return n; }, k = x.k, first = all.find((y) => RST.test(y.k) && y.t > x.t), end = first ? Math.round(N - 1 - (now - first.t) * 30) : N - 1, near = (c) => dist(c) < 330 && c.p[2] > 130, ok = (v) => (v ? { k, t: x.t } : null);
     if (k === 'wallair') return ok(some(at - 12, at + 6, (c) => Math.abs(c.p[1]) > 3930 && c.p[2] > 200)); if (k === 'ceiling') return ok(some(at - 20, at + 50, (c) => c.p[2] > 1950)); if (k === 'groundpop') return ok(some(at - 12, at + 8, (c) => c.p[2] < 45 && c.b[2] > c.p[2] + 80 && dist(c) < 260));
     if (k === 'airdribble') return ok(count(at - 45, end, near) >= 24); if (k === 'fullfield') return ok(true);
@@ -115,9 +115,10 @@
       return ok(k === 'tornado' ? T.ro > 9 : k === 'slowcarry' ? T.ro > 5 : k === 'snapcarry' ? T.ro > 4.2 : k === 'switchcarry' ? T.ro > 5 : k === 'pendcarry' ? T.ro > 4 : k === 'helicarry' ? T.ya > 4 : k === 'invcarry' ? count(a, z, (c) => near(c) && c.u[2] < -0.55) >= 14 : k === 'knifecarry' ? count(a, z, (c) => near(c) && Math.abs(c.u[2]) < 0.5) >= 14 : true);
     }
     if (RST.test(k)) {
-      if (!some(at - 3, at + 3, (c) => { const d = dist(c); return d < 165 && -dot([c.b[0] - c.p[0], c.b[1] - c.p[1], c.b[2] - c.p[2]], c.u) > d * 0.7; })) return null; const T = turn(at - 22, at), c = car(at); let n = k;
-      if (k === 'arsenalreset' && c.f[2] < 0.45) n = 'flipreset'; if (k === 'overreset' && !(T.pi > 1.3 && T.pi > T.ro)) n = 'flipreset'; if (k === 'barrelreset' && !(T.ro > 1.3 && T.ro > T.pi * 0.8)) n = 'flipreset'; if (k === 'twistreset' && !(T.ro > 0.8 && T.pi > 0.8)) n = 'flipreset'; if (k === 'helireset' && T.ya < 3) n = 'flipreset'; if (k === 'evample' && c.b[2] > c.p[2] - 40) n = 'flipreset';
-      if (/^(stallreset|maktuf|murie|shay|jakze|rapid|tko|cabbage)$/.test(k) && !(x.fl > x.t - 1.5)) n = 'flipreset'; return { k: n, t: x.t };
+      if (!some(at - 3, at + 3, (c) => { const d = dist(c); return d < 165 && -dot([c.b[0] - c.p[0], c.b[1] - c.p[1], c.b[2] - c.p[2]], c.u) > d * 0.7; })) return null; const T = turn(at - 22, at), c = car(at);
+      if (/^(stallreset|maktuf|murie|shay|jakze|rapid|tko|cabbage)$/.test(k) && x.fl > x.t - 1.5) return { k, t: x.t, fl: x.fl }; // (what he did with his flip on the way: known from his inputs)
+      // everything else is called what it looks like: from above onto the ball, nose to the sky, round and round flat, over and round at once, round the long axis, over the nose; or the plain one
+      const n = c.b[2] < c.p[2] - 60 ? 'evample' : c.f[2] > 0.6 ? 'arsenalreset' : T.ya > 3 ? 'helireset' : T.ro > 1.2 && T.pi > 1.2 ? 'twistreset' : T.ro > 1.6 ? 'barrelreset' : T.up < -1.5 ? 'overreset' : 'flipreset'; return { k: n, t: x.t, fl: x.fl };
     }
     if (SHOWS.test(k)) { const r = all.filter((y) => RST.test(y.k) && y.t <= x.t).pop(), a = r ? Math.round(N - 1 - (now - r.t) * 30) : at - 45, T = turn(Math.max(a, at - 55), at); return ok(k === 'twister' ? T.ro > 3.6 : k === 'loop' ? T.pi > 3.3 : k === 'carousel' ? T.ya > 2 : k === 'helix' ? T.ro > 2.6 && T.ya + T.pi > 1.6 : at - a >= 14); }
     if (k === 'pogo') return ok(some(at - 20, at + 4, (c) => c.p[2] < 130)); if (/^(inv|knife|tornado|switch)aerial$/.test(k)) { const T = turn(at - 40, at + 25), a = at - 40, z = at + 25; return ok(k === 'invaerial' ? count(a, z, (c) => c.p[2] > 130 && c.u[2] < -0.5) >= 9 : k === 'knifeaerial' ? count(a, z, (c) => c.p[2] > 130 && Math.abs(c.u[2]) < 0.5) >= 9 : T.ro > 3.6); }
@@ -133,8 +134,8 @@
       const d = [b[0] - c.p[0], b[1] - c.p[1], b[2] - c.p[2]], n = Math.hypot(d[0], d[1], d[2]), under = -(d[0] * c.u[0] + d[1] * c.u[1] + d[2] * c.u[2]) / (n || 1), on = c.wheels >= 3 && n < 150 && under > 0.8 && b[2] > 260; let q = L[i];
       if (c.demoed || (c.wheels >= 3 && !on && n > 170)) { L[i] = null; return; }
       const name = () => { const B = this.bots[i]; q.log[q.log.length - 1].k = (B && B.gotReset && B.resetSty) || 'flipreset'; };
-      if (on) { if (!q || q.f) q = L[i] = { r: A.tick, n: (q ? q.n : 0) + 1, log: ((q && q.log) || []).concat({ k: 'flipreset', t: this.simT, fl: W[i] ? W[i].t : -9 }) }; q.on = A.tick; return; }
-      if (!q) return; if (!q.f && A.tick - q.on < 8 && q.log.length) name(); if (!q.f && c.hasFlipped && A.tick - q.on > 2) { q.f = A.tick; q.way = W[i]; } if (q.f && !q.h && c.hitTick >= q.f && c.hitTick - q.f < 72) { q.h = c.hitTick; q.ht = this.simT; }
+      if (on) { if (q && q.f && !((q.far || 0) > 150 && A.tick - q.on > 36)) { q.f = q.h = 0; q.far = 0; } /* (off the ball for a blink only: to everybody watching that is the same reset) */ if (!q || q.f) q = L[i] = { r: A.tick, n: (q ? q.n : 0) + 1, log: ((q && q.log) || []).concat({ k: 'flipreset', t: this.simT, fl: W[i] ? W[i].t : -9 }) }; q.on = A.tick; return; }
+      if (!q) return; q.far = Math.max(q.far || 0, n); if (!q.f && A.tick - q.on < 8 && q.log.length) name(); if (!q.f && c.hasFlipped && A.tick - q.on > 2) { q.f = A.tick; q.way = W[i]; } if (q.f && !q.h && c.hitTick >= q.f && c.hitTick - q.f < 72) { q.h = c.hitTick; q.ht = this.simT; }
     });
   };
   /** The ball's flight: where it left the floor, whose touches since; and where it brushed along a wall, the ceiling or the backboard (a flat angle, at speed). */
