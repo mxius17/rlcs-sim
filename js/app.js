@@ -1833,7 +1833,7 @@
   /* ---------------- the goal library (js/phys/goalbank.js): hundreds of goals played in the physics engine, found with a long search - double and triple resets, from one end
      of the pitch to the other, off the ceiling, skims, double taps ... against a keeper and a defender. Loaded when it is needed. A goal nobody watched becomes one of
      them: the players of the match take the cars, the pitch is turned and mirrored as it has to be. */
-  const LIB = 5; // (goes up when the library is made anew)
+  const LIB = 6; // (goes up when the library is made anew)
   let BANK = null, bankP = null;
   function loadBank() {
     if (bankP) return bankP; if (typeof DecompressionStream !== 'function') return (bankP = Promise.resolve(null));
@@ -1863,13 +1863,14 @@
    * works out. Goals of the last 13 events do not come again, older ones only when their kind would be missing otherwise. Goals without a reset: three of ten at the most; those out of whole matches only with everybody there (g.o: one player's own work).
    */
   function drawBank(n, seen, N) {
-    const byId = BANK.byId || (BANK.byId = BANK.head.slice()), used = bankUsed(), runs = new Set(used.slice(-50).map((id) => (byId[id] || {}).u)), /* (goals that start the same way: not again in the next five events) */ keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), late = new Set(used.slice(-Math.min(keep, 130))), out = [], cs = new Set(), kinds = {}, ms = Object.assign({}, seen); let plain = 0;
+    const byId = BANK.byId || (BANK.byId = BANK.head.slice()), used = bankUsed(), runs = new Set(used.slice(-50).map((id) => (byId[id] || {}).u)), /* (goals that start the same way: not again in the next five events) */ lately = {}, keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), late = new Set(used.slice(-Math.min(keep, 130))), out = [], cs = new Set(), kinds = {}, ms = Object.assign({}, seen); let plain = 0;
+    used.slice(-60).forEach((id) => ((byId[id] || {}).m || []).forEach((x) => { lately[x] = (lately[x] || 0) + 1; })); // (what the last six events were full of comes up less)
     BANK.head.forEach((g) => { if (!g.kd) g.kd = goalKind(g); });
     while (out.length < n) {
       let top = null; for (let lv = 0; lv < 5 && !top; lv++) { // (level by level a little less strict)
         let tv = -1; BANK.head.forEach((g) => {
           if ((lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * 0.3) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || out.some((x) => x.u === g.u) || (lv < 4 && runs.has(g.u)) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
-          const fresh = g.m.reduce((a, x) => a + (OPENING.test(x) ? 0.3 : 1) / (1 + 2.5 * (ms[x] || 0)), 0) / g.m.length, v = (0.3 + Math.random()) * (0.3 + fresh) * (g.d / 12) ** 1.5; if (v > tv) { tv = v; top = g; } });
+          const fresh = g.m.reduce((a, x) => a + (OPENING.test(x) ? 0.3 : 1) / (1 + 2.5 * (ms[x] || 0)) / (1 + 0.18 * (lately[x] || 0)), 0) / g.m.length, v = (0.3 + Math.random()) * (0.15 + fresh) * (g.d / 12) ** 1.5; if (v > tv) { tv = v; top = g; } });
       }
       if (!top) break; out.push(top); if (!top.r) plain++; kinds[top.kd] = (kinds[top.kd] || 0) + 1; cs.add(top.m.slice().sort().join()); top.m.forEach((x) => { ms[x] = (ms[x] || 0) + 1; });
     }
@@ -4560,7 +4561,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-14a', items: [
+  const WHATS_NEW = { v: '2027-01-15a', items: [
+    ['🌪️', 'More triple resets, more ways to get there', 'Three flip resets in one attack now come from twice as many run-ups, and not only after a psycho: the ball can also come up off the floor. Maktuf and Murie resets are new, and mechanics that were missing in your last events come up first.'],
     ['🌀', 'Triple flip resets', 'Three real flip resets in one attack, each one clearly away from the ball in between, and then the finish. Double resets now come off the backboard, the ceiling and the wall, with every kind of finish.'],
     ['🤯', 'Psychos into flip resets', 'A shot comes off a player’s own backboard, he meets it at the halfway line with his wheels and finishes with the flip he just won. There are resets off the ceiling and more real double resets too, and the hardest goals come up more often.'],
     ['🖼️', 'Goal replays show the whole picture', 'The goal of the tournament and the top 10 replays now have the same shape as a live match and always fit on the screen, so the player is never cut off.'],
@@ -4756,7 +4758,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: real triple flip resets in the top 10.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: triple flip resets from many more run-ups.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),

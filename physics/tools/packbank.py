@@ -38,8 +38,8 @@ for f in sys.argv[3:]:
 L.sort(key=lambda x: (-x['d'], -x['sp'])); seen = {}; ups = {}; K = []
 for x in L:
     c = '+'.join(sorted(x['mech'])); n = seen.get(c, 0)
-    w0 = tuple(round(v / 40) for v in x['frames'][0][:3]) + (x.get('i', 0),); ups[w0] = ups.get(w0, 0)
-    if ups[w0] >= (7 if x['reset'] > 2 else 4): continue # (four finishes of the same run-up at the most, seven with three resets)
+    w0 = tuple(round(v / 40) for v in x['frames'][0][:3]) + (x.get('i', 0),) + tuple(k for k in x['mech'] if re.search(r'reset$|^(maktuf|murie|shay|evample)$', k) and x['reset'] > 1); ups[w0] = ups.get(w0, 0)
+    if ups[w0] >= 4: continue # (four finishes of the same run-up at the most; with several resets: of the same row of resets)
     if n >= (4 if any(k == 'flipreset' for k in x['mech']) else 7) or (x['d'] < float(os.environ.get('MIND', 0)) and not (not x['reset'] and (x['sp'] >= 150 or (x['d'] >= 5.5 and any(re.search('skim|psycho|fullfield|read$', k) for k in x['mech']))))): continue # (a pinch at 150 km/h or a skim needs no difficulty)
     seen[c] = n + 1; ups[w0] += 1; K.append((n, x))
 K.sort(key=lambda q: (q[0], -q[1]['d'])); K = [x for n, x in K[:cap]]
