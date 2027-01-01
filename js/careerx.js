@@ -1127,7 +1127,7 @@
     return `<div class="tile-kicker" style="margin-top:12px">Job offers</div><p class="help">Your reputation (${mgr().rep}/100) has attracted interest. Taking a job moves you to the new club; your history and trophies stay with you.</p>
       <div class="team-grid">${x.offers.filter((id) => C().teams[id]).map((id) => { const tt = K.teamObj(id); return `<button class="browse-item" data-action="x-job" data-id="${id}">${K.api().badge(tt)}<span class="meta"><b>${esc(tt.name)}</b><small>${esc(K.api().regions[tt.region])} · OVR ${tt.ovr} · ${esc(K.tierName(K.tierOf(id)))}</small></span></button>`; }).join('')}</div>`;
   }
-  function awardsButton() { const a = (C().x.awards || {})[C().season]; return a && a.length ? `<button class="fc-intro" data-action="x-awards" data-v="${C().season}"><svg class="ic ic-medal" aria-hidden="true"><use href="#i-medal"></use></svg> Watch the ${C().season} awards ceremony</button>` : ''; }
+  function awardsButton() { const a = (C().x.awards || {})[C().season]; return a && a.length ? `<button class="fc-intro" data-action="x-awards" data-v="${C().season}"><svg class="ic ic-medal" aria-hidden="true"><use href="#i-medal"></use></svg> Watch the ${C().season} awards ceremony</button>${K.api().openSeasonTop ? `<button class="fc-intro" data-action="x-seasontop" data-v="${C().season}"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg> Top 10 goals of the season</button>` : ''}` : ''; }
   function historyExtras() {
     const x = C().x, R = rec(), api = K.api();
     const hof = (x.hof || []);
@@ -1203,7 +1203,8 @@
         return { key: a.key, title: a.title, short: m[1], icon: m[0], blurb: a.blurb, nominees: (a.nominees || []).map((n) => person(n, crest)), winner: a.winner ? person(a.winner, crest) : null, team: a.team ? a.team.map((n) => person(n)) : null };
       });
       const mineCol = !K.V() && C().teams[C().user] ? C().teams[C().user].color : null;
-      global.RLCeremony.awards({ season, kicker: 'RLCS ' + season + ' · Season awards', palette: { a: '#d4a017', b: '#0b0f22', c: '#fcd34d' }, mine: mineCol, awards }, () => K.render());
+      const show = (top) => global.RLCeremony.awards({ top, season, kicker: 'RLCS ' + season + ' · Season awards', palette: { a: '#d4a017', b: '#0b0f22', c: '#fcd34d' }, mine: mineCol, awards }, () => K.render());
+      if (api.seasonTop) api.seasonTop(C().arch, season).then(show, () => show(null)); else show(null); // (with the ten goals of the season at the end)
       return;
     }
     AW = { season, i: 0, shown: false, list };
@@ -1249,6 +1250,7 @@
       case 'x-bidopen': offerPopup(id); return true;
       case 'x-bidm': if (v !== 'custom') K.api().closeModal(); bidAct(id, v); if (v === 'custom' && !document.querySelector('.ct-letter .ct-counter') && document.querySelector('#modalRoot .modal')) K.api().closeModal(); return true;
       case 'x-awards': openAwards(+v); return true;
+      case 'x-seasontop': K.api().openSeasonTop(C().arch, +v); return true;
       case 'x-aw-next': awNext(); return true;
       case 'x-job': { const old = K.userTeam().name; C().user = id; C().sacked = false; C().board = 55; C().x.offers = []; mgr().clubs.push(C().teams[id].name); mgr().rep = clamp(mgr().rep + 3, 0, 100); K.bump(); K.setObjectives(); K.news('career', `✍️ You leave ${esc(old)} and take over <b>${esc(C().teams[id].name)}</b>.`); post(pressAcct(), `OFFICIAL: ${esc(C().teams[id].name)} appoint the former ${esc(old)} manager. Big move. ✍️`, { kind: 'press', big: true }); expectations(); K.save(); K.render(); window.scrollTo({ top: 0 }); return true; }
     }

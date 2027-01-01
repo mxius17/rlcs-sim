@@ -4411,6 +4411,7 @@
       row(week ? '🏆' : t === 'nation' ? '🚩' : '🎬', (week ? 'Worlds Week' : eventTitle(st, homeReg())), week ? 'Intro' + (city ? ' · ' + city : '') : t === 'nation' ? 'Parade of flags' : 'Host city intro', 'intro:' + (week ? (SCH().find((x) => x.type === 'worlds') || st).key : st.key), when);
     });
     if (X() && X().hasAwards && X().hasAwards() && X().awardsSeen && X().awardsSeen()) row('🏅', 'Awards night', 'RLCS ' + C.season + ' season awards', 'awards');
+    if (api.openSeasonTop && C.arch) row('🎯', 'Top 10 goals of the season', 'RLCS ' + C.season + (C.review ? '' : ' so far') + ' · the most difficult ones', 'seasontop');
     api.openModal(`${api.modalHead('Replays', 'This season’s intros, host draws and ceremonies, to watch again')}<div class="modal-body"><button class="rw-cta" type="button" data-action="career-rewatch"><svg class="ic ic-play" aria-hidden="true"><use href="#i-play"></use></svg><span><b>Rewatch a series</b><small>Any match of the last three seasons, also the ones you simulated</small></span></button><div class="rp-list">${rows.length ? rows.join('') : '<p class="muted">Nothing to replay yet: intros and host draws appear here once they have played.</p>'}</div></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'sm' });
   }
   function playMaps(after) { const L = C && api.mapLineup(C.season); if (!L) { if (after) after(); return; } global.RLMapShow.play(Object.assign(L, { go: `Continue ${global.RLIcon ? global.RLIcon('right') : ''}`, after })); }
@@ -5336,7 +5337,7 @@
           if (k === 'scene') playSceneOverview(C.season);
           else if (k === 'maps') playMaps();
           else if (k === 'draw' && drawsFor()[x]) playHostDraw(x);
-          else if (k === 'awards' && X()) X().openAwards(C.season);
+          else if (k === 'awards' && X()) X().openAwards(C.season); else if (k === 'seasontop') api.openSeasonTop(C.arch, C.season);
           else if (k === 'intro') { const st = SCH().find((e) => e.key === x); if (st) { if (st.type === 'nation') playNationIntro(st); else playMajorIntro(st); } }
         }, 150);
         return true;
@@ -5566,6 +5567,8 @@
   };
   document.addEventListener('toggle', (ev) => { const d = ev.target; if (d && d.dataset && d.dataset.tm && api) (api.state.ui.tmO = api.state.ui.tmO || {})[d.dataset.tm] = d.open; }, true);
   global.RLCareer = {
+    /** Is that season of this career over (js/app.js, the goals of the season)? */
+    seasonOver(se) { return !!C && (C.season > +se || (C.season === +se && !!C.review)); },
     /** Which decal era a step of this career is in (js/app.js, decEra): one more with every big event. Without a step: now. */
 /** which era of decals a step of the calendar belongs to: a new one with every event (js/app.js) */
     decalEra(at) { if (!C) return null; const l = SCH(), n = l.filter(newEra).length, s = at || C, k = l.slice(0, (s.step | 0) + 1).filter(newEra).length; return ((s.season | 0) - 2020) * n + k; },

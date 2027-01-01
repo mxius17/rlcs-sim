@@ -158,25 +158,6 @@
       later(mode === 3 ? 1150 : mode === 1 ? 1000 : 850, () => confetti(S, cols));
       await wait(o.single ? 60000 : 7500);
     };
-    /** The ten goals with the most difficult mechanics, counted down from ten to one (js/app.js builds the rows). */
-    const sceneTop = async () => {
-      mark('top'); sfx('whoosh');
-      stage.innerHTML = `<div class="sc-road sc-top"><h2>${esc(o.top.title())}</h2><p class="sc-sub">By how difficult the mechanics are</p><div class="sc-toplist" aria-live="polite"></div></div>`;
-      const box = stage.querySelector('.sc-toplist'), t0 = Date.now(); let skip = false; S.advance = () => { skip = true; };
-      while (o.top.busy() && !skip && Date.now() - t0 < 60000) { const [i, n] = o.top.busy(); box.innerHTML = `<p class="tg-wait"><span class="tg-bar"><i style="width:${Math.round(i / n * 100)}%"></i></span>Playing out the goals nobody watched: ${i} of ${n}</p>`; await new Promise((r) => S.timers.push(setTimeout(r, 200))); if (S.dead) return; }
-      S.advance = null; const rows = o.top.rows(); if (!rows.length) return; stage.querySelector('h2').textContent = o.top.title();
-      box.innerHTML = rows.join(''); const gap = reduce() ? 0 : 420;
-      [...box.children].reverse().forEach((x, i, l) => later(300 + i * gap, () => { x.classList.add('in'); sfx(i === l.length - 1 ? 'impact' : 'count'); if (box.scrollHeight > box.clientHeight) x.scrollIntoView({ block: 'nearest' }); }));
-      // every goal in the list can be watched: the ceremony waits, and the list is back afterwards
-      const bt = el.querySelector('.cer-next'), nextHTML = bt.innerHTML, html = stage.innerHTML; let pick = -1, stay = 300 + rows.length * gap + 14000;
-      const list = stage.querySelector('.sc-top'); for (;;) {
-        const box2 = stage.querySelector('.sc-toplist'); box2.onclick = (ev) => { const r = ev.target.closest('.tg-r'); if (!r) return; pick = +r.dataset.i; if (S.advance) { const f = S.advance; S.advance = null; f(); } };
-        pick = -1; await wait(stay); if (S.dead || pick < 0) return;
-        const g = o.top.goal(pick), at = pick; if (!g) continue; bt.innerHTML = 'Back to list';
-        await goalScene(stage, g, { goal: 'No. ' + (at + 1) + ' of the top goals' }, wait, S); if (S.dead) return; if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
-        bt.innerHTML = nextHTML; stage.innerHTML = ''; stage.appendChild(list); list.querySelectorAll('.tg-r').forEach((x) => x.classList.add('in')); const r = list.querySelectorAll('.tg-r')[at]; if (r) r.focus({ preventScroll: true }); stay = 120000;
-      }
-    };
     const sceneRoad = async () => {
       mark('road'); sfx('tab');
       const r = o.record || {}, ps = C.players || [];
@@ -199,7 +180,7 @@
       if (o.mvp) { await sceneMvp(); if (S.dead) return; }
       if (o.goal) { await sceneGoal(); if (S.dead) return; }
       await sceneChamp(); if (S.dead) return;
-      if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; } if (o.top) { const cv = el.querySelector('.sc-confetti'); if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); await sceneTop(); if (S.dead) return; }
+      if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; } if (o.top) { const cv = el.querySelector('.sc-confetti'); if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); await topScene(o, { mark, sfx, later, wait, stage, el, S }); if (S.dead) return; }
       if (!o.single) { await sceneRoad(); if (S.dead) return; }
       finish();
     })();
@@ -209,6 +190,26 @@
   const styleName = (e) => (e && e.style && global.RLPitch && global.RLPitch.STYLES && global.RLPitch.STYLES[e.style] ? global.RLPitch.STYLES[e.style].label : '');
   /** every mechanic in the goal, in order ("Air dribble + Flip reset") */
   const comboName = (e) => { const l = (e.facts && e.facts.mech && e.facts.mech.length > 1 ? e.facts.mech : e.combo) || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; const nm = (k) => M[k] || (S[k] && S[k].label) || k; return l.length > 1 ? (global.RLPhysPitch && global.RLPhysPitch.moves ? global.RLPhysPitch.moves(l, nm) : l.map(nm).join(' + ')) : styleName(e); };
+  /** The ten goals with the most difficult mechanics, counted down from ten to one (js/app.js builds the rows): of an event, or on awards night of a season. C: the tools of the show it is in. */
+  async function topScene(o, C) {
+    const { mark, sfx, later, wait, stage, el, S } = C;
+    mark('top'); sfx('whoosh');
+    stage.innerHTML = `<div class="sc-road sc-top"><h2>${esc(o.top.title())}</h2><p class="sc-sub">By how difficult the mechanics are</p><div class="sc-toplist" aria-live="polite"></div></div>`;
+    const box = stage.querySelector('.sc-toplist'), t0 = Date.now(); let skip = false; S.advance = () => { skip = true; };
+    while (o.top.busy() && !skip && Date.now() - t0 < 60000) { const [i, n] = o.top.busy(); box.innerHTML = `<p class="tg-wait"><span class="tg-bar"><i style="width:${Math.round(i / n * 100)}%"></i></span>Playing out the goals nobody watched: ${i} of ${n}</p>`; await new Promise((r) => S.timers.push(setTimeout(r, 200))); if (S.dead) return; }
+    S.advance = null; const rows = o.top.rows(); if (!rows.length) return; stage.querySelector('h2').textContent = o.top.title();
+    box.innerHTML = rows.join(''); const gap = reduce() ? 0 : 420;
+    [...box.children].reverse().forEach((x, i, l) => later(300 + i * gap, () => { x.classList.add('in'); sfx(i === l.length - 1 ? 'impact' : 'count'); if (box.scrollHeight > box.clientHeight) x.scrollIntoView({ block: 'nearest' }); }));
+    // every goal in the list can be watched: the ceremony waits, and the list is back afterwards
+    const bt = el.querySelector('.cer-next'), nextHTML = bt.innerHTML, html = stage.innerHTML; let pick = -1, stay = 300 + rows.length * gap + 14000;
+    const list = stage.querySelector('.sc-top'); for (;;) {
+      const box2 = stage.querySelector('.sc-toplist'); box2.onclick = (ev) => { const r = ev.target.closest('.tg-r'); if (!r) return; pick = +r.dataset.i; if (S.advance) { const f = S.advance; S.advance = null; f(); } };
+      pick = -1; await wait(stay); if (S.dead || pick < 0) return;
+      const g = o.top.goal(pick), at = pick; if (!g) continue; bt.innerHTML = 'Back to list';
+      await goalScene(stage, g, { goal: 'No. ' + (at + 1) + ' of the top goals' }, wait, S); if (S.dead) return; if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
+      bt.innerHTML = nextHTML; stage.innerHTML = ''; stage.appendChild(list); list.querySelectorAll('.tg-r').forEach((x) => x.classList.add('in')); const r = list.querySelectorAll('.tg-r')[at]; if (r) r.focus({ preventScroll: true }); stay = 120000;
+    }
+  }
   /** The moves of a recorded goal in the order they happen, with the seconds before the goal: [{ k, at, label }]. */
   const movesOf = (e) => { const f = e.facts || {}, m = f.mech || [], M = (global.RLPhysPitch && global.RLPhysPitch.MECH) || {}, S = (global.RLPitch && global.RLPitch.STYLES) || {}; return f.at && f.at.length === m.length ? m.map((k, i) => ({ k, at: f.at[i], label: M[k] || (S[k] && S[k].label) || k })) : []; };
   async function goalScene(stage, g, L, wait, S) {
@@ -314,7 +315,7 @@
     el.className = 'side-cer si-m3 aw-night';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Season awards ceremony');
     el.style.cssText = `--a:${pal.a};--b:${pal.b};--c:${pal.c};--c3:${pal.c}`;
-    const steps = [['open', 'Awards night']].concat(list.map((x, i) => ['a' + i, x.short || x.title]), [['recap', 'The winners']]);
+    const steps = [['open', 'Awards night']].concat(list.map((x, i) => ['a' + i, x.short || x.title]), o.top ? [['top', 'Goals of the season']] : [], [['recap', 'The winners']]);
     el.innerHTML = `<div class="si-bg" aria-hidden="true"></div><div class="sc-beams" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="sc-stage"></div><canvas class="sc-confetti" aria-hidden="true"></canvas>
       <div class="cer-ui"><div class="cer-steps">${steps.map(([k, l]) => `<span data-k="${k}">${esc(l)}</span>`).join('')}</div><span class="aw-count"></span>
@@ -345,7 +346,7 @@
         <span class="si-kicker">${esc(o.kicker || '')}</span>
         <h1 class="sc-name">${big('Awards night')}</h1>
         <div class="aw-marquee">${list.map((x, i) => `<span style="--i:${i}">${esc(x.icon || '🏅')} ${esc(x.title)}</span>`).join('')}</div>
-        <p class="sc-next">The best of RLCS ${esc(o.season)}. ${list.length} awards, one night.</p></div>`;
+        <p class="sc-next">The best of RLCS ${esc(o.season)}. ${list.length} awards${o.top ? ' and the goals of the season' : ''}, one night.</p></div>`;
       later(300, () => sfx('fanfare'));
       await wait(4200);
     };
@@ -397,6 +398,7 @@
     (async () => {
       await sceneOpen(); if (S.dead) return;
       for (let i = 0; i < list.length; i++) { await sceneAward(list[i], i); if (S.dead) return; }
+      if (o.top) { await topScene(o, { mark, sfx, later, wait, stage, el, S }); if (S.dead) return; }
       await sceneRecap(); if (S.dead) return;
       finish();
     })();

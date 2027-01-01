@@ -8102,7 +8102,7 @@ summary.tm-head { list-style: none; cursor: pointer; } summary.tm-head::-webkit-
   .tm-head { padding: 11px 12px 9px; } .tm-names { white-space: normal; line-height: 1.35; } .tm-grid { gap: 7px; } .tm-bar .th-reg { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; } .x-pow .sq-head { flex-direction: column; align-items: flex-start; gap: 4px; } .x-pow .sq-meta { text-align: left; } }
 
 /* top 10 goals of an event: the list, the champions screen, the ceremony */
-.tg-l, .sc-toplist, .tg-box { display: grid; gap: 6px; }
+.tg-l, .sc-toplist, .tg-box { display: grid; gap: 6px; } .tg-r .tg-w .tg-ev, .sc-top .tg-r .tg-w .tg-ev { display: block; font-weight: 700; opacity: 1; color: var(--c, #fcd34d); }
 .tg-box { margin-top: 18px; text-align: left; } .tg-box h4 { margin: 0 0 4px; font: 800 italic 20px/1 var(--cond); text-transform: uppercase; } .tg-box > .btn { justify-self: start; margin-top: 4px; }
 .tg-r { display: grid; grid-template-columns: 34px 34px minmax(0, 1fr) auto 34px; gap: 12px; align-items: center; width: 100%; padding: 9px 12px; border: 0; border-left: 3px solid rgba(255,255,255,.16); border-radius: 2px; background: rgba(255,255,255,.05); color: inherit; font: inherit; text-align: left; }
 .tg-r.nob { grid-template-columns: 34px minmax(0, 1fr) auto 34px; }

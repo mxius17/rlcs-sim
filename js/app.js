@@ -1349,7 +1349,7 @@
       const O = Object.assign({}, T, { title: meta.title, theme: th ? 'archived' : undefined, themeSnap: th || undefined, matches: Object.fromEntries(Object.entries(T.matches).map(([k, m]) => [k, slim(m)])), stories: [], reels: undefined, career: undefined, calDate: undefined, cfg: undefined, uid: T.uid, topDone: undefined, snap, archived: { season: meta.season, title: meta.title }, mapSeason: meta.season, championShown: true });
       const json = JSON.stringify(O), champ = snap[T.champion], key = [meta.arch, meta.season, String(meta.step).padStart(2, '0'), meta.region || '', newUid()].join('|'), idx = 'idx|' + meta.arch, D = window.RLRewatch.db;
       const row = { key, uid: T.uid, pal: !meta.region && th ? [th.a, th.b, th.c] : undefined, season: meta.season, step: meta.step, region: meta.region || '', title: meta.title, champion: champ ? champ.name : '', n: Object.values(T.matches).filter(canRewatch).length };
-      archQ = archQ.then(async () => { await D.put('events', key, { json }); const l = ((await D.get('events', idx)) || []).concat(row), old = l.filter((x) => x.season < meta.season - 2); for (const x of old) { await D.del('events', x.key); if (x.uid) await D.del('events', 'top|' + x.uid); } await D.put('events', idx, l.filter((x) => !old.includes(x))); }).catch(() => {});
+      archQ = archQ.then(async () => { await D.put('events', key, { json }); const l = ((await D.get('events', idx)) || []).concat(row), old = l.filter((x) => x.season < meta.season - 2); for (const x of old) { await D.del('events', x.key); if (x.uid) await D.del('events', 'top|' + x.uid); await D.del('events', 'season|' + meta.arch + '|' + x.season); } await D.put('events', idx, l.filter((x) => !old.includes(x))); }).catch(() => {}); seasonEvent(T, meta);
     } catch (e) { /* the career goes on without it */ }
   }
   /** The big RLCS events of the list (Majors, Kick-Off, Worlds, Esports World Cup) in their own colours: kept with the event, or by the host city in its title. */
@@ -1371,7 +1371,7 @@
   async function openArchived(key) {
     const r = await window.RLRewatch.db.get('events', key); if (!r || !r.json) { toast('This event is no longer stored.'); return; }
     if (live) { toast('Finish or leave the series that is on first.'); return; }
-    const T = JSON.parse(r.json), tg = T.uid ? await window.RLRewatch.db.get('events', 'top|' + T.uid).catch(() => null) : null; if (tg && tg.l) T.topGoals = tg.l; closeModal(); if (!state.arch) state.arch = { T: state.T }; state.T = T; state.ui.stageTab = null; state.ui.filter = ''; go('tournament');
+    const T = JSON.parse(r.json), tg = T.uid ? await window.RLRewatch.db.get('events', 'top|' + T.uid).catch(() => null) : null; if (tg && tg.l) { if (tg.l.some((x) => x.bk)) await loadBank(); T.topGoals = tg.l.filter((x) => !x.bk || bankReel(x.bk)); } closeModal(); if (!state.arch) state.arch = { T: state.T }; state.T = T; state.ui.stageTab = null; state.ui.filter = ''; go('tournament');
   }
   function stopLive() { keepMade(); if (live && live.pitch && live.pitch.close) live.pitch.close(); if (live && live.raf) cancelAnimationFrame(live.raf); if (live && live.view) { try { live.view.dispose(); } catch (e) { /* ignore */ } } live = null; }
 
@@ -1833,7 +1833,7 @@
   /* ---------------- the goal library (js/phys/goalbank.js): hundreds of goals played in the physics engine, found with a long search - double and triple resets, from one end
      of the pitch to the other, off the ceiling, skims, double taps ... against a keeper and a defender. Loaded when it is needed. A goal nobody watched becomes one of
      them: the players of the match take the cars, the pitch is turned and mirrored as it has to be. */
-  const LIB = 6; // (goes up when the library is made anew)
+  const LIB = 7; // (goes up when the library is made anew)
   let BANK = null, bankP = null;
   function loadBank() {
     if (bankP) return bankP; if (typeof DecompressionStream !== 'function') return (bankP = Promise.resolve(null));
@@ -1854,38 +1854,40 @@
     return { fps: 30, boost: true, n: cars.length, sides: cars.map((c, x) => (x < k.n ? 'A' : 'B')), names: k.names, frames: fr, pads: null };
   }
   const reelOf = (r) => (!r ? null : r.bk ? bankReel(r.bk) : unpackReel(r.reel));
-  const BANK_KEY = 'rlsim.goalbank', bankUsed = () => { try { return JSON.parse(localStorage.getItem(BANK_KEY) || '[]'); } catch (e) { return []; } };
+  const BANK_KEY = 'rlsim.goalbank', bankUsed = (bg) => { try { return JSON.parse(localStorage.getItem(BANK_KEY + (bg ? '.bg' : '')) || '[]'); } catch (e) { return []; } };
   /** What kind of goal it is. A top 10 has as many kinds as there are. */
-  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return g.r > 2 ? 'triple' : g.r > 1 && h(/^ceilread$/) && !h(/^(psycho|wallair|ceiling|airdribble)$/) ? 'ceiling double' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
+  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return g.r > 2 ? (h(/^psycho$/) ? 'psycho triple' : 'triple') : g.r > 1 && h(/^ceilread$/) && !h(/^(psycho|wallair|ceiling|airdribble)$/) ? 'ceiling double' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
   const OPENING = /^(wallair|airdribble|fullfield|ceiling|groundpop)$/;
   /**
    * n goals out of the library (N players a side), like a casting: first one goal of every kind, then a second one, and no mechanic more than twice, as long as that
    * works out. Goals of the last 13 events do not come again, older ones only when their kind would be missing otherwise. Goals without a reset: three of ten at the most; those out of whole matches only with everybody there (g.o: one player's own work).
    */
-  function drawBank(n, seen, N) {
-    const byId = BANK.byId || (BANK.byId = BANK.head.slice()), used = bankUsed(), runs = new Set(used.slice(-50).map((id) => (byId[id] || {}).u)), /* (goals that start the same way: not again in the next five events) */ lately = {}, keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), late = new Set(used.slice(-Math.min(keep, 130))), out = [], cs = new Set(), kinds = {}, ms = Object.assign({}, seen); let plain = 0;
+  /** Goals of the library that made a season's top 10 in the last two seasons: they sit out (otherwise every season's list would be the same ten). */
+  const REST_KEY = 'rlsim.goalrest', resting = () => { try { return new Set(JSON.parse(localStorage.getItem(REST_KEY) || '{}').l || []); } catch (e) { return new Set(); } };
+  function drawBank(n, seen, N, bg) { // (bg: for an event that is only simulated. It has a memory of its own)
+    const byId = BANK.byId || (BANK.byId = BANK.head.slice()), used = bankUsed(bg), runs = new Set(used.slice(-50).map((id) => (byId[id] || {}).u)), /* (goals that start the same way: not again in the next five events) */ lately = {}, keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), late = new Set(used.slice(-Math.min(keep, 130))), out = [], cs = new Set(), kinds = {}, ms = Object.assign({}, seen); let plain = 0; const rest = resting();
     used.slice(-60).forEach((id) => ((byId[id] || {}).m || []).forEach((x) => { lately[x] = (lately[x] || 0) + 1; })); // (what the last six events were full of comes up less)
     BANK.head.forEach((g) => { if (!g.kd) g.kd = goalKind(g); });
     while (out.length < n) {
       let top = null; for (let lv = 0; lv < 5 && !top; lv++) { // (level by level a little less strict)
         let tv = -1; BANK.head.forEach((g) => {
-          if ((lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * 0.3) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || out.some((x) => x.u === g.u) || (lv < 4 && runs.has(g.u)) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
+          if (rest.has(g.m.join() + g.k) || (lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * 0.3) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || out.some((x) => x.u === g.u) || (lv < 4 && runs.has(g.u)) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
           const fresh = g.m.reduce((a, x) => a + (OPENING.test(x) ? 0.3 : 1) / (1 + 2.5 * (ms[x] || 0)) / (1 + 0.18 * (lately[x] || 0)), 0) / g.m.length, v = (0.3 + Math.random()) * (0.15 + fresh) * (g.d / 12) ** 1.5; if (v > tv) { tv = v; top = g; } });
       }
       if (!top) break; out.push(top); if (!top.r) plain++; kinds[top.kd] = (kinds[top.kd] || 0) + 1; cs.add(top.m.slice().sort().join()); top.m.forEach((x) => { ms[x] = (ms[x] || 0) + 1; });
     }
-    try { localStorage.setItem(BANK_KEY, JSON.stringify(used.concat(out.map((g) => g.id)).slice(-500))); } catch (e) { /* storage full or blocked */ } return out;
+    try { localStorage.setItem(BANK_KEY + (bg ? '.bg' : ''), JSON.stringify(used.concat(out.map((g) => g.id)).slice(-500))); } catch (e) { /* storage full or blocked */ } return out;
   }
   /** The goals nobody watched that make the list: each of them becomes a goal of the library. */
-  function fillTop(T) {
+  function fillTop(T, bg) {
     if (!BANK || !T || !T.finished || T.topDone === 2 || T.archived) return false; const sd = sideOf(T), N = sd ? sd.mode : 3, L = [], seen = {}; let ok = 0;
     evGoals(T, (e, m) => { if (e.facts) { if (gotOk(e)) { ok++; mechsOf(e).forEach((k) => { seen[k] = (seen[k] || 0) + 1; }); } return; } L.push({ e, m, v: Math.random() + (e.assist ? 0 : 3) + (e.ot ? 0.35 : 0) + (/final/i.test(m.roundName || m.label || '') ? 0.35 : 0) }); });
-    const who = {}, list = L.sort((a, b) => b.v - a.v).filter((x) => { const k = x.e.scorer + (who[x.e.scorer] || 0); who[x.e.scorer] = (who[x.e.scorer] || 0) + 1; return who[x.e.scorer] <= 2 && k; }).slice(0, Math.max(5, 10 - ok)), goals = drawBank(list.length, seen, N); T.reels = T.reels || {};
+    const who = {}, list = L.sort((a, b) => b.v - a.v).filter((x) => { const k = x.e.scorer + (who[x.e.scorer] || 0); who[x.e.scorer] = (who[x.e.scorer] || 0) + 1; return who[x.e.scorer] <= 2 && k; }).slice(0, Math.max(5, 10 - ok)), goals = drawBank(list.length, seen, N, bg); T.reels = T.reels || {};
     list.forEach(({ e, m }, i) => {
       const g = goals[i]; if (!g) return; const A = getTeam(m.a), B = getTeam(m.b), ps = [A, B].map((t) => t.players.slice(0, N).map((p) => p.name)), n = Math.min(N, ps[0].length, ps[1].length), w = ps[e.side === 'A' ? 0 : 1].indexOf(e.scorer); if (w < 0 || w >= n) return;
       Object.assign(e, { style: g.s, speed: g.k, facts: { mech: g.m.slice(), at: (g.a || []).slice(), foes: Math.min(g.f, n), reset: g.r } }); delete e.combo; const id = 'b' + Date.now().toString(36) + i; T.reels[id] = { v: 0, d: diffOf(e), cut: 1, bk: { i: g.id, c: g.m.join() + g.k, side: e.side, n, w, m: Math.random() < 0.5, names: ps[0].slice(0, n).concat(ps[1].slice(0, n)) } }; e.reelId = id;
     });
-    T.topDone = 2; T.topLib = LIB; keepTop(T); return true;
+    T.topDone = 2; T.topLib = LIB; keepTop(T, bg); return true;
   }
   const evGoals = (T, f) => (T.order || []).forEach((id) => { const m = T.matches[id]; if (m && m.result && !m.result.bye && m.result.games) m.result.games.forEach((g, gi) => (g.events || []).forEach((e) => { if (e.type === 'goal') f(e, m, gi); })); });
   const canPlayOut = () => !!(window.RLPhysPitch && window.RLPhysPitch.available());
@@ -1928,9 +1930,62 @@
     setTimeout(step, 50); return J;
   }
   /** A career event is archived when it ends: its top 10 goes with it, recordings included. */
-  function keepTop(T) {
-    if (!T.uid || !T.career || !window.RLRewatch) return; const l = topGoals(T).map((x) => Object.assign({}, x, { reel: x.reelId && T.reels ? packReel(reelOf(T.reels[x.reelId])) : null }));
+  function keepTop(T, bg) { // bg: an event nobody had open. Its goals are kept as their place in the library, not as recordings (a season has dozens of events)
+    if (!T.uid || (!T.career && !bg) || !window.RLRewatch) return; const l = topGoals(T).map((x) => { const r = x.reelId && T.reels ? T.reels[x.reelId] : null; return Object.assign({}, x, bg && r && r.bk ? { bk: r.bk } : { reel: r ? packReel(reelOf(r)) : null }); });
     if (l.length) archQ = archQ.then(() => window.RLRewatch.db.put('events', 'top|' + T.uid, { l })).catch(() => {});
+  }
+  /* ---------- the goals of a season (career) ----------
+     After every event its top 10 goes up against the season's list: the ten with the highest difficulty stay, whichever event they are from and however many of them. Each is
+     kept with everything its replay needs, so that the list is ready when the season ends. Left out: the same attack a second time (the recordings come from a library). */
+  const seasonKey = (arch, se) => 'season|' + arch + '|' + se;
+  const clipOf = (x, T) => { const r = x.bk ? { bk: x.bk } : x.reelId && T.reels ? T.reels[x.reelId] : null, g = r && r.bk && BANK ? BANK.head.find((q) => q.m.join() + q.k === r.bk.c) : null; return g ? 'run' + g.u : 'own' + (T.uid || '') + (x.reelId || x.n + x.t); };
+  /** An event's ten, ready for the season's list (at once, while its teams are still what they were). */
+  function seasonRows(T, meta) {
+    return topGoals(T).map((x, i) => { const r = x.reelId && T.reels ? T.reels[x.reelId] : null, g = topGoal(T, i, true); if (!g || !(x.reel || r || x.bk)) return null; const slim = (t) => (t ? Object.assign({}, t, { players: (t.players || []).slice(0, 4).map((p) => ({ name: p.name, rating: p.rating, flag: p.flag, country: p.country })) }) : t); return { x: Object.assign({}, x, { reel: undefined, bk: undefined }), g: Object.assign(g, { A: slim(g.A), B: slim(g.B), reel: null }), d: x.d, sp: x.sp, ev: meta.title, uid: T.uid, clip: clipOf(x, T), c: ((r || x).bk || {}).c || '', from: () => x.reel || packReel(reelOf(r || { bk: x.bk })) }; }).filter(Boolean);
+  }
+  async function seasonAdd(rows, meta) {
+    const D = window.RLRewatch.db, key = seasonKey(meta.arch, meta.season), S = (await D.get('events', key)) || { l: [], n: 0, done: [] }; if (!rows.length || S.done.includes(rows[0].uid)) return;
+    const best = {}; S.l.concat(rows).sort((a, b) => b.d - a.d || b.sp - a.sp).forEach((q) => { if (!best[q.clip]) best[q.clip] = q; });
+    S.l = Object.values(best).sort((a, b) => b.d - a.d || b.sp - a.sp).slice(0, 10).map((q) => { if (!q.from) return q; const reel = q.from(), o = Object.assign({}, q, { reel }); delete o.from; return reel ? o : null; }).filter(Boolean);
+    S.n++; S.done.push(rows[0].uid); await D.put('events', key, S);
+  }
+  /** A finished event of a career: the top 10 is made now if nobody has looked at it yet, and its goals run for the season's list. */
+  function seasonEvent(T, meta) {
+    archQ = archQ.then(async () => {
+      await seasonRest(meta); await loadBank(); if (bankP) bankP.done = true; if (T.finished && T.topDone !== 2 && BANK) fillTop(T, state.T !== T); const rows = seasonRows(T, meta); await seasonPast(meta); await seasonAdd(rows, meta);
+    }).catch(() => {});
+  }
+  /** At the first event of a season: the goals of the last two lists get their rest. */
+  async function seasonRest(meta) {
+    const k = meta.arch + '|' + meta.season; try { if (JSON.parse(localStorage.getItem(REST_KEY) || '{}').k === k) return; } catch (e) { /* made anew */ }
+    const l = []; for (const y of [1, 2]) { const S = await window.RLRewatch.db.get('events', seasonKey(meta.arch, meta.season - y)); ((S && S.l) || []).forEach((q) => q.c && l.push(q.c)); }
+    try { localStorage.setItem(REST_KEY, JSON.stringify({ k, l })); } catch (e) { /* storage full or blocked */ }
+  }
+  /** A season that was under way before there was this list: the events that have their top 10 stored are added first. */
+  async function seasonPast(meta) {
+    const D = window.RLRewatch.db, key = seasonKey(meta.arch, meta.season); if (await D.get('events', key)) return; await D.put('events', key, { l: [], n: 0, done: [] });
+    const l = ((await D.get('events', 'idx|' + meta.arch)) || []).filter((x) => x.season === meta.season && x.uid);
+    for (const row of l) { const tg = await D.get('events', 'top|' + row.uid), r = tg && tg.l && (await D.get('events', row.key)); if (!r || !r.json) continue; const T = JSON.parse(r.json); T.topGoals = tg.l; T.uid = row.uid; await seasonAdd(seasonRows(T, { title: row.title }), meta); }
+  }
+  /** The list of a season: { l: the goals, n: events so far }, or null. */
+  async function seasonTop(arch, se) { if (!arch || !window.RLRewatch) return null; await archQ; const S = await window.RLRewatch.db.get('events', seasonKey(arch, se)).catch(() => null); return S && S.l && S.l.length ? S : null; }
+  const seasonGoal = (q) => Object.assign({}, q.g, { reel: unpackReel(q.reel), label: q.ev + ' · ' + q.g.label });
+  function seasonRow(q, i, cer) {
+    const x = q.x, t = (x.side === 'A' ? q.g.A : q.g.B) || {}, o = (x.side === 'A' ? q.g.B : q.g.A) || {}, p = (t.players || []).find((z) => z.name === x.n) || {};
+    return `<button type="button" class="tg-r${i < 3 ? ' p' + (i + 1) : ''}" ${cer ? `data-i="${i}"` : `data-action="season-watch" data-v="${i}"`} aria-label="Watch goal ${i + 1}: ${esc(x.n)}"><i class="tg-n">${i + 1}</i><span class="tg-b">${badge(t, 'sm')}</span><span class="tg-w"><b>${p.flag ? esc(p.flag) + ' ' : ''}${esc(x.n)}</b><em>${window.RLPhysPitch.moves(x.mech, (k) => esc(mechName(k)))}</em><small class="tg-ev">${esc(q.ev.replace(/^RLCS \d{4} · /, ''))}</small><small>${esc(t.name || '')} vs ${esc(o.name || '')} · ${esc(q.g.label)} · ${x.sp} km/h${x.foes ? ` · past ${x.foes} defender${x.foes === 1 ? '' : 's'}` : ''}</small></span><span class="tg-d"><b>${x.d.toFixed(1)}</b><small>difficulty</small></span><span class="tg-p">${window.RLIcon('play')}</span></button>`;
+  }
+  /** For awards night (js/ceremony.js): the same as an event's list. */
+  const seasonShow = (S, se) => ({ title: () => `Top ${S.l.length} goals of RLCS ${se}`, rows: () => S.l.map((q, i) => seasonRow(q, i, true)), goal: (i) => S.l[i] && seasonGoal(S.l[i]), busy: () => null });
+  let seasonOn = null;
+  async function openSeasonTop(arch, se) {
+    const S = await seasonTop(arch, se); seasonOn = S ? { S, arch, se } : null; const over = window.RLCareer && window.RLCareer.seasonOver && window.RLCareer.seasonOver(se);
+    openModal(`${modalHead(`Top ${S ? S.l.length : 10} goals of RLCS ${esc(se)}`, S ? `${over ? 'The most difficult goals of' : 'The most difficult goals so far, out of'} ${S.n} event${S.n === 1 ? '' : 's'}` : '')}
+      <div class="modal-body">${S ? `<div class="tg-l">${S.l.map((q, i) => seasonRow(q, i)).join('')}</div><p class="help">Taken from the top 10 of every event of the season, by difficulty. An event can be in it more than once.</p>` : '<p class="muted">No event of this season has a top 10 yet. The list starts with the next event that is played.</p>'}</div>
+      <div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>`, { size: 'md', cls: 'tg-modal' });
+  }
+  function watchSeason(i) {
+    const Z = seasonOn, q = Z && Z.S.l[i]; if (!q || !window.RLCeremony) return; const th = q.g.theme; closeModal();
+    window.RLCeremony.replay(seasonGoal(q), { palette: th ? { a: th.a, b: th.b, c: th.c } : { a: '#d4a017', b: '#0b0f22', c: '#fcd34d' }, kicker: 'No. ' + (i + 1) + ' of the season' }, () => openSeasonTop(Z.arch, Z.se));
   }
   const topTitle = (T, n) => `Top ${n} goals${T.cfg && T.cfg.custom ? ' of the match' : ''}`;
   function topRow(T, x, i, cer) { // cer: in the ceremony, which plays them itself
@@ -1953,9 +2008,10 @@
       <div class="modal-foot"><button class="btn" data-action="close-modal">Close</button>${T.champion && !T.archived ? '<button class="btn primary" data-action="top-back">Champions screen</button>' : ''}</div>`, { size: 'md', cls: 'tg-modal' });
     topLive(T, 'tgList', () => topList(T));
   }
+  const teamNow = (id) => getTeam(id);
   /** What the ceremony needs to replay number i of the list. */
-  function topGoal(T, i) {
-    const x = topGoals(T)[i]; if (!x) return null; const m = T.matches[x.m] || {}, th = themeOf(T.theme), R = x.reel ? unpackReel(x.reel) : x.reelId && T.reels ? reelOf(T.reels[x.reelId]) : null;
+  function topGoal(T, i, bare) { // bare: without the recording
+    const getTeam = (id) => (T.archived && T.snap && T.snap[id]) || teamNow(id), x = topGoals(T)[i]; if (!x) return null; const m = T.matches[x.m] || {}, th = themeOf(T.theme), R = bare ? null : x.reel ? unpackReel(x.reel) : x.bk ? bankReel(x.bk) : x.reelId && T.reels ? reelOf(T.reels[x.reelId]) : null;
     return { event: { type: 'goal', scorer: x.n, assist: x.a, side: x.side, speed: x.sp, score: x.score || [1, 1], t: x.t, ot: x.ot, style: x.st, facts: { mech: x.mech, at: x.at, foes: x.foes, reset: x.rs } }, A: getTeam(m.a), B: getTeam(m.b), theme: th, when: decWhen(T), reel: R, label: (m.label || m.roundName || 'Match') + ' · Game ' + (x.gi + 1), clock: x.ot ? fmtClock(x.t - 300, true) + ' OT' : fmtClock(300 - x.t) + ' left', stadium: (stadiumOf(x.gi, m.bo, T) || {}).id, diff: x.d };
   }
   function watchTop(i, back) {
@@ -4218,6 +4274,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
       }
       case 'home-career-new-ok': window.RLCareer.end(); closeModal(); toast('Career ended. Choose how to start your new one.'); go('career'); break;
       case 'top-goals': openTopGoals(); break;
+      case 'season-watch': watchSeason(+v); break;
       case 'top-back': openChampion(true); break;
       case 'top-watch': { const box = !!el.closest('#tgBox'); watchTop(+v, box ? () => openChampion(true) : openTopGoals); break; }
       case 'replay-ceremony': closeModal(); if (state.T && state.T.champion) playCeremony(state.T, () => openChampion(true)); break;
@@ -4561,7 +4618,10 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-15a', items: [
+  const WHATS_NEW = { v: '2027-01-16a', items: [
+    ['🎯', 'Top 10 goals of the season', 'In career mode, awards night now ends with the ten most difficult goals of the whole season, taken from the top 10 of every event. An event can be in it more than once, and every goal can be watched. You also find the list in the season review and, while the season is on, under Replays.'],
+    ['🔁', 'More triple resets without a psycho', 'Three flip resets in one attack without a psycho now come from five different run-ups instead of two, one of them off the side wall, with new finishes such as the loop and the carousel. They can now be in the same top 10 as a triple with a psycho.'],
+    ['📼', 'Every event has its top 10', 'Career events you only simulated have their top 10 goals too now: open them under Replays.'],
     ['🌪️', 'More triple resets, more ways to get there', 'Three flip resets in one attack now come from twice as many run-ups, and not only after a psycho: the ball can also come up off the floor. Maktuf and Murie resets are new, and mechanics that were missing in your last events come up first.'],
     ['🌀', 'Triple flip resets', 'Three real flip resets in one attack, each one clearly away from the ball in between, and then the finish. Double resets now come off the backboard, the ceiling and the wall, with every kind of finish.'],
     ['🤯', 'Psychos into flip resets', 'A shot comes off a player’s own backboard, he meets it at the halfway line with his wheels and finishes with the flip he just won. There are resets off the ceiling and more real double resets too, and the hardest goals come up more often.'],
@@ -4758,7 +4818,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: triple flip resets from many more run-ups.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: the top 10 goals of the season in career mode.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
@@ -4787,7 +4847,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
     prepare: (cfg, title, extra) => { stopLive(); const T = E.buildTournament(cfg, getTeam); T.cfg = JSON.parse(JSON.stringify(cfg)); T.title = title || null; if (extra) Object.assign(T, extra); T.dec = decEra(T); E.refresh(T); T.uid = newUid(); state.arch = null; state.T = T; state.ui.stageTab = null; save(); return T; },
     saveApp: () => save(),
     playLive: (mid) => { go('tournament'); startLive(mid); },
-    archive: archiveEvent, openArchive: openArchiveList, mapLineup, fzStadium,
+    archive: archiveEvent, openArchive: openArchiveList, openSeasonTop, seasonTop: async (arch, se) => { const S = await seasonTop(arch, se); return S ? seasonShow(S, se) : null; }, mapLineup, fzStadium,
     regions: REGIONS, libraryTeams: () => rankedTeams(HAS27 ? '2027' : '2026').filter((t) => !t.custom).map((t) => Object.assign({}, t)),
   });
   if (state.T) { try { E.refresh(state.T); } catch (e) { state.T = null; state.view = 'setup'; } }
