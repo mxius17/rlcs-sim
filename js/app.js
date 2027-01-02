@@ -1809,7 +1809,7 @@
   /* ---------------- top 10 goals of an event: by how difficult the mechanics in them are ----------------
      Every mechanic has a difficulty from 0 to 10. The hardest one in a goal counts in full, each one more counts for less (a second one half);
      speed only decides between equals. */
-  const MECH_DIFF = { airdribble: 5, flipreset: 7, doubletap: 5.5, tripletap: 8.5, ceiling: 5.5, musty: 5, breezi: 5.5, kuxir: 6, ceilpinch: 7.5, groundpinch: 5, triplereset: 9.5, doublereset: 8.5, mustyreset: 8.5, turtle: 8.5, groundpop: 2.5, wallair: 5.5, flick: 3, bank: 5, tornado: 6, r180: 4.5, lateflick: 4, invaerial: 4, knifeaerial: 4, tornadoaerial: 4.5, switchaerial: 4.5, cornerread: 4, wallread: 3.5, ceilread: 4.5, fullfield: 8, wallskim: 5.5, ceilskim: 6.5, boardskim: 6 };
+  const MECH_DIFF = { airdribble: 5, flipreset: 7, doubletap: 5.5, tripletap: 8.5, ceiling: 5.5, musty: 5, breezi: 5.5, kuxir: 6, ceilpinch: 7.5, groundpinch: 5, triplereset: 9.5, doublereset: 8.5, mustyreset: 8.5, turtle: 8.5, groundpop: 2.5, wallair: 5.5, flick: 3, bank: 5, tornado: 6, r180: 4.5, lateflick: 4, invaerial: 4, knifeaerial: 4, tornadoaerial: 4.5, switchaerial: 4.5, cornerread: 4, wallread: 3.5, ceilread: 4.5, fullfield: 8, wallskim: 5.5, ceilskim: 6.5, boardskim: 6, aerialredirect: 5, teampass: 3, boardpass: 5.5, steal: 4.5, kickoffgoal: 5 };
   const mechDiff = (k) => MECH_DIFF[k] != null ? MECH_DIFF[k] : Math.round((STYLE_RARITY[k] || 0) / 6 * 10) / 10, DIFF_W = [1, 0.5, 0.3, 0.2, 0.1];
   const isMech = (k) => !!(window.RLBots && (window.RLBots.MECH || {})[k]) || k in MECH_DIFF;
   const mechsOf = (e) => { const l = (e.facts && e.facts.mech) || e.combo || []; return l.length ? l : e.style && isMech(e.style) ? [e.style] : []; };
@@ -1833,7 +1833,7 @@
   /* ---------------- the goal library (js/phys/goalbank.js): hundreds of goals played in the physics engine, found with a long search - double and triple resets, from one end
      of the pitch to the other, off the ceiling, skims, double taps ... against a keeper and a defender. Loaded when it is needed. A goal nobody watched becomes one of
      them: the players of the match take the cars, the pitch is turned and mirrored as it has to be. */
-  const LIB = 8; // (goes up when the library is made anew)
+  const LIB = 9; // (goes up when the library is made anew)
   let BANK = null, bankP = null;
   function loadBank() {
     if (bankP) return bankP; if (typeof DecompressionStream !== 'function') return (bankP = Promise.resolve(null));
@@ -1849,43 +1849,52 @@
     for (let c = 0; c < g.w; c++) { const q = (c - 3) % 10, dir = c > 2 && q > 2 && q < 9; let p = 0; for (let f = 0; f < g.n; f++) { let z = 0, s = 0, b; do { b = a[o++]; z += (b & 127) * 2 ** s; s += 7; } while (b > 127); p += z % 2 ? -(z + 1) / 2 : z / 2; F[f][c] = dir ? p / 100 : p; } }
     // whose cars: the scorer first, then those of his side; of the others the ones that were closest to the ball at the end (they are the ones he beat)
     const last = F[g.n - 1], away = (j) => Math.hypot(last[3 + j * 10] - last[0], last[4 + j * 10] - last[1]), at = [g.i].concat([0, 1, 2].filter((j) => j !== g.i)).slice(0, k.n), df = [3, 4, 5].sort((x, y) => away(x) - away(y)).slice(0, k.n);
-    const mine = []; at.forEach((j, x) => { mine[x === 0 ? k.w : x <= k.w ? x - 1 : x] = j; }); const cars = k.side === 'A' ? mine.concat(df) : df.concat(mine), t = k.side === 'A' ? 1 : -1, m = k.m ? -t : t;
+    const mine = []; at.forEach((j, x) => { mine[x === 0 ? k.w : x <= k.w ? x - 1 : x] = j; }); if (k.pw != null && g.p != null && mine.includes(g.p)) { const z = mine.indexOf(g.p); [mine[z], mine[k.pw]] = [mine[k.pw], mine[z]]; } /* (the car that passed gets the name of the assist) */ const cars = k.side === 'A' ? mine.concat(df) : df.concat(mine), t = k.side === 'A' ? 1 : -1, m = k.m ? -t : t;
     const fr = F.map((f) => { const r = [f[0] * t, f[1] * m, f[2]]; cars.forEach((j) => { const q = 3 + j * 10; r.push(f[q] * t, f[q + 1] * m, f[q + 2], f[q + 3] * t, f[q + 4] * m, f[q + 5], f[q + 6] * t, f[q + 7] * m, f[q + 8], f[q + 9]); }); return r; });
     return { fps: 30, boost: true, n: cars.length, sides: cars.map((c, x) => (x < k.n ? 'A' : 'B')), names: k.names, frames: fr, pads: null };
   }
   const reelOf = (r) => (!r ? null : r.bk ? bankReel(r.bk) : unpackReel(r.reel));
   const BANK_KEY = 'rlsim.goalbank', bankUsed = (bg) => { try { return JSON.parse(localStorage.getItem(BANK_KEY + (bg ? '.bg' : '')) || '[]'); } catch (e) { return []; } };
   /** What kind of goal it is. A top 10 has as many kinds as there are. */
-  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return g.r > 2 ? (h(/^psycho$/) ? 'psycho triple' : h(/^wallair$/) ? 'wall triple' : 'triple') : g.r > 1 && h(/^ceilread$/) && !h(/^(psycho|wallair|ceiling|airdribble)$/) ? 'ceiling double' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
-  const OPENING = /^(wallair|airdribble|fullfield|ceiling|groundpop)$/;
+  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); if (g.p != null || g.q != null) return (g.m.find((k) => /^(kickoffgoal|steal|boardpass|teampass)$/.test(k)) || 'teampass') + (g.r ? ' reset' : ''); return g.r > 2 ? (h(/^psycho$/) ? 'psycho triple' : h(/^wallair$/) ? 'wall triple' : 'triple') : g.r > 1 && h(/^ceilread$/) && !h(/^(psycho|wallair|ceiling|airdribble)$/) ? 'ceiling double' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
+  const OPENING = /^(wallair|airdribble|fullfield|ceiling|groundpop|teampass|aerialredirect|boardpass|steal|kickoffgoal)$/;
+  /** How the attack came about: who or what the ball came from. No two or three of these a list. */
+  const builtFrom = (g) => ['kickoffgoal', 'steal', 'boardpass', 'teampass', 'psycho', 'ceilread', 'ceiling', 'wallread', 'cornerread', 'wallair', 'groundpop', 'fullfield'].find((k) => g.m.includes(k)) || (g.z ? 'floor' : 'air');
   /**
    * n goals out of the library (N players a side), like a casting: first one goal of every kind, then a second one, and no mechanic more than twice, as long as that
    * works out. Goals of the last 13 events do not come again, older ones only when their kind would be missing otherwise. Goals without a reset: three of ten at the most; those out of whole matches only with everybody there (g.o: one player's own work).
    */
   /** Goals of the library that made a season's top 10 in the last two seasons: they sit out (otherwise every season's list would be the same ten). */
   const REST_KEY = 'rlsim.goalrest', resting = () => { try { return new Set(JSON.parse(localStorage.getItem(REST_KEY) || '{}').l || []); } catch (e) { return new Set(); } };
-  function drawBank(n, seen, N, bg) { // (bg: for an event that is only simulated. It has a memory of its own)
+  function drawBank(n, seen, N, bg, can) { // can: how many goals of the event had a pass before them, and how many came right after a kick-off
+ // (bg: for an event that is only simulated. It has a memory of its own)
+    const cb = {}, left = Object.assign({ pass: 0, kick: 0 }, can), fits = (g) => (g.p == null && g.q == null ? 0 : N < 3 ? 1 : g.m.includes('kickoffgoal') ? left.kick < 1 : g.p != null && left.pass < 1); /* (with fewer players on the pitch somebody would be missing) */
     const byId = BANK.byId || (BANK.byId = BANK.head.slice()), used = bankUsed(bg), runs = new Set(used.slice(-50).map((id) => (byId[id] || {}).u)), /* (goals that start the same way: not again in the next five events) */ lately = {}, keep = Math.max(0, BANK.head.length - 40), old = new Set(used.slice(-Math.min(keep, 400))), late = new Set(used.slice(-Math.min(keep, 130))), out = [], cs = new Set(), kinds = {}, ms = Object.assign({}, seen); let plain = 0; const rest = resting();
     used.slice(-60).forEach((id) => ((byId[id] || {}).m || []).forEach((x) => { lately[x] = (lately[x] || 0) + 1; })); // (what the last six events were full of comes up less)
-    BANK.head.forEach((g) => { if (!g.kd) g.kd = goalKind(g); });
+    BANK.head.forEach((g) => { if (!g.kd) { g.kd = goalKind(g); g.cb = builtFrom(g); } });
     while (out.length < n) {
       let top = null; for (let lv = 0; lv < 5 && !top; lv++) { // (level by level a little less strict)
         let tv = -1; BANK.head.forEach((g) => {
-          if (rest.has(g.m.join() + g.k) || (lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * 0.3) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || out.some((x) => x.u === g.u) || (lv < 4 && runs.has(g.u)) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
-          const fresh = g.m.reduce((a, x) => a + (OPENING.test(x) ? 0.3 : 1) / (1 + 2.5 * (ms[x] || 0)) / (1 + 0.18 * (lately[x] || 0)), 0) / g.m.length, v = (0.3 + Math.random()) * (0.15 + fresh) * (g.d / 12) ** 1.5; if (v > tv) { tv = v; top = g; } });
+          if (fits(g) || (cb[g.cb] || 0) > 1 + (lv >> 1) || rest.has(g.m.join() + g.k) || (lv ? late : old).has(g.id) || out.includes(g) || (!g.r && (plain >= Math.ceil(n * (g.cb && /^(kickoffgoal|steal|boardpass|teampass)$/.test(g.cb) ? 0.4 : 0.3)) || (N < 3 && !g.o))) || (kinds[g.kd] || 0) > (lv > 3 ? 9 : lv >> 1)) return; const c = g.m.slice().sort().join(); if (cs.has(c) || out.some((x) => x.u === g.u) || (lv < 4 && runs.has(g.u)) || (lv < 4 && g.m.some((k) => !OPENING.test(k) && (ms[k] || 0) >= 2 + (lv & 1)))) return;
+          const fresh = g.m.reduce((a, x) => a + (OPENING.test(x) ? 0.3 : 1) / (1 + 2.5 * (ms[x] || 0)) / (1 + 0.18 * (lately[x] || 0)), 0) / g.m.length, v = (0.3 + Math.random()) * (0.15 + fresh) * (g.d / 12) ** 1.5 * (g.p == null && g.q == null ? 1 : g.r ? 2.6 : 1.3); /* (goals with somebody else in them are few: they come up a bit more) */ if (v > tv) { tv = v; top = g; } });
       }
-      if (!top) break; out.push(top); if (!top.r) plain++; kinds[top.kd] = (kinds[top.kd] || 0) + 1; cs.add(top.m.slice().sort().join()); top.m.forEach((x) => { ms[x] = (ms[x] || 0) + 1; });
+      if (!top) break; out.push(top); cb[top.cb] = (cb[top.cb] || 0) + 1; if (top.m.includes('kickoffgoal')) left.kick--; else if (top.p != null) left.pass--; if (!top.r) plain++; kinds[top.kd] = (kinds[top.kd] || 0) + 1; cs.add(top.m.slice().sort().join()); top.m.forEach((x) => { ms[x] = (ms[x] || 0) + 1; });
     }
     try { localStorage.setItem(BANK_KEY + (bg ? '.bg' : ''), JSON.stringify(used.concat(out.map((g) => g.id)).slice(-500))); } catch (e) { /* storage full or blocked */ } return out;
   }
   /** The goals nobody watched that make the list: each of them becomes a goal of the library. */
   function fillTop(T, bg) {
     if (!BANK || !T || !T.finished || T.topDone === 2 || T.archived) return false; const sd = sideOf(T), N = sd ? sd.mode : 3, L = [], seen = {}; let ok = 0;
-    evGoals(T, (e, m) => { if (e.facts) { if (gotOk(e)) { ok++; mechsOf(e).forEach((k) => { seen[k] = (seen[k] || 0) + 1; }); } return; } L.push({ e, m, v: Math.random() + (e.assist ? 0 : 3) + (e.ot ? 0.35 : 0) + (/final/i.test(m.roundName || m.label || '') ? 0.35 : 0) }); });
-    const who = {}, list = L.sort((a, b) => b.v - a.v).filter((x) => { const k = x.e.scorer + (who[x.e.scorer] || 0); who[x.e.scorer] = (who[x.e.scorer] || 0) + 1; return who[x.e.scorer] <= 2 && k; }).slice(0, Math.max(5, 10 - ok)), goals = drawBank(list.length, seen, N, bg); T.reels = T.reels || {};
-    list.forEach(({ e, m }, i) => {
-      const g = goals[i]; if (!g) return; const A = getTeam(m.a), B = getTeam(m.b), ps = [A, B].map((t) => t.players.slice(0, N).map((p) => p.name)), n = Math.min(N, ps[0].length, ps[1].length), w = ps[e.side === 'A' ? 0 : 1].indexOf(e.scorer); if (w < 0 || w >= n) return;
-      Object.assign(e, { style: g.s, speed: g.k, facts: { mech: g.m.slice(), at: (g.a || []).slice(), foes: Math.min(g.f, n), reset: g.r } }); delete e.combo; const id = 'b' + Date.now().toString(36) + i; T.reels[id] = { v: 0, d: diffOf(e), cut: 1, bk: { i: g.id, c: g.m.join() + g.k, side: e.side, n, w, m: Math.random() < 0.5, names: ps[0].slice(0, n).concat(ps[1].slice(0, n)) } }; e.reelId = id;
+    evGoals(T, (e, m) => { if (e.facts) { if (gotOk(e)) { ok++; mechsOf(e).forEach((k) => { seen[k] = (seen[k] || 0) + 1; }); } return; } if (!getTeam(e.side === 'A' ? m.a : m.b).players.slice(0, N).some((p) => p.name === e.scorer)) return; /* (a substitute: not in the picture) */ L.push({ e, m, v: Math.random() + (e.assist ? 0 : 3) + (e.ot ? 0.35 : 0) + (/final/i.test(m.roundName || m.label || '') ? 0.35 : 0) }); });
+    // at most two goals a scorer. Which goal of the event becomes which of the library: a pass needs an assist, a goal straight from the kick-off one that came seconds after it
+    const who = {}, all = L.sort((a, b) => b.v - a.v).filter((x) => { who[x.e.scorer] = (who[x.e.scorer] || 0) + 1; return who[x.e.scorer] <= 2; }), ko = new Set(), n9 = Math.max(5, 10 - ok);
+    Object.values(T.matches).forEach((m) => ((m.result && m.result.games) || []).forEach((g) => { let t0 = 0; (g.events || []).filter((e) => e.type === 'goal').forEach((e) => { if (e.t - t0 < 11 && e.t > t0) ko.add(e); t0 = e.t; }); }));
+    const mate = (x) => x.e.assist && getTeam(x.e.side === 'A' ? x.m.a : x.m.b).players.slice(0, N).some((p) => p.name === x.e.assist), can = { pass: Math.min(4, all.filter((x) => mate(x) && !ko.has(x.e)).length), kick: Math.min(1, all.filter((x) => ko.has(x.e) && mate(x)).length) };
+    const goals = drawBank(Math.min(n9, all.length), seen, N, bg, can), taken = new Set(), need = (g) => (g.m.includes('kickoffgoal') ? 3 : g.p != null ? 2 : 0), pairs = [];
+    goals.slice().sort((a, b) => need(b) - need(a)).forEach((g) => { const w = need(g), k = all.find((x) => !taken.has(x) && (w === 3 ? ko.has(x.e) && (g.p == null || mate(x)) : w === 2 ? mate(x) && !ko.has(x.e) : !x.e.assist)) || (w ? null : all.find((x) => !taken.has(x))); if (k) { taken.add(k); pairs.push([k, g]); } }); T.reels = T.reels || {};
+    pairs.forEach(([{ e, m }, g], i) => {
+      const A = getTeam(m.a), B = getTeam(m.b), ps = [A, B].map((t) => t.players.slice(0, N).map((p) => p.name)), n = Math.min(N, ps[0].length, ps[1].length), mine = ps[e.side === 'A' ? 0 : 1], w = mine.indexOf(e.scorer), pw = g.p != null ? mine.indexOf(e.assist) : -1; if (w < 0 || w >= n) return;
+      Object.assign(e, { style: g.s, speed: g.k, facts: { mech: g.m.slice(), at: (g.a || []).slice(), foes: Math.min(g.f, n), reset: g.r } }); delete e.combo; const id = 'b' + Date.now().toString(36) + i; T.reels[id] = { v: 0, d: diffOf(e), cut: 1, bk: { i: g.id, c: g.m.join() + g.k, side: e.side, n, w, pw: pw >= 0 && pw < n ? pw : undefined, m: Math.random() < 0.5, names: ps[0].slice(0, n).concat(ps[1].slice(0, n)) } }; e.reelId = id;
     });
     T.topDone = 2; T.topLib = LIB; keepTop(T, bg); return true;
   }
@@ -1932,7 +1941,7 @@
   /** A career event is archived when it ends: its top 10 goes with it, recordings included. */
   function keepTop(T, bg) { // bg: an event nobody had open. Its goals are kept as their place in the library, not as recordings (a season has dozens of events)
     if (!T.uid || (!T.career && !bg) || !window.RLRewatch) return; const l = topGoals(T).map((x) => { const r = x.reelId && T.reels ? T.reels[x.reelId] : null; return Object.assign({}, x, bg && r && r.bk ? { bk: r.bk } : { reel: r ? packReel(reelOf(r)) : null }); });
-    if (l.length) archQ = archQ.then(() => window.RLRewatch.db.put('events', 'top|' + T.uid, { l })).catch(() => {});
+    if (l.length && bg) window.RLRewatch.db.put('events', 'top|' + T.uid, { l }).catch(() => {}); /* (at once: behind it in the queue there can be dozens of events) */ else if (l.length) archQ = archQ.then(() => window.RLRewatch.db.put('events', 'top|' + T.uid, { l })).catch(() => {});
   }
   /* ---------- the goals of a season (career) ----------
      After every event its top 10 goes up against the season's list: the ten with the highest difficulty stay, whichever event they are from and however many of them. Each is
@@ -2059,7 +2068,7 @@
   /** Good enough for the top 10 and for the goal of the tournament? Never into an open goal: somebody has to be there to be beaten (facts.foes, counted at the last touch).
       And it takes a flip reset done properly - wheels on the ball, and the ball hit in with the flip that this gave back (facts.reset) - or something as special without
       one: a psycho, a fast redirect in the air, a read off the side wall or the corner, a pinch. */
-  const SPECIAL = /^(fullfield|wallskim|ceilskim|boardskim|psycho|kuxir|groundpinch|ceilpinch|pinch|cornerpinch|teampinch)$/, FASTONE = /^(aerialredirect|wallread|cornerread|ceilread)$/;
+  const SPECIAL = /^(fullfield|wallskim|ceilskim|boardskim|psycho|kuxir|groundpinch|ceilpinch|pinch|cornerpinch|teampinch)$/, FASTONE = /^(aerialredirect|wallread|cornerread|ceilread|boardpass|steal|kickoffgoal)$/;
   const gotOk = (e) => { const f = e.facts, m = ((f && f.mech) || []).concat(e.style || []); if (!f || !f.foes) return false; return (!!f.reset && window.RLPhysPitch.hasReset(e) && tricksOf(e) > 1) || m.some((k) => SPECIAL.test(k)) || (e.speed >= 95 && m.some((k) => FASTONE.test(k))); };
   /** Two in one, for a goal whose recording is still being made (or cannot be: no physics in this browser). */
   const COMBOS = [['airdribble', 'flipreset'], ['ceiling', 'flipreset'], ['wallair', 'flipreset']];
@@ -4618,7 +4627,9 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-17a', items: [
+  const WHATS_NEW = { v: '2027-01-18a', items: [
+    ['🤝', 'Goals made by the team', 'The top 10 of a 3v3 event is no longer all solo runs: a teammate’s pass is met in the air, some of them with a flip reset, or it comes off the opponent’s backboard. The player who passed is the one with the assist.'],
+    ['✂️', 'Interceptions and kick-off goals', 'An opponent’s ball is picked out of the air and sent back into the net, and some goals come straight from the kick-off. In the replay you see who hit the ball first, and the name of the move lights up at that moment.'],
     ['🧱', 'Triple resets from a wall carry', 'The ball is carried up the side wall and taken off it into the air, and then come three flip resets in a row: flip reset, twist reset, and a flip or barrel reset. Five different goals, two of them finished with a musty flick.'],
     ['🎯', 'Top 10 goals of the season', 'In career mode, awards night now ends with the ten most difficult goals of the whole season, taken from the top 10 of every event. An event can be in it more than once, and every goal can be watched. You also find the list in the season review and, while the season is on, under Replays.'],
     ['🔁', 'More triple resets without a psycho', 'Three flip resets in one attack without a psycho now come from five different run-ups instead of two, one of them off the side wall, with new finishes such as the loop and the carousel. They can now be in the same top 10 as a triple with a psycho.'],
@@ -4819,7 +4830,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: triple flip resets from a wall carry.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: passes, interceptions and kick-off goals in the top 10.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
