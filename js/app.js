@@ -1833,7 +1833,7 @@
   /* ---------------- the goal library (js/phys/goalbank.js): hundreds of goals played in the physics engine, found with a long search - double and triple resets, from one end
      of the pitch to the other, off the ceiling, skims, double taps ... against a keeper and a defender. Loaded when it is needed. A goal nobody watched becomes one of
      them: the players of the match take the cars, the pitch is turned and mirrored as it has to be. */
-  const LIB = 7; // (goes up when the library is made anew)
+  const LIB = 8; // (goes up when the library is made anew)
   let BANK = null, bankP = null;
   function loadBank() {
     if (bankP) return bankP; if (typeof DecompressionStream !== 'function') return (bankP = Promise.resolve(null));
@@ -1856,7 +1856,7 @@
   const reelOf = (r) => (!r ? null : r.bk ? bankReel(r.bk) : unpackReel(r.reel));
   const BANK_KEY = 'rlsim.goalbank', bankUsed = (bg) => { try { return JSON.parse(localStorage.getItem(BANK_KEY + (bg ? '.bg' : '')) || '[]'); } catch (e) { return []; } };
   /** What kind of goal it is. A top 10 has as many kinds as there are. */
-  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return g.r > 2 ? (h(/^psycho$/) ? 'psycho triple' : 'triple') : g.r > 1 && h(/^ceilread$/) && !h(/^(psycho|wallair|ceiling|airdribble)$/) ? 'ceiling double' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
+  const goalKind = (g) => { const h = (r) => g.m.some((k) => r.test(k)); return g.r > 2 ? (h(/^psycho$/) ? 'psycho triple' : h(/^wallair$/) ? 'wall triple' : 'triple') : g.r > 1 && h(/^ceilread$/) && !h(/^(psycho|wallair|ceiling|airdribble)$/) ? 'ceiling double' : h(/^psycho$/) ? (g.r > 1 ? 'psycho double' : g.r ? 'psycho reset' : 'psycho') : g.r && h(/^ceilread$/) && !h(/^(wallair|ceiling|airdribble)$/) ? 'ceiling reset' : h(/kuxir|pinch$/) ? 'pinch' : g.r > 1 ? 'multi' : h(/skim$/) ? 'skim' : !g.r && h(/read$/) ? 'read' : h(/^(double|triple)tap$/) ? 'tap' : h(/^ceiling$/) ? 'ceiling' : h(/^groundpop$/) ? 'pop' : h(/^fullfield$/) ? 'full' : h(/carry$|^tornado$/) ? 'carry' : h(/^wallair$/) ? 'wall' : 'air'; };
   const OPENING = /^(wallair|airdribble|fullfield|ceiling|groundpop)$/;
   /**
    * n goals out of the library (N players a side), like a casting: first one goal of every kind, then a second one, and no mechanic more than twice, as long as that
@@ -4618,7 +4618,8 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   }
   setInterval(syncWake, 1500); document.addEventListener('visibilitychange', syncWake);
   function goalBuzz() { if (state.settings.buzz !== false && navigator.vibrate && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { try { navigator.vibrate([40, 40, 90]); } catch (e) { /* not allowed */ } } }
-  const WHATS_NEW = { v: '2027-01-16a', items: [
+  const WHATS_NEW = { v: '2027-01-17a', items: [
+    ['🧱', 'Triple resets from a wall carry', 'The ball is carried up the side wall and taken off it into the air, and then come three flip resets in a row: flip reset, twist reset, and a flip or barrel reset. Five different goals, two of them finished with a musty flick.'],
     ['🎯', 'Top 10 goals of the season', 'In career mode, awards night now ends with the ten most difficult goals of the whole season, taken from the top 10 of every event. An event can be in it more than once, and every goal can be watched. You also find the list in the season review and, while the season is on, under Replays.'],
     ['🔁', 'More triple resets without a psycho', 'Three flip resets in one attack without a psycho now come from five different run-ups instead of two, one of them off the side wall, with new finishes such as the loop and the carousel. They can now be in the same top 10 as a triple with a psycho.'],
     ['📼', 'Every event has its top 10', 'Career events you only simulated have their top 10 goals too now: open them under Replays.'],
@@ -4818,7 +4819,7 @@ let dk = 'all'; const sift = () => { const q = $('#dcD').value.trim().toLowerCas
   syncSfxBtn();
   applyDisplay();
   applyIntroPrefs();
-  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: the top 10 goals of the season in career mode.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
+  if (state.settings.seenNew !== WHATS_NEW.v) setTimeout(() => { if (state.settings.seenNew === WHATS_NEW.v) return; state.settings.seenNew = WHATS_NEW.v; save(); toast('New: triple flip resets from a wall carry.', { label: 'What’s new', fn: () => openWhatsNew() }); }, 2500);
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); if (mq.addEventListener) mq.addEventListener('change', applyDisplay); }
   if (window.RLStudio) {
     window.RLStudio.attach({ toast, badge, download, render: () => render(), topTeams: (n) => rankedTeams().slice(0, n),
